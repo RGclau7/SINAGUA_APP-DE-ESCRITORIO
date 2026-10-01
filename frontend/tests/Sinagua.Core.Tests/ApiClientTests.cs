@@ -44,7 +44,7 @@ public class ApiClientTests
     {
         var id = Guid.NewGuid();
         var (api, handler) = Client(HttpStatusCode.Created,
-            $$$"""{"data":{"id":"{{{id}}}","name":"Caja","receipt_prefix":"E01","is_active":true}}""", token: "abc");
+            $$$"""{"data":{"id":"{{{id}}}","name":"Caja","receipt_prefix":"E01","is_active":true,"community_id":"{{{id}}}"}}""", token: "abc");
 
         var device = await api.RegisterDeviceAsync(new RegisterDeviceRequest(id, "Caja"));
 

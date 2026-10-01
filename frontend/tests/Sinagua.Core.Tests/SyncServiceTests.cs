@@ -56,6 +56,24 @@ public class SyncServiceTests
         await using var db = testDb.CreateDbContext();
         Assert.Equal("E07", await db.GetSettingAsync(SettingKeys.ReceiptPrefix));
         Assert.Equal(api.Registrations[0].Id.ToString(), await db.GetSettingAsync(SettingKeys.DeviceId));
+        Assert.Equal(api.CommunityId.ToString(), await db.GetSettingAsync(SettingKeys.CommunityId));
+    }
+
+    [Fact]
+    public async Task User_of_other_community_cannot_sync_this_device()
+    {
+        using var testDb = new TestDb();
+        var api = new FakeApi();
+        var sync = new SyncService(testDb, api, []);
+        await sync.RunOnceAsync();
+        await RecordNotaAsync(testDb, "de la comunidad del equipo");
+
+        api.OtherCommunity = true;
+        var report = await sync.RunOnceAsync();
+
+        Assert.Equal(SyncState.Error, report.State);
+        Assert.Equal(1, await sync.PendingCountAsync());
+        Assert.Empty(api.Pushes);
     }
 
     [Fact]

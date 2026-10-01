@@ -14,6 +14,11 @@ public class FakeApi : ISinaguaApi
 
     public Func<PushMutation, PushResult>? Decide { get; set; }
 
+    public Guid CommunityId { get; set; } = Guid.NewGuid();
+
+    /// <summary>Simula que el usuario en sesión es de otra comunidad que el equipo.</summary>
+    public bool OtherCommunity { get; set; }
+
     public List<ServerChange> ServerChanges { get; } = [];
 
     public Task<HealthResponse> HealthAsync(CancellationToken ct = default)
@@ -26,12 +31,13 @@ public class FakeApi : ISinaguaApi
     {
         ThrowIfOffline();
         Registrations.Add(request);
-        return Task.FromResult(new DeviceResponse(request.Id, request.Name, "E07", true));
+        return Task.FromResult(new DeviceResponse(request.Id, request.Name, "E07", true, CommunityId));
     }
 
     public Task<PushResponse> PushAsync(PushRequest request, CancellationToken ct = default)
     {
         ThrowIfOffline();
+        ThrowIfOtherCommunity();
         Pushes.Add(request);
         var results = request.Mutations
             .Select(m => Decide?.Invoke(m) ?? new PushResult(m.MutationId, "accepted", null, null))
@@ -46,6 +52,14 @@ public class FakeApi : ISinaguaApi
         var hasMore = page.Count > limit;
         page = page.Take(limit).ToList();
         return Task.FromResult(new PullResponse(page, page.LastOrDefault()?.Cursor ?? cursor, hasMore, DateTimeOffset.UtcNow));
+    }
+
+    private void ThrowIfOtherCommunity()
+    {
+        if (OtherCommunity)
+        {
+            throw new ApiException(System.Net.HttpStatusCode.Forbidden, "device_other_community", "Este equipo pertenece a otra comunidad.");
+        }
     }
 
     private void ThrowIfOffline()

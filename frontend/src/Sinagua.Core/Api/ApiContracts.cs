@@ -14,7 +14,7 @@ public record HealthResponse(string Status, string App, string ApiVersion, DateT
 
 public record RegisterDeviceRequest(Guid Id, string Name);
 
-public record DeviceResponse(Guid Id, string Name, string ReceiptPrefix, bool IsActive);
+public record DeviceResponse(Guid Id, string Name, string ReceiptPrefix, bool IsActive, Guid CommunityId);
 
 public record PushMutation(
     Guid MutationId,

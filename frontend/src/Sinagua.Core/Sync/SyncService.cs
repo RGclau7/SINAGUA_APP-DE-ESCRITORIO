@@ -89,7 +89,9 @@ public class SyncService(
     }
 
     /// <summary>
-    /// El id del equipo se genera localmente la primera vez; el servidor le asigna el prefijo de folio.
+    /// El id del equipo se genera localmente la primera vez; el servidor le asigna el prefijo de
+    /// folio y lo liga a la comunidad del usuario que lo registra. Si después inicia sesión alguien
+    /// de otra comunidad, el servidor rechaza la sincronización (device_other_community).
     /// </summary>
     public async Task<Guid> EnsureDeviceRegisteredAsync(CancellationToken ct = default)
     {
@@ -102,6 +104,14 @@ public class SyncService(
         {
             var name = await db.GetSettingAsync(SettingKeys.DeviceName, ct) ?? Environment.MachineName;
             var device = await api.RegisterDeviceAsync(new RegisterDeviceRequest(deviceId, name), ct);
+            var localCommunity = await db.GetSettingAsync(SettingKeys.CommunityId, ct);
+            if (localCommunity is not null && localCommunity != device.CommunityId.ToString())
+            {
+                throw new ApiException(System.Net.HttpStatusCode.Conflict, "device_other_community",
+                    "Este equipo guarda datos de otra comunidad.");
+            }
+
+            await db.SetSettingAsync(SettingKeys.CommunityId, device.CommunityId.ToString(), ct);
             await db.SetSettingAsync(SettingKeys.ReceiptPrefix, device.ReceiptPrefix, ct);
         }
 

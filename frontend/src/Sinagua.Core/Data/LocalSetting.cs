@@ -12,6 +12,9 @@ public static class SettingKeys
 {
     public const string DeviceId = "device.id";
     public const string DeviceName = "device.name";
+
+    /// <summary>Comunidad dueña de este equipo; la base local solo guarda datos de ella.</summary>
+    public const string CommunityId = "device.community_id";
     public const string ReceiptPrefix = "device.receipt_prefix";
     public const string ReceiptCounter = "device.receipt_counter";
     public const string PullCursor = "sync.pull_cursor";
