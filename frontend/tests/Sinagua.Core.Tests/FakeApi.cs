@@ -21,6 +21,12 @@ public class FakeApi : ISinaguaApi
 
     public List<ServerChange> ServerChanges { get; } = [];
 
+    /// <summary>Lo que /sync/pull devuelve como scope (entidades ocultas al usuario).</summary>
+    public string Scope { get; set; } = "all";
+
+    /// <summary>Entidades que el servidor no envía con el scope actual.</summary>
+    public HashSet<string> HiddenEntities { get; } = [];
+
     /// <summary>Usuarios que acepta el login falso: correo → (contraseña, usuario).</summary>
     public Dictionary<string, (string Password, UserInfo User)> Users { get; } = [];
 
@@ -112,10 +118,10 @@ public class FakeApi : ISinaguaApi
     {
         ThrowIfOffline();
         ThrowIfSyncError();
-        var page = ServerChanges.Where(c => c.Cursor > cursor).OrderBy(c => c.Cursor).Take(limit + 1).ToList();
+        var page = ServerChanges.Where(c => c.Cursor > cursor && !HiddenEntities.Contains(c.Entity)).OrderBy(c => c.Cursor).Take(limit + 1).ToList();
         var hasMore = page.Count > limit;
         page = page.Take(limit).ToList();
-        return Task.FromResult(new PullResponse(page, page.LastOrDefault()?.Cursor ?? cursor, hasMore, DateTimeOffset.UtcNow));
+        return Task.FromResult(new PullResponse(page, page.LastOrDefault()?.Cursor ?? cursor, hasMore, DateTimeOffset.UtcNow, Scope));
     }
 
     private void ThrowIfOtherCommunity()

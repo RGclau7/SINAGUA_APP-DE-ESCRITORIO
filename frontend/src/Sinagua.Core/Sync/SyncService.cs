@@ -170,6 +170,9 @@ public class SyncService(
                 if (result.Accepted)
                 {
                     message.Status = OutboxStatus.Accepted;
+                    message.ServerNotices = result.Notices is { Count: > 0 } notices
+                        ? string.Join(" ", notices.Select(n => n.Message))
+                        : null;
                     pushed++;
                 }
                 else
@@ -202,6 +205,25 @@ public class SyncService(
             var page = await api.PullAsync(deviceId, cursor, PullBatchSize, ct);
 
             await using var tx = await db.Database.BeginTransactionAsync(ct);
+
+            // Otro usuario con otros permisos en este equipo: se borra lo que ya no puede ver
+            // y se descarga todo de nuevo desde el cursor 0.
+            var storedScope = await db.GetSettingAsync(SettingKeys.PullScope, ct);
+            if (page.Scope is not null && page.Scope != storedScope)
+            {
+                await db.SetSettingAsync(SettingKeys.PullScope, page.Scope, ct);
+                if (storedScope is not null || cursor != 0)
+                {
+                    foreach (var applier in _appliers.Values.Where(a => IsHidden(page.Scope, a.Entity)))
+                    {
+                        await applier.ClearAsync(db, ct);
+                    }
+                    await db.SetSettingAsync(SettingKeys.PullCursor, "0", ct);
+                    await db.SaveChangesAsync(ct);
+                    await tx.CommitAsync(ct);
+                    continue;
+                }
+            }
             foreach (var change in page.Changes)
             {
                 if (_appliers.TryGetValue(change.Entity, out var applier))
@@ -228,6 +250,10 @@ public class SyncService(
             }
         }
     }
+
+    private static bool IsHidden(string scope, string entity)
+        => scope.StartsWith("hidden:", StringComparison.Ordinal)
+           && scope["hidden:".Length..].Split(',').Contains(entity);
 
     private static PushMutation ToMutation(OutboxMessage m) => new(
         m.Id,

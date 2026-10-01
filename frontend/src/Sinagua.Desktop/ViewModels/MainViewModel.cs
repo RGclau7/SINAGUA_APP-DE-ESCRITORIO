@@ -1,6 +1,8 @@
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Sinagua.Core.Auth;
+using Sinagua.Core.Sync;
+using Sinagua.Core.Users;
 
 namespace Sinagua.Desktop.ViewModels;
 
@@ -9,14 +11,18 @@ public partial class MainViewModel : ViewModelBase
 {
     private readonly ConnectionStatusViewModel _connection;
     private readonly AuthService _auth;
+    private readonly UserDirectory _users;
+    private readonly SyncService _sync;
 
     [ObservableProperty]
     private ViewModelBase _currentPage;
 
-    public MainViewModel(ConnectionStatusViewModel connection, AuthService auth)
+    public MainViewModel(ConnectionStatusViewModel connection, AuthService auth, UserDirectory users, SyncService sync)
     {
         _connection = connection;
         _auth = auth;
+        _users = users;
+        _sync = sync;
         _currentPage = NewLogin(null);
         _auth.SessionEnded += (_, reason) => Dispatcher.UIThread.Post(() => CurrentPage = NewLogin(Notice(reason)));
     }
@@ -25,7 +31,8 @@ public partial class MainViewModel : ViewModelBase
 
     private void OnLoggedIn(UserSession session)
     {
-        CurrentPage = new ShellViewModel(session, _connection, _auth);
+        CurrentPage = new ShellViewModel(session, _connection, _auth,
+            s => new UsersViewModel(_users, s, _connection, _sync));
         _ = _connection.SyncNowCommand.ExecuteAsync(null);
     }
 

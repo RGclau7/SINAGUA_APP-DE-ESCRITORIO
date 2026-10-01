@@ -6,6 +6,7 @@ using Sinagua.Core.Auth;
 using Sinagua.Core.Connectivity;
 using Sinagua.Core.Data;
 using Sinagua.Core.Sync;
+using Sinagua.Core.Users;
 
 namespace Sinagua.Core;
 
@@ -25,6 +26,8 @@ public static class ServiceCollectionExtensions
         services.AddSingleton(TimeProvider.System);
         services.AddSingleton(new AuthOptions());
         services.AddSingleton<AuthService>();
+        services.AddSingleton<UserDirectory>();
+        services.AddSingleton<IChangeApplier, UsersChangeApplier>();
 
         return services;
     }

@@ -4,6 +4,7 @@ namespace App\Sync\Handlers;
 
 use App\Exceptions\ApiException;
 use App\Models\Permissions;
+use App\Models\SyncChange;
 use App\Models\User;
 use App\Sync\Mutation;
 use App\Sync\RestrictsVisibility;
@@ -11,6 +12,7 @@ use App\Sync\SyncApplied;
 use App\Sync\SyncHandler;
 use App\Sync\SyncPolicy;
 use App\Sync\SyncRejected;
+use App\Users\UserChangePublisher;
 use App\Users\UserService;
 use Carbon\CarbonImmutable;
 use Illuminate\Validation\ValidationException;
@@ -71,8 +73,7 @@ class UserSyncHandler implements RestrictsVisibility, SyncHandler
     {
         $user = $this->users->find($m->entityId);
 
-        $base = $m->payload['base_updated_at'] ?? null;
-        if ($base !== null && $user->updated_at->gt(CarbonImmutable::parse($base)->addSecond())) {
+        if ($this->changedElsewhereSince($m, $user)) {
             throw new SyncRejected('conflict', 'Otro equipo modificó este usuario antes; se conservó la versión del servidor.');
         }
 
@@ -88,6 +89,25 @@ class UserSyncHandler implements RestrictsVisibility, SyncHandler
         }
 
         return new SyncApplied(UserService::present($user->fresh()), $notices);
+    }
+
+    /**
+     * Conflicto si el servidor tiene una versión más nueva que la que vio el equipo y ese
+     * último cambio no vino del mismo equipo (sus ediciones encadenadas sin red no chocan).
+     */
+    private function changedElsewhereSince(Mutation $m, User $user): bool
+    {
+        $base = $m->payload['base_updated_at'] ?? null;
+        if ($base === null || ! $user->updated_at->gt(CarbonImmutable::parse($base)->addSecond())) {
+            return false;
+        }
+
+        $lastChange = SyncChange::where('entity', UserChangePublisher::ENTITY)
+            ->where('entity_id', $user->id)
+            ->latest('id')
+            ->first();
+
+        return $lastChange?->origin_device_id !== $m->deviceId;
     }
 
     private function fields(array $payload): array

@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace Sinagua.Core.Data;
 
 /// <summary>
@@ -13,5 +15,7 @@ public abstract class SyncableEntity
     public DateTimeOffset UpdatedAt { get; set; } = DateTimeOffset.UtcNow;
 
     /// <summary>Nombre de la entidad en el contrato de /api/v1/sync (ej. "pagos").</summary>
+    /// <remarks>No viaja en el payload (ver JsonDefaults.EntityPayload).</remarks>
+    [JsonIgnore]
     public abstract string SyncEntityName { get; }
 }

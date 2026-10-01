@@ -1,0 +1,81 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Sinagua.Desktop.ViewModels"
+             x:Class="Sinagua.Desktop.Views.UsersView"
+             x:DataType="vm:UsersViewModel">
+
+    <Grid ColumnDefinitions="*,24,340" RowDefinitions="Auto,Auto,*,Auto">
+        <TextBlock Classes="title" Text="Usuarios y permisos" Grid.ColumnSpan="3" Margin="0,0,0,12" />
+
+        <!-- Búsqueda y alta -->
+        <Grid Grid.Row="1" ColumnDefinitions="*,Auto" Margin="0,0,0,8">
+            <TextBox Text="{Binding Search}" Watermark="Buscar por nombre o correo" />
+            <Button Grid.Column="1" Content="Nuevo usuario" Command="{Binding NewCommand}" Margin="8,0,0,0" />
+        </Grid>
+
+        <!-- Lista -->
+        <Border Grid.Row="2" BorderBrush="#DADCE0" BorderThickness="1" CornerRadius="4">
+            <ListBox ItemsSource="{Binding Rows}" SelectedItem="{Binding Selected}">
+                <ListBox.ItemTemplate>
+                    <DataTemplate x:DataType="vm:UserRowViewModel">
+                        <Grid ColumnDefinitions="*,120,140">
+                            <StackPanel>
+                                <TextBlock Text="{Binding Name}" FontWeight="SemiBold" />
+                                <TextBlock Text="{Binding Email}" Classes="muted" FontSize="12" />
+                            </StackPanel>
+                            <TextBlock Grid.Column="1" Text="{Binding RoleLabel}" VerticalAlignment="Center" />
+                            <TextBlock Grid.Column="2" Text="{Binding StatusLabel}" VerticalAlignment="Center" Classes="muted" />
+                        </Grid>
+                    </DataTemplate>
+                </ListBox.ItemTemplate>
+            </ListBox>
+        </Border>
+
+        <!-- Paginación -->
+        <StackPanel Grid.Row="3" Orientation="Horizontal" Spacing="8" Margin="0,8,0,0">
+            <Button Content="Anterior" Command="{Binding PreviousPageCommand}" />
+            <Button Content="Siguiente" Command="{Binding NextPageCommand}" />
+            <TextBlock Text="{Binding PageLabel}" Classes="muted" VerticalAlignment="Center" />
+        </StackPanel>
+
+        <!-- Formulario -->
+        <Border Grid.Row="1" Grid.RowSpan="3" Grid.Column="2" Padding="16" CornerRadius="6"
+                Background="#F8F9FA" BorderBrush="#DADCE0" BorderThickness="1" VerticalAlignment="Top">
+            <StackPanel Spacing="8">
+                <TextBlock Text="{Binding FormTitle}" FontSize="16" FontWeight="SemiBold" />
+
+                <TextBlock Text="Nombre" />
+                <TextBox Text="{Binding FormName}" />
+
+                <TextBlock Text="Correo" />
+                <TextBox Text="{Binding FormEmail}" />
+
+                <TextBlock Text="Rol" />
+                <ComboBox ItemsSource="{Binding Roles}" SelectedItem="{Binding FormRole}" HorizontalAlignment="Stretch">
+                    <ComboBox.ItemTemplate>
+                        <DataTemplate x:DataType="vm:RoleOption">
+                            <TextBlock Text="{Binding Label}" />
+                        </DataTemplate>
+                    </ComboBox.ItemTemplate>
+                </ComboBox>
+
+                <TextBlock Text="{Binding PasswordHint}" />
+                <TextBox Text="{Binding FormPassword}" PasswordChar="•" />
+
+                <Border Classes="notice" IsVisible="{Binding SelectedMessage, Converter={x:Static ObjectConverters.IsNotNull}}">
+                    <TextBlock Text="{Binding SelectedMessage}" TextWrapping="Wrap" />
+                </Border>
+
+                <TextBlock Text="{Binding Message}" TextWrapping="Wrap" IsVisible="{Binding HasMessage}"
+                           Classes.error="{Binding MessageIsError}" />
+
+                <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,8,0,0">
+                    <Button Content="Guardar" Command="{Binding SaveCommand}" Classes="accent" />
+                    <Button Content="{Binding ToggleActiveLabel}" Command="{Binding ToggleActiveCommand}" IsVisible="{Binding IsEditing}" />
+                    <Button Content="Descartar alta" Command="{Binding DiscardCommand}" IsVisible="{Binding CanDiscard}" />
+                </StackPanel>
+            </StackPanel>
+        </Border>
+    </Grid>
+
+</UserControl>

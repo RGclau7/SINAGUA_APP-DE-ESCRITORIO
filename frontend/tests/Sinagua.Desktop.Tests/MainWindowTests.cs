@@ -6,6 +6,7 @@ using Sinagua.Core.Api;
 using Sinagua.Core.Auth;
 using Sinagua.Core.Connectivity;
 using Sinagua.Core.Sync;
+using Sinagua.Core.Users;
 using Sinagua.Core.Tests;
 using Sinagua.Desktop.ViewModels;
 using Sinagua.Desktop.Views;
@@ -24,7 +25,7 @@ public class MainWindowTests
         var sync = new SyncService(db, api, []);
         var connection = new ConnectionStatusViewModel(connectivity, sync, new SyncScheduler(sync, connectivity));
         var auth = new AuthService(db, api, new InMemoryTokenStore(), connectivity, sync);
-        var vm = new MainViewModel(connection, auth);
+        var vm = new MainViewModel(connection, auth, new UserDirectory(db), sync);
         var window = new MainWindow(auth) { DataContext = vm };
         window.Show();
         return (window, vm, api, db);
@@ -127,5 +128,55 @@ public class MainWindowTests
         Avalonia.Threading.Dispatcher.UIThread.RunJobs();
 
         Assert.IsType<LoginViewModel>(vm.CurrentPage);
+    }
+
+    [AvaloniaFact]
+    public async Task Admin_manages_users_offline()
+    {
+        var (window, vm, api, db) = Create();
+        using var _db = db;
+        var shell = await LoginAsync(window, vm, "tesorero@sinagua.mx");
+
+        api.Offline = true;
+        await shell.Connection.SyncNowCommand.ExecuteAsync(null);
+        Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+        Assert.False(shell.Connection.IsOnline);
+        shell.SelectedModule = shell.Modules.First(m => m.Title == ModuleViewModel.UsersKey);
+        var users = Assert.IsType<UsersViewModel>(shell.CurrentContent);
+        window.UpdateLayout();
+
+        users.FormName = "Lupita Hernández";
+        users.FormEmail = "lupita@sinagua.mx";
+        users.FormRole = users.Roles.First(r => r.Value == "cobrador");
+        users.FormPassword = "clave-segura-123";
+        await users.SaveCommand.ExecuteAsync(null);
+        Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+        window.UpdateLayout();
+
+        var row = Assert.Single(users.Rows);
+        Assert.Equal("Activo · pendiente", row.StatusLabel);
+        Assert.Contains("cuando haya conexión", users.Message);
+        Snapshot(window, "usuarios-sin-conexion");
+
+        await users.SaveCommand.ExecuteAsync(null);
+        Assert.True(users.MessageIsError is false);
+        users.NewCommand.Execute(null);
+        users.FormName = "Otra";
+        users.FormEmail = "lupita@sinagua.mx";
+        users.FormPassword = "clave-segura-123";
+        await users.SaveCommand.ExecuteAsync(null);
+        Assert.True(users.MessageIsError);
+        Assert.Equal("Ese correo ya está registrado.", users.Message);
+    }
+
+    [AvaloniaFact]
+    public async Task Cobrador_has_no_users_module()
+    {
+        var (window, vm, _, db) = Create();
+        using var _db = db;
+
+        var shell = await LoginAsync(window, vm, "cobra@sinagua.mx");
+
+        Assert.DoesNotContain(shell.Modules, m => m.Title == ModuleViewModel.UsersKey);
     }
 }

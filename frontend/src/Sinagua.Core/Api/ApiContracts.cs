@@ -34,7 +34,9 @@ public record PushMutation(
 
 public record PushRequest(Guid DeviceId, IReadOnlyList<PushMutation> Mutations);
 
-public record PushResult(Guid MutationId, string Status, string? Code, string? Message)
+public record SyncNotice(string Code, string Message);
+
+public record PushResult(Guid MutationId, string Status, string? Code, string? Message, IReadOnlyList<SyncNotice>? Notices = null)
 {
     public bool Accepted => Status == "accepted";
 }
@@ -43,4 +45,4 @@ public record PushResponse(IReadOnlyList<PushResult> Results, DateTimeOffset Ser
 
 public record ServerChange(long Cursor, string Entity, Guid EntityId, string Op, JsonElement? Payload, DateTimeOffset ChangedAt);
 
-public record PullResponse(IReadOnlyList<ServerChange> Changes, long NextCursor, bool HasMore, DateTimeOffset ServerTime);
+public record PullResponse(IReadOnlyList<ServerChange> Changes, long NextCursor, bool HasMore, DateTimeOffset ServerTime, string? Scope = null);

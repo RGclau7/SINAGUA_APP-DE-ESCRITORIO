@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Linq;
@@ -29,18 +30,28 @@ public partial class ShellViewModel : ViewModelBase
     ];
 
     private readonly AuthService _auth;
+    private readonly Func<UserSession, UsersViewModel>? _usersFactory;
+    private UsersViewModel? _users;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CurrentContent))]
     private ModuleViewModel _selectedModule;
 
-    public ShellViewModel(UserSession session, ConnectionStatusViewModel connection, AuthService auth)
+    public ShellViewModel(UserSession session, ConnectionStatusViewModel connection, AuthService auth,
+        Func<UserSession, UsersViewModel>? usersFactory = null)
     {
         Session = session;
         Connection = connection;
         _auth = auth;
+        _usersFactory = usersFactory;
         Modules = new ObservableCollection<ModuleViewModel>(ModulesFor(session.Panel));
         _selectedModule = Modules[0];
     }
+
+    /// <summary>Pantalla del módulo elegido; los que aún no existen muestran su descripción.</summary>
+    public ViewModelBase CurrentContent => SelectedModule.Title == ModuleViewModel.UsersKey && _usersFactory is not null
+        ? _users ??= _usersFactory(Session)
+        : SelectedModule;
 
     public UserSession Session { get; }
 

@@ -49,5 +49,8 @@ public class OutboxMessage
 
     public string? RejectionMessage { get; set; }
 
+    /// <summary>Avisos del servidor al aceptar la mutación (ej. reasignar viviendas).</summary>
+    public string? ServerNotices { get; set; }
+
     public DateTimeOffset? ProcessedAt { get; set; }
 }

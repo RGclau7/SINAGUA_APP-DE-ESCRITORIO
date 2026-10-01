@@ -130,11 +130,34 @@ class UserSyncTest extends TestCase
             ->assertJsonPath('data.results.0.status', 'accepted');
 
         // Otro equipo editó sin conocer el cambio anterior.
+        $this->deviceId = (string) Str::uuid();
+        Device::create(['id' => $this->deviceId, 'name' => 'Caja 2', 'receipt_prefix' => 'E02']);
         $this->push(['entity_id' => $id, 'op' => 'update', 'payload' => ['name' => 'Guadalupe', 'base_updated_at' => $base]])
             ->assertJsonPath('data.results.0.status', 'rejected')
             ->assertJsonPath('data.results.0.code', 'conflict');
 
         $this->assertSame('Lupita G.', User::findOrFail($id)->name);
+    }
+
+    public function test_consecutive_offline_edits_from_same_device_do_not_conflict(): void
+    {
+        $id = $this->createViaSync();
+        $base = User::findOrFail($id)->updated_at->toIso8601String();
+        $this->travel(5)->minutes();
+
+        // Dos ediciones hechas sin red en el mismo equipo, ambas sobre la misma versión base.
+        $this->postJson('/api/v1/sync/push', [
+            'device_id' => $this->deviceId,
+            'mutations' => [
+                ['mutation_id' => (string) Str::uuid(), 'entity' => 'usuarios', 'entity_id' => $id, 'op' => 'update',
+                    'payload' => ['name' => 'Lupita G.', 'base_updated_at' => $base]],
+                ['mutation_id' => (string) Str::uuid(), 'entity' => 'usuarios', 'entity_id' => $id, 'op' => 'update',
+                    'payload' => ['name' => 'Lupita García', 'base_updated_at' => $base]],
+            ],
+        ])->assertJsonPath('data.results.0.status', 'accepted')
+            ->assertJsonPath('data.results.1.status', 'accepted');
+
+        $this->assertSame('Lupita García', User::findOrFail($id)->name);
     }
 
     public function test_deactivation_via_sync_revokes_tokens_and_warns_about_viviendas(): void

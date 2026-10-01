@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Sinagua.Core.Auth;
+using Sinagua.Core.Users;
 
 namespace Sinagua.Core.Data;
 
@@ -14,6 +15,8 @@ public class SinaguaDbContext(DbContextOptions<SinaguaDbContext> options) : DbCo
     public DbSet<LocalSetting> Settings => Set<LocalSetting>();
 
     public DbSet<LocalCredential> Credentials => Set<LocalCredential>();
+
+    public DbSet<LocalUser> Users => Set<LocalUser>();
 
     /// <summary>
     /// Registra una escritura de negocio: guarda el registro y encola su mutación.
@@ -42,7 +45,7 @@ public class SinaguaDbContext(DbContextOptions<SinaguaDbContext> options) : DbCo
             Entity = entity.SyncEntityName,
             EntityId = entity.Id,
             Op = op,
-            PayloadJson = JsonSerializer.Serialize(entity, entity.GetType(), JsonDefaults.Options),
+            PayloadJson = JsonSerializer.Serialize(entity, entity.GetType(), JsonDefaults.EntityPayload),
             Sequence = NextOutboxSequence(),
         });
     }
@@ -66,6 +69,13 @@ public class SinaguaDbContext(DbContextOptions<SinaguaDbContext> options) : DbCo
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.Entity<LocalSetting>().HasKey(s => s.Key);
+
+        modelBuilder.Entity<LocalUser>(b =>
+        {
+            b.HasKey(u => u.Id);
+            b.HasIndex(u => u.Email).IsUnique();
+            b.Ignore(u => u.PasswordHash);
+        });
 
         modelBuilder.Entity<LocalCredential>(b =>
         {

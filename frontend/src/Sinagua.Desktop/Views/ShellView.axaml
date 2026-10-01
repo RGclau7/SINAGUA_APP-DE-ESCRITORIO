@@ -48,7 +48,7 @@
             </ListBox>
         </Border>
 
-        <ContentControl Content="{Binding SelectedModule}" Margin="32" />
+        <ContentControl Content="{Binding CurrentContent}" Margin="32" />
     </DockPanel>
 
 </UserControl>

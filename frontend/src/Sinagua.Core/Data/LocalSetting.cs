@@ -18,5 +18,8 @@ public static class SettingKeys
     public const string ReceiptPrefix = "device.receipt_prefix";
     public const string ReceiptCounter = "device.receipt_counter";
     public const string PullCursor = "sync.pull_cursor";
+
+    /// <summary>Entidades que el servidor oculta al usuario actual; si cambia, se descarga todo de nuevo.</summary>
+    public const string PullScope = "sync.pull_scope";
     public const string LastSyncAt = "sync.last_sync_at";
 }
