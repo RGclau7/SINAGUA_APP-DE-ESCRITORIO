@@ -19,7 +19,8 @@ class DeviceRegistrationTest extends TestCase
 
         $this->postJson('/api/v1/devices', ['id' => (string) Str::uuid(), 'name' => 'Caja 1'])
             ->assertCreated()
-            ->assertJsonPath('data.receipt_prefix', 'E01');
+            ->assertJsonPath('data.receipt_prefix', 'E01')
+            ->assertJsonPath('data.is_active', true);
 
         $this->postJson('/api/v1/devices', ['id' => (string) Str::uuid(), 'name' => 'Caja 2'])
             ->assertCreated()

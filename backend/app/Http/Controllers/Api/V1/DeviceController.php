@@ -33,6 +33,7 @@ class DeviceController extends Controller
                 'name' => $data['name'],
                 'receipt_prefix' => Device::nextReceiptPrefix(),
                 'registered_by' => $request->user()->id,
+                'is_active' => true,
                 'last_seen_at' => now(),
             ]);
 
