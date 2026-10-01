@@ -2,7 +2,9 @@
 
 namespace App\Providers;
 
+use App\Sync\Handlers\UserSyncHandler;
 use App\Sync\SyncRegistry;
+use App\Users\UserChangePublisher;
 use Illuminate\Support\ServiceProvider;
 
 class SyncServiceProvider extends ServiceProvider
@@ -12,8 +14,8 @@ class SyncServiceProvider extends ServiceProvider
         $this->app->singleton(SyncRegistry::class, function () {
             $registry = new SyncRegistry;
 
-            // Los módulos de negocio registran aquí sus entidades, por ejemplo:
-            // $registry->register('pagos', new \App\Sync\Handlers\PagoHandler);
+            // Cada módulo registra aquí sus entidades.
+            $registry->register(UserChangePublisher::ENTITY, $this->app->make(UserSyncHandler::class));
 
             return $registry;
         });

@@ -9,6 +9,7 @@ use App\Models\Roles;
 use App\Models\User;
 use App\Support\ApiResponse;
 use App\Tenancy\CurrentCommunity;
+use App\Users\UserChangePublisher;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -21,7 +22,10 @@ use Spatie\Permission\Models\Role;
  */
 class CommunityController extends Controller
 {
-    public function __construct(private readonly CurrentCommunity $context) {}
+    public function __construct(
+        private readonly CurrentCommunity $context,
+        private readonly UserChangePublisher $publisher,
+    ) {}
 
     public function index(): JsonResponse
     {
@@ -58,6 +62,9 @@ class CommunityController extends Controller
                 'entity_id' => $community->id,
                 'data' => ['name' => $community->name, 'admin_id' => $admin->id, 'admin_email' => $admin->email],
             ]);
+
+            // Para que los equipos de la comunidad lo reciban en su primera sincronización.
+            $this->publisher->publish($admin, 'create');
 
             return [$community, $admin];
         }));

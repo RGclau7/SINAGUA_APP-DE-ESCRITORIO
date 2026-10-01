@@ -5,6 +5,7 @@ namespace App\Sync;
 use App\Models\AuditLog;
 use App\Models\SyncChange;
 use App\Models\SyncMutation;
+use App\Models\User;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 
@@ -25,12 +26,20 @@ class SyncService
     }
 
     /**
-     * @return array{changes: list<array<string, mixed>>, next_cursor: int, has_more: bool}
+     * Cambios de la comunidad posteriores al cursor que el usuario puede ver.
+     *
+     * "scope" resume qué entidades se le ocultan; si cambia (otro usuario con más permisos
+     * en el mismo equipo), el cliente debe volver a descargar desde el cursor 0.
+     *
+     * @return array{changes: list<array<string, mixed>>, next_cursor: int, has_more: bool, scope: string}
      */
-    public function pull(int $cursor, int $limit): array
+    public function pull(int $cursor, int $limit, ?User $user = null): array
     {
+        $hidden = $user === null ? [] : $this->hiddenEntitiesFor($user);
+
         $rows = SyncChange::query()
             ->where('id', '>', $cursor)
+            ->when($hidden !== [], fn ($q) => $q->whereNotIn('entity', $hidden))
             ->orderBy('id')
             ->limit($limit + 1)
             ->get();
@@ -49,7 +58,23 @@ class SyncService
             ])->values()->all(),
             'next_cursor' => $rows->last()?->id ?? $cursor,
             'has_more' => $hasMore,
+            'scope' => $hidden === [] ? 'all' : 'hidden:'.implode(',', $hidden),
         ];
+    }
+
+    /** @return list<string> */
+    private function hiddenEntitiesFor(User $user): array
+    {
+        $hidden = [];
+        foreach ($this->registry->entities() as $entity) {
+            $handler = $this->registry->handlerFor($entity);
+            if ($handler instanceof RestrictsVisibility && ! $handler->visibleTo($user)) {
+                $hidden[] = $entity;
+            }
+        }
+        sort($hidden);
+
+        return $hidden;
     }
 
     private function pushOne(Mutation $m): array
@@ -59,8 +84,10 @@ class SyncService
             return $this->result($previous);
         }
 
+        $notices = [];
+
         try {
-            $record = DB::transaction(function () use ($m) {
+            $record = DB::transaction(function () use ($m, &$notices) {
                 $handler = $this->registry->handlerFor($m->entity);
                 if ($handler === null) {
                     throw new SyncRejected('entity_not_supported', "La entidad '{$m->entity}' no se sincroniza todavía.");
@@ -69,14 +96,16 @@ class SyncService
                     throw new SyncRejected('append_only', "'{$m->entity}' solo admite altas; use una anulación.");
                 }
 
-                $canonical = $handler->apply($m);
+                $applied = $handler->apply($m);
+                $applied = $applied instanceof SyncApplied ? $applied : new SyncApplied($applied);
+                $notices = $applied->notices;
 
                 // community_id lo asigna BelongsToCommunity desde el contexto de la petición.
                 SyncChange::create([
                     'entity' => $m->entity,
                     'entity_id' => $m->entityId,
                     'op' => $m->op,
-                    'payload' => $canonical,
+                    'payload' => $applied->canonical,
                     'origin_device_id' => $m->deviceId,
                     'mutation_id' => $m->mutationId,
                     'created_at' => now(),
@@ -106,7 +135,12 @@ class SyncService
             }
         }
 
-        return $this->result($record);
+        $result = $this->result($record);
+        if ($notices !== []) {
+            $result['notices'] = $notices;
+        }
+
+        return $result;
     }
 
     private function store(Mutation $m, string $status, ?string $code = null, ?string $message = null): SyncMutation

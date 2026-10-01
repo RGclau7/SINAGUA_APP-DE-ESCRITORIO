@@ -4,7 +4,10 @@ use App\Http\Controllers\Api\V1\Admin\CommunityController;
 use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\DeviceController;
 use App\Http\Controllers\Api\V1\HealthController;
+use App\Http\Controllers\Api\V1\RoleController;
 use App\Http\Controllers\Api\V1\SyncController;
+use App\Http\Controllers\Api\V1\UserController;
+use App\Models\Permissions;
 use Illuminate\Support\Facades\Route;
 
 // Todas las rutas de este archivo cuelgan de /api/v1 (ver bootstrap/app.php).
@@ -23,6 +26,17 @@ Route::middleware(['auth:sanctum', 'active'])->group(function () {
 
         Route::post('/sync/push', [SyncController::class, 'push'])->name('sync.push');
         Route::get('/sync/pull', [SyncController::class, 'pull'])->name('sync.pull');
+
+        // Usuarios y permisos (M2): solo quien tiene usuarios.gestionar (administrador).
+        Route::middleware('perm:'.Permissions::USUARIOS_GESTIONAR)->group(function () {
+            Route::get('/roles', [RoleController::class, 'index'])->name('roles.index');
+            Route::get('/users', [UserController::class, 'index'])->name('users.index');
+            Route::post('/users', [UserController::class, 'store'])->name('users.store');
+            Route::get('/users/{id}', [UserController::class, 'show'])->whereUuid('id')->name('users.show');
+            Route::patch('/users/{id}', [UserController::class, 'update'])->whereUuid('id')->name('users.update');
+            Route::post('/users/{id}/activate', [UserController::class, 'activate'])->whereUuid('id')->name('users.activate');
+            Route::post('/users/{id}/deactivate', [UserController::class, 'deactivate'])->whereUuid('id')->name('users.deactivate');
+        });
     });
 
     // Superadministrador: gestiona comunidades, sin acceso a sus movimientos.

@@ -1,6 +1,7 @@
 <?php
 
 use App\Exceptions\ApiException;
+use App\Http\Middleware\EnsurePermission;
 use App\Http\Middleware\EnsureSuperAdmin;
 use App\Http\Middleware\EnsureUserIsActive;
 use App\Http\Middleware\SetCommunityContext;
@@ -35,6 +36,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'community' => SetCommunityContext::class,
             'superadmin' => EnsureSuperAdmin::class,
             'active' => EnsureUserIsActive::class,
+            'perm' => EnsurePermission::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {

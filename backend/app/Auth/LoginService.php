@@ -55,7 +55,13 @@ class LoginService
             $this->assertDeviceUsable($user, $deviceId);
         }
 
-        $user->forceFill(['failed_login_attempts' => 0, 'locked_until' => null, 'last_login_at' => now()])->save();
+        $user->forceFill(['failed_login_attempts' => 0, 'locked_until' => null, 'last_login_at' => now()]);
+        // Contraseñas creadas en el escritorio llegan con su propio costo de bcrypt.
+        if (Hash::needsRehash($user->password)) {
+            $user->password = $password;
+        }
+        // El acceso no cuenta como edición del usuario (updated_at es su versión para sincronizar).
+        User::withoutTimestamps(fn () => $user->save());
 
         $token = $user->createToken(
             name: $deviceId !== null ? "device:{$deviceId}" : 'api',
@@ -75,7 +81,8 @@ class LoginService
         $attempts = $user->locked_until !== null ? 1 : $user->failed_login_attempts + 1;
         $lockedUntil = $attempts >= $max ? now()->addMinutes(config('sinagua.auth.lockout_minutes')) : null;
 
-        $user->forceFill(['failed_login_attempts' => $attempts, 'locked_until' => $lockedUntil])->save();
+        $user->forceFill(['failed_login_attempts' => $attempts, 'locked_until' => $lockedUntil]);
+        User::withoutTimestamps(fn () => $user->save());
 
         if ($lockedUntil !== null) {
             $this->audit($user, 'auth.locked', ['ip' => $ip, 'until' => $lockedUntil->toIso8601String()]);

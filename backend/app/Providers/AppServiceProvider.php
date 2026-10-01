@@ -2,6 +2,9 @@
 
 namespace App\Providers;
 
+use App\Auth\AccessRules;
+use App\Auth\Assignments;
+use App\Auth\NoAssignments;
 use App\Tenancy\CurrentCommunity;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
@@ -18,6 +21,8 @@ class AppServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->singleton(CurrentCommunity::class);
+        // M6 reemplaza esto por las asignaciones reales de viviendas.
+        $this->app->bind(Assignments::class, NoAssignments::class);
     }
 
     /**
@@ -31,6 +36,8 @@ class AppServiceProvider extends ServiceProvider
 
             return $isValid && $lastActivity->gt(now()->subMinutes(config('sinagua.auth.idle_minutes')));
         });
+
+        AccessRules::register();
 
         // Freno general por IP para el login (el bloqueo por cuenta está en LoginService).
         RateLimiter::for('login', fn (Request $request) => Limit::perMinute(30)->by($request->ip()));

@@ -77,7 +77,7 @@ class SyncController extends Controller
         $device->forceFill(['last_seen_at' => now()])->save();
 
         return ApiResponse::ok([
-            ...$this->sync->pull((int) ($data['cursor'] ?? 0), (int) ($data['limit'] ?? self::MAX_BATCH)),
+            ...$this->sync->pull((int) ($data['cursor'] ?? 0), (int) ($data['limit'] ?? self::MAX_BATCH), $request->user()),
             'server_time' => now()->toIso8601String(),
         ]);
     }

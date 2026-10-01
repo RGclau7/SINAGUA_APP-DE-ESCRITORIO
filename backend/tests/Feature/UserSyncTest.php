@@ -1,0 +1,183 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Auth\Assignments;
+use App\Models\Community;
+use App\Models\Device;
+use App\Models\Roles;
+use App\Models\User;
+use Database\Seeders\RoleSeeder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Str;
+use Laravel\Sanctum\Sanctum;
+use Tests\TestCase;
+
+/**
+ * Gestión de usuarios desde el escritorio, quizá sin conexión, vía /sync.
+ */
+class UserSyncTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private Community $community;
+
+    private User $admin;
+
+    private string $deviceId;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->seed(RoleSeeder::class);
+
+        $this->community = Community::factory()->create();
+        $this->admin = User::factory()->forCommunity($this->community)->create()->assignRole(Roles::ADMIN);
+        $this->useCommunity($this->community);
+        $this->deviceId = (string) Str::uuid();
+        Device::create(['id' => $this->deviceId, 'name' => 'Caja', 'receipt_prefix' => 'E01']);
+        Sanctum::actingAs($this->admin);
+    }
+
+    private function push(array $mutation)
+    {
+        return $this->postJson('/api/v1/sync/push', [
+            'device_id' => $this->deviceId,
+            'mutations' => [['mutation_id' => (string) Str::uuid(), 'entity' => 'usuarios', ...$mutation]],
+        ]);
+    }
+
+    private function createViaSync(array $payload = []): string
+    {
+        $id = (string) Str::uuid();
+        $this->push([
+            'entity_id' => $id,
+            'op' => 'create',
+            'payload' => [
+                'name' => 'Lupita',
+                'email' => 'lupita@sanisidro.mx',
+                'role' => Roles::COBRADOR,
+                // Hash generado en el equipo: la contraseña nunca viaja ni se guarda en claro.
+                'password_hash' => password_hash('clave-del-equipo', PASSWORD_BCRYPT, ['cost' => 10]),
+                ...$payload,
+            ],
+        ])->assertJsonPath('data.results.0.status', 'accepted');
+
+        return $id;
+    }
+
+    public function test_user_created_offline_keeps_client_id_and_can_log_in(): void
+    {
+        $id = $this->createViaSync();
+
+        $user = User::findOrFail($id);
+        $this->assertSame($this->community->id, $user->community_id);
+        $this->assertTrue($user->hasRole(Roles::COBRADOR));
+
+        $this->app['auth']->forgetGuards();
+        $this->postJson('/api/v1/auth/login', ['email' => 'lupita@sanisidro.mx', 'password' => 'clave-del-equipo'])->assertOk();
+        // Al entrar se re-hashea con el costo del servidor.
+        $this->assertFalse(password_needs_rehash($user->fresh()->password, PASSWORD_BCRYPT, ['cost' => (int) config('hashing.bcrypt.rounds')]));
+    }
+
+    public function test_plain_password_or_bad_hash_is_rejected_via_sync(): void
+    {
+        $this->push([
+            'entity_id' => (string) Str::uuid(),
+            'op' => 'create',
+            'payload' => ['name' => 'X', 'email' => 'x@x.mx', 'role' => Roles::COBRADOR, 'password_hash' => 'en-claro'],
+        ])->assertJsonPath('data.results.0.status', 'rejected')
+            ->assertJsonPath('data.results.0.code', 'validation_error');
+    }
+
+    public function test_users_feed_is_visible_to_admin_but_not_to_cobrador(): void
+    {
+        $id = $this->createViaSync();
+
+        $admin = $this->getJson("/api/v1/sync/pull?device_id={$this->deviceId}")->assertOk();
+        $this->assertSame('all', $admin->json('data.scope'));
+        $this->assertSame($id, $admin->json('data.changes.0.entity_id'));
+        $this->assertArrayNotHasKey('password_hash', $admin->json('data.changes.0.payload'));
+
+        Sanctum::actingAs(User::findOrFail($id));
+        $cobrador = $this->getJson("/api/v1/sync/pull?device_id={$this->deviceId}")->assertOk();
+        $this->assertSame([], $cobrador->json('data.changes'));
+        $this->assertSame('hidden:usuarios', $cobrador->json('data.scope'));
+    }
+
+    public function test_cobrador_cannot_manage_users_via_sync(): void
+    {
+        $cobrador = User::factory()->forCommunity($this->community)->create()->assignRole(Roles::COBRADOR);
+        Sanctum::actingAs($cobrador);
+
+        $this->push([
+            'entity_id' => $this->admin->id,
+            'op' => 'update',
+            'payload' => ['role' => Roles::COBRADOR],
+        ])->assertJsonPath('data.results.0.status', 'rejected')
+            ->assertJsonPath('data.results.0.code', 'forbidden');
+
+        $this->assertTrue($this->admin->fresh()->hasRole(Roles::ADMIN));
+    }
+
+    public function test_stale_edit_loses_to_server_version(): void
+    {
+        $id = $this->createViaSync();
+        $base = User::findOrFail($id)->updated_at->toIso8601String();
+
+        $this->travel(5)->minutes();
+        $this->push(['entity_id' => $id, 'op' => 'update', 'payload' => ['name' => 'Lupita G.', 'base_updated_at' => $base]])
+            ->assertJsonPath('data.results.0.status', 'accepted');
+
+        // Otro equipo editó sin conocer el cambio anterior.
+        $this->push(['entity_id' => $id, 'op' => 'update', 'payload' => ['name' => 'Guadalupe', 'base_updated_at' => $base]])
+            ->assertJsonPath('data.results.0.status', 'rejected')
+            ->assertJsonPath('data.results.0.code', 'conflict');
+
+        $this->assertSame('Lupita G.', User::findOrFail($id)->name);
+    }
+
+    public function test_deactivation_via_sync_revokes_tokens_and_warns_about_viviendas(): void
+    {
+        $this->app->instance(Assignments::class, new class implements Assignments
+        {
+            public function isAssigned(User $cobrador, string $viviendaId): bool
+            {
+                return true;
+            }
+
+            public function countAssigned(User $cobrador): int
+            {
+                return 2;
+            }
+        });
+        $id = $this->createViaSync();
+        User::findOrFail($id)->createToken('escritorio');
+
+        $this->push(['entity_id' => $id, 'op' => 'update', 'payload' => ['is_active' => false]])
+            ->assertJsonPath('data.results.0.status', 'accepted')
+            ->assertJsonPath('data.results.0.notices.0.code', 'reassign_viviendas');
+
+        $this->assertFalse(User::findOrFail($id)->is_active);
+        $this->assertSame(0, User::findOrFail($id)->tokens()->count());
+    }
+
+    public function test_users_are_never_deleted(): void
+    {
+        $id = $this->createViaSync();
+
+        $this->push(['entity_id' => $id, 'op' => 'delete', 'payload' => []])
+            ->assertJsonPath('data.results.0.code', 'not_supported');
+        $this->assertNotNull(User::find($id));
+    }
+
+    public function test_cannot_edit_user_of_other_community(): void
+    {
+        $outsider = User::factory()->create();
+
+        $this->push(['entity_id' => $outsider->id, 'op' => 'update', 'payload' => ['name' => 'Hackeado']])
+            ->assertJsonPath('data.results.0.status', 'rejected')
+            ->assertJsonPath('data.results.0.code', 'not_found');
+        $this->assertNotSame('Hackeado', $outsider->fresh()->name);
+    }
+}
