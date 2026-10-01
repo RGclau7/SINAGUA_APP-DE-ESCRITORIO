@@ -1,6 +1,8 @@
 <?php
 
 use App\Exceptions\ApiException;
+use App\Http\Middleware\EnsureSuperAdmin;
+use App\Http\Middleware\SetCommunityContext;
 use App\Support\ApiResponse;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Auth\AuthenticationException;
@@ -27,6 +29,11 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware): void {
         // La API no tiene pantalla de login: sin token responde 401 en JSON, nunca redirige.
         $middleware->redirectGuestsTo(fn (Request $request) => $request->is('api/*') ? null : '/');
+
+        $middleware->alias([
+            'community' => SetCommunityContext::class,
+            'superadmin' => EnsureSuperAdmin::class,
+        ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         // Toda respuesta de error bajo /api tiene la forma { "error": { code, message, details? } }.

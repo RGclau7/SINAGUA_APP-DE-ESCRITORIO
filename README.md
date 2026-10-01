@@ -6,6 +6,9 @@ entregas, cortes, alertas y bitácora. Por ahora solo la **app de escritorio**, 
 
 Estado: **M0 Cimientos** (infraestructura, sin módulos de negocio todavía).
 
+El sistema atiende **varias comunidades**, cada una con su información independiente
+(ver [Varias comunidades](#varias-comunidades)).
+
 ## Estructura
 
 ```
@@ -30,10 +33,11 @@ Requisitos: Docker. No hace falta PHP ni Composer en el equipo.
 
 ```bash
 cd backend
-cp .env.example .env          # cambie DB_PASSWORD y AWS_SECRET_ACCESS_KEY
+cp .env.example .env          # cambie DB_PASSWORD, DB_ROOT_PASSWORD y AWS_SECRET_ACCESS_KEY
 docker compose up -d --build
 docker compose exec api php artisan key:generate
-docker compose exec api php artisan migrate
+docker compose exec api php artisan migrate --seed          # tablas y roles
+docker compose exec api php artisan sinagua:superadmin correo@ejemplo.mx "Nombre"
 curl http://localhost:8081/api/v1/health
 ```
 
@@ -43,18 +47,21 @@ curl http://localhost:8081/api/v1/health
 | PostgreSQL 16 | localhost:5433 (`DB_FORWARD_PORT`) |
 | MinIO (S3) | API en :9000, consola en http://localhost:9001 |
 
-El `.env` no se versiona; las credenciales solo viven ahí. La imagen oficial `minio/minio`
+El `.env` no se versiona; las credenciales solo viven ahí. PostgreSQL tiene dos usuarios: el
+superusuario `postgres` (`DB_ROOT_PASSWORD`, solo administración) y el rol de la API
+(`DB_USERNAME`), que no es superusuario ni tiene `BYPASSRLS`; lo crea
+`docker/postgres/init-app-role.sh` al crear el volumen por primera vez. La imagen oficial `minio/minio`
 ya no se publica en Docker Hub, por eso se usa `cgr.dev/chainguard/minio`.
 
 Pruebas:
 
 ```bash
 docker compose exec api php artisan test                       # SQLite en memoria
-docker compose exec -e DB_CONNECTION=pgsql -e DB_DATABASE=sinagua_test api php artisan test
+docker compose exec -e DB_CONNECTION=pgsql -e DB_HOST=postgres -e DB_DATABASE=sinagua_test api php artisan test
 ```
 
-(La base `sinagua_test` se crea una vez con
-`docker compose exec postgres createdb -U sinagua sinagua_test`.)
+La base `sinagua_test` la crea el mismo script de inicio. Las pruebas de Row-Level Security
+solo corren en PostgreSQL (en SQLite se omiten).
 
 ### Formato de respuestas
 
@@ -63,7 +70,8 @@ docker compose exec -e DB_CONNECTION=pgsql -e DB_DATABASE=sinagua_test api php a
 
 Códigos: `validation_error` (422), `unauthenticated` (401), `forbidden` (403), `not_found` (404),
 `method_not_allowed` (405), `too_many_requests` (429), `device_not_registered` (409),
-`device_inactive` (403), `server_error` (500).
+`device_inactive` (403), `device_other_community` (403/409), `community_required` (403),
+`community_inactive` (403), `server_error` (500).
 
 ### Endpoints de M0
 
@@ -72,9 +80,35 @@ Códigos: `validation_error` (422), `unauthenticated` (401), `forbidden` (403), 
 | GET | `/api/v1/health` | no | Estado de la API y de la base |
 | POST | `/api/v1/devices` | Sanctum | Registra el equipo `{id, name}` y devuelve su `receipt_prefix` (E01, E02...) |
 | POST | `/api/v1/sync/push` | Sanctum | Envía la cola de salida |
-| GET | `/api/v1/sync/pull` | Sanctum | Descarga cambios desde un cursor |
+| GET | `/api/v1/sync/pull` | Sanctum | Descarga cambios de su comunidad desde un cursor |
+| GET | `/api/v1/admin/communities` | superadministrador | Lista comunidades |
+| POST | `/api/v1/admin/communities` | superadministrador | Crea una comunidad y su primer administrador `{name, admin: {name, email, password}}` |
 
 El login (Sanctum, bloqueo tras 5 intentos) llega en **M1**.
+
+## Varias comunidades
+
+Una sola base PostgreSQL; cada tabla de negocio lleva `community_id`.
+
+- **La comunidad sale siempre del usuario autenticado**, nunca del cliente. El middleware
+  `community` la fija en `App\Tenancy\CurrentCommunity`; si el cliente manda `community_id`,
+  se ignora.
+- **Primera barrera, Laravel:** el trait `App\Tenancy\BelongsToCommunity` agrega un filtro global
+  a cada modelo y llena `community_id` al crear. Sin comunidad activa no se ve nada, y no se puede
+  crear un registro en otra comunidad ni cambiarlo de comunidad.
+- **Segunda barrera, PostgreSQL:** Row-Level Security en `devices`, `sync_mutations`,
+  `sync_changes` y `audit_logs`, con la comunidad pasada en `app.community_id`. Aunque una
+  consulta se salte Eloquent, no ve ni escribe filas ajenas.
+- Índices únicos por comunidad: el prefijo de folio `E01` existe una vez en cada comunidad.
+  Los módulos siguientes harán lo mismo con folio + comunidad y familia + periodo + comunidad.
+- Usuarios y equipos pertenecen a una comunidad. Un equipo registrado en una comunidad no se
+  puede usar con un usuario de otra (`device_other_community`). La base SQLite del equipo
+  guarda el `community_id` y solo recibe datos de esa comunidad.
+- Rol **superadministrador** (sin comunidad): crea comunidades y su primer administrador, y
+  no tiene acceso a movimientos. Roles definidos: `superadministrador`, `administrador`,
+  `cobrador`, `habitante`, `publico` (la matriz de permisos llega en M2).
+- Al crear un modelo de negocio: `use BelongsToCommunity`, columna `community_id`, la tabla en
+  la lista de RLS y sus índices únicos con `community_id`.
 
 ## Sincronización sin conexión
 

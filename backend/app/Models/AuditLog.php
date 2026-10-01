@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Tenancy\BelongsToCommunity;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use LogicException;
@@ -9,6 +10,8 @@ use LogicException;
 #[Fillable(['user_id', 'device_id', 'action', 'entity', 'entity_id', 'data', 'created_at'])]
 class AuditLog extends Model
 {
+    use BelongsToCommunity;
+
     public const UPDATED_AT = null;
 
     protected function casts(): array
@@ -25,8 +28,15 @@ class AuditLog extends Model
         static::deleting(fn () => throw new LogicException('La bitácora es inmutable.'));
     }
 
+    /**
+     * La comunidad se toma del contexto actual. Solo en modo sistema (superadministrador)
+     * puede indicarse community_id explícitamente.
+     */
     public static function record(string $action, array $attributes = []): self
     {
-        return static::create(['action' => $action, ...$attributes]);
+        $log = (new static)->forceFill(['action' => $action, 'created_at' => now(), ...$attributes]);
+        $log->save();
+
+        return $log;
     }
 }

@@ -2,16 +2,20 @@
 
 namespace App\Http\Controllers\Api\V1;
 
+use App\Exceptions\ApiException;
 use App\Http\Controllers\Controller;
 use App\Models\AuditLog;
 use App\Models\Device;
 use App\Support\ApiResponse;
+use App\Tenancy\CurrentCommunity;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
 class DeviceController extends Controller
 {
+    public function __construct(private readonly CurrentCommunity $context) {}
+
     /**
      * Registra un equipo (idempotente por id) y le asigna su prefijo de folio.
      */
@@ -25,6 +29,9 @@ class DeviceController extends Controller
         $existing = Device::find($data['id']);
         if ($existing !== null) {
             return ApiResponse::ok($this->present($existing));
+        }
+        if ($this->context->runAsSystem(fn () => Device::whereKey($data['id'])->exists())) {
+            throw new ApiException('device_other_community', 'Este equipo está registrado en otra comunidad.', 409);
         }
 
         $device = DB::transaction(function () use ($data, $request) {
@@ -59,6 +66,7 @@ class DeviceController extends Controller
             'name' => $device->name,
             'receipt_prefix' => $device->receipt_prefix,
             'is_active' => $device->is_active,
+            'community_id' => $device->community_id,
         ];
     }
 }

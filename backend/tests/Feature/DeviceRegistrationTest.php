@@ -3,10 +3,8 @@
 namespace Tests\Feature;
 
 use App\Models\AuditLog;
-use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
-use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
 
 class DeviceRegistrationTest extends TestCase
@@ -15,7 +13,7 @@ class DeviceRegistrationTest extends TestCase
 
     public function test_devices_get_sequential_receipt_prefixes(): void
     {
-        Sanctum::actingAs(User::factory()->create());
+        $this->actingAsMemberOf();
 
         $this->postJson('/api/v1/devices', ['id' => (string) Str::uuid(), 'name' => 'Caja 1'])
             ->assertCreated()
@@ -31,7 +29,7 @@ class DeviceRegistrationTest extends TestCase
 
     public function test_registration_is_idempotent(): void
     {
-        Sanctum::actingAs(User::factory()->create());
+        $this->actingAsMemberOf();
         $id = (string) Str::uuid();
 
         $this->postJson('/api/v1/devices', ['id' => $id, 'name' => 'Caja 1'])->assertCreated();

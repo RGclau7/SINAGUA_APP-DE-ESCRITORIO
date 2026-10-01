@@ -5,7 +5,6 @@ namespace Tests\Feature;
 use App\Models\AuditLog;
 use App\Models\Device;
 use App\Models\SyncChange;
-use App\Models\User;
 use App\Sync\Mutation;
 use App\Sync\SyncHandler;
 use App\Sync\SyncPolicy;
@@ -13,7 +12,6 @@ use App\Sync\SyncRegistry;
 use App\Sync\SyncRejected;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
-use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
 
 class SyncTest extends TestCase
@@ -26,8 +24,7 @@ class SyncTest extends TestCase
     {
         parent::setUp();
 
-        $user = User::factory()->create();
-        Sanctum::actingAs($user);
+        $user = $this->actingAsMemberOf();
         $this->device = Device::create([
             'id' => (string) Str::uuid(),
             'name' => 'Caja de prueba',

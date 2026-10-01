@@ -2,9 +2,7 @@
 
 namespace Tests\Feature;
 
-use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
 
 class ErrorFormatTest extends TestCase
@@ -34,7 +32,7 @@ class ErrorFormatTest extends TestCase
 
     public function test_validation_errors_include_details(): void
     {
-        Sanctum::actingAs(User::factory()->create());
+        $this->actingAsMemberOf();
 
         $this->postJson('/api/v1/devices', ['id' => 'no-es-uuid'])
             ->assertUnprocessable()

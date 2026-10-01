@@ -13,6 +13,7 @@ return new class extends Migration
     {
         Schema::create('audit_logs', function (Blueprint $table) {
             $table->id();
+            $table->foreignUuid('community_id')->constrained('communities');
             $table->uuid('user_id')->nullable()->index();
             $table->uuid('device_id')->nullable()->index();
             $table->string('action', 64);
@@ -21,6 +22,7 @@ return new class extends Migration
             $table->json('data')->nullable();
             $table->timestamp('created_at');
             $table->index(['entity', 'entity_id']);
+            $table->index(['community_id', 'created_at']);
         });
     }
 

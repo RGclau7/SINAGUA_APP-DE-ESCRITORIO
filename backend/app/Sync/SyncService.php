@@ -71,6 +71,7 @@ class SyncService
 
                 $canonical = $handler->apply($m);
 
+                // community_id lo asigna BelongsToCommunity desde el contexto de la petición.
                 SyncChange::create([
                     'entity' => $m->entity,
                     'entity_id' => $m->entityId,
@@ -92,8 +93,17 @@ class SyncService
                 return $this->store($m, SyncMutation::STATUS_REJECTED, $e->reasonCode, $e->getMessage());
             });
         } catch (UniqueConstraintViolationException) {
-            // Otra petición procesó la misma mutación al mismo tiempo.
-            $record = SyncMutation::findOrFail($m->mutationId);
+            // Otra petición procesó la misma mutación al mismo tiempo. Si no está en esta
+            // comunidad, el id ya lo usó otra: se rechaza sin revelar nada de ella.
+            $record = SyncMutation::find($m->mutationId);
+            if ($record === null) {
+                return [
+                    'mutation_id' => $m->mutationId,
+                    'status' => SyncMutation::STATUS_REJECTED,
+                    'code' => 'duplicate_mutation_id',
+                    'message' => 'El identificador de la mutación ya fue usado.',
+                ];
+            }
         }
 
         return $this->result($record);

@@ -12,6 +12,7 @@ return new class extends Migration
         // de la mutación, así reenviar la misma cola es idempotente.
         Schema::create('sync_mutations', function (Blueprint $table) {
             $table->uuid('mutation_id')->primary();
+            $table->foreignUuid('community_id')->constrained('communities');
             $table->foreignUuid('device_id')->constrained('devices');
             $table->foreignUuid('user_id')->nullable()->constrained('users')->nullOnDelete();
             $table->string('entity', 64);
@@ -28,6 +29,7 @@ return new class extends Migration
         // Feed de cambios del servidor. El id autoincremental es el cursor de /sync/pull.
         Schema::create('sync_changes', function (Blueprint $table) {
             $table->id();
+            $table->foreignUuid('community_id')->constrained('communities');
             $table->string('entity', 64);
             $table->uuid('entity_id');
             $table->string('op', 16);
@@ -36,6 +38,7 @@ return new class extends Migration
             $table->uuid('mutation_id')->nullable();
             $table->timestamp('created_at');
             $table->index(['entity', 'entity_id']);
+            $table->index(['community_id', 'id']);
         });
     }
 

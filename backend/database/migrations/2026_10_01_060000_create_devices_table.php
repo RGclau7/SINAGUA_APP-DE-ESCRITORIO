@@ -15,12 +15,15 @@ return new class extends Migration
     {
         Schema::create('devices', function (Blueprint $table) {
             $table->uuid('id')->primary();
+            $table->foreignUuid('community_id')->constrained('communities');
             $table->string('name');
-            $table->string('receipt_prefix', 8)->unique();
+            // El prefijo es único dentro de cada comunidad (E01 puede existir en varias).
+            $table->string('receipt_prefix', 8);
             $table->foreignUuid('registered_by')->nullable()->constrained('users')->nullOnDelete();
             $table->boolean('is_active')->default(true);
             $table->timestamp('last_seen_at')->nullable();
             $table->timestamps();
+            $table->unique(['community_id', 'receipt_prefix']);
         });
     }
 

@@ -3,9 +3,10 @@
 name: sinagua
 
 services:
+  # La API lee backend/.env desde el volumen (no se inyecta como entorno, así
+  # `php artisan test` puede usar SQLite según phpunit.xml).
   api:
     build: .
-    env_file: .env
     volumes:
       - ./:/var/www/html
     depends_on:
@@ -27,13 +28,17 @@ services:
   postgres:
     image: postgres:16-alpine
     environment:
-      POSTGRES_DB: ${DB_DATABASE}
-      POSTGRES_USER: ${DB_USERNAME}
-      POSTGRES_PASSWORD: ${DB_PASSWORD}
+      # Superusuario solo para administración; la API usa DB_USERNAME (sin privilegios, sujeto a RLS).
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${DB_ROOT_PASSWORD}
+      APP_DB_USER: ${DB_USERNAME}
+      APP_DB_PASSWORD: ${DB_PASSWORD}
+      APP_DB_NAME: ${DB_DATABASE}
     ports:
       - "${DB_FORWARD_PORT:-5433}:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
+      - ./docker/postgres/init-app-role.sh:/docker-entrypoint-initdb.d/10-app-role.sh:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${DB_USERNAME} -d ${DB_DATABASE}"]
       interval: 5s

@@ -15,12 +15,11 @@ jobs:
       postgres:
         image: postgres:16-alpine
         env:
-          POSTGRES_DB: sinagua_test
-          POSTGRES_USER: sinagua
-          POSTGRES_PASSWORD: sinagua
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
         ports: ["5432:5432"]
         options: >-
-          --health-cmd "pg_isready -U sinagua" --health-interval 5s --health-timeout 3s --health-retries 10
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 3s --health-retries 10
     steps:
       - uses: actions/checkout@v4
       - uses: shivammathur/setup-php@v2
@@ -28,6 +27,13 @@ jobs:
           php-version: "8.3"
           extensions: pdo_pgsql, pdo_sqlite, intl, bcmath, zip
           coverage: none
+      # La API debe usar un rol sin superusuario ni BYPASSRLS para que Row-Level Security aplique.
+      - name: Rol de la app en PostgreSQL
+        env:
+          PGPASSWORD: postgres
+        run: |
+          psql -h 127.0.0.1 -U postgres -c "CREATE ROLE sinagua LOGIN PASSWORD 'sinagua' NOSUPERUSER NOBYPASSRLS"
+          psql -h 127.0.0.1 -U postgres -c "CREATE DATABASE sinagua_test OWNER sinagua"
       - run: composer install --no-interaction --prefer-dist
       - run: cp .env.example .env && php artisan key:generate
       - run: vendor/bin/pint --test

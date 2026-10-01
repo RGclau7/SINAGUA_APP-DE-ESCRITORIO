@@ -8,6 +8,7 @@ use App\Models\Device;
 use App\Support\ApiResponse;
 use App\Sync\Mutation;
 use App\Sync\SyncService;
+use App\Tenancy\CurrentCommunity;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -17,7 +18,10 @@ class SyncController extends Controller
 {
     public const MAX_BATCH = 500;
 
-    public function __construct(private readonly SyncService $sync) {}
+    public function __construct(
+        private readonly SyncService $sync,
+        private readonly CurrentCommunity $context,
+    ) {}
 
     /**
      * POST /api/v1/sync/push — recibe la cola de salida de un equipo.
@@ -59,7 +63,7 @@ class SyncController extends Controller
     }
 
     /**
-     * GET /api/v1/sync/pull?device_id=&cursor=&limit= — cambios del servidor posteriores al cursor.
+     * GET /api/v1/sync/pull?device_id=&cursor=&limit= — cambios de la comunidad posteriores al cursor.
      */
     public function pull(Request $request): JsonResponse
     {
@@ -80,7 +84,11 @@ class SyncController extends Controller
 
     private function activeDevice(string $id): Device
     {
+        // El filtro de comunidad hace que un equipo ajeno no se encuentre.
         $device = Device::find($id);
+        if ($device === null && $this->context->runAsSystem(fn () => Device::whereKey($id)->exists())) {
+            throw new ApiException('device_other_community', 'Este equipo pertenece a otra comunidad.', 403);
+        }
         if ($device === null) {
             throw new ApiException('device_not_registered', 'El equipo no está registrado; regístrelo en /devices.', 409);
         }
