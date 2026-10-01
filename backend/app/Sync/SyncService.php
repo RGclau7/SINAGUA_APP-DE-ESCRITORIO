@@ -1,0 +1,140 @@
+<?php
+
+namespace App\Sync;
+
+use App\Models\AuditLog;
+use App\Models\SyncChange;
+use App\Models\SyncMutation;
+use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Support\Facades\DB;
+
+class SyncService
+{
+    public function __construct(private readonly SyncRegistry $registry) {}
+
+    /**
+     * Procesa la cola de salida de un equipo. Cada mutación va en su propia
+     * transacción para que una rechazada no tumbe a las demás.
+     *
+     * @param  list<Mutation>  $mutations
+     * @return list<array{mutation_id: string, status: string, code?: string, message?: string}>
+     */
+    public function push(array $mutations): array
+    {
+        return array_map(fn (Mutation $m) => $this->pushOne($m), $mutations);
+    }
+
+    /**
+     * @return array{changes: list<array<string, mixed>>, next_cursor: int, has_more: bool}
+     */
+    public function pull(int $cursor, int $limit): array
+    {
+        $rows = SyncChange::query()
+            ->where('id', '>', $cursor)
+            ->orderBy('id')
+            ->limit($limit + 1)
+            ->get();
+
+        $hasMore = $rows->count() > $limit;
+        $rows = $rows->take($limit);
+
+        return [
+            'changes' => $rows->map(fn (SyncChange $c) => [
+                'cursor' => $c->id,
+                'entity' => $c->entity,
+                'entity_id' => $c->entity_id,
+                'op' => $c->op,
+                'payload' => $c->payload,
+                'changed_at' => $c->created_at->toIso8601String(),
+            ])->values()->all(),
+            'next_cursor' => $rows->last()?->id ?? $cursor,
+            'has_more' => $hasMore,
+        ];
+    }
+
+    private function pushOne(Mutation $m): array
+    {
+        $previous = SyncMutation::find($m->mutationId);
+        if ($previous !== null) {
+            return $this->result($previous);
+        }
+
+        try {
+            $record = DB::transaction(function () use ($m) {
+                $handler = $this->registry->handlerFor($m->entity);
+                if ($handler === null) {
+                    throw new SyncRejected('entity_not_supported', "La entidad '{$m->entity}' no se sincroniza todavía.");
+                }
+                if ($handler->policy() === SyncPolicy::AppendOnly && $m->op !== Mutation::OP_CREATE) {
+                    throw new SyncRejected('append_only', "'{$m->entity}' solo admite altas; use una anulación.");
+                }
+
+                $canonical = $handler->apply($m);
+
+                SyncChange::create([
+                    'entity' => $m->entity,
+                    'entity_id' => $m->entityId,
+                    'op' => $m->op,
+                    'payload' => $canonical,
+                    'origin_device_id' => $m->deviceId,
+                    'mutation_id' => $m->mutationId,
+                    'created_at' => now(),
+                ]);
+                $this->audit('sync.accepted', $m);
+
+                return $this->store($m, SyncMutation::STATUS_ACCEPTED);
+            });
+        } catch (SyncRejected $e) {
+            // La transacción ya revirtió lo que el handler hubiera escrito.
+            $record = DB::transaction(function () use ($m, $e) {
+                $this->audit('sync.rejected', $m, ['code' => $e->reasonCode, 'message' => $e->getMessage()]);
+
+                return $this->store($m, SyncMutation::STATUS_REJECTED, $e->reasonCode, $e->getMessage());
+            });
+        } catch (UniqueConstraintViolationException) {
+            // Otra petición procesó la misma mutación al mismo tiempo.
+            $record = SyncMutation::findOrFail($m->mutationId);
+        }
+
+        return $this->result($record);
+    }
+
+    private function store(Mutation $m, string $status, ?string $code = null, ?string $message = null): SyncMutation
+    {
+        return SyncMutation::create([
+            'mutation_id' => $m->mutationId,
+            'device_id' => $m->deviceId,
+            'user_id' => $m->userId,
+            'entity' => $m->entity,
+            'entity_id' => $m->entityId,
+            'op' => $m->op,
+            'status' => $status,
+            'reason_code' => $code,
+            'reason_message' => $message,
+            'occurred_at' => $m->occurredAt,
+            'received_at' => now(),
+        ]);
+    }
+
+    private function audit(string $action, Mutation $m, array $extra = []): void
+    {
+        AuditLog::record($action, [
+            'user_id' => $m->userId,
+            'device_id' => $m->deviceId,
+            'entity' => $m->entity,
+            'entity_id' => $m->entityId,
+            'data' => ['mutation_id' => $m->mutationId, 'op' => $m->op, 'payload' => $m->payload, ...$extra],
+            'created_at' => now(),
+        ]);
+    }
+
+    private function result(SyncMutation $record): array
+    {
+        return array_filter([
+            'mutation_id' => $record->mutation_id,
+            'status' => $record->status,
+            'code' => $record->reason_code,
+            'message' => $record->reason_message,
+        ], fn ($v) => $v !== null);
+    }
+}
