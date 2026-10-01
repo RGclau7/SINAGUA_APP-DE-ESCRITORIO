@@ -1,0 +1,47 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Sinagua.Desktop.ViewModels"
+             x:Class="Sinagua.Desktop.Views.ShellView"
+             x:DataType="vm:ShellViewModel">
+
+    <DockPanel>
+        <!-- Barra superior con el indicador de conexión -->
+        <Border DockPanel.Dock="Top" Background="#0B5394" Padding="16,10">
+            <Grid ColumnDefinitions="*,Auto">
+                <StackPanel Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
+                    <TextBlock Text="SINAGUA" FontSize="18" FontWeight="SemiBold" Foreground="White" />
+                    <TextBlock Text="{Binding UserName}" Foreground="#CFE2F3" VerticalAlignment="Center" />
+                </StackPanel>
+
+                <Border Grid.Column="1" Background="White" CornerRadius="12" Padding="10,4">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <Ellipse Classes="status" Classes.online="{Binding Connection.IsOnline}" VerticalAlignment="Center" />
+                        <TextBlock Text="{Binding Connection.StatusText}" VerticalAlignment="Center" />
+                        <TextBlock Classes="muted" VerticalAlignment="Center"
+                                   Text="{Binding Connection.PendingCount, StringFormat='· {0} pendientes'}" />
+                        <Button Content="Sincronizar" Command="{Binding Connection.SyncNowCommand}" Padding="8,2" />
+                    </StackPanel>
+                </Border>
+            </Grid>
+        </Border>
+
+        <!-- Barra inferior con el resultado de la última sincronización -->
+        <Border DockPanel.Dock="Bottom" Background="#F1F3F4" Padding="16,6">
+            <TextBlock Classes="muted" FontSize="12" Text="{Binding Connection.SyncMessage}" />
+        </Border>
+
+        <!-- Menú de módulos -->
+        <Border DockPanel.Dock="Left" Width="230" Background="#F8F9FA" BorderBrush="#DADCE0" BorderThickness="0,0,1,0">
+            <ListBox ItemsSource="{Binding Modules}" SelectedItem="{Binding SelectedModule}" Background="Transparent">
+                <ListBox.ItemTemplate>
+                    <DataTemplate x:DataType="vm:ModuleViewModel">
+                        <TextBlock Text="{Binding Title}" />
+                    </DataTemplate>
+                </ListBox.ItemTemplate>
+            </ListBox>
+        </Border>
+
+        <ContentControl Content="{Binding SelectedModule}" Margin="32" />
+    </DockPanel>
+
+</UserControl>

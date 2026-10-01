@@ -1,0 +1,229 @@
+using System.Text.Json;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
+using Sinagua.Core.Api;
+using Sinagua.Core.Data;
+
+namespace Sinagua.Core.Sync;
+
+/// <summary>
+/// Empuja la cola de salida y descarga los cambios del servidor desde el último cursor.
+/// Corre en segundo plano; nunca bloquea a las pantallas.
+/// </summary>
+public class SyncService(
+    IDbContextFactory<SinaguaDbContext> dbFactory,
+    ISinaguaApi api,
+    IEnumerable<IChangeApplier> appliers,
+    ILogger<SyncService>? logger = null)
+{
+    public const int PushBatchSize = 100;
+    public const int PullBatchSize = 500;
+
+    private readonly Dictionary<string, IChangeApplier> _appliers = appliers.ToDictionary(a => a.Entity);
+    private readonly ILogger _logger = logger ?? NullLogger<SyncService>.Instance;
+    private readonly SemaphoreSlim _gate = new(1, 1);
+
+    public event EventHandler<SyncReport>? Completed;
+
+    public async Task<int> PendingCountAsync(CancellationToken ct = default)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
+        return await db.Outbox.CountAsync(o => o.Status == OutboxStatus.Pending, ct);
+    }
+
+    /// <summary>Un ciclo completo: registrar equipo si hace falta, push y pull.</summary>
+    public async Task<SyncReport> RunOnceAsync(CancellationToken ct = default)
+    {
+        if (!await _gate.WaitAsync(0, ct))
+        {
+            return new SyncReport(SyncState.Running, Message: "Ya hay una sincronización en curso.");
+        }
+
+        try
+        {
+            var report = await RunCoreAsync(ct);
+            Completed?.Invoke(this, report);
+            return report;
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
+
+    private async Task<SyncReport> RunCoreAsync(CancellationToken ct)
+    {
+        if (!api.HasSession)
+        {
+            return new SyncReport(SyncState.NoSession, Message: "Inicie sesión para sincronizar.");
+        }
+
+        try
+        {
+            var deviceId = await EnsureDeviceRegisteredAsync(ct);
+            var (pushed, rejected) = await PushAsync(deviceId, ct);
+            var pulled = await PullAsync(deviceId, ct);
+
+            await using var db = await dbFactory.CreateDbContextAsync(ct);
+            await db.SetSettingAsync(SettingKeys.LastSyncAt, DateTimeOffset.UtcNow.ToString("O"), ct);
+            await db.SaveChangesAsync(ct);
+
+            return new SyncReport(SyncState.Idle, pushed, rejected, pulled);
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
+        {
+            _logger.LogInformation(ex, "Sin conexión durante la sincronización; se reintentará");
+            return new SyncReport(SyncState.Offline, Message: "Sin conexión; los cambios siguen guardados en este equipo.");
+        }
+        catch (System.Text.Json.JsonException ex)
+        {
+            _logger.LogError(ex, "Respuesta de la API con formato inesperado");
+            return new SyncReport(SyncState.Error, Message: "El servidor respondió con un formato inesperado.");
+        }
+        catch (ApiException ex)
+        {
+            _logger.LogWarning(ex, "La API rechazó la sincronización: {Code}", ex.Code);
+            return new SyncReport(SyncState.Error, Message: ex.Message);
+        }
+    }
+
+    /// <summary>
+    /// El id del equipo se genera localmente la primera vez; el servidor le asigna el prefijo de folio.
+    /// </summary>
+    public async Task<Guid> EnsureDeviceRegisteredAsync(CancellationToken ct = default)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
+
+        var deviceId = Guid.Parse(await db.GetSettingAsync(SettingKeys.DeviceId, ct) ?? Guid.NewGuid().ToString());
+        await db.SetSettingAsync(SettingKeys.DeviceId, deviceId.ToString(), ct);
+
+        if (await db.GetSettingAsync(SettingKeys.ReceiptPrefix, ct) is null)
+        {
+            var name = await db.GetSettingAsync(SettingKeys.DeviceName, ct) ?? Environment.MachineName;
+            var device = await api.RegisterDeviceAsync(new RegisterDeviceRequest(deviceId, name), ct);
+            await db.SetSettingAsync(SettingKeys.ReceiptPrefix, device.ReceiptPrefix, ct);
+        }
+
+        await db.SaveChangesAsync(ct);
+        return deviceId;
+    }
+
+    private async Task<(int Pushed, int Rejected)> PushAsync(Guid deviceId, CancellationToken ct)
+    {
+        int pushed = 0, rejected = 0;
+
+        while (true)
+        {
+            await using var db = await dbFactory.CreateDbContextAsync(ct);
+            var batch = await db.Outbox
+                .Where(o => o.Status == OutboxStatus.Pending)
+                .OrderBy(o => o.Sequence)
+                .Take(PushBatchSize)
+                .ToListAsync(ct);
+
+            if (batch.Count == 0)
+            {
+                return (pushed, rejected);
+            }
+
+            foreach (var message in batch)
+            {
+                message.Attempts++;
+            }
+
+            var request = new PushRequest(deviceId, batch.Select(ToMutation).ToList());
+            PushResponse response;
+            try
+            {
+                response = await api.PushAsync(request, ct);
+            }
+            catch (Exception ex)
+            {
+                foreach (var message in batch)
+                {
+                    message.LastError = ex.Message;
+                }
+                await db.SaveChangesAsync(CancellationToken.None);
+                throw;
+            }
+
+            var results = response.Results.ToDictionary(r => r.MutationId);
+            foreach (var message in batch)
+            {
+                if (!results.TryGetValue(message.Id, out var result))
+                {
+                    continue; // Se reintenta en el siguiente ciclo.
+                }
+
+                message.ProcessedAt = DateTimeOffset.UtcNow;
+                if (result.Accepted)
+                {
+                    message.Status = OutboxStatus.Accepted;
+                    pushed++;
+                }
+                else
+                {
+                    message.Status = OutboxStatus.Rejected;
+                    message.RejectionCode = result.Code;
+                    message.RejectionMessage = result.Message;
+                    rejected++;
+                }
+            }
+
+            await db.SaveChangesAsync(ct);
+
+            if (results.Count < batch.Count)
+            {
+                return (pushed, rejected);
+            }
+        }
+    }
+
+    private async Task<int> PullAsync(Guid deviceId, CancellationToken ct)
+    {
+        var pulled = 0;
+
+        while (true)
+        {
+            await using var db = await dbFactory.CreateDbContextAsync(ct);
+            var cursor = long.Parse(await db.GetSettingAsync(SettingKeys.PullCursor, ct) ?? "0");
+
+            var page = await api.PullAsync(deviceId, cursor, PullBatchSize, ct);
+
+            await using var tx = await db.Database.BeginTransactionAsync(ct);
+            foreach (var change in page.Changes)
+            {
+                if (_appliers.TryGetValue(change.Entity, out var applier))
+                {
+                    await applier.ApplyAsync(db, change, ct);
+                }
+                else
+                {
+                    // Aún no hay módulo local para esta entidad. Al agregarlo, reiniciar el cursor
+                    // para descargar su historial completo.
+                    _logger.LogDebug("Cambio de entidad sin applier: {Entity}", change.Entity);
+                }
+            }
+
+            // El cursor avanza en la misma transacción que los cambios aplicados.
+            await db.SetSettingAsync(SettingKeys.PullCursor, page.NextCursor.ToString(), ct);
+            await db.SaveChangesAsync(ct);
+            await tx.CommitAsync(ct);
+
+            pulled += page.Changes.Count;
+            if (!page.HasMore)
+            {
+                return pulled;
+            }
+        }
+    }
+
+    private static PushMutation ToMutation(OutboxMessage m) => new(
+        m.Id,
+        m.Entity,
+        m.EntityId,
+        m.Op.ToString().ToLowerInvariant(),
+        JsonDocument.Parse(m.PayloadJson).RootElement.Clone(),
+        m.OccurredAt);
+}
