@@ -1,1 +1,140 @@
 # SINAGUA_APP-DE-ESCRITORIO
+
+Gestor financiero del pozo comunitario: cuotas por familia, cobranza, gastos con comprobante,
+entregas, cortes, alertas y bitácora. Por ahora solo la **app de escritorio**, que funciona
+**sin internet** y sincroniza con el servidor al reconectarse.
+
+Estado: **M0 Cimientos** (infraestructura, sin módulos de negocio todavía).
+
+## Estructura
+
+```
+backend/                     API Laravel 13 (PHP 8.3) — autoridad central
+  app/Http/Controllers/Api/V1  health, devices, sync
+  app/Sync/                  contrato de sincronización (handlers, políticas, servicio)
+  app/Models/                User (UUID), Device, AuditLog (inmutable), SyncChange, SyncMutation
+  docker-compose.yml         api (php-fpm), nginx, postgres, minio (+ creación del bucket)
+  tests/                     PHPUnit
+frontend/                    App de escritorio .NET 8 + Avalonia 11 (MVVM)
+  src/Sinagua.Core/          sin UI: SQLite/EF Core, cola de salida, cliente HTTP,
+                             monitor de conexión, sincronización, folios
+  src/Sinagua.Desktop/       ventanas y view models (login, menú de módulos, indicador)
+  tests/Sinagua.Core.Tests/  xUnit (SQLite en memoria, API falsa, prueba E2E opcional)
+  tests/Sinagua.Desktop.Tests/ pruebas de UI headless (Avalonia.Headless)
+.github/workflows/ci.yml     pruebas de backend y frontend, compilación para Windows
+```
+
+## Backend
+
+Requisitos: Docker. No hace falta PHP ni Composer en el equipo.
+
+```bash
+cd backend
+cp .env.example .env          # cambie DB_PASSWORD y AWS_SECRET_ACCESS_KEY
+docker compose up -d --build
+docker compose exec api php artisan key:generate
+docker compose exec api php artisan migrate
+curl http://localhost:8081/api/v1/health
+```
+
+| Servicio | URL / puerto en el equipo |
+|---|---|
+| API (nginx) | http://localhost:8081/api/v1 (`APP_PORT`) |
+| PostgreSQL 16 | localhost:5433 (`DB_FORWARD_PORT`) |
+| MinIO (S3) | API en :9000, consola en http://localhost:9001 |
+
+El `.env` no se versiona; las credenciales solo viven ahí. La imagen oficial `minio/minio`
+ya no se publica en Docker Hub, por eso se usa `cgr.dev/chainguard/minio`.
+
+Pruebas:
+
+```bash
+docker compose exec api php artisan test                       # SQLite en memoria
+docker compose exec -e DB_CONNECTION=pgsql -e DB_DATABASE=sinagua_test api php artisan test
+```
+
+(La base `sinagua_test` se crea una vez con
+`docker compose exec postgres createdb -U sinagua sinagua_test`.)
+
+### Formato de respuestas
+
+- Éxito: `{ "data": ... }`
+- Error: `{ "error": { "code": "validation_error", "message": "...", "details": { ... } } }`
+
+Códigos: `validation_error` (422), `unauthenticated` (401), `forbidden` (403), `not_found` (404),
+`method_not_allowed` (405), `too_many_requests` (429), `device_not_registered` (409),
+`device_inactive` (403), `server_error` (500).
+
+### Endpoints de M0
+
+| Método | Ruta | Auth | Uso |
+|---|---|---|---|
+| GET | `/api/v1/health` | no | Estado de la API y de la base |
+| POST | `/api/v1/devices` | Sanctum | Registra el equipo `{id, name}` y devuelve su `receipt_prefix` (E01, E02...) |
+| POST | `/api/v1/sync/push` | Sanctum | Envía la cola de salida |
+| GET | `/api/v1/sync/pull` | Sanctum | Descarga cambios desde un cursor |
+
+El login (Sanctum, bloqueo tras 5 intentos) llega en **M1**.
+
+## Sincronización sin conexión
+
+1. Todo registro nace con un **UUID generado en el equipo** (`SyncableEntity`).
+2. La app **lee y escribe siempre en SQLite**. `SinaguaDbContext.Record(entidad, op)` guarda el
+   registro y su mutación en la **cola de salida** (`OutboxMessage`) en la misma transacción.
+3. `ConnectivityMonitor` sondea `/health`; al haber red, `SyncService` registra el equipo si hace
+   falta, **empuja** la cola en lotes de 100 y **descarga** cambios con su cursor en lotes de 500.
+4. En el servidor cada entidad registra un `SyncHandler` con su política:
+   - `append_only` (pagos, entregas, gastos): solo altas; corregir = anulación. Sin conflictos.
+   - `server_wins` (viviendas, cuotas, asignaciones): si hay conflicto el servidor rechaza y la
+     mutación queda en la bitácora y marcada como rechazada en el equipo para avisar al usuario.
+5. Reenviar la misma mutación es idempotente (`mutation_id`).
+6. Folios de recibo: `FolioService` genera `E01-000123` con el prefijo que asignó el servidor al
+   equipo y un consecutivo local, así son únicos aunque se emitan sin red.
+
+Contrato de `/sync/push`:
+
+```json
+{
+  "device_id": "uuid",
+  "mutations": [
+    { "mutation_id": "uuid", "entity": "pagos", "entity_id": "uuid",
+      "op": "create|update|delete", "payload": { }, "occurred_at": "2026-10-01T10:00:00Z" }
+  ]
+}
+```
+
+Respuesta: `{"data": {"results": [{"mutation_id": "...", "status": "accepted|rejected", "code": "...", "message": "..."}], "server_time": "..."}}`
+
+`/sync/pull?device_id=&cursor=0&limit=500` responde
+`{"data": {"changes": [{"cursor": 1, "entity": "...", "entity_id": "...", "op": "...", "payload": {}, "changed_at": "..."}], "next_cursor": 1, "has_more": false, "server_time": "..."}}`.
+
+Para agregar una entidad (M4 en adelante): un `SyncHandler` en `backend/app/Sync` registrado en
+`SyncServiceProvider`, y en el escritorio la entidad (`SyncableEntity`), su `DbSet` y un
+`IChangeApplier`.
+
+## Frontend (escritorio)
+
+Requisitos: [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0) (en Mac:
+`brew install --cask dotnet-sdk@8` o el instalador oficial).
+
+```bash
+cd frontend
+dotnet run --project src/Sinagua.Desktop      # abre la app
+dotnet test Sinagua.sln                       # pruebas
+dotnet publish src/Sinagua.Desktop -c Release -r win-x64 --self-contained -o publish   # SINAGUA.exe
+```
+
+- La URL de la API está en `src/Sinagua.Desktop/appsettings.json` o en la variable `SINAGUA_API_URL`.
+- La base local se guarda en `%LOCALAPPDATA%\SINAGUA\sinagua.db` (Windows) o
+  `~/Library/Application Support/SINAGUA/sinagua.db` (macOS).
+- Se usa Avalonia 11.3 porque Avalonia 12 necesita un compilador más nuevo que el del SDK de .NET 8.
+
+Sin .NET instalado, las pruebas pueden correr en Docker:
+
+```bash
+docker run --rm -v "$PWD/frontend":/src -w /src mcr.microsoft.com/dotnet/sdk:8.0 \
+  sh -c 'apt-get update -qq && apt-get install -y -qq libfontconfig1 >/dev/null; dotnet test Sinagua.sln'
+```
+
+Prueba de extremo a extremo contra la API real (opcional): defina `SINAGUA_E2E_URL` y
+`SINAGUA_E2E_TOKEN` (un token de Sanctum) y ejecute `dotnet test --filter EndToEnd`.
