@@ -2,6 +2,7 @@ using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Sinagua.Core.Api;
+using Sinagua.Core.Auth;
 using Sinagua.Core.Connectivity;
 using Sinagua.Core.Data;
 using Sinagua.Core.Sync;
@@ -21,6 +22,9 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<ConnectivityMonitor>();
         services.AddSingleton<SyncService>();
         services.AddSingleton<SyncScheduler>();
+        services.AddSingleton(TimeProvider.System);
+        services.AddSingleton(new AuthOptions());
+        services.AddSingleton<AuthService>();
 
         return services;
     }

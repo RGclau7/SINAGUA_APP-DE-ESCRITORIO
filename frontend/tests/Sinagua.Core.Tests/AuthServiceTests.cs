@@ -1,0 +1,268 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Time.Testing;
+using Sinagua.Core.Api;
+using Sinagua.Core.Auth;
+using Sinagua.Core.Connectivity;
+using Sinagua.Core.Data;
+using Sinagua.Core.Sync;
+
+namespace Sinagua.Core.Tests;
+
+public sealed class AuthServiceTests : IDisposable
+{
+    private const string Email = "tesorero@sanisidro.mx";
+    private const string Password = "clave-correcta";
+
+    private readonly TestDb _db = new();
+    private readonly FakeApi _api = new();
+    private readonly InMemoryTokenStore _tokens = new();
+    private readonly FakeTimeProvider _time = new(DateTimeOffset.Parse("2026-10-01T12:00:00Z"));
+    private readonly ConnectivityMonitor _connectivity;
+    private readonly SyncService _sync;
+    private readonly AuthService _auth;
+    private readonly List<SessionEndReason> _ended = [];
+
+    public AuthServiceTests()
+    {
+        // FakeApi decide si hay sesión según el token que tenga el AuthService.
+        _api.HasSession = false;
+        var api = new TokenAwareApi(_api, _tokens);
+        _connectivity = new ConnectivityMonitor(api);
+        _sync = new SyncService(_db, api, []);
+        _auth = new AuthService(_db, api, _tokens, _connectivity, _sync, time: _time);
+        _auth.SessionEnded += (_, reason) => _ended.Add(reason);
+        _api.AddUser(Email, Password);
+    }
+
+    public void Dispose()
+    {
+        _auth.Dispose();
+        _db.Dispose();
+    }
+
+    private async Task<LocalCredential?> CredentialAsync()
+    {
+        await using var db = _db.CreateDbContext();
+        return await db.Credentials.SingleOrDefaultAsync(c => c.Email == Email);
+    }
+
+    /// <summary>Espera a que terminen los manejadores de eventos que corren en segundo plano.</summary>
+    private static Task SettleAsync() => Task.Delay(100);
+
+    [Fact]
+    public async Task Online_login_gets_token_and_stores_only_a_hash()
+    {
+        var result = await _auth.LoginAsync("  Tesorero@SanIsidro.mx ", Password);
+
+        Assert.True(result.Success);
+        Assert.False(result.Session!.StartedOffline);
+        Assert.Equal("administrador", result.Session.Panel);
+        Assert.Equal("San Isidro", result.Session.CommunityName);
+        Assert.Equal(_api.CurrentToken, _tokens.Token);
+
+        var credential = await CredentialAsync();
+        Assert.NotNull(credential);
+        Assert.DoesNotContain(Password, credential!.PasswordHash);
+        Assert.True(PasswordHasher.Verify(Password, credential.PasswordHash));
+    }
+
+    [Fact]
+    public async Task Wrong_password_online_is_rejected_and_nothing_is_stored()
+    {
+        var result = await _auth.LoginAsync(Email, "mala");
+
+        Assert.False(result.Success);
+        Assert.Equal("Correo o contraseña incorrectos.", result.Error);
+        Assert.Null(await CredentialAsync());
+    }
+
+    [Fact]
+    public async Task Offline_login_works_after_a_previous_online_login()
+    {
+        await _auth.LoginAsync(Email, Password);
+        await _auth.LogoutAsync();
+
+        _api.Offline = true;
+        var result = await _auth.LoginAsync(Email, Password);
+
+        Assert.True(result.Success);
+        Assert.True(result.Session!.StartedOffline);
+        Assert.Null(_tokens.Token);
+    }
+
+    [Fact]
+    public async Task Offline_login_is_refused_for_users_never_seen_on_this_device()
+    {
+        _api.Offline = true;
+
+        var result = await _auth.LoginAsync(Email, Password);
+
+        Assert.False(result.Success);
+        Assert.Contains("aún no ha iniciado sesión en este equipo", result.Error);
+    }
+
+    [Fact]
+    public async Task Offline_lockout_after_5_failures_for_15_minutes()
+    {
+        await _auth.LoginAsync(Email, Password);
+        await _auth.LogoutAsync();
+        _api.Offline = true;
+
+        for (var i = 0; i < 4; i++)
+        {
+            Assert.Equal("Correo o contraseña incorrectos.", (await _auth.LoginAsync(Email, "mala")).Error);
+        }
+        Assert.Contains("15 min", (await _auth.LoginAsync(Email, "mala")).Error);
+        Assert.False((await _auth.LoginAsync(Email, Password)).Success);
+
+        _time.Advance(TimeSpan.FromMinutes(15) + TimeSpan.FromSeconds(1));
+        Assert.True((await _auth.LoginAsync(Email, Password)).Success);
+    }
+
+    [Fact]
+    public async Task Session_closes_after_30_minutes_without_activity()
+    {
+        await _auth.LoginAsync(Email, Password);
+
+        _time.Advance(TimeSpan.FromMinutes(20));
+        _auth.TouchActivity();
+        _time.Advance(TimeSpan.FromMinutes(20));
+        Assert.False(await _auth.CheckIdleAsync());
+
+        _time.Advance(TimeSpan.FromMinutes(11));
+        Assert.True(await _auth.CheckIdleAsync());
+        Assert.Null(_auth.Current);
+        Assert.Equal([SessionEndReason.Idle], _ended);
+        Assert.Equal(1, _api.Logouts);
+    }
+
+    [Fact]
+    public async Task Offline_session_gets_a_token_when_the_network_returns()
+    {
+        await _auth.LoginAsync(Email, Password);
+        await _auth.LogoutAsync();
+        _api.Offline = true;
+        await _connectivity.CheckNowAsync();
+        await _auth.LoginAsync(Email, Password);
+        Assert.False(_auth.HasServerToken);
+
+        _api.Offline = false;
+        await _connectivity.CheckNowAsync();
+        await SettleAsync();
+
+        Assert.True(_auth.HasServerToken);
+        Assert.NotNull(_auth.Current);
+    }
+
+    [Fact]
+    public async Task User_deactivated_while_offline_is_logged_out_when_network_returns()
+    {
+        await _auth.LoginAsync(Email, Password);
+        await _auth.LogoutAsync();
+        _api.Offline = true;
+        await _connectivity.CheckNowAsync();
+        await _auth.LoginAsync(Email, Password);
+
+        _api.LoginError = "account_inactive";
+        _api.Offline = false;
+        await _connectivity.CheckNowAsync();
+        await SettleAsync();
+
+        Assert.Null(_auth.Current);
+        Assert.Equal([SessionEndReason.Logout, SessionEndReason.Deactivated], _ended);
+        Assert.Null(await CredentialAsync());
+
+        // Ya no puede entrar sin red con la credencial borrada.
+        _api.Offline = true;
+        Assert.False((await _auth.LoginAsync(Email, Password)).Success);
+    }
+
+    [Fact]
+    public async Task Deactivation_detected_during_sync_ends_session_and_forgets_credential()
+    {
+        await _auth.LoginAsync(Email, Password);
+
+        _api.SyncError = "account_inactive";
+        var report = await _sync.RunOnceAsync();
+        await SettleAsync();
+
+        Assert.Equal("account_inactive", report.ErrorCode);
+        Assert.Null(_auth.Current);
+        Assert.Equal([SessionEndReason.Deactivated], _ended);
+        Assert.Null(await CredentialAsync());
+    }
+
+    [Fact]
+    public async Task Expired_token_during_sync_is_renewed_silently()
+    {
+        await _auth.LoginAsync(Email, Password);
+        var firstToken = _tokens.Token;
+
+        _api.SyncError = "unauthenticated";
+        await _sync.RunOnceAsync();
+        await SettleAsync();
+
+        Assert.NotNull(_auth.Current);
+        Assert.NotNull(_tokens.Token);
+        Assert.NotEqual(firstToken, _tokens.Token);
+    }
+
+    [Fact]
+    public async Task Roles_without_desktop_panel_are_refused()
+    {
+        _api.AddUser("vecino@x.mx", Password, panel: "habitante");
+
+        var result = await _auth.LoginAsync("vecino@x.mx", Password);
+
+        Assert.False(result.Success);
+        Assert.Contains("no usa la aplicación de escritorio", result.Error);
+        Assert.Null(_tokens.Token);
+    }
+
+    [Fact]
+    public async Task Users_of_another_community_cannot_log_in_on_this_device()
+    {
+        await using (var db = _db.CreateDbContext())
+        {
+            await db.SetSettingAsync(SettingKeys.CommunityId, Guid.NewGuid().ToString());
+            await db.SaveChangesAsync();
+        }
+
+        var result = await _auth.LoginAsync(Email, Password);
+
+        Assert.False(result.Success);
+        Assert.Contains("otra comunidad", result.Error);
+        Assert.Null(await CredentialAsync());
+    }
+
+    [Fact]
+    public async Task Login_failure_from_server_for_inactive_account_forgets_local_credential()
+    {
+        await _auth.LoginAsync(Email, Password);
+        await _auth.LogoutAsync();
+
+        _api.LoginError = "account_inactive";
+        var result = await _auth.LoginAsync(Email, Password);
+
+        Assert.False(result.Success);
+        Assert.Null(await CredentialAsync());
+    }
+
+    /// <summary>Hace que FakeApi.HasSession refleje el token guardado, como el cliente real.</summary>
+    private sealed class TokenAwareApi(FakeApi inner, ITokenStore tokens) : ISinaguaApi
+    {
+        public bool HasSession => !string.IsNullOrEmpty(tokens.Token);
+
+        public Task<HealthResponse> HealthAsync(CancellationToken ct = default) => inner.HealthAsync(ct);
+
+        public Task<LoginResponse> LoginAsync(LoginRequest request, CancellationToken ct = default) => inner.LoginAsync(request, ct);
+
+        public Task LogoutAsync(CancellationToken ct = default) => inner.LogoutAsync(ct);
+
+        public Task<DeviceResponse> RegisterDeviceAsync(RegisterDeviceRequest request, CancellationToken ct = default) => inner.RegisterDeviceAsync(request, ct);
+
+        public Task<PushResponse> PushAsync(PushRequest request, CancellationToken ct = default) => inner.PushAsync(request, ct);
+
+        public Task<PullResponse> PullAsync(Guid deviceId, long cursor, int limit, CancellationToken ct = default) => inner.PullAsync(deviceId, cursor, limit, ct);
+    }
+}

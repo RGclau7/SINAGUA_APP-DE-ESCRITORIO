@@ -25,6 +25,16 @@
             <Setter Property="FontSize" Value="22" />
             <Setter Property="FontWeight" Value="SemiBold" />
         </Style>
+        <Style Selector="TextBlock.error">
+            <Setter Property="Foreground" Value="#C5221F" />
+        </Style>
+        <Style Selector="Border.notice">
+            <Setter Property="Background" Value="#FEF7E0" />
+            <Setter Property="BorderBrush" Value="#F9AB00" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="4" />
+            <Setter Property="Padding" Value="10,8" />
+        </Style>
         <Style Selector="TextBlock.muted">
             <Setter Property="Foreground" Value="#5F6368" />
         </Style>

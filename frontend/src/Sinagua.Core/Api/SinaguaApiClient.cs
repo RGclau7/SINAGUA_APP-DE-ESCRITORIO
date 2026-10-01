@@ -1,5 +1,6 @@
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
+using System.Text.Json;
 
 namespace Sinagua.Core.Api;
 
@@ -13,6 +14,12 @@ public class SinaguaApiClient(HttpClient http, ITokenStore tokens) : ISinaguaApi
 
     public Task<HealthResponse> HealthAsync(CancellationToken ct = default)
         => SendAsync<HealthResponse>(HttpMethod.Get, "health", null, ct);
+
+    public Task<LoginResponse> LoginAsync(LoginRequest request, CancellationToken ct = default)
+        => SendAsync<LoginResponse>(HttpMethod.Post, "auth/login", request, ct);
+
+    public Task LogoutAsync(CancellationToken ct = default)
+        => SendAsync<JsonElement>(HttpMethod.Post, "auth/logout", null, ct);
 
     public Task<DeviceResponse> RegisterDeviceAsync(RegisterDeviceRequest request, CancellationToken ct = default)
         => SendAsync<DeviceResponse>(HttpMethod.Post, "devices", request, ct);

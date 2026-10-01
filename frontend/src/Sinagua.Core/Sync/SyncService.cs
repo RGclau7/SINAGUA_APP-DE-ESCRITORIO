@@ -84,7 +84,7 @@ public class SyncService(
         catch (ApiException ex)
         {
             _logger.LogWarning(ex, "La API rechazó la sincronización: {Code}", ex.Code);
-            return new SyncReport(SyncState.Error, Message: ex.Message);
+            return new SyncReport(SyncState.Error, Message: ex.Message, ErrorCode: ex.Code);
         }
     }
 

@@ -6,6 +6,10 @@ public interface ISinaguaApi
 
     Task<HealthResponse> HealthAsync(CancellationToken ct = default);
 
+    Task<LoginResponse> LoginAsync(LoginRequest request, CancellationToken ct = default);
+
+    Task LogoutAsync(CancellationToken ct = default);
+
     Task<DeviceResponse> RegisterDeviceAsync(RegisterDeviceRequest request, CancellationToken ct = default);
 
     Task<PushResponse> PushAsync(PushRequest request, CancellationToken ct = default);

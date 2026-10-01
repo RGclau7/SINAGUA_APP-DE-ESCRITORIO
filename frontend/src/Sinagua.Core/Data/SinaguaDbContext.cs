@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
+using Sinagua.Core.Auth;
 
 namespace Sinagua.Core.Data;
 
@@ -11,6 +12,8 @@ public class SinaguaDbContext(DbContextOptions<SinaguaDbContext> options) : DbCo
     public DbSet<OutboxMessage> Outbox => Set<OutboxMessage>();
 
     public DbSet<LocalSetting> Settings => Set<LocalSetting>();
+
+    public DbSet<LocalCredential> Credentials => Set<LocalCredential>();
 
     /// <summary>
     /// Registra una escritura de negocio: guarda el registro y encola su mutación.
@@ -63,6 +66,15 @@ public class SinaguaDbContext(DbContextOptions<SinaguaDbContext> options) : DbCo
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.Entity<LocalSetting>().HasKey(s => s.Key);
+
+        modelBuilder.Entity<LocalCredential>(b =>
+        {
+            b.HasKey(c => c.UserId);
+            b.HasIndex(c => c.Email).IsUnique();
+            b.Property(c => c.LockedUntil).HasConversion(
+                v => v.HasValue ? v.Value.ToString("O") : null,
+                v => v == null ? null : DateTimeOffset.Parse(v, System.Globalization.CultureInfo.InvariantCulture));
+        });
 
         modelBuilder.Entity<OutboxMessage>(b =>
         {

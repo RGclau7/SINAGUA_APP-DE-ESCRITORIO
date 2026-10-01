@@ -1,37 +1,67 @@
+using System.Collections.Generic;
 using System.Collections.ObjectModel;
+using System.Linq;
+using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using Sinagua.Core.Auth;
 
 namespace Sinagua.Desktop.ViewModels;
 
+/// <summary>Panel principal; el menú depende del rol del usuario.</summary>
 public partial class ShellViewModel : ViewModelBase
 {
+    private static readonly ModuleViewModel[] AllModules =
+    [
+        new("Inicio", "M12", "Resumen de ingresos, egresos y saldo del periodo.", Panels.Admin, Panels.Cobrador),
+        new("Padrón", "M4", "Habitantes, familias y viviendas.", Panels.Admin),
+        new("Cuotas y cargos", "M5", "Periodos, cuotas vigentes y generación de cargos por familia.", Panels.Admin),
+        new("Cobradores", "M6", "Cobradores y asignación de viviendas.", Panels.Admin),
+        new("Cobranza", "M7", "Pagos, recibos con folio, adeudos y multas.", Panels.Admin, Panels.Cobrador),
+        new("Baños comunitarios", "M8", "Ingresos por turno o jornada.", Panels.Admin),
+        new("Gastos", "M9", "Gastos por categoría con comprobante.", Panels.Admin),
+        new("Entregas y cortes", "M10", "Entregas al encargado y corte por cobrador.", Panels.Admin, Panels.Cobrador),
+        new("Alertas", "M11", "Diferencias de conciliación y comprobantes faltantes.", Panels.Admin),
+        new("Reportes", "M12", "Reportes por periodo, cobrador y rubro en PDF.", Panels.Admin),
+        new("Bitácora", "M3", "Quién hizo qué y cuándo; anulaciones con motivo.", Panels.Admin),
+        new("Usuarios y permisos", "M2", "Cuentas, roles y permisos.", Panels.Admin),
+        new("Comunidades", "M1", "Alta de comunidades y de su primer administrador (requiere conexión).", Panels.SuperAdmin),
+    ];
+
+    private readonly AuthService _auth;
+
     [ObservableProperty]
     private ModuleViewModel _selectedModule;
 
-    public ShellViewModel(string userName, ConnectionStatusViewModel connection)
+    public ShellViewModel(UserSession session, ConnectionStatusViewModel connection, AuthService auth)
     {
-        UserName = userName;
+        Session = session;
         Connection = connection;
+        _auth = auth;
+        Modules = new ObservableCollection<ModuleViewModel>(ModulesFor(session.Panel));
         _selectedModule = Modules[0];
     }
 
-    public string UserName { get; }
+    public UserSession Session { get; }
+
+    public string UserName => Session.Name;
+
+    public string Subtitle => Session.CommunityName is null ? RoleLabel : $"{RoleLabel} · {Session.CommunityName}";
+
+    public string RoleLabel => Session.Panel switch
+    {
+        Panels.SuperAdmin => "Superadministrador",
+        Panels.Admin => "Administrador",
+        Panels.Cobrador => "Cobrador",
+        _ => Session.Panel,
+    };
 
     public ConnectionStatusViewModel Connection { get; }
 
-    public ObservableCollection<ModuleViewModel> Modules { get; } =
-    [
-        new("Inicio", "M12", "Resumen de ingresos, egresos y saldo del periodo."),
-        new("Padrón", "M4", "Habitantes, familias y viviendas."),
-        new("Cuotas y cargos", "M5", "Periodos, cuotas vigentes y generación de cargos por familia."),
-        new("Cobradores", "M6", "Cobradores y asignación de viviendas."),
-        new("Cobranza", "M7", "Pagos, recibos con folio, adeudos y multas."),
-        new("Baños comunitarios", "M8", "Ingresos por turno o jornada."),
-        new("Gastos", "M9", "Gastos por categoría con comprobante."),
-        new("Entregas y cortes", "M10", "Entregas al encargado y corte por cobrador."),
-        new("Alertas", "M11", "Diferencias de conciliación y comprobantes faltantes."),
-        new("Reportes", "M12", "Reportes por periodo, cobrador y rubro en PDF."),
-        new("Bitácora", "M3", "Quién hizo qué y cuándo; anulaciones con motivo."),
-        new("Usuarios y permisos", "M2", "Cuentas, roles y permisos."),
-    ];
+    public ObservableCollection<ModuleViewModel> Modules { get; }
+
+    public static IEnumerable<ModuleViewModel> ModulesFor(string panel) => AllModules.Where(m => m.Panels.Contains(panel));
+
+    [RelayCommand]
+    private Task LogoutAsync() => _auth.LogoutAsync();
 }

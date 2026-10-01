@@ -12,6 +12,14 @@ public record ApiErrorEnvelope(ApiErrorBody Error);
 
 public record HealthResponse(string Status, string App, string ApiVersion, DateTimeOffset Time);
 
+public record LoginRequest(string Email, string Password, Guid? DeviceId);
+
+public record CommunityInfo(Guid Id, string Name);
+
+public record UserInfo(Guid Id, string Name, string Email, IReadOnlyList<string> Roles, string? Panel, CommunityInfo? Community);
+
+public record LoginResponse(string Token, string TokenType, DateTimeOffset? ExpiresAt, int IdleTimeoutMinutes, UserInfo User);
+
 public record RegisterDeviceRequest(Guid Id, string Name);
 
 public record DeviceResponse(Guid Id, string Name, string ReceiptPrefix, bool IsActive, Guid CommunityId);

@@ -1,31 +1,41 @@
 using Microsoft.EntityFrameworkCore;
 using Sinagua.Core.Api;
+using Sinagua.Core.Auth;
+using Sinagua.Core.Connectivity;
 using Sinagua.Core.Data;
 using Sinagua.Core.Sync;
 
 namespace Sinagua.Core.Tests;
 
 /// <summary>
-/// Contra la API real. Solo corre si se definen SINAGUA_E2E_URL (ej. http://localhost:8081/api/v1/)
-/// y SINAGUA_E2E_TOKEN (token de Sanctum); si no, pasa sin hacer nada.
+/// Contra la API real. Solo corre si se definen SINAGUA_E2E_URL (ej. http://localhost:8081/api/v1/),
+/// SINAGUA_E2E_EMAIL y SINAGUA_E2E_PASSWORD (un administrador de una comunidad); si no, pasa sin hacer nada.
 /// </summary>
 public class EndToEndTests
 {
     [Fact]
-    public async Task Sync_cycle_against_real_api()
+    public async Task Login_sync_and_offline_login_against_real_api()
     {
         var url = Environment.GetEnvironmentVariable("SINAGUA_E2E_URL");
-        var token = Environment.GetEnvironmentVariable("SINAGUA_E2E_TOKEN");
-        if (url is null || token is null)
+        var email = Environment.GetEnvironmentVariable("SINAGUA_E2E_EMAIL");
+        var password = Environment.GetEnvironmentVariable("SINAGUA_E2E_PASSWORD");
+        if (url is null || email is null || password is null)
         {
             return;
         }
 
         using var testDb = new TestDb();
-        var api = new SinaguaApiClient(new HttpClient { BaseAddress = new Uri(url) }, new InMemoryTokenStore { Token = token });
+        var tokens = new InMemoryTokenStore();
+        var api = new SinaguaApiClient(new HttpClient { BaseAddress = new Uri(url) }, tokens);
+        var connectivity = new ConnectivityMonitor(api);
         var sync = new SyncService(testDb, api, []);
+        using var auth = new AuthService(testDb, api, tokens, connectivity, sync);
 
-        Assert.Equal("ok", (await api.HealthAsync()).Status);
+        Assert.False((await auth.LoginAsync(email, "contraseña-equivocada")).Success);
+
+        var login = await auth.LoginAsync(email, password);
+        Assert.True(login.Success, login.Error);
+        Assert.False(login.Session!.StartedOffline);
 
         await using (var db = testDb.CreateTestContext())
         {
@@ -33,13 +43,26 @@ public class EndToEndTests
             await db.SaveChangesAsync();
         }
 
-        var report = await sync.RunOnceAsync();
-
         // Ninguna entidad de negocio está registrada todavía en el servidor: se rechaza y queda en bitácora.
+        var report = await sync.RunOnceAsync();
         Assert.Equal(SyncState.Idle, report.State);
         Assert.Equal(1, report.Rejected);
-        await using var check = testDb.CreateDbContext();
-        Assert.Equal("entity_not_supported", (await check.Outbox.SingleAsync()).RejectionCode);
-        Assert.Matches(@"^E\d{2,}$", await check.GetSettingAsync(SettingKeys.ReceiptPrefix));
+        await using (var check = testDb.CreateDbContext())
+        {
+            Assert.Equal("entity_not_supported", (await check.Outbox.SingleAsync()).RejectionCode);
+            Assert.Equal(login.Session.CommunityId.ToString(), await check.GetSettingAsync(SettingKeys.CommunityId));
+        }
+
+        await auth.LogoutAsync();
+        Assert.Null(tokens.Token);
+
+        // Sin red (URL inalcanzable) entra con la credencial local.
+        var offlineTokens = new InMemoryTokenStore();
+        var offlineApi = new SinaguaApiClient(new HttpClient { BaseAddress = new Uri("http://127.0.0.1:9/api/v1/") }, offlineTokens);
+        var offlineConnectivity = new ConnectivityMonitor(offlineApi);
+        using var offlineAuth = new AuthService(testDb, offlineApi, offlineTokens, offlineConnectivity, new SyncService(testDb, offlineApi, []));
+        var offline = await offlineAuth.LoginAsync(email, password);
+        Assert.True(offline.Success, offline.Error);
+        Assert.True(offline.Session!.StartedOffline);
     }
 }

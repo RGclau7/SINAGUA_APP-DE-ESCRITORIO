@@ -7,6 +7,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Sinagua.Core;
 using Sinagua.Core.Api;
+using Sinagua.Core.Auth;
 using Sinagua.Core.Connectivity;
 using Sinagua.Core.Data;
 using Sinagua.Core.Sync;
@@ -31,16 +32,16 @@ public partial class App : Application
         {
             _services = BuildServices();
 
-            // M0: la base se crea al arrancar. Con el primer módulo de negocio se pasa a migraciones de EF Core.
+            // La base local se actualiza con las migraciones de EF Core (Sinagua.Core/Data/Migrations).
             using (var db = _services.GetRequiredService<IDbContextFactory<SinaguaDbContext>>().CreateDbContext())
             {
-                db.Database.EnsureCreated();
+                db.Database.Migrate();
             }
 
             _services.GetRequiredService<ConnectivityMonitor>().Start();
             _services.GetRequiredService<SyncScheduler>().Start();
 
-            desktop.MainWindow = new MainWindow
+            desktop.MainWindow = new MainWindow(_services.GetRequiredService<AuthService>())
             {
                 DataContext = _services.GetRequiredService<MainViewModel>(),
             };
