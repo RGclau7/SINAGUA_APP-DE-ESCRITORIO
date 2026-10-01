@@ -3,7 +3,12 @@
 namespace App\Providers;
 
 use App\Tenancy\CurrentCommunity;
+use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
+use Laravel\Sanctum\PersonalAccessToken;
+use Laravel\Sanctum\Sanctum;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -20,6 +25,14 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        //
+        // El token expira tras N minutos sin usarse (además de su vida máxima, expires_at).
+        Sanctum::authenticateAccessTokensUsing(function (PersonalAccessToken $token, bool $isValid) {
+            $lastActivity = $token->last_used_at ?? $token->created_at;
+
+            return $isValid && $lastActivity->gt(now()->subMinutes(config('sinagua.auth.idle_minutes')));
+        });
+
+        // Freno general por IP para el login (el bloqueo por cuenta está en LoginService).
+        RateLimiter::for('login', fn (Request $request) => Limit::perMinute(30)->by($request->ip()));
     }
 }

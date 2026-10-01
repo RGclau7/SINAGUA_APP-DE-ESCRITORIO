@@ -21,7 +21,7 @@ trait BelongsToCommunity
             $context = app(CurrentCommunity::class);
 
             if ($context->isSystem()) {
-                if (empty($model->community_id)) {
+                if (empty($model->community_id) && ! $model->communityIsOptional()) {
                     throw new LogicException('Una operación del sistema debe indicar la comunidad del registro.');
                 }
 
@@ -42,6 +42,15 @@ trait BelongsToCommunity
                 throw new LogicException('Un registro no puede cambiar de comunidad.');
             }
         });
+    }
+
+    /**
+     * Solo en modo sistema y solo para modelos que lo permitan (bitácora de eventos
+     * del superadministrador) puede crearse un registro sin comunidad.
+     */
+    public function communityIsOptional(): bool
+    {
+        return false;
     }
 
     public function community(): BelongsTo

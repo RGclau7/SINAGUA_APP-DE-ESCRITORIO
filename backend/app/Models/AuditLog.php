@@ -22,6 +22,11 @@ class AuditLog extends Model
         ];
     }
 
+    public function communityIsOptional(): bool
+    {
+        return true;
+    }
+
     protected static function booted(): void
     {
         static::updating(fn () => throw new LogicException('La bitácora es inmutable.'));

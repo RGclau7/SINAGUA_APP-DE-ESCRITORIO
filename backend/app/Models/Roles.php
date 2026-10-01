@@ -19,4 +19,7 @@ final class Roles
     public const PUBLICO = 'publico';
 
     public const ALL = [self::SUPERADMIN, self::ADMIN, self::COBRADOR, self::HABITANTE, self::PUBLICO];
+
+    /** Si un usuario tiene varios roles, entra al panel del primero de esta lista. */
+    public const PANEL_PRIORITY = [self::SUPERADMIN, self::ADMIN, self::COBRADOR, self::HABITANTE, self::PUBLICO];
 }

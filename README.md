@@ -4,7 +4,7 @@ Gestor financiero del pozo comunitario: cuotas por familia, cobranza, gastos con
 entregas, cortes, alertas y bitácora. Por ahora solo la **app de escritorio**, que funciona
 **sin internet** y sincroniza con el servidor al reconectarse.
 
-Estado: **M0 Cimientos** (infraestructura, sin módulos de negocio todavía).
+Estado: **M0 Cimientos** y **M1 Autenticación** (sin módulos de negocio todavía).
 
 El sistema atiende **varias comunidades**, cada una con su información independiente
 (ver [Varias comunidades](#varias-comunidades)).
@@ -68,7 +68,8 @@ solo corren en PostgreSQL (en SQLite se omiten).
 - Éxito: `{ "data": ... }`
 - Error: `{ "error": { "code": "validation_error", "message": "...", "details": { ... } } }`
 
-Códigos: `validation_error` (422), `unauthenticated` (401), `forbidden` (403), `not_found` (404),
+Códigos: `invalid_credentials` (401), `account_locked` (423, con `details.retry_after_seconds`),
+`account_inactive` (403), `validation_error` (422), `unauthenticated` (401), `forbidden` (403), `not_found` (404),
 `method_not_allowed` (405), `too_many_requests` (429), `device_not_registered` (409),
 `device_inactive` (403), `device_other_community` (403/409), `community_required` (403),
 `community_inactive` (403), `server_error` (500).
@@ -78,13 +79,38 @@ Códigos: `validation_error` (422), `unauthenticated` (401), `forbidden` (403), 
 | Método | Ruta | Auth | Uso |
 |---|---|---|---|
 | GET | `/api/v1/health` | no | Estado de la API y de la base |
+| POST | `/api/v1/auth/login` | no | `{email, password, device_id?}` → token, expiración, usuario, roles, panel y comunidad |
+| GET | `/api/v1/auth/me` | Sanctum | Usuario actual |
+| POST | `/api/v1/auth/logout` | Sanctum | Invalida el token de la sesión |
 | POST | `/api/v1/devices` | Sanctum | Registra el equipo `{id, name}` y devuelve su `receipt_prefix` (E01, E02...) |
 | POST | `/api/v1/sync/push` | Sanctum | Envía la cola de salida |
 | GET | `/api/v1/sync/pull` | Sanctum | Descarga cambios de su comunidad desde un cursor |
 | GET | `/api/v1/admin/communities` | superadministrador | Lista comunidades |
 | POST | `/api/v1/admin/communities` | superadministrador | Crea una comunidad y su primer administrador `{name, admin: {name, email, password}}` |
 
-El login (Sanctum, bloqueo tras 5 intentos) llega en **M1**.
+## Autenticación (M1)
+
+- **Bloqueo:** 5 intentos fallidos bloquean la cuenta 15 minutos (`423 account_locked`). Un correo
+  inexistente responde igual y también se bloquea, para no revelar qué correos existen.
+- **Token:** expira tras **30 minutos sin usarse** y, en todo caso, a las 12 horas.
+- **Desactivación:** un usuario desactivado no puede entrar y, si tenía sesión, su siguiente
+  petición (por ejemplo, al sincronizar) responde `account_inactive` y se revocan sus tokens.
+  Lo mismo ocurre con una comunidad desactivada (`community_inactive`).
+- **Panel según rol:** `panel` en la respuesta es el rol de mayor jerarquía (superadministrador >
+  administrador > cobrador > habitante > público). El escritorio muestra el menú según ese panel
+  y no admite habitante ni público.
+- Tiempos configurables en `.env` (`AUTH_*`).
+
+**En el escritorio** (`Sinagua.Core/Auth/AuthService.cs`):
+
+- Con red, valida en la API y guarda en SQLite una credencial local con hash PBKDF2-SHA256
+  (nunca la contraseña).
+- Sin red, solo entra quien ya inició sesión antes en ese equipo, verificando ese hash, con el
+  mismo bloqueo de 5 intentos / 15 minutos.
+- La contraseña se conserva solo en memoria mientras dure la sesión, para pedir un token nuevo
+  al volver la red o cuando expira. Si la API responde que el usuario fue desactivado, se cierra
+  la sesión y se borra su credencial local.
+- Cierre de sesión automático tras 30 minutos sin teclado ni ratón.
 
 ## Varias comunidades
 
@@ -158,6 +184,8 @@ dotnet test Sinagua.sln                       # pruebas
 dotnet publish src/Sinagua.Desktop -c Release -r win-x64 --self-contained -o publish   # SINAGUA.exe
 ```
 
+- La base local se crea y actualiza con migraciones de EF Core (`Sinagua.Core/Data/Migrations`).
+  Para una nueva: `dotnet ef migrations add <Nombre> --project src/Sinagua.Core --output-dir Data/Migrations`.
 - La URL de la API está en `src/Sinagua.Desktop/appsettings.json` o en la variable `SINAGUA_API_URL`.
 - La base local se guarda en `%LOCALAPPDATA%\SINAGUA\sinagua.db` (Windows) o
   `~/Library/Application Support/SINAGUA/sinagua.db` (macOS).
@@ -170,5 +198,6 @@ docker run --rm -v "$PWD/frontend":/src -w /src mcr.microsoft.com/dotnet/sdk:8.0
   sh -c 'apt-get update -qq && apt-get install -y -qq libfontconfig1 >/dev/null; dotnet test Sinagua.sln'
 ```
 
-Prueba de extremo a extremo contra la API real (opcional): defina `SINAGUA_E2E_URL` y
-`SINAGUA_E2E_TOKEN` (un token de Sanctum) y ejecute `dotnet test --filter EndToEnd`.
+Prueba de extremo a extremo contra la API real (opcional): defina `SINAGUA_E2E_URL`,
+`SINAGUA_E2E_EMAIL` y `SINAGUA_E2E_PASSWORD` (un administrador de una comunidad) y ejecute
+`dotnet test --filter EndToEnd`.
