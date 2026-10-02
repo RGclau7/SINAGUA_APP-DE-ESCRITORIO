@@ -20,6 +20,7 @@ public partial class ConnectionStatusViewModel : ViewModelBase
     private bool _isOnline;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(PendingText))]
     private int _pendingCount;
 
     [ObservableProperty]
@@ -39,6 +40,13 @@ public partial class ConnectionStatusViewModel : ViewModelBase
 
     public string StatusText => IsOnline ? "En línea" : "Sin conexión";
 
+    public string PendingText => PendingCount switch
+    {
+        0 => "Todo sincronizado",
+        1 => "1 cambio pendiente",
+        _ => $"{PendingCount} cambios pendientes",
+    };
+
     [RelayCommand]
     private async Task SyncNowAsync()
     {
@@ -56,6 +64,7 @@ public partial class ConnectionStatusViewModel : ViewModelBase
     {
         SyncMessage = report.State switch
         {
+            SyncState.Idle when report.Message is not null => report.Message,
             SyncState.Idle => $"Sincronizado {DateTime.Now:HH:mm} · enviados {report.Pushed}, rechazados {report.Rejected}, recibidos {report.Pulled}",
             _ => report.Message ?? report.State.ToString(),
         };

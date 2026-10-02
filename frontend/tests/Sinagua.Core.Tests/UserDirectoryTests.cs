@@ -16,6 +16,9 @@ public sealed class UserDirectoryTests : IDisposable
     private readonly UserDirectory _directory;
     private readonly UserSession _admin = new(Guid.NewGuid(), "Admin", "admin@x.mx", Panels.Admin, [Panels.Admin], Guid.NewGuid(), "San Isidro", false);
 
+    private static PersonForm Person(string given = "Ana", string paternal = "López", string? maternal = null, string phone = "4151234567", string address = "Calle del Pozo 1, San Isidro")
+        => new(given, paternal, maternal, phone, address);
+
     public UserDirectoryTests()
     {
         _directory = new UserDirectory(_db);
@@ -41,7 +44,7 @@ public sealed class UserDirectoryTests : IDisposable
     [Fact]
     public async Task Create_works_offline_and_queues_bcrypt_hash_never_the_password()
     {
-        var result = await _directory.CreateAsync(_admin, " Lupita ", "Lupita@SanIsidro.mx", Panels.Cobrador, Password);
+        var result = await _directory.CreateAsync(_admin, Person(" Lupita ", "Hernández ", " Gómez", "+52 (415) 555-0101"), "Lupita@SanIsidro.mx", Panels.Cobrador, Password);
 
         Assert.True(result.Success, result.Error);
         var message = await LastMutationAsync();
@@ -51,7 +54,12 @@ public sealed class UserDirectoryTests : IDisposable
 
         var payload = JsonDocument.Parse(message.PayloadJson).RootElement;
         Assert.Equal("lupita@sanisidro.mx", payload.GetProperty("email").GetString());
-        Assert.Equal("Lupita", payload.GetProperty("name").GetString());
+        Assert.Equal("Lupita Hernández Gómez", payload.GetProperty("name").GetString());
+        Assert.Equal("Lupita", payload.GetProperty("given_names").GetString());
+        Assert.Equal("Hernández", payload.GetProperty("paternal_surname").GetString());
+        Assert.Equal("Gómez", payload.GetProperty("maternal_surname").GetString());
+        Assert.Equal("4155550101", payload.GetProperty("phone").GetString());
+        Assert.Equal("Calle del Pozo 1, San Isidro", payload.GetProperty("address").GetString());
         var hash = payload.GetProperty("password_hash").GetString()!;
         Assert.StartsWith("$2y$12$", hash);
         Assert.True(BCrypt.Net.BCrypt.Verify(Password, hash));
@@ -59,14 +67,18 @@ public sealed class UserDirectoryTests : IDisposable
     }
 
     [Theory]
-    [InlineData("", "a@x.mx", "cobrador", Password, "El nombre es obligatorio.")]
-    [InlineData("Ana", "no-es-correo", "cobrador", Password, "El correo no es válido.")]
-    [InlineData("Ana", "a@x.mx", "superadministrador", Password, "Rol no válido.")]
-    [InlineData("Ana", "a@x.mx", "cobrador", "corta", "La contraseña debe tener al menos 10 caracteres.")]
-    [InlineData("Ana", "a@x.mx", "cobrador", "", "La contraseña es obligatoria (mínimo 10 caracteres).")]
-    public async Task Create_validates_locally(string name, string email, string role, string password, string error)
+    [InlineData("", "López", "4151234567", "Calle 1, pueblo", "a@x.mx", "cobrador", Password, "El nombre es obligatorio.")]
+    [InlineData("Ana", "", "4151234567", "Calle 1, pueblo", "a@x.mx", "cobrador", Password, "El apellido paterno es obligatorio.")]
+    [InlineData("Ana", "López", "", "Calle 1, pueblo", "a@x.mx", "cobrador", Password, "El teléfono es obligatorio.")]
+    [InlineData("Ana", "López", "41512", "Calle 1, pueblo", "a@x.mx", "cobrador", Password, "El teléfono debe tener 10 dígitos.")]
+    [InlineData("Ana", "López", "4151234567", "", "a@x.mx", "cobrador", Password, "La dirección es obligatoria.")]
+    [InlineData("Ana", "López", "4151234567", "Calle 1, pueblo", "no-es-correo", "cobrador", Password, "El correo no es válido.")]
+    [InlineData("Ana", "López", "4151234567", "Calle 1, pueblo", "a@x.mx", "superadministrador", Password, "Rol no válido.")]
+    [InlineData("Ana", "López", "4151234567", "Calle 1, pueblo", "a@x.mx", "cobrador", "corta", "La contraseña debe tener al menos 10 caracteres.")]
+    [InlineData("Ana", "López", "4151234567", "Calle 1, pueblo", "a@x.mx", "cobrador", "", "La contraseña es obligatoria (mínimo 10 caracteres).")]
+    public async Task Create_validates_locally(string given, string paternal, string phone, string address, string email, string role, string password, string error)
     {
-        var result = await _directory.CreateAsync(_admin, name, email, role, password);
+        var result = await _directory.CreateAsync(_admin, Person(given, paternal, null, phone, address), email, role, password);
 
         Assert.False(result.Success);
         Assert.Equal(error, result.Error);
@@ -77,7 +89,7 @@ public sealed class UserDirectoryTests : IDisposable
     {
         await SeedServerUserAsync("Ana", "ana@x.mx", Panels.Cobrador);
 
-        Assert.Equal("Ese correo ya está registrado.", (await _directory.CreateAsync(_admin, "Otra", "ANA@x.mx", Panels.Cobrador, Password)).Error);
+        Assert.Equal("Ese correo ya está registrado.", (await _directory.CreateAsync(_admin, Person("Otra"), "ANA@x.mx", Panels.Cobrador, Password)).Error);
     }
 
     [Fact]
@@ -86,7 +98,7 @@ public sealed class UserDirectoryTests : IDisposable
         var cobrador = _admin with { Panel = Panels.Cobrador };
 
         await Assert.ThrowsAsync<UnauthorizedAccessException>(() => _directory.ListAsync(cobrador));
-        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => _directory.CreateAsync(cobrador, "A", "a@x.mx", Panels.Cobrador, Password));
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => _directory.CreateAsync(cobrador, Person("A"), "a@x.mx", Panels.Cobrador, Password));
     }
 
     [Fact]
@@ -94,11 +106,11 @@ public sealed class UserDirectoryTests : IDisposable
     {
         var user = await SeedServerUserAsync("Ana", "ana@x.mx", Panels.Cobrador);
 
-        var result = await _directory.UpdateAsync(_admin, user.Id, "Ana María", "ana@x.mx", Panels.Cobrador, null);
+        var result = await _directory.UpdateAsync(_admin, user.Id, Person("Ana María"), "ana@x.mx", Panels.Cobrador, null);
 
         Assert.True(result.Success);
         var payload = JsonDocument.Parse((await LastMutationAsync()).PayloadJson).RootElement;
-        Assert.Equal("Ana María", payload.GetProperty("name").GetString());
+        Assert.Equal("Ana María López", payload.GetProperty("name").GetString());
         Assert.Equal("2026-10-01T12:00:00+00:00", payload.GetProperty("base_updated_at").GetString());
         Assert.False(payload.TryGetProperty("password_hash", out _));
     }
@@ -109,7 +121,7 @@ public sealed class UserDirectoryTests : IDisposable
         await SeedServerUserAsync("Yo", "admin@x.mx", Panels.Admin, id: _admin.UserId);
         await SeedServerUserAsync("Otro admin", "otro@x.mx", Panels.Admin);
 
-        Assert.Equal("No puede cambiar su propio rol.", (await _directory.UpdateAsync(_admin, _admin.UserId, "Yo", "admin@x.mx", Panels.Cobrador, null)).Error);
+        Assert.Equal("No puede cambiar su propio rol.", (await _directory.UpdateAsync(_admin, _admin.UserId, Person("Yo"), "admin@x.mx", Panels.Cobrador, null)).Error);
         Assert.Equal("No puede desactivar su propia cuenta.", (await _directory.SetActiveAsync(_admin, _admin.UserId, false)).Error);
     }
 
@@ -120,7 +132,7 @@ public sealed class UserDirectoryTests : IDisposable
         await SeedServerUserAsync("Inactivo", "inactivo@x.mx", Panels.Admin, active: false);
 
         Assert.Contains("al menos un administrador activo", (await _directory.SetActiveAsync(_admin, onlyAdmin.Id, false)).Error);
-        Assert.Contains("al menos un administrador activo", (await _directory.UpdateAsync(_admin, onlyAdmin.Id, "Único", "unico@x.mx", Panels.Cobrador, null)).Error);
+        Assert.Contains("al menos un administrador activo", (await _directory.UpdateAsync(_admin, onlyAdmin.Id, Person("Único"), "unico@x.mx", Panels.Cobrador, null)).Error);
     }
 
     [Fact]
@@ -141,7 +153,7 @@ public sealed class UserDirectoryTests : IDisposable
         {
             await SeedServerUserAsync($"Usuario {i:D2}", $"u{i}@x.mx", Panels.Cobrador);
         }
-        await _directory.CreateAsync(_admin, "Xóchitl", "xochitl@x.mx", Panels.Cobrador, Password);
+        await _directory.CreateAsync(_admin, Person("Xóchitl"), "xochitl@x.mx", Panels.Cobrador, Password);
 
         var first = await _directory.ListAsync(_admin);
         Assert.Equal(20, first.Rows.Count);
@@ -155,7 +167,7 @@ public sealed class UserDirectoryTests : IDisposable
     [Fact]
     public async Task Rejected_create_shows_reason_and_can_be_discarded()
     {
-        var created = (await _directory.CreateAsync(_admin, "Repetida", "rep@x.mx", Panels.Cobrador, Password)).User!;
+        var created = (await _directory.CreateAsync(_admin, Person("Repetida"), "rep@x.mx", Panels.Cobrador, Password)).User!;
         await using (var db = _db.CreateDbContext())
         {
             var message = await db.Outbox.SingleAsync();

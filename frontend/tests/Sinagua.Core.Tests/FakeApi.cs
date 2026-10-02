@@ -88,6 +88,32 @@ public class FakeApi : ISinaguaApi
         }
     }
 
+    public List<CommunitySummary> Communities { get; } = [];
+
+    public List<CreateCommunityRequest> CreatedCommunities { get; } = [];
+
+    public Task<IReadOnlyList<CommunitySummary>> ListCommunitiesAsync(CancellationToken ct = default)
+    {
+        ThrowIfOffline();
+        return Task.FromResult<IReadOnlyList<CommunitySummary>>(Communities.ToList());
+    }
+
+    public Task<CommunitySummary> CreateCommunityAsync(CreateCommunityRequest request, CancellationToken ct = default)
+    {
+        ThrowIfOffline();
+        if (Communities.Any(c => c.Name == request.Name))
+        {
+            throw new ApiException(System.Net.HttpStatusCode.UnprocessableEntity, "validation_error", "Los datos enviados no son válidos.",
+                new Dictionary<string, string[]> { ["name"] = ["Ya existe una comunidad con ese nombre."] });
+        }
+
+        CreatedCommunities.Add(request);
+        var created = new CommunitySummary(Guid.NewGuid(), request.Name, request.State, request.Municipality, request.Locality,
+            request.ContactPhone, request.ContactEmail, true);
+        Communities.Add(created);
+        return Task.FromResult(created);
+    }
+
     public Task<HealthResponse> HealthAsync(CancellationToken ct = default)
     {
         ThrowIfOffline();

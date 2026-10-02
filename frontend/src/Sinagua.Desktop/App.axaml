@@ -8,35 +8,371 @@
         <local:ViewLocator />
     </Application.DataTemplates>
 
+    <Application.Resources>
+        <ResourceDictionary>
+            <!-- Todos los colores salen de aquí; ningún control usa colores fijos. -->
+            <ResourceDictionary.ThemeDictionaries>
+                <ResourceDictionary x:Key="Light">
+                    <SolidColorBrush x:Key="AppBg" Color="#F4F6F9" />
+                    <SolidColorBrush x:Key="Surface" Color="#FFFFFF" />
+                    <SolidColorBrush x:Key="SurfaceAlt" Color="#EEF2F6" />
+                    <SolidColorBrush x:Key="SurfaceHover" Color="#E6EBF1" />
+                    <SolidColorBrush x:Key="Line" Color="#E1E7EE" />
+                    <SolidColorBrush x:Key="Text" Color="#0F1C2E" />
+                    <SolidColorBrush x:Key="TextMuted" Color="#5A6A7E" />
+                    <SolidColorBrush x:Key="Accent" Color="#0B6FA4" />
+                    <SolidColorBrush x:Key="AccentText" Color="#0B6FA4" />
+                    <SolidColorBrush x:Key="AccentSoft" Color="#E2EFF7" />
+                    <SolidColorBrush x:Key="OnAccent" Color="#FFFFFF" />
+                    <SolidColorBrush x:Key="SuccessText" Color="#1E7A45" />
+                    <SolidColorBrush x:Key="SuccessSoft" Color="#E2F4E9" />
+                    <SolidColorBrush x:Key="SuccessDot" Color="#2E9E5B" />
+                    <SolidColorBrush x:Key="WarningText" Color="#7A5200" />
+                    <SolidColorBrush x:Key="WarningSoft" Color="#FDF2D3" />
+                    <SolidColorBrush x:Key="WarningLine" Color="#F2A900" />
+                    <SolidColorBrush x:Key="DangerText" Color="#B3261E" />
+                    <SolidColorBrush x:Key="DangerSoft" Color="#FBE7E6" />
+                    <SolidColorBrush x:Key="OfflineDot" Color="#8C99A8" />
+                </ResourceDictionary>
+                <ResourceDictionary x:Key="Dark">
+                    <SolidColorBrush x:Key="AppBg" Color="#0F1620" />
+                    <SolidColorBrush x:Key="Surface" Color="#16202C" />
+                    <SolidColorBrush x:Key="SurfaceAlt" Color="#1C2836" />
+                    <SolidColorBrush x:Key="SurfaceHover" Color="#223142" />
+                    <SolidColorBrush x:Key="Line" Color="#283545" />
+                    <SolidColorBrush x:Key="Text" Color="#E6EDF5" />
+                    <SolidColorBrush x:Key="TextMuted" Color="#9DABBB" />
+                    <SolidColorBrush x:Key="Accent" Color="#1F78B4" />
+                    <SolidColorBrush x:Key="AccentText" Color="#6DB9E8" />
+                    <SolidColorBrush x:Key="AccentSoft" Color="#14324A" />
+                    <SolidColorBrush x:Key="OnAccent" Color="#FFFFFF" />
+                    <SolidColorBrush x:Key="SuccessText" Color="#62CF91" />
+                    <SolidColorBrush x:Key="SuccessSoft" Color="#12301F" />
+                    <SolidColorBrush x:Key="SuccessDot" Color="#3DBA70" />
+                    <SolidColorBrush x:Key="WarningText" Color="#F5C451" />
+                    <SolidColorBrush x:Key="WarningSoft" Color="#352A0E" />
+                    <SolidColorBrush x:Key="WarningLine" Color="#C78C00" />
+                    <SolidColorBrush x:Key="DangerText" Color="#F29B96" />
+                    <SolidColorBrush x:Key="DangerSoft" Color="#3A1718" />
+                    <SolidColorBrush x:Key="OfflineDot" Color="#6B7A8C" />
+                </ResourceDictionary>
+            </ResourceDictionary.ThemeDictionaries>
+
+            <FontFamily x:Key="ContentControlThemeFontFamily">fonts:Inter#Inter, $Default</FontFamily>
+            <FontFamily x:Key="MonoFont">Menlo, Consolas, monospace</FontFamily>
+            <CornerRadius x:Key="ControlCornerRadius">8</CornerRadius>
+            <CornerRadius x:Key="OverlayCornerRadius">8</CornerRadius>
+
+            <!-- Íconos (trazos propios, 24x24). -->
+            <StreamGeometry x:Key="IconMenu">M3,6H21V8H3V6M3,11H21V13H3V11M3,16H21V18H3V16Z</StreamGeometry>
+            <StreamGeometry x:Key="IconDrop">M12,2.5C12,2.5 5,10.2 5,14.8A7,7 0 0,0 19,14.8C19,10.2 12,2.5 12,2.5Z</StreamGeometry>
+            <StreamGeometry x:Key="IconSun">M12,7A5,5 0 1,1 12,17A5,5 0 1,1 12,7Z M11,1H13V4H11Z M11,20H13V23H11Z M1,11H4V13H1Z M20,11H23V13H20Z M4.2,5.6L5.6,4.2L7.7,6.3L6.3,7.7Z M16.3,17.7L17.7,16.3L19.8,18.4L18.4,19.8Z M4.2,18.4L6.3,16.3L7.7,17.7L5.6,19.8Z M16.3,6.3L18.4,4.2L19.8,5.6L17.7,7.7Z</StreamGeometry>
+            <StreamGeometry x:Key="IconMoon">M12.5,3A9,9 0 1,0 21,13.5A7,7 0 0,1 12.5,3Z</StreamGeometry>
+            <StreamGeometry x:Key="IconMonitor">M3,4H21A1,1 0 0,1 22,5V16A1,1 0 0,1 21,17H14V19H17V21H7V19H10V17H3A1,1 0 0,1 2,16V5A1,1 0 0,1 3,4M4,6V15H20V6H4Z</StreamGeometry>
+            <StreamGeometry x:Key="IconSync">M12,4V1L8,5L12,9V6A6,6 0 0,1 18,12A6,6 0 0,1 17.3,14.8L18.8,16.3C19.5,15 20,13.6 20,12A8,8 0 0,0 12,4M12,18A6,6 0 0,1 6,12C6,11 6.3,10 6.7,9.2L5.2,7.7C4.5,9 4,10.4 4,12A8,8 0 0,0 12,20V23L16,19L12,15V18Z</StreamGeometry>
+            <StreamGeometry x:Key="IconLogout">M16,17V14H9V10H16V7L21,12L16,17M14,2A2,2 0 0,1 16,4V6H14V4H5V20H14V18H16V20A2,2 0 0,1 14,22H5A2,2 0 0,1 3,20V4A2,2 0 0,1 5,2H14Z</StreamGeometry>
+            <StreamGeometry x:Key="IconSearch">M9.5,3A6.5,6.5 0 0,1 16,9.5C16,11.1 15.4,12.6 14.4,13.7L14.7,14H15.5L20.5,19L19,20.5L14,15.5V14.7L13.7,14.4C12.6,15.4 11.1,16 9.5,16A6.5,6.5 0 0,1 3,9.5A6.5,6.5 0 0,1 9.5,3M9.5,5C7,5 5,7 5,9.5C5,12 7,14 9.5,14C12,14 14,12 14,9.5C14,7 12,5 9.5,5Z</StreamGeometry>
+            <StreamGeometry x:Key="IconPlus">M19,13H13V19H11V13H5V11H11V5H13V11H19V13Z</StreamGeometry>
+            <StreamGeometry x:Key="IconCheck">M9,16.2L4.8,12L3.4,13.4L9,19L21,7L19.6,5.6L9,16.2Z</StreamGeometry>
+            <StreamGeometry x:Key="IconCloudOff">M3.3,2L2,3.3L4.8,6.1C2.7,6.8 1,8.9 1,11.5C1,14.5 3.5,17 6.5,17H15.7L19.7,21L21,19.7L3.3,2M19.4,9.4C18.7,6.4 16.1,4 12.8,4C11.4,4 10.2,4.4 9.1,5.2L10.6,6.7C11.3,6.3 12,6 12.8,6C15.1,6 17,7.9 17.4,10.2L17.6,11.4H18.7C20,11.4 21,12.4 21,13.7C21,14.6 20.5,15.4 19.7,15.8L21.2,17.3C22.3,16.5 23,15.2 23,13.7C23,11.5 21.4,9.7 19.4,9.4Z</StreamGeometry>
+        </ResourceDictionary>
+    </Application.Resources>
+
     <Application.Styles>
-        <FluentTheme />
+        <FluentTheme>
+            <FluentTheme.Palettes>
+                <ColorPaletteResources x:Key="Light" Accent="#FF0B6FA4" RegionColor="#FFFFFFFF" ErrorText="#FFB3261E" />
+                <ColorPaletteResources x:Key="Dark" Accent="#FF1F78B4" RegionColor="#FF16202C" ErrorText="#FFF29B96" />
+            </FluentTheme.Palettes>
+        </FluentTheme>
+
+        <Style Selector="Window">
+            <Setter Property="Background" Value="{DynamicResource AppBg}" />
+            <Setter Property="Foreground" Value="{DynamicResource Text}" />
+        </Style>
+
+        <!-- Tipografía (el color de texto se hereda de la ventana) -->
+        <Style Selector="TextBlock.h1">
+            <Setter Property="FontSize" Value="24" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="LetterSpacing" Value="-0.3" />
+        </Style>
+        <Style Selector="TextBlock.h2">
+            <Setter Property="FontSize" Value="16" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+        </Style>
+        <Style Selector="TextBlock.label">
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="FontWeight" Value="Medium" />
+            <Setter Property="Foreground" Value="{DynamicResource TextMuted}" />
+        </Style>
+        <Style Selector="TextBlock.muted">
+            <Setter Property="Foreground" Value="{DynamicResource TextMuted}" />
+        </Style>
+        <Style Selector="TextBlock.small">
+            <Setter Property="FontSize" Value="12" />
+        </Style>
+        <Style Selector="TextBlock.error">
+            <Setter Property="Foreground" Value="{DynamicResource DangerText}" />
+        </Style>
+        <!-- Montos y folios -->
+        <Style Selector="TextBlock.mono">
+            <Setter Property="FontFamily" Value="{StaticResource MonoFont}" />
+        </Style>
+
+        <!-- Superficies -->
+        <Style Selector="Border.card">
+            <Setter Property="Background" Value="{DynamicResource Surface}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource Line}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="8" />
+            <Setter Property="Padding" Value="20" />
+        </Style>
+        <Style Selector="Border.notice">
+            <Setter Property="Background" Value="{DynamicResource WarningSoft}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource WarningLine}" />
+            <Setter Property="BorderThickness" Value="1,1,1,1" />
+            <Setter Property="CornerRadius" Value="8" />
+            <Setter Property="Padding" Value="12,10" />
+        </Style>
+        <Style Selector="Border.notice TextBlock">
+            <Setter Property="Foreground" Value="{DynamicResource WarningText}" />
+        </Style>
+        <Style Selector="Border.errorbox">
+            <Setter Property="Background" Value="{DynamicResource DangerSoft}" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="CornerRadius" Value="8" />
+            <Setter Property="Padding" Value="12,10" />
+        </Style>
+        <Style Selector="Border.errorbox TextBlock">
+            <Setter Property="Foreground" Value="{DynamicResource DangerText}" />
+        </Style>
+        <Style Selector="Border.okbox">
+            <Setter Property="Background" Value="{DynamicResource SuccessSoft}" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="CornerRadius" Value="8" />
+            <Setter Property="Padding" Value="12,10" />
+        </Style>
+        <Style Selector="Border.okbox TextBlock">
+            <Setter Property="Foreground" Value="{DynamicResource SuccessText}" />
+        </Style>
+        <Style Selector="Border.okbox.errorbox">
+            <Setter Property="Background" Value="{DynamicResource DangerSoft}" />
+        </Style>
+        <Style Selector="Border.okbox.errorbox TextBlock">
+            <Setter Property="Foreground" Value="{DynamicResource DangerText}" />
+        </Style>
+
+        <!-- Etiquetas (pills) -->
+        <Style Selector="Border.pill">
+            <Setter Property="CornerRadius" Value="999" />
+            <Setter Property="Padding" Value="10,3" />
+            <Setter Property="HorizontalAlignment" Value="Left" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="Background" Value="{DynamicResource SurfaceAlt}" />
+        </Style>
+        <Style Selector="Border.pill TextBlock">
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="FontWeight" Value="Medium" />
+            <Setter Property="Foreground" Value="{DynamicResource TextMuted}" />
+        </Style>
+        <Style Selector="Border.pill.accent">
+            <Setter Property="Background" Value="{DynamicResource AccentSoft}" />
+        </Style>
+        <Style Selector="Border.pill.accent TextBlock">
+            <Setter Property="Foreground" Value="{DynamicResource AccentText}" />
+        </Style>
+        <Style Selector="Border.pill.success">
+            <Setter Property="Background" Value="{DynamicResource SuccessSoft}" />
+        </Style>
+        <Style Selector="Border.pill.success TextBlock">
+            <Setter Property="Foreground" Value="{DynamicResource SuccessText}" />
+        </Style>
+        <Style Selector="Border.pill.warning">
+            <Setter Property="Background" Value="{DynamicResource WarningSoft}" />
+        </Style>
+        <Style Selector="Border.pill.warning TextBlock">
+            <Setter Property="Foreground" Value="{DynamicResource WarningText}" />
+        </Style>
+        <Style Selector="Border.pill.danger">
+            <Setter Property="Background" Value="{DynamicResource DangerSoft}" />
+        </Style>
+        <Style Selector="Border.pill.danger TextBlock">
+            <Setter Property="Foreground" Value="{DynamicResource DangerText}" />
+        </Style>
+
+        <!-- Avatar con iniciales -->
+        <Style Selector="Border.avatar">
+            <Setter Property="Width" Value="36" />
+            <Setter Property="Height" Value="36" />
+            <Setter Property="CornerRadius" Value="18" />
+            <Setter Property="Background" Value="{DynamicResource AccentSoft}" />
+        </Style>
+        <Style Selector="Border.avatar TextBlock">
+            <Setter Property="HorizontalAlignment" Value="Center" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="Foreground" Value="{DynamicResource AccentText}" />
+        </Style>
+
+        <!-- Controles -->
+        <Style Selector="Button">
+            <Setter Property="CornerRadius" Value="8" />
+            <Setter Property="Padding" Value="14,8" />
+            <Setter Property="FontWeight" Value="Medium" />
+        </Style>
+        <Style Selector="Button.primary">
+            <Setter Property="Background" Value="{DynamicResource Accent}" />
+            <Setter Property="Foreground" Value="{DynamicResource OnAccent}" />
+        </Style>
+        <Style Selector="Button.primary:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource Accent}" />
+            <Setter Property="Foreground" Value="{DynamicResource OnAccent}" />
+            <Setter Property="Opacity" Value="0.9" />
+        </Style>
+        <Style Selector="Button.primary:disabled /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource SurfaceHover}" />
+            <Setter Property="Foreground" Value="{DynamicResource TextMuted}" />
+        </Style>
+        <Style Selector="Button.primary PathIcon">
+            <Setter Property="Foreground" Value="{DynamicResource OnAccent}" />
+        </Style>
+        <Style Selector="Button.primary:disabled PathIcon">
+            <Setter Property="Foreground" Value="{DynamicResource TextMuted}" />
+        </Style>
+        <Style Selector="Button.ghost">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Foreground" Value="{DynamicResource Text}" />
+        </Style>
+        <Style Selector="Button.ghost:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource SurfaceHover}" />
+        </Style>
+        <Style Selector="Button.outline">
+            <Setter Property="Background" Value="{DynamicResource Surface}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource Line}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Foreground" Value="{DynamicResource Text}" />
+        </Style>
+        <Style Selector="Button.outline:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource SurfaceHover}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource Line}" />
+        </Style>
+        <Style Selector="Button.icon">
+            <Setter Property="Width" Value="36" />
+            <Setter Property="Height" Value="36" />
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="HorizontalContentAlignment" Value="Center" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+        </Style>
+        <Style Selector="PathIcon">
+            <Setter Property="Foreground" Value="{DynamicResource TextMuted}" />
+        </Style>
+        <Style Selector="TextBox">
+            <Setter Property="CornerRadius" Value="8" />
+            <Setter Property="MinHeight" Value="38" />
+            <Setter Property="Padding" Value="10,8" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+        </Style>
+        <Style Selector="ComboBox">
+            <Setter Property="CornerRadius" Value="8" />
+            <Setter Property="MinHeight" Value="38" />
+        </Style>
+
+        <!-- Selector de tema (segmentado) -->
+        <Style Selector="Border.segmented">
+            <Setter Property="Background" Value="{DynamicResource SurfaceAlt}" />
+            <Setter Property="CornerRadius" Value="8" />
+            <Setter Property="Padding" Value="3" />
+        </Style>
+        <Style Selector="Border.segmented ToggleButton">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="CornerRadius" Value="6" />
+            <Setter Property="Padding" Value="10,5" />
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="Foreground" Value="{DynamicResource TextMuted}" />
+        </Style>
+        <Style Selector="Border.segmented ToggleButton:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource SurfaceHover}" />
+        </Style>
+        <Style Selector="Border.segmented ToggleButton:checked /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource Surface}" />
+            <Setter Property="Foreground" Value="{DynamicResource Text}" />
+        </Style>
+        <Style Selector="Border.segmented ToggleButton:checked PathIcon">
+            <Setter Property="Foreground" Value="{DynamicResource AccentText}" />
+        </Style>
+
+        <!-- Menú lateral -->
+        <Style Selector="ListBox.nav">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Padding" Value="0" />
+        </Style>
+        <Style Selector="ListBox.nav ListBoxItem">
+            <Setter Property="Padding" Value="12,9" />
+            <Setter Property="Margin" Value="0,1" />
+            <Setter Property="CornerRadius" Value="8" />
+        </Style>
+        <Style Selector="ListBox.nav ListBoxItem /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="CornerRadius" Value="8" />
+        </Style>
+        <Style Selector="ListBox.nav ListBoxItem:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource SurfaceHover}" />
+        </Style>
+        <Style Selector="ListBox.nav ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource AccentSoft}" />
+        </Style>
+        <Style Selector="ListBox.nav ListBoxItem:selected TextBlock">
+            <Setter Property="Foreground" Value="{DynamicResource AccentText}" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+        </Style>
+        <Style Selector="ListBox.nav ListBoxItem:selected PathIcon">
+            <Setter Property="Foreground" Value="{DynamicResource AccentText}" />
+        </Style>
+
+        <!-- Menú lateral contraído: solo íconos (el nombre aparece al pasar el ratón) -->
+        <Style Selector="Border.sidebar">
+            <Setter Property="Transitions">
+                <Transitions>
+                    <DoubleTransition Property="Width" Duration="0:0:0.18" Easing="CubicEaseOut" />
+                </Transitions>
+            </Setter>
+        </Style>
+        <Style Selector="Border.sidebar.collapsed :is(Control).navtext">
+            <Setter Property="IsVisible" Value="False" />
+        </Style>
+        <Style Selector="Border.sidebar.collapsed ListBox.nav ListBoxItem">
+            <Setter Property="Padding" Value="13,9" />
+        </Style>
+
+        <!-- Filas de tablas -->
+        <Style Selector="ListBox.rows">
+            <Setter Property="Background" Value="Transparent" />
+        </Style>
+        <Style Selector="ListBox.rows ListBoxItem">
+            <Setter Property="Padding" Value="12,10" />
+            <Setter Property="CornerRadius" Value="8" />
+        </Style>
+        <Style Selector="ListBox.rows ListBoxItem /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="CornerRadius" Value="8" />
+        </Style>
+        <Style Selector="ListBox.rows ListBoxItem:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource SurfaceAlt}" />
+        </Style>
+        <Style Selector="ListBox.rows ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource AccentSoft}" />
+        </Style>
 
         <!-- Indicador de conexión -->
         <Style Selector="Ellipse.status">
-            <Setter Property="Width" Value="10" />
-            <Setter Property="Height" Value="10" />
-            <Setter Property="Fill" Value="#9AA0A6" />
+            <Setter Property="Width" Value="8" />
+            <Setter Property="Height" Value="8" />
+            <Setter Property="Fill" Value="{DynamicResource OfflineDot}" />
         </Style>
         <Style Selector="Ellipse.status.online">
-            <Setter Property="Fill" Value="#1E8E3E" />
-        </Style>
-
-        <Style Selector="TextBlock.title">
-            <Setter Property="FontSize" Value="22" />
-            <Setter Property="FontWeight" Value="SemiBold" />
-        </Style>
-        <Style Selector="TextBlock.error">
-            <Setter Property="Foreground" Value="#C5221F" />
-        </Style>
-        <Style Selector="Border.notice">
-            <Setter Property="Background" Value="#FEF7E0" />
-            <Setter Property="BorderBrush" Value="#F9AB00" />
-            <Setter Property="BorderThickness" Value="1" />
-            <Setter Property="CornerRadius" Value="4" />
-            <Setter Property="Padding" Value="10,8" />
-        </Style>
-        <Style Selector="TextBlock.muted">
-            <Setter Property="Foreground" Value="#5F6368" />
+            <Setter Property="Fill" Value="{DynamicResource SuccessDot}" />
         </Style>
     </Application.Styles>
 </Application>

@@ -41,7 +41,11 @@ class UserManagementTest extends TestCase
     private function newUser(array $overrides = [])
     {
         return $this->postJson('/api/v1/users', [
-            'name' => 'Juan Pérez',
+            'given_names' => 'Juan',
+            'paternal_surname' => 'Pérez',
+            'maternal_surname' => 'Gómez',
+            'phone' => '415 555 0101',
+            'address' => 'Calle del Pozo 3, San Isidro',
             'email' => 'juan@sanisidro.mx',
             'role' => Roles::COBRADOR,
             'password' => 'clave-segura-123',
@@ -94,11 +98,35 @@ class UserManagementTest extends TestCase
     {
         $this->newUser()->assertCreated();
 
-        $this->newUser(['name' => 'Otro'])
+        $this->newUser(['given_names' => 'Otro'])
             ->assertUnprocessable()
             ->assertJsonPath('error.details.email.0', 'Ese correo ya está registrado.');
         $this->newUser(['email' => 'nuevo@x.mx', 'role' => Roles::SUPERADMIN])->assertUnprocessable();
         $this->newUser(['email' => 'nuevo@x.mx', 'password' => 'corta'])->assertUnprocessable();
+    }
+
+    public function test_registration_requires_full_personal_data(): void
+    {
+        $this->postJson('/api/v1/users', ['email' => 'nuevo@x.mx', 'role' => Roles::COBRADOR, 'password' => 'clave-segura-123'])
+            ->assertUnprocessable()
+            ->assertJsonPath('error.details.given_names.0', 'El nombre es obligatorio.')
+            ->assertJsonPath('error.details.paternal_surname.0', 'El apellido paterno es obligatorio.')
+            ->assertJsonPath('error.details.phone.0', 'El teléfono es obligatorio.')
+            ->assertJsonPath('error.details.address.0', 'La dirección es obligatoria.');
+
+        $this->newUser(['email' => 'nuevo@x.mx', 'phone' => '12345'])
+            ->assertUnprocessable()
+            ->assertJsonPath('error.details.phone.0', 'El teléfono debe tener 10 dígitos.');
+    }
+
+    public function test_phone_is_normalized_and_full_name_is_built(): void
+    {
+        $this->newUser(['phone' => '+52 (415) 555-0101', 'maternal_surname' => ''])
+            ->assertCreated()
+            ->assertJsonPath('data.phone', '4155550101')
+            ->assertJsonPath('data.name', 'Juan Pérez')
+            ->assertJsonPath('data.maternal_surname', null)
+            ->assertJsonPath('data.address', 'Calle del Pozo 3, San Isidro');
     }
 
     public function test_only_users_with_permission_manage_users(): void
@@ -127,16 +155,17 @@ class UserManagementTest extends TestCase
             ->assertJsonPath('data.0.name', 'Xóchitl Zacarías');
 
         $this->getJson("/api/v1/users/{$outsider->id}")->assertNotFound();
-        $this->patchJson("/api/v1/users/{$outsider->id}", ['name' => 'X'])->assertNotFound();
+        $this->patchJson("/api/v1/users/{$outsider->id}", ['given_names' => 'X'])->assertNotFound();
     }
 
     public function test_admin_edits_data_and_role(): void
     {
         $id = $this->newUser()->json('data.id');
 
-        $this->patchJson("/api/v1/users/{$id}", ['name' => 'Juan P. López', 'role' => Roles::ADMIN])
+        $this->patchJson("/api/v1/users/{$id}", ['maternal_surname' => 'López', 'phone' => '4159998877', 'role' => Roles::ADMIN])
             ->assertOk()
-            ->assertJsonPath('data.name', 'Juan P. López')
+            ->assertJsonPath('data.name', 'Juan Pérez López')
+            ->assertJsonPath('data.phone', '4159998877')
             ->assertJsonPath('data.role', Roles::ADMIN);
 
         $log = AuditLog::where('action', 'user.updated')->where('entity_id', $id)->firstOrFail();
@@ -232,7 +261,19 @@ class UserManagementTest extends TestCase
         Sanctum::actingAs(User::factory()->superAdmin()->create());
         $communityId = $this->postJson('/api/v1/admin/communities', [
             'name' => 'El Salto',
-            'admin' => ['name' => 'Felipe', 'email' => 'felipe@elsalto.mx', 'password' => 'una-clave-segura'],
+            'state' => 'Guanajuato',
+            'municipality' => 'San Miguel de Allende',
+            'locality' => 'El Salto, calle del pozo s/n',
+            'contact_phone' => '415 123 4567',
+            'admin' => [
+                'given_names' => 'Felipe',
+                'paternal_surname' => 'Ramírez',
+                'maternal_surname' => 'Soto',
+                'phone' => '(415) 222-3344',
+                'address' => 'Calle Hidalgo 5, El Salto',
+                'email' => 'Felipe@ElSalto.mx',
+                'password' => 'una-clave-segura',
+            ],
         ])->json('data.id');
 
         $this->useCommunity(Community::find($communityId));

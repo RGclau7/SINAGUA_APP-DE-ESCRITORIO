@@ -54,7 +54,10 @@ class UserSyncTest extends TestCase
             'entity_id' => $id,
             'op' => 'create',
             'payload' => [
-                'name' => 'Lupita',
+                'given_names' => 'Lupita',
+                'paternal_surname' => 'Hernández',
+                'phone' => '4151230000',
+                'address' => 'Calle Morelos 7, San Isidro',
                 'email' => 'lupita@sanisidro.mx',
                 'role' => Roles::COBRADOR,
                 // Hash generado en el equipo: la contraseña nunca viaja ni se guarda en claro.
@@ -85,7 +88,8 @@ class UserSyncTest extends TestCase
         $this->push([
             'entity_id' => (string) Str::uuid(),
             'op' => 'create',
-            'payload' => ['name' => 'X', 'email' => 'x@x.mx', 'role' => Roles::COBRADOR, 'password_hash' => 'en-claro'],
+            'payload' => ['given_names' => 'X', 'paternal_surname' => 'Y', 'phone' => '4150000000', 'address' => 'Calle 1, pueblo',
+                'email' => 'x@x.mx', 'role' => Roles::COBRADOR, 'password_hash' => 'en-claro'],
         ])->assertJsonPath('data.results.0.status', 'rejected')
             ->assertJsonPath('data.results.0.code', 'validation_error');
     }
@@ -126,17 +130,17 @@ class UserSyncTest extends TestCase
         $base = User::findOrFail($id)->updated_at->toIso8601String();
 
         $this->travel(5)->minutes();
-        $this->push(['entity_id' => $id, 'op' => 'update', 'payload' => ['name' => 'Lupita G.', 'base_updated_at' => $base]])
+        $this->push(['entity_id' => $id, 'op' => 'update', 'payload' => ['maternal_surname' => 'G.', 'base_updated_at' => $base]])
             ->assertJsonPath('data.results.0.status', 'accepted');
 
         // Otro equipo editó sin conocer el cambio anterior.
         $this->deviceId = (string) Str::uuid();
         Device::create(['id' => $this->deviceId, 'name' => 'Caja 2', 'receipt_prefix' => 'E02']);
-        $this->push(['entity_id' => $id, 'op' => 'update', 'payload' => ['name' => 'Guadalupe', 'base_updated_at' => $base]])
+        $this->push(['entity_id' => $id, 'op' => 'update', 'payload' => ['given_names' => 'Guadalupe', 'base_updated_at' => $base]])
             ->assertJsonPath('data.results.0.status', 'rejected')
             ->assertJsonPath('data.results.0.code', 'conflict');
 
-        $this->assertSame('Lupita G.', User::findOrFail($id)->name);
+        $this->assertSame('Lupita Hernández G.', User::findOrFail($id)->name);
     }
 
     public function test_consecutive_offline_edits_from_same_device_do_not_conflict(): void
@@ -150,14 +154,14 @@ class UserSyncTest extends TestCase
             'device_id' => $this->deviceId,
             'mutations' => [
                 ['mutation_id' => (string) Str::uuid(), 'entity' => 'usuarios', 'entity_id' => $id, 'op' => 'update',
-                    'payload' => ['name' => 'Lupita G.', 'base_updated_at' => $base]],
+                    'payload' => ['maternal_surname' => 'G.', 'base_updated_at' => $base]],
                 ['mutation_id' => (string) Str::uuid(), 'entity' => 'usuarios', 'entity_id' => $id, 'op' => 'update',
-                    'payload' => ['name' => 'Lupita García', 'base_updated_at' => $base]],
+                    'payload' => ['maternal_surname' => 'García', 'base_updated_at' => $base]],
             ],
         ])->assertJsonPath('data.results.0.status', 'accepted')
             ->assertJsonPath('data.results.1.status', 'accepted');
 
-        $this->assertSame('Lupita García', User::findOrFail($id)->name);
+        $this->assertSame('Lupita Hernández García', User::findOrFail($id)->name);
     }
 
     public function test_deactivation_via_sync_revokes_tokens_and_warns_about_viviendas(): void
@@ -185,6 +189,18 @@ class UserSyncTest extends TestCase
         $this->assertSame(0, User::findOrFail($id)->tokens()->count());
     }
 
+    public function test_offline_registration_requires_full_personal_data(): void
+    {
+        $this->push([
+            'entity_id' => (string) Str::uuid(),
+            'op' => 'create',
+            'payload' => ['given_names' => 'Sin', 'email' => 'incompleto@x.mx', 'role' => Roles::COBRADOR,
+                'password_hash' => password_hash('clave-del-equipo', PASSWORD_BCRYPT, ['cost' => 10])],
+        ])->assertJsonPath('data.results.0.status', 'rejected')
+            ->assertJsonPath('data.results.0.code', 'validation_error')
+            ->assertJsonPath('data.results.0.message', 'El apellido paterno es obligatorio. El teléfono es obligatorio. La dirección es obligatoria.');
+    }
+
     public function test_users_are_never_deleted(): void
     {
         $id = $this->createViaSync();
@@ -198,9 +214,9 @@ class UserSyncTest extends TestCase
     {
         $outsider = User::factory()->create();
 
-        $this->push(['entity_id' => $outsider->id, 'op' => 'update', 'payload' => ['name' => 'Hackeado']])
+        $this->push(['entity_id' => $outsider->id, 'op' => 'update', 'payload' => ['given_names' => 'Hackeado']])
             ->assertJsonPath('data.results.0.status', 'rejected')
             ->assertJsonPath('data.results.0.code', 'not_found');
-        $this->assertNotSame('Hackeado', $outsider->fresh()->name);
+        $this->assertNotSame('Hackeado', $outsider->fresh()->given_names);
     }
 }

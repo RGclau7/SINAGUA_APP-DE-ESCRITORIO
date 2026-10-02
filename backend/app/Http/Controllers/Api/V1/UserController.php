@@ -19,6 +19,8 @@ class UserController extends Controller
 {
     public const PER_PAGE = 20;
 
+    private const FIELDS = ['given_names', 'paternal_surname', 'maternal_surname', 'phone', 'address', 'email', 'role', 'password'];
+
     public function __construct(
         private readonly UserService $users,
         private readonly UserChangePublisher $publisher,
@@ -60,7 +62,7 @@ class UserController extends Controller
 
     public function store(Request $request): JsonResponse
     {
-        $user = $this->users->create($request->user(), $request->only(['name', 'email', 'role', 'password']));
+        $user = $this->users->create($request->user(), $request->only(self::FIELDS));
         $this->publisher->publish($user, 'create');
 
         return ApiResponse::ok(UserService::present($user->fresh()), 201);
@@ -68,7 +70,7 @@ class UserController extends Controller
 
     public function update(Request $request, string $id): JsonResponse
     {
-        $user = $this->users->update($request->user(), $this->users->find($id), $request->only(['name', 'email', 'role', 'password']));
+        $user = $this->users->update($request->user(), $this->users->find($id), $request->only(self::FIELDS));
         $this->publisher->publish($user, 'update');
 
         return ApiResponse::ok(UserService::present($user->fresh()));

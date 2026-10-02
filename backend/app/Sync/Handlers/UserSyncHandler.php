@@ -21,7 +21,8 @@ use Illuminate\Validation\ValidationException;
  * Altas y cambios de usuarios hechos en el escritorio, quizá sin conexión.
  * Catálogo: gana el servidor. Una edición basada en una versión vieja se rechaza.
  *
- * Payload: {name, email, role, is_active, password_hash?, base_updated_at?}
+ * Payload: {given_names, paternal_surname, maternal_surname?, phone, address, email, role,
+ *           is_active, password_hash?, base_updated_at?}
  * Nunca se borra: desactivar es is_active = false.
  */
 class UserSyncHandler implements RestrictsVisibility, SyncHandler
@@ -112,6 +113,6 @@ class UserSyncHandler implements RestrictsVisibility, SyncHandler
 
     private function fields(array $payload): array
     {
-        return array_intersect_key($payload, array_flip(['name', 'email', 'role', 'password_hash']));
+        return array_intersect_key($payload, array_flip(['given_names', 'paternal_surname', 'maternal_surname', 'phone', 'address', 'email', 'role', 'password_hash']));
     }
 }

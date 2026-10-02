@@ -14,6 +14,12 @@ Todas usan la contraseña **`prueba12345`**.
 | `admin@lacanada.test` | Administrador | La Cañada (prueba) |
 | `superadmin@sinagua.test` | Superadministrador | (ninguna) |
 
+**Importante:** cada equipo queda ligado a la comunidad de la primera cuenta que inicia sesión en él.
+En tu Mac ya es **San Isidro**, así que ahí entran `admin@sanisidro.test`, `cobrador@sanisidro.test`
+y el superadministrador; `admin@lacanada.test` se rechaza a propósito ("Este equipo está
+registrado en la comunidad San Isidro…"). Para probar La Cañada usa otro equipo o borra los datos
+locales de la app (ver "Utilidades").
+
 Son solo para pruebas en tu computadora. Si una cuenta se bloquea o la desactivas, vuelve a
 dejarlas como al inicio con el paso 1.4.
 
@@ -147,10 +153,14 @@ Para volver a tener "internet": `docker compose start nginx`.
 
 Con el servidor web apagado (`docker compose stop nginx`) y entrando como `admin@sanisidro.test`:
 
-- [ ] Ve a **Usuarios y permisos** → **Nuevo usuario**. Crea, por ejemplo, "María López",
-      `maria@sanisidro.test`, rol Cobrador, contraseña de al menos 10 caracteres → **Guardar**.
+- [ ] Ve a **Usuarios y permisos** → **Nuevo usuario**. Llena el registro completo, por ejemplo:
+      Nombre(s) "María", Apellido paterno "López", Apellido materno "Ruiz" (opcional),
+      Teléfono "415 123 4567", Dirección "Calle Hidalgo 10, San Isidro",
+      Correo `maria@sanisidro.test`, Rol Cobrador, contraseña de al menos 10 caracteres → **Guardar**.
       Aparece en la lista como **Activo · pendiente** y arriba sube el número de pendientes.
-- [ ] Edita su nombre y guarda. Sigue pendiente.
+- [ ] Intenta guardar sin teléfono, con un teléfono de menos de 10 dígitos o sin dirección:
+      la pantalla dice qué falta y no lo guarda.
+- [ ] Edita su teléfono o su dirección y guarda. Sigue pendiente.
 - [ ] Intenta crear otro usuario con el mismo correo: "Ese correo ya está registrado."
 - [ ] Intenta desactivarte a ti misma: no lo permite.
 - [ ] Vuelve a encender: `docker compose start nginx`. Pulsa **Sincronizar** (o espera).
@@ -160,6 +170,38 @@ Con el servidor web apagado (`docker compose stop nginx`) y entrando como `admin
 - [ ] Vuelve a entrar como administradora, desactiva a María y sincroniza. Ahora María
       ya no puede entrar ("La cuenta está desactivada").
 - [ ] Actívala de nuevo y comprueba que puede volver a entrar.
+
+### Tema claro y oscuro
+
+- [ ] En el login y en la barra superior está el selector **Claro / Oscuro**. Cambia entre los
+      dos: toda la app cambia de colores al momento. Si nunca elegiste, arranca en **Claro**.
+- [ ] Elige uno, cierra la app y vuelve a abrirla: recuerda tu elección (se guarda por equipo).
+
+### Ocultar el menú
+
+- [ ] En la barra superior, a la izquierda del título, pulsa el botón **☰**: el menú lateral se
+      reduce a solo íconos y la pantalla gana espacio. Pasa el ratón sobre un ícono: aparece su nombre.
+- [ ] Pulsa **☰** otra vez para verlo completo. También funciona con el teclado:
+      **Cmd+B** en Mac o **Ctrl+B** en Windows.
+- [ ] Déjalo compacto, cierra la app y vuelve a abrirla: sigue compacto.
+- [ ] En una pantalla pequeña (ventana de menos de 1100 px de ancho) el menú arranca compacto
+      si nunca lo has cambiado.
+
+Capturas de referencia en `docs/capturas/` (menú completo y compacto, en claro y oscuro).
+
+### Alta de comunidades (superadministrador)
+
+Necesita el servidor encendido (`docker compose start nginx`).
+
+- [ ] Entra con `superadmin@sinagua.test`. Solo ves **Comunidades**, con la lista de las
+      comunidades registradas.
+- [ ] Llena **Registrar comunidad**: nombre, estado, municipio, localidad o dirección del pozo,
+      teléfono de contacto (y correo, opcional), y los datos del **administrador inicial**
+      (nombre, apellidos, teléfono, dirección, correo y contraseña) → **Registrar comunidad**.
+- [ ] Deja vacío algún campo con * o pon un teléfono incompleto: te dice cuál falta.
+- [ ] Intenta registrar otra con el mismo nombre: "Ya existe una comunidad con ese nombre."
+- [ ] Con el servidor web apagado (`docker compose stop nginx`) avisa que se necesita internet.
+- [ ] El administrador nuevo puede entrar **desde otro equipo** (este ya es de San Isidro).
 
 ### Cierre por inactividad
 

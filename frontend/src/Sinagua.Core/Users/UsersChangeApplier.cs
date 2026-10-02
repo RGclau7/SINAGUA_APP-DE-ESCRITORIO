@@ -26,6 +26,11 @@ public class UsersChangeApplier : IChangeApplier
         }
 
         user.Name = payload.GetProperty("name").GetString() ?? "";
+        user.GivenNames = Text(payload, "given_names") ?? user.Name;
+        user.PaternalSurname = Text(payload, "paternal_surname") ?? "";
+        user.MaternalSurname = Text(payload, "maternal_surname");
+        user.Phone = Text(payload, "phone") ?? "";
+        user.Address = Text(payload, "address") ?? "";
         user.Email = payload.GetProperty("email").GetString() ?? "";
         user.Role = payload.GetProperty("role").GetString() ?? "";
         user.IsActive = payload.GetProperty("is_active").GetBoolean();
@@ -35,6 +40,9 @@ public class UsersChangeApplier : IChangeApplier
         user.ServerUpdatedAt = payload.TryGetProperty("updated_at", out var updated) ? updated.GetString() : null;
         user.UpdatedAt = change.ChangedAt;
     }
+
+    private static string? Text(JsonElement payload, string property)
+        => payload.TryGetProperty(property, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() : null;
 
     public Task ClearAsync(SinaguaDbContext db, CancellationToken ct)
         => db.Set<LocalUser>().ExecuteDeleteAsync(ct);

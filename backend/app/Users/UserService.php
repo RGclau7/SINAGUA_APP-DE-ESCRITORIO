@@ -8,6 +8,7 @@ use App\Models\AuditLog;
 use App\Models\Permissions;
 use App\Models\Roles;
 use App\Models\User;
+use App\Support\PersonData;
 use App\Tenancy\CurrentCommunity;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
@@ -47,7 +48,15 @@ class UserService
         }
 
         return DB::transaction(function () use ($actor, $data, $id) {
-            $user = new User(['name' => $data['name'], 'email' => $data['email']]);
+            $user = new User([
+                'given_names' => $data['given_names'],
+                'paternal_surname' => $data['paternal_surname'],
+                'maternal_surname' => $data['maternal_surname'] ?? null,
+                'phone' => $data['phone'],
+                'address' => $data['address'],
+                'email' => $data['email'],
+            ]);
+            $user->name = PersonData::fullName($user->given_names, $user->paternal_surname, $user->maternal_surname);
             if ($id !== null) {
                 $user->id = $id;
             }
@@ -72,11 +81,14 @@ class UserService
         return DB::transaction(function () use ($actor, $user, $data) {
             $changes = [];
 
-            foreach (['name', 'email'] as $field) {
-                if (isset($data[$field]) && $data[$field] !== $user->{$field}) {
+            foreach (['given_names', 'paternal_surname', 'maternal_surname', 'phone', 'address', 'email'] as $field) {
+                if (array_key_exists($field, $data) && $data[$field] !== $user->{$field}) {
                     $changes[$field] = ['from' => $user->{$field}, 'to' => $data[$field]];
                     $user->{$field} = $data[$field];
                 }
+            }
+            if ($user->given_names !== null && $user->paternal_surname !== null) {
+                $user->name = PersonData::fullName($user->given_names, $user->paternal_surname, $user->maternal_surname);
             }
 
             $passwordChanged = $this->applyPassword($user, $data);
@@ -162,6 +174,11 @@ class UserService
         return [
             'id' => $user->id,
             'name' => $user->name,
+            'given_names' => $user->given_names,
+            'paternal_surname' => $user->paternal_surname,
+            'maternal_surname' => $user->maternal_surname,
+            'phone' => $user->phone,
+            'address' => $user->address,
             'email' => $user->email,
             'role' => $user->panel(),
             'is_active' => (bool) $user->is_active,
@@ -173,15 +190,17 @@ class UserService
     private function validate(array $data, ?User $existing): array
     {
         $creating = $existing === null;
+        $data = PersonData::prepare($data);
 
         $validator = Validator::make($data, [
-            'name' => [$creating ? 'required' : 'sometimes', 'string', 'max:160'],
+            ...PersonData::rules($creating),
             'email' => [$creating ? 'required' : 'sometimes', 'email', 'max:190',
                 Rule::unique('users', 'email')->ignore($existing?->id)],
             'role' => [$creating ? 'required' : 'sometimes', Rule::in(Permissions::ASSIGNABLE_ROLES)],
             'password' => ['sometimes', 'nullable', 'string', 'min:10', 'max:255'],
             'password_hash' => ['sometimes', 'nullable', 'string', 'regex:'.self::BCRYPT_PATTERN],
         ], [
+            ...PersonData::messages(),
             'email.unique' => 'Ese correo ya está registrado.',
             'role.in' => 'Rol no válido. Use administrador, cobrador o habitante.',
             'password_hash.regex' => 'El hash de contraseña no es válido.',

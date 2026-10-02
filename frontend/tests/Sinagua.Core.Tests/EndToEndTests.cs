@@ -89,7 +89,7 @@ public class EndToEndTests
         Assert.Equal(SyncState.Idle, (await sync.RunOnceAsync()).State);
 
         var newEmail = $"cobrador-{Guid.NewGuid():N}@sinagua.local";
-        var created = await directory.CreateAsync(admin, "Cobrador E2E", newEmail, Panels.Cobrador, "clave-del-equipo-1");
+        var created = await directory.CreateAsync(admin, new PersonForm("Cobrador", "E2E", null, "4150001111", "Calle de prueba 1, San Isidro"), newEmail, Panels.Cobrador, "clave-del-equipo-1");
         Assert.True(created.Success, created.Error);
 
         var report = await sync.RunOnceAsync();
@@ -100,7 +100,7 @@ public class EndToEndTests
         Assert.NotNull(row.User.ServerUpdatedAt);
 
         // Edición con la versión del servidor como base, y desactivación.
-        Assert.True((await directory.UpdateAsync(admin, created.User!.Id, "Cobrador E2E Editado", newEmail, Panels.Cobrador, null)).Success);
+        Assert.True((await directory.UpdateAsync(admin, created.User!.Id, new PersonForm("Cobrador", "E2E", "Editado", "4150001111", "Calle de prueba 1, San Isidro"), newEmail, Panels.Cobrador, null)).Success);
         Assert.Equal(1, (await sync.RunOnceAsync()).Pushed);
 
         // El nuevo usuario entra con la contraseña cuyo hash se generó en el equipo.

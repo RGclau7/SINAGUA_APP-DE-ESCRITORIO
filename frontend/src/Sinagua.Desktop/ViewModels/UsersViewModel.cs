@@ -20,6 +20,8 @@ public class UserRowViewModel(UserRow row)
 
     public string Email => User.Email;
 
+    public string Phone => User.Phone;
+
     public string RoleLabel => RoleNames.Label(User.Role);
 
     public string StatusLabel => (User.IsActive ? "Activo" : "Inactivo") + State switch
@@ -30,6 +32,14 @@ public class UserRowViewModel(UserRow row)
     };
 
     public string? Message { get; } = row.Message;
+
+    public string Initials => Initial.Of(User.Name);
+
+    public string ActiveLabel => User.IsActive ? "Activo" : "Inactivo";
+
+    public bool IsPending => State == UserSyncState.Pending;
+
+    public bool IsRejected => State == UserSyncState.Rejected;
 }
 
 public static class RoleNames
@@ -67,12 +77,24 @@ public partial class UsersViewModel : ViewModelBase
     private string _pageLabel = "";
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsEditing), nameof(FormTitle), nameof(ToggleActiveLabel), nameof(CanDiscard), nameof(SelectedMessage))]
+    [NotifyPropertyChangedFor(nameof(IsEditing), nameof(FormTitle), nameof(ToggleActiveLabel), nameof(CanDiscard), nameof(SelectedMessage), nameof(SelectedIsRejected))]
     [NotifyCanExecuteChangedFor(nameof(ToggleActiveCommand), nameof(DiscardCommand))]
     private UserRowViewModel? _selected;
 
     [ObservableProperty]
-    private string _formName = "";
+    private string _formGivenNames = "";
+
+    [ObservableProperty]
+    private string _formPaternalSurname = "";
+
+    [ObservableProperty]
+    private string _formMaternalSurname = "";
+
+    [ObservableProperty]
+    private string _formPhone = "";
+
+    [ObservableProperty]
+    private string _formAddress = "";
 
     [ObservableProperty]
     private string _formEmail = "";
@@ -116,6 +138,8 @@ public partial class UsersViewModel : ViewModelBase
 
     public string? SelectedMessage => Selected?.Message;
 
+    public bool SelectedIsRejected => Selected?.IsRejected == true;
+
     public bool HasMessage => Message is not null;
 
     partial void OnSelectedChanged(UserRowViewModel? value)
@@ -126,7 +150,11 @@ public partial class UsersViewModel : ViewModelBase
             return;
         }
 
-        FormName = value.User.Name;
+        FormGivenNames = value.User.GivenNames;
+        FormPaternalSurname = value.User.PaternalSurname;
+        FormMaternalSurname = value.User.MaternalSurname ?? "";
+        FormPhone = value.User.Phone;
+        FormAddress = value.User.Address;
         FormEmail = value.User.Email;
         FormRole = Array.Find(Roles, r => r.Value == value.User.Role) ?? Roles[1];
         FormPassword = "";
@@ -167,7 +195,11 @@ public partial class UsersViewModel : ViewModelBase
     private void New()
     {
         Selected = null;
-        FormName = "";
+        FormGivenNames = "";
+        FormPaternalSurname = "";
+        FormMaternalSurname = "";
+        FormPhone = "";
+        FormAddress = "";
         FormEmail = "";
         FormRole = Roles[1];
         FormPassword = "";
@@ -177,9 +209,10 @@ public partial class UsersViewModel : ViewModelBase
     [RelayCommand]
     private async Task SaveAsync()
     {
+        var person = new PersonForm(FormGivenNames, FormPaternalSurname, FormMaternalSurname, FormPhone, FormAddress);
         var result = Selected is null
-            ? await _directory.CreateAsync(_session, FormName, FormEmail, FormRole.Value, FormPassword)
-            : await _directory.UpdateAsync(_session, Selected.User.Id, FormName, FormEmail, FormRole.Value, FormPassword);
+            ? await _directory.CreateAsync(_session, person, FormEmail, FormRole.Value, FormPassword)
+            : await _directory.UpdateAsync(_session, Selected.User.Id, person, FormEmail, FormRole.Value, FormPassword);
 
         await AfterChangeAsync(result, Selected is null ? "Usuario registrado." : "Cambios guardados.");
     }

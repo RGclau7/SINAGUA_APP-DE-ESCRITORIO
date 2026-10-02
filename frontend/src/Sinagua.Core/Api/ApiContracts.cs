@@ -22,6 +22,34 @@ public record LoginResponse(string Token, string TokenType, DateTimeOffset? Expi
 
 public record RegisterDeviceRequest(Guid Id, string Name);
 
+public record CommunitySummary(
+    Guid Id,
+    string Name,
+    string? State,
+    string? Municipality,
+    string? Locality,
+    string? ContactPhone,
+    string? ContactEmail,
+    bool IsActive);
+
+public record NewAdminRequest(
+    string GivenNames,
+    string PaternalSurname,
+    string? MaternalSurname,
+    string Phone,
+    string Address,
+    string Email,
+    string Password);
+
+public record CreateCommunityRequest(
+    string Name,
+    string State,
+    string Municipality,
+    string Locality,
+    string ContactPhone,
+    string? ContactEmail,
+    NewAdminRequest Admin);
+
 public record DeviceResponse(Guid Id, string Name, string ReceiptPrefix, bool IsActive, Guid CommunityId);
 
 public record PushMutation(

@@ -1,54 +1,98 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:Sinagua.Desktop.ViewModels"
+             xmlns:views="using:Sinagua.Desktop.Views"
              x:Class="Sinagua.Desktop.Views.ShellView"
              x:DataType="vm:ShellViewModel">
 
-    <DockPanel>
-        <!-- Barra superior con el indicador de conexión -->
-        <Border DockPanel.Dock="Top" Background="#0B5394" Padding="16,10">
-            <Grid ColumnDefinitions="*,Auto">
-                <StackPanel Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
-                    <TextBlock Text="SINAGUA" FontSize="18" FontWeight="SemiBold" Foreground="White" />
-                    <StackPanel VerticalAlignment="Center">
-                        <TextBlock Text="{Binding UserName}" Foreground="White" />
-                        <TextBlock Text="{Binding Subtitle}" Foreground="#CFE2F3" FontSize="12" />
+    <Grid ColumnDefinitions="Auto,*">
+        <!-- Barra lateral -->
+        <Border Classes="sidebar" Classes.collapsed="{Binding IsSidebarCollapsed}" Width="{Binding SidebarWidth}"
+                Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,1,0" ClipToBounds="True">
+            <Grid RowDefinitions="Auto,*,Auto" Margin="14,18">
+                <StackPanel Orientation="Horizontal" Spacing="10" Margin="6,0,0,22" ToolTip.Tip="SINAGUA">
+                    <Border Width="34" Height="34" CornerRadius="8" Background="{DynamicResource Accent}">
+                        <PathIcon Data="{StaticResource IconDrop}" Width="18" Height="18" Foreground="{DynamicResource OnAccent}" />
+                    </Border>
+                    <StackPanel VerticalAlignment="Center" Classes="navtext">
+                        <TextBlock Text="SINAGUA" FontWeight="Bold" FontSize="15" LetterSpacing="0.5" />
+                        <TextBlock Text="{Binding CommunityName}" Classes="muted small" TextTrimming="CharacterEllipsis" MaxWidth="160" />
                     </StackPanel>
                 </StackPanel>
 
-                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="12">
-                <Border Background="White" CornerRadius="12" Padding="10,4" VerticalAlignment="Center">
-                    <StackPanel Orientation="Horizontal" Spacing="8">
-                        <Ellipse Classes="status" Classes.online="{Binding Connection.IsOnline}" VerticalAlignment="Center" />
-                        <TextBlock Text="{Binding Connection.StatusText}" VerticalAlignment="Center" />
-                        <TextBlock Classes="muted" VerticalAlignment="Center"
-                                   Text="{Binding Connection.PendingCount, StringFormat='· {0} pendientes'}" />
-                        <Button Content="Sincronizar" Command="{Binding Connection.SyncNowCommand}" Padding="8,2" />
-                    </StackPanel>
+                <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+                    <ListBox Classes="nav" ItemsSource="{Binding Modules}" SelectedItem="{Binding SelectedModule}">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate x:DataType="vm:ModuleViewModel">
+                                <StackPanel Orientation="Horizontal" Spacing="12" ToolTip.Tip="{Binding Title}">
+                                    <PathIcon Data="{Binding Icon}" Width="17" Height="17" />
+                                    <TextBlock Text="{Binding Title}" VerticalAlignment="Center" Classes="navtext" />
+                                </StackPanel>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                </ScrollViewer>
+
+                <!-- Usuario -->
+                <Border Grid.Row="2" BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0" Padding="4,14,0,0" Margin="0,12,0,0">
+                    <Grid ColumnDefinitions="Auto,*,Auto">
+                        <Border Classes="avatar navtext">
+                            <TextBlock Text="{Binding Initials}" />
+                        </Border>
+                        <StackPanel Grid.Column="1" Margin="10,0,0,0" VerticalAlignment="Center" Classes="navtext">
+                            <TextBlock Text="{Binding UserName}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                            <TextBlock Text="{Binding RoleLabel}" Classes="muted small" />
+                        </StackPanel>
+                        <Button Grid.Column="2" Classes="ghost icon" Command="{Binding LogoutCommand}"
+                                ToolTip.Tip="Cerrar sesión" AutomationProperties.Name="Cerrar sesión">
+                            <PathIcon Data="{StaticResource IconLogout}" Width="16" Height="16" />
+                        </Button>
+                    </Grid>
                 </Border>
-                <Button Content="Cerrar sesión" Command="{Binding LogoutCommand}" VerticalAlignment="Center"
-                        Foreground="White" Background="Transparent" BorderBrush="#CFE2F3" BorderThickness="1" />
-                </StackPanel>
             </Grid>
         </Border>
 
-        <!-- Barra inferior con el resultado de la última sincronización -->
-        <Border DockPanel.Dock="Bottom" Background="#F1F3F4" Padding="16,6">
-            <TextBlock Classes="muted" FontSize="12" Text="{Binding Connection.SyncMessage}" />
-        </Border>
+        <!-- Contenido -->
+        <Grid Grid.Column="1" RowDefinitions="Auto,*,Auto">
+            <!-- Barra superior -->
+            <Border Padding="28,16" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1" Background="{DynamicResource Surface}">
+                <Grid ColumnDefinitions="Auto,*,Auto">
+                    <Button Classes="ghost icon" Command="{Binding ToggleSidebarCommand}" Margin="-8,0,12,0" VerticalAlignment="Center"
+                            ToolTip.Tip="{Binding SidebarToggleTip}" AutomationProperties.Name="{Binding SidebarToggleTip}">
+                        <PathIcon Data="{StaticResource IconMenu}" Width="18" Height="18" />
+                    </Button>
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                        <TextBlock Classes="h2" Text="{Binding SelectedModule.Title}" FontSize="18" />
+                        <TextBlock Classes="muted small" Text="{Binding SelectedModule.Description}" TextTrimming="CharacterEllipsis" />
+                    </StackPanel>
 
-        <!-- Menú de módulos -->
-        <Border DockPanel.Dock="Left" Width="230" Background="#F8F9FA" BorderBrush="#DADCE0" BorderThickness="0,0,1,0">
-            <ListBox ItemsSource="{Binding Modules}" SelectedItem="{Binding SelectedModule}" Background="Transparent">
-                <ListBox.ItemTemplate>
-                    <DataTemplate x:DataType="vm:ModuleViewModel">
-                        <TextBlock Text="{Binding Title}" />
-                    </DataTemplate>
-                </ListBox.ItemTemplate>
-            </ListBox>
-        </Border>
+                    <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                        <!-- En línea / sin conexión y pendientes -->
+                        <Border Background="{DynamicResource SurfaceAlt}" CornerRadius="8" Padding="12,0" Height="36">
+                            <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                                <Ellipse Classes="status" Classes.online="{Binding Connection.IsOnline}" VerticalAlignment="Center" />
+                                <TextBlock Text="{Binding Connection.StatusText}" FontWeight="Medium" VerticalAlignment="Center" />
+                                <TextBlock Text="·" Classes="muted" VerticalAlignment="Center" />
+                                <TextBlock Text="{Binding Connection.PendingText}" Classes="muted" VerticalAlignment="Center" />
+                            </StackPanel>
+                        </Border>
+                        <Button Classes="outline icon" Command="{Binding Connection.SyncNowCommand}"
+                                ToolTip.Tip="Sincronizar ahora" AutomationProperties.Name="Sincronizar ahora">
+                            <PathIcon Data="{StaticResource IconSync}" Width="16" Height="16" />
+                        </Button>
+                        <views:ThemeSwitcher DataContext="{Binding Theme}" />
+                    </StackPanel>
+                </Grid>
+            </Border>
 
-        <ContentControl Content="{Binding CurrentContent}" Margin="32" />
-    </DockPanel>
+            <ScrollViewer Grid.Row="1">
+                <ContentControl Content="{Binding CurrentContent}" Margin="28,24" />
+            </ScrollViewer>
+
+            <Border Grid.Row="2" Padding="28,8" BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0">
+                <TextBlock Classes="muted small" Text="{Binding Connection.SyncMessage}" />
+            </Border>
+        </Grid>
+    </Grid>
 
 </UserControl>
