@@ -60,9 +60,14 @@ public class ScreenshotTests
         shell.SelectedModule = shell.Modules.First(m => m.Title == ModuleViewModel.UsersKey);
         var users = Assert.IsType<UsersViewModel>(shell.CurrentContent);
         await users.RefreshAsync();
-        users.Selected = users.Rows.First();
         Dispatcher.UIThread.RunJobs();
         Save(window, $"usuarios-{suffix}");
+
+        users.Selected = users.Rows.First();
+        await Task.Delay(300); // animación del panel
+        Save(window, $"usuarios-formulario-{suffix}");
+        users.CloseFormCommand.Execute(null);
+        await Task.Delay(300);
 
         shell.ToggleSidebarCommand.Execute(null);
         await Task.Delay(300); // la animación del ancho
@@ -83,14 +88,18 @@ public class ScreenshotTests
         var superShell = Assert.IsType<ShellViewModel>(vm.CurrentPage);
         var communities = Assert.IsType<CommunitiesViewModel>(superShell.CurrentContent);
         await communities.RefreshAsync();
+        Dispatcher.UIThread.RunJobs();
+        Save(window, $"comunidades-{suffix}");
+
+        communities.NewCommand.Execute(null);
         communities.Name = "El Salto";
         communities.Municipality = "San Miguel de Allende";
         communities.Locality = "El Salto, calle del pozo s/n";
         communities.ContactPhone = "4151112233";
         communities.AdminGivenNames = "Felipe";
         communities.AdminPaternalSurname = "Ramírez";
-        Dispatcher.UIThread.RunJobs();
-        Save(window, $"comunidades-{suffix}");
+        await Task.Delay(300);
+        Save(window, $"comunidades-formulario-{suffix}");
 
         theme.SetModeCommand.Execute(ThemeMode.Light);
     }

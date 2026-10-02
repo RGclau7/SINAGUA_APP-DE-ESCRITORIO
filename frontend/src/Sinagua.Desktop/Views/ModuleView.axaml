@@ -4,7 +4,8 @@
              x:Class="Sinagua.Desktop.Views.ModuleView"
              x:DataType="vm:ModuleViewModel">
 
-    <Border Classes="card" Padding="40" HorizontalAlignment="Stretch">
+    <ScrollViewer>
+    <Border Classes="card" Padding="40" HorizontalAlignment="Stretch" VerticalAlignment="Top" Margin="28,24">
         <StackPanel Spacing="12" HorizontalAlignment="Center" MaxWidth="440" Margin="0,24">
             <Border Width="56" Height="56" CornerRadius="14" Background="{DynamicResource AccentSoft}" HorizontalAlignment="Center">
                 <PathIcon Data="{Binding Icon}" Width="26" Height="26" Foreground="{DynamicResource AccentText}" />
@@ -16,5 +17,6 @@
             </Border>
         </StackPanel>
     </Border>
+    </ScrollViewer>
 
 </UserControl>

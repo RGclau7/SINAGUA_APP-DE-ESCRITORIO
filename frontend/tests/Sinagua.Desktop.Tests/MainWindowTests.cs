@@ -145,6 +145,9 @@ public class MainWindowTests
         var users = Assert.IsType<UsersViewModel>(shell.CurrentContent);
         window.UpdateLayout();
 
+        Assert.False(users.IsFormOpen);
+        users.NewCommand.Execute(null); // botón "+"
+        Assert.True(users.IsFormOpen);
         users.FormGivenNames = "Lupita";
         users.FormPaternalSurname = "Hernández";
         users.FormPhone = "415 123 4567";
@@ -159,11 +162,17 @@ public class MainWindowTests
         var row = Assert.Single(users.Rows);
         Assert.Equal("Activo · pendiente", row.StatusLabel);
         Assert.Equal(1, shell.Connection.PendingCount);
-        Assert.Contains("cuando haya conexión", users.Message);
+        Assert.Contains("cuando haya conexión", users.Notice);
+        Assert.False(users.IsFormOpen); // al guardar vuelve a la tabla
         Snapshot(window, "usuarios-sin-conexion");
 
-        await users.SaveCommand.ExecuteAsync(null);
-        Assert.True(users.MessageIsError is false);
+        // Clic en la fila: se abre el panel para editarla.
+        users.Selected = row;
+        Assert.True(users.IsFormOpen);
+        Assert.Equal("Editar usuario", users.FormTitle);
+        users.CloseFormCommand.Execute(null);
+        Assert.False(users.IsFormOpen);
+
         users.NewCommand.Execute(null);
         users.FormGivenNames = "Otra";
         users.FormPaternalSurname = "Persona";
@@ -174,6 +183,7 @@ public class MainWindowTests
         await users.SaveCommand.ExecuteAsync(null);
         Assert.True(users.MessageIsError);
         Assert.Equal("Ese correo ya está registrado.", users.Message);
+        Assert.True(users.IsFormOpen); // con error, el panel sigue abierto
     }
 
     [AvaloniaFact]

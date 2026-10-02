@@ -153,11 +153,16 @@ Para volver a tener "internet": `docker compose start nginx`.
 
 Con el servidor web apagado (`docker compose stop nginx`) y entrando como `admin@sanisidro.test`:
 
-- [ ] Ve a **Usuarios y permisos** → **Nuevo usuario**. Llena el registro completo, por ejemplo:
+- [ ] Ve a **Usuarios y permisos**: ves la tabla de usuarios. Pulsa el botón redondo **+** de
+      la esquina inferior derecha: se abre un panel a la derecha con el formulario.
+      Llena el registro completo, por ejemplo:
       Nombre(s) "María", Apellido paterno "López", Apellido materno "Ruiz" (opcional),
       Teléfono "415 123 4567", Dirección "Calle Hidalgo 10, San Isidro",
       Correo `maria@sanisidro.test`, Rol Cobrador, contraseña de al menos 10 caracteres → **Guardar**.
-      Aparece en la lista como **Activo · pendiente** y arriba sube el número de pendientes.
+      El panel se cierra, arriba de la tabla aparece "Usuario registrado…" y en la tabla sale
+      **Activo** con la etiqueta **Pendiente**; arriba sube el número de pendientes.
+- [ ] Haz clic en una fila de la tabla: se abre el mismo panel para editarla. Ciérralo con
+      **Cancelar**, con la **X**, con la tecla **Esc** o haciendo clic fuera del panel.
 - [ ] Intenta guardar sin teléfono, con un teléfono de menos de 10 dígitos o sin dirección:
       la pantalla dice qué falta y no lo guarda.
 - [ ] Edita su teléfono o su dirección y guarda. Sigue pendiente.
@@ -195,9 +200,11 @@ Necesita el servidor encendido (`docker compose start nginx`).
 
 - [ ] Entra con `superadmin@sinagua.test`. Solo ves **Comunidades**, con la lista de las
       comunidades registradas.
-- [ ] Llena **Registrar comunidad**: nombre, estado, municipio, localidad o dirección del pozo,
+- [ ] Pulsa el botón **+** de la esquina inferior derecha y llena el panel **Registrar comunidad**:
+      nombre, estado, municipio, localidad o dirección del pozo,
       teléfono de contacto (y correo, opcional), y los datos del **administrador inicial**
       (nombre, apellidos, teléfono, dirección, correo y contraseña) → **Registrar comunidad**.
+      El panel se cierra y la comunidad nueva aparece en la tabla.
 - [ ] Deja vacío algún campo con * o pon un teléfono incompleto: te dice cuál falta.
 - [ ] Intenta registrar otra con el mismo nombre: "Ya existe una comunidad con ese nombre."
 - [ ] Con el servidor web apagado (`docker compose stop nginx`) avisa que se necesita internet.

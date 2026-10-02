@@ -1,0 +1,94 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:c="using:Sinagua.Desktop.Controls">
+
+    <ControlTheme x:Key="{x:Type c:ListPageLayout}" TargetType="c:ListPageLayout">
+        <Setter Property="Focusable" Value="True" />
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Panel>
+                    <!-- Tabla -->
+                    <Grid RowDefinitions="Auto,Auto,*" Margin="28,24">
+                        <ContentPresenter Content="{TemplateBinding Toolbar}" Margin="0,0,0,14"
+                                          IsVisible="{TemplateBinding Toolbar, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                        <Border Grid.Row="1" Classes="okbox" Margin="0,0,0,14"
+                                IsVisible="{TemplateBinding Notice, Converter={x:Static ObjectConverters.IsNotNull}}">
+                            <TextBlock Text="{TemplateBinding Notice}" TextWrapping="Wrap" />
+                        </Border>
+                        <ContentPresenter Grid.Row="2" Content="{TemplateBinding Table}" />
+                    </Grid>
+
+                    <!-- Botón flotante -->
+                    <Button Name="PART_Add" Classes="fab" Command="{TemplateBinding AddCommand}"
+                            HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,44,40"
+                            ToolTip.Tip="{TemplateBinding AddLabel}" AutomationProperties.Name="{TemplateBinding AddLabel}">
+                        <PathIcon Data="{StaticResource IconPlus}" Width="24" Height="24" />
+                    </Button>
+
+                    <!-- Panel lateral con el formulario -->
+                    <Panel Name="PART_Overlay">
+                        <Border Name="PART_Backdrop" Background="{DynamicResource Scrim}" />
+                        <Border Name="PART_Drawer" Width="{TemplateBinding FormWidth}" HorizontalAlignment="Right"
+                                Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Line}" BorderThickness="1,0,0,0">
+                            <Grid RowDefinitions="Auto,*,Auto">
+                                <Grid ColumnDefinitions="*,Auto" Margin="24,20,16,12">
+                                    <StackPanel>
+                                        <TextBlock Classes="h2" Text="{TemplateBinding FormTitle}" FontSize="18" />
+                                        <TextBlock Classes="muted small" Text="{TemplateBinding FormSubtitle}" TextWrapping="Wrap"
+                                                   IsVisible="{TemplateBinding FormSubtitle, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                                    </StackPanel>
+                                    <Button Grid.Column="1" Classes="ghost icon" Command="{TemplateBinding CloseCommand}"
+                                            ToolTip.Tip="Cerrar" AutomationProperties.Name="Cerrar" VerticalAlignment="Top">
+                                        <PathIcon Data="{StaticResource IconClose}" Width="14" Height="14" />
+                                    </Button>
+                                </Grid>
+                                <ScrollViewer Grid.Row="1" Padding="24,0,24,12">
+                                    <ContentPresenter Content="{TemplateBinding Form}" />
+                                </ScrollViewer>
+                                <Border Grid.Row="2" BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0" Padding="24,14">
+                                    <ContentPresenter Content="{TemplateBinding FormFooter}" />
+                                </Border>
+                            </Grid>
+                        </Border>
+                    </Panel>
+                </Panel>
+            </ControlTemplate>
+        </Setter>
+
+        <!-- Cerrado: el panel queda fuera de la vista y no recibe clics -->
+        <Style Selector="^ /template/ Panel#PART_Overlay">
+            <Setter Property="IsHitTestVisible" Value="False" />
+        </Style>
+        <Style Selector="^ /template/ Border#PART_Backdrop">
+            <Setter Property="Opacity" Value="0" />
+            <Setter Property="Transitions">
+                <Transitions>
+                    <DoubleTransition Property="Opacity" Duration="0:0:0.18" />
+                </Transitions>
+            </Setter>
+        </Style>
+        <Style Selector="^ /template/ Border#PART_Drawer">
+            <Setter Property="RenderTransform" Value="translateX(520px)" />
+            <Setter Property="Transitions">
+                <Transitions>
+                    <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.2" Easing="CubicEaseOut" />
+                </Transitions>
+            </Setter>
+        </Style>
+
+        <!-- Abierto -->
+        <Style Selector="^:open /template/ Panel#PART_Overlay">
+            <Setter Property="IsHitTestVisible" Value="True" />
+        </Style>
+        <Style Selector="^:open /template/ Border#PART_Backdrop">
+            <Setter Property="Opacity" Value="1" />
+        </Style>
+        <Style Selector="^:open /template/ Border#PART_Drawer">
+            <Setter Property="RenderTransform" Value="none" />
+        </Style>
+        <Style Selector="^:open /template/ Button#PART_Add">
+            <Setter Property="IsVisible" Value="False" />
+        </Style>
+    </ControlTheme>
+
+</ResourceDictionary>

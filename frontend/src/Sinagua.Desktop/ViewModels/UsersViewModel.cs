@@ -77,7 +77,7 @@ public partial class UsersViewModel : ViewModelBase
     private string _pageLabel = "";
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsEditing), nameof(FormTitle), nameof(ToggleActiveLabel), nameof(CanDiscard), nameof(SelectedMessage), nameof(SelectedIsRejected))]
+    [NotifyPropertyChangedFor(nameof(IsEditing), nameof(FormTitle), nameof(FormSubtitle), nameof(ToggleActiveLabel), nameof(CanDiscard), nameof(SelectedMessage), nameof(SelectedIsRejected))]
     [NotifyCanExecuteChangedFor(nameof(ToggleActiveCommand), nameof(DiscardCommand))]
     private UserRowViewModel? _selected;
 
@@ -105,9 +105,19 @@ public partial class UsersViewModel : ViewModelBase
     [ObservableProperty]
     private string _formPassword = "";
 
+    /// <summary>Error del formulario (se muestra dentro del panel).</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasMessage))]
     private string? _message;
+
+    /// <summary>Confirmación sobre la tabla (ej. "Usuario registrado").</summary>
+    [ObservableProperty]
+    private string? _notice;
+
+    [ObservableProperty]
+    private bool _isFormOpen;
+
+    private bool _refreshing;
 
     [ObservableProperty]
     private bool _messageIsError;
@@ -130,6 +140,8 @@ public partial class UsersViewModel : ViewModelBase
 
     public string FormTitle => IsEditing ? "Editar usuario" : "Nuevo usuario";
 
+    public string FormSubtitle => IsEditing ? "Cambia sus datos, su rol o su contraseña." : "Los campos con * son obligatorios.";
+
     public string PasswordHint => IsEditing ? "Nueva contraseña (opcional)" : "Contraseña (mínimo 10 caracteres)";
 
     public string ToggleActiveLabel => Selected?.User.IsActive == true ? "Desactivar" : "Activar";
@@ -148,6 +160,13 @@ public partial class UsersViewModel : ViewModelBase
         if (value is null)
         {
             return;
+        }
+
+        // Clic en una fila: se abre el panel para editarla (no al refrescar la lista).
+        if (!_refreshing)
+        {
+            Message = null;
+            IsFormOpen = true;
         }
 
         FormGivenNames = value.User.GivenNames;
@@ -170,6 +189,7 @@ public partial class UsersViewModel : ViewModelBase
     {
         var selectedId = Selected?.User.Id;
         var result = await _directory.ListAsync(_session, Search, Page);
+        _refreshing = true;
 
         Rows.Clear();
         foreach (var row in result.Rows)
@@ -189,6 +209,7 @@ public partial class UsersViewModel : ViewModelBase
                 Selected = again;
             }
         }
+        _refreshing = false;
     }
 
     [RelayCommand]
@@ -204,6 +225,16 @@ public partial class UsersViewModel : ViewModelBase
         FormRole = Roles[1];
         FormPassword = "";
         Message = null;
+        IsFormOpen = true;
+    }
+
+    [RelayCommand]
+    private void CloseForm()
+    {
+        IsFormOpen = false;
+        Selected = null;
+        Message = null;
+        FormPassword = "";
     }
 
     [RelayCommand]
@@ -232,7 +263,6 @@ public partial class UsersViewModel : ViewModelBase
     {
         var result = await _directory.DiscardRejectedAsync(_session, Selected!.User.Id);
         await AfterChangeAsync(result, "Alta rechazada descartada.");
-        New();
     }
 
     private bool CanGoBack() => Page > 1;
@@ -262,16 +292,11 @@ public partial class UsersViewModel : ViewModelBase
             return;
         }
 
-        FormPassword = "";
-        Message = _connection.IsOnline ? success : success + " Se enviará al servidor cuando haya conexión.";
-        MessageIsError = false;
+        Notice = _connection.IsOnline ? success : success + " Se enviará al servidor cuando haya conexión.";
+        CloseForm();
         await RefreshAsync();
         await _connection.RefreshPendingAsync();
 
-        if (result.User is not null)
-        {
-            Selected = System.Linq.Enumerable.FirstOrDefault(Rows, r => r.User.Id == result.User.Id);
-        }
         if (_connection.IsOnline)
         {
             _ = _connection.SyncNowCommand.ExecuteAsync(null);

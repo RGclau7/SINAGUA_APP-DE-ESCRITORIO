@@ -31,7 +31,12 @@ public class CommunitiesTests
     public async Task Superadmin_registers_community_with_its_first_admin()
     {
         var api = new FakeApi();
-        var vm = Filled(api);
+        var vm = new CommunitiesViewModel(api);
+        Assert.False(vm.IsFormOpen);
+        vm.NewCommand.Execute(null); // botón "+"
+        Assert.True(vm.IsFormOpen);
+        vm = Filled(api);
+        vm.IsFormOpen = true;
 
         await vm.CreateCommand.ExecuteAsync(null);
 
@@ -40,8 +45,8 @@ public class CommunitiesTests
         Assert.Equal("4152223344", sent.Admin.Phone);
         Assert.Equal("felipe@elsalto.mx", sent.Admin.Email);
         Assert.Null(sent.Admin.MaternalSurname);
-        Assert.False(vm.MessageIsError);
-        Assert.Contains("registrada", vm.Message);
+        Assert.Contains("registrada", vm.Notice);
+        Assert.False(vm.IsFormOpen); // vuelve a la tabla actualizada
         Assert.Single(vm.Communities);
         Assert.Equal("", vm.Name);
     }

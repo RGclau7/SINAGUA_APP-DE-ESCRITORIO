@@ -10,6 +10,9 @@
 
     <Application.Resources>
         <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceInclude Source="avares://SINAGUA/Controls/ListPageLayout.axaml" />
+            </ResourceDictionary.MergedDictionaries>
             <!-- Todos los colores salen de aquí; ningún control usa colores fijos. -->
             <ResourceDictionary.ThemeDictionaries>
                 <ResourceDictionary x:Key="Light">
@@ -33,6 +36,7 @@
                     <SolidColorBrush x:Key="DangerText" Color="#B3261E" />
                     <SolidColorBrush x:Key="DangerSoft" Color="#FBE7E6" />
                     <SolidColorBrush x:Key="OfflineDot" Color="#8C99A8" />
+                    <SolidColorBrush x:Key="Scrim" Color="#590F1C2E" />
                 </ResourceDictionary>
                 <ResourceDictionary x:Key="Dark">
                     <SolidColorBrush x:Key="AppBg" Color="#0F1620" />
@@ -55,6 +59,7 @@
                     <SolidColorBrush x:Key="DangerText" Color="#F29B96" />
                     <SolidColorBrush x:Key="DangerSoft" Color="#3A1718" />
                     <SolidColorBrush x:Key="OfflineDot" Color="#6B7A8C" />
+                    <SolidColorBrush x:Key="Scrim" Color="#99060A0F" />
                 </ResourceDictionary>
             </ResourceDictionary.ThemeDictionaries>
 
@@ -64,6 +69,7 @@
             <CornerRadius x:Key="OverlayCornerRadius">8</CornerRadius>
 
             <!-- Íconos (trazos propios, 24x24). -->
+            <StreamGeometry x:Key="IconClose">M19,6.4L17.6,5L12,10.6L6.4,5L5,6.4L10.6,12L5,17.6L6.4,19L12,13.4L17.6,19L19,17.6L13.4,12L19,6.4Z</StreamGeometry>
             <StreamGeometry x:Key="IconMenu">M3,6H21V8H3V6M3,11H21V13H3V11M3,16H21V18H3V16Z</StreamGeometry>
             <StreamGeometry x:Key="IconDrop">M12,2.5C12,2.5 5,10.2 5,14.8A7,7 0 0,0 19,14.8C19,10.2 12,2.5 12,2.5Z</StreamGeometry>
             <StreamGeometry x:Key="IconSun">M12,7A5,5 0 1,1 12,17A5,5 0 1,1 12,7Z M11,1H13V4H11Z M11,20H13V23H11Z M1,11H4V13H1Z M20,11H23V13H20Z M4.2,5.6L5.6,4.2L7.7,6.3L6.3,7.7Z M16.3,17.7L17.7,16.3L19.8,18.4L18.4,19.8Z M4.2,18.4L6.3,16.3L7.7,17.7L5.6,19.8Z M16.3,6.3L18.4,4.2L19.8,5.6L17.7,7.7Z</StreamGeometry>
@@ -278,6 +284,30 @@
         <Style Selector="ComboBox">
             <Setter Property="CornerRadius" Value="8" />
             <Setter Property="MinHeight" Value="38" />
+        </Style>
+
+        <!-- Botón flotante "+" -->
+        <Style Selector="Button.fab">
+            <Setter Property="Width" Value="56" />
+            <Setter Property="Height" Value="56" />
+            <Setter Property="CornerRadius" Value="28" />
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="HorizontalContentAlignment" Value="Center" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+            <Setter Property="Background" Value="{DynamicResource Accent}" />
+        </Style>
+        <Style Selector="Button.fab /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="BoxShadow" Value="0 6 16 0 #330B2A40" />
+        </Style>
+        <Style Selector="Button.fab PathIcon">
+            <Setter Property="Foreground" Value="{DynamicResource OnAccent}" />
+        </Style>
+        <Style Selector="Button.fab:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource Accent}" />
+            <Setter Property="Opacity" Value="0.92" />
+        </Style>
+        <Style Selector="Button.fab:pressed">
+            <Setter Property="RenderTransform" Value="scale(0.96)" />
         </Style>
 
         <!-- Selector de tema (segmentado) -->
