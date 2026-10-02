@@ -4,7 +4,7 @@ Gestor financiero del pozo comunitario: cuotas por familia, cobranza, gastos con
 entregas, cortes, alertas y bitácora. Por ahora solo la **app de escritorio**, que funciona
 **sin internet** y sincroniza con el servidor al reconectarse.
 
-Estado: **M0 Cimientos** y **M1 Autenticación** (sin módulos de negocio todavía).
+Estado: **M0 Cimientos**, **M1 Autenticación** y **M2 Usuarios y permisos** (sin módulos de negocio todavía).
 
 El sistema atiende **varias comunidades**, cada una con su información independiente
 (ver [Varias comunidades](#varias-comunidades)).
@@ -85,6 +85,11 @@ Códigos: `invalid_credentials` (401), `account_locked` (423, con `details.retry
 | POST | `/api/v1/devices` | Sanctum | Registra el equipo `{id, name}` y devuelve su `receipt_prefix` (E01, E02...) |
 | POST | `/api/v1/sync/push` | Sanctum | Envía la cola de salida |
 | GET | `/api/v1/sync/pull` | Sanctum | Descarga cambios de su comunidad desde un cursor |
+| GET | `/api/v1/users?search=&active=&page=` | `usuarios.gestionar` | Usuarios de la comunidad, de 20 en 20 |
+| POST | `/api/v1/users` | `usuarios.gestionar` | Alta `{name, email, role, password}` |
+| GET / PATCH | `/api/v1/users/{id}` | `usuarios.gestionar` | Consulta / edita datos, rol o contraseña |
+| POST | `/api/v1/users/{id}/activate` · `/deactivate` | `usuarios.gestionar` | Activa / desactiva (devuelve `notices`) |
+| GET | `/api/v1/roles` | `usuarios.gestionar` | Roles asignables y sus permisos |
 | GET | `/api/v1/admin/communities` | superadministrador | Lista comunidades |
 | POST | `/api/v1/admin/communities` | superadministrador | Crea una comunidad y su primer administrador `{name, admin: {name, email, password}}` |
 
@@ -100,6 +105,36 @@ Códigos: `invalid_credentials` (401), `account_locked` (423, con `details.retry
   administrador > cobrador > habitante > público). El escritorio muestra el menú según ese panel
   y no admite habitante ni público.
 - Tiempos configurables en `.env` (`AUTH_*`).
+
+## Usuarios y permisos (M2)
+
+Matriz del SRS 2.3 en `backend/app/Models/Permissions.php`. Los permisos se asignan a roles
+(`php artisan db:seed` los deja al día), nunca a personas:
+
+| Permiso | Administrador | Cobrador |
+|---|---|---|
+| Gestionar usuarios, permisos y cobradores | Sí | No |
+| Gestionar habitantes, viviendas y cuotas | Sí | Solo consulta de asignadas |
+| Registrar cobros y multas | Sí | Solo asignadas |
+| Confirmar recepción de dinero, ingresos de baños y gastos | Sí | No |
+| Generar cortes y reportes | Sí | Solo el propio |
+| Anular movimientos y consultar bitácora | Sí | No |
+
+Habitante y público no tienen permisos en el escritorio; el superadministrador solo gestiona comunidades.
+
+- **Por ruta:** middleware `perm:<permiso>`, siempre después de `community`.
+- **Por registro:** `App\Auth\AccessRules` (vivienda asignada, corte propio), con
+  `Gate::forUser($user)->allows(AccessRules::COBRAR_VIVIENDA, $viviendaId)`. Las asignaciones
+  reales llegan en M6; hasta entonces `NoAssignments` dice que ningún cobrador tiene viviendas.
+- **Reglas de usuarios:** no puede cambiar su propio rol ni desactivarse a sí mismo, y siempre
+  queda un administrador activo. Desactivar revoca los tokens; si es cobrador con viviendas, avisa
+  que hay que reasignarlas (`reassign_viviendas`). Cambiar la contraseña cierra sus sesiones.
+- **Sin conexión:** los usuarios se sincronizan como entidad `usuarios` (gana el servidor). El
+  escritorio envía un hash bcrypt `$2y$` generado en el equipo, nunca la contraseña. Una edición
+  basada en una versión vieja se rechaza (`conflict`) si el último cambio vino de otro equipo.
+- **Visibilidad:** el feed de `usuarios` solo lo descarga quien tiene `usuarios.gestionar`
+  (`scope` en `/sync/pull`). Si en el equipo entra alguien con otros permisos, el escritorio
+  borra lo que ya no puede ver y descarga de nuevo desde el cursor 0.
 
 **En el escritorio** (`Sinagua.Core/Auth/AuthService.cs`):
 

@@ -62,5 +62,6 @@ public partial class ConnectionStatusViewModel : ViewModelBase
         await RefreshPendingAsync();
     }
 
-    private async Task RefreshPendingAsync() => PendingCount = await _sync.PendingCountAsync();
+    /// <summary>Actualiza el contador de cambios pendientes (llamar tras guardar algo localmente).</summary>
+    public async Task RefreshPendingAsync() => PendingCount = await _sync.PendingCountAsync();
 }

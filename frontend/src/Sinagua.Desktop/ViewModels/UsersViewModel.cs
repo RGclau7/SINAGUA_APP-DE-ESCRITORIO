@@ -233,6 +233,7 @@ public partial class UsersViewModel : ViewModelBase
         Message = _connection.IsOnline ? success : success + " Se enviará al servidor cuando haya conexión.";
         MessageIsError = false;
         await RefreshAsync();
+        await _connection.RefreshPendingAsync();
 
         if (result.User is not null)
         {

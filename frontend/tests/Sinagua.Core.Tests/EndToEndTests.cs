@@ -4,6 +4,7 @@ using Sinagua.Core.Auth;
 using Sinagua.Core.Connectivity;
 using Sinagua.Core.Data;
 using Sinagua.Core.Sync;
+using Sinagua.Core.Users;
 
 namespace Sinagua.Core.Tests;
 
@@ -64,5 +65,53 @@ public class EndToEndTests
         var offline = await offlineAuth.LoginAsync(email, password);
         Assert.True(offline.Success, offline.Error);
         Assert.True(offline.Session!.StartedOffline);
+    }
+
+    [Fact]
+    public async Task Admin_creates_user_on_desktop_and_new_user_logs_in()
+    {
+        var url = Environment.GetEnvironmentVariable("SINAGUA_E2E_URL");
+        var email = Environment.GetEnvironmentVariable("SINAGUA_E2E_EMAIL");
+        var password = Environment.GetEnvironmentVariable("SINAGUA_E2E_PASSWORD");
+        if (url is null || email is null || password is null)
+        {
+            return;
+        }
+
+        using var testDb = new TestDb();
+        var tokens = new InMemoryTokenStore();
+        var api = new SinaguaApiClient(new HttpClient { BaseAddress = new Uri(url) }, tokens);
+        var sync = new SyncService(testDb, api, [new UsersChangeApplier()]);
+        using var auth = new AuthService(testDb, api, tokens, new ConnectivityMonitor(api), sync);
+        var directory = new UserDirectory(testDb);
+
+        var admin = (await auth.LoginAsync(email, password)).Session!;
+        Assert.Equal(SyncState.Idle, (await sync.RunOnceAsync()).State);
+
+        var newEmail = $"cobrador-{Guid.NewGuid():N}@sinagua.local";
+        var created = await directory.CreateAsync(admin, "Cobrador E2E", newEmail, Panels.Cobrador, "clave-del-equipo-1");
+        Assert.True(created.Success, created.Error);
+
+        var report = await sync.RunOnceAsync();
+        Assert.Equal(1, report.Pushed);
+
+        var row = Assert.Single((await directory.ListAsync(admin, newEmail)).Rows);
+        Assert.Equal(UserSyncState.Synced, row.State);
+        Assert.NotNull(row.User.ServerUpdatedAt);
+
+        // Edición con la versión del servidor como base, y desactivación.
+        Assert.True((await directory.UpdateAsync(admin, created.User!.Id, "Cobrador E2E Editado", newEmail, Panels.Cobrador, null)).Success);
+        Assert.Equal(1, (await sync.RunOnceAsync()).Pushed);
+
+        // El nuevo usuario entra con la contraseña cuyo hash se generó en el equipo.
+        var other = new SinaguaApiClient(new HttpClient { BaseAddress = new Uri(url) }, new InMemoryTokenStore());
+        var login = await other.LoginAsync(new LoginRequest(newEmail, "clave-del-equipo-1", null));
+        Assert.Equal(Panels.Cobrador, login.User.Panel);
+        Assert.Equal("Cobrador E2E Editado", login.User.Name);
+
+        Assert.True((await directory.SetActiveAsync(admin, created.User.Id, false)).Success);
+        Assert.Equal(1, (await sync.RunOnceAsync()).Pushed);
+        var ex = await Assert.ThrowsAsync<ApiException>(() => other.LoginAsync(new LoginRequest(newEmail, "clave-del-equipo-1", null)));
+        Assert.Equal("account_inactive", ex.Code);
     }
 }

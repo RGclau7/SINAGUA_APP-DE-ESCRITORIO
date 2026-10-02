@@ -155,6 +155,7 @@ public class MainWindowTests
 
         var row = Assert.Single(users.Rows);
         Assert.Equal("Activo · pendiente", row.StatusLabel);
+        Assert.Equal(1, shell.Connection.PendingCount);
         Assert.Contains("cuando haya conexión", users.Message);
         Snapshot(window, "usuarios-sin-conexion");
 
