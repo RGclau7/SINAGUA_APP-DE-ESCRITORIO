@@ -30,13 +30,29 @@ class SuperAdminTest extends TestCase
 
         $response = $this->postJson('/api/v1/admin/communities', [
             'name' => 'El Salto',
-            'admin' => ['name' => 'Felipe', 'email' => 'felipe@elsalto.mx', 'password' => 'una-clave-segura'],
+            'state' => 'Guanajuato',
+            'municipality' => 'San Miguel de Allende',
+            'locality' => 'El Salto, calle del pozo s/n',
+            'contact_phone' => '415 123 4567',
+            'admin' => [
+                'given_names' => 'Felipe',
+                'paternal_surname' => 'Ramírez',
+                'maternal_surname' => 'Soto',
+                'phone' => '(415) 222-3344',
+                'address' => 'Calle Hidalgo 5, El Salto',
+                'email' => 'Felipe@ElSalto.mx',
+                'password' => 'una-clave-segura',
+            ],
         ])->assertCreated()
             ->assertJsonPath('data.name', 'El Salto')
             ->assertJsonPath('data.is_active', true);
 
         $community = Community::findOrFail($response->json('data.id'));
         $admin = User::where('email', 'felipe@elsalto.mx')->firstOrFail();
+        $this->assertSame('Felipe Ramírez Soto', $admin->name);
+        $this->assertSame('4152223344', $admin->phone);
+        $this->assertSame('4151234567', $community->contact_phone);
+        $this->assertSame('San Miguel de Allende', $community->municipality);
         $this->assertSame($community->id, $admin->community_id);
         $this->assertTrue($admin->hasRole(Roles::ADMIN));
 
@@ -49,6 +65,28 @@ class SuperAdminTest extends TestCase
         $this->postJson('/api/v1/devices', ['id' => (string) Str::uuid(), 'name' => 'Caja'])
             ->assertCreated()
             ->assertJsonPath('data.community_id', $community->id);
+    }
+
+    public function test_community_requires_its_data_and_a_complete_admin(): void
+    {
+        Sanctum::actingAs(User::factory()->superAdmin()->create());
+
+        $details = $this->postJson('/api/v1/admin/communities', ['admin' => ['email' => 'x@x.mx']])
+            ->assertUnprocessable()
+            ->json('error.details');
+
+        $this->assertSame('El nombre de la comunidad es obligatorio.', $details['name'][0]);
+        $this->assertSame('El estado es obligatorio.', $details['state'][0]);
+        $this->assertSame('El municipio es obligatorio.', $details['municipality'][0]);
+        $this->assertSame('La localidad o dirección es obligatoria.', $details['locality'][0]);
+        $this->assertSame('El teléfono de contacto es obligatorio.', $details['contact_phone'][0]);
+        $this->assertSame('El nombre es obligatorio.', $details['admin.given_names'][0]);
+        $this->assertSame('El apellido paterno es obligatorio.', $details['admin.paternal_surname'][0]);
+        $this->assertSame('El teléfono es obligatorio.', $details['admin.phone'][0]);
+        $this->assertSame('La dirección es obligatoria.', $details['admin.address'][0]);
+        $this->assertSame('La contraseña del administrador es obligatoria.', $details['admin.password'][0]);
+
+        $this->assertSame(0, Community::count());
     }
 
     public function test_superadmin_cannot_access_community_data(): void
