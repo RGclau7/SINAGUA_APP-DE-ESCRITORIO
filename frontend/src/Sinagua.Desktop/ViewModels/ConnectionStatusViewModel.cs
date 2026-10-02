@@ -64,6 +64,7 @@ public partial class ConnectionStatusViewModel : ViewModelBase
     {
         SyncMessage = report.State switch
         {
+            SyncState.Idle when report.Message is not null => report.Message,
             SyncState.Idle => $"Sincronizado {DateTime.Now:HH:mm} · enviados {report.Pushed}, rechazados {report.Rejected}, recibidos {report.Pulled}",
             _ => report.Message ?? report.State.ToString(),
         };

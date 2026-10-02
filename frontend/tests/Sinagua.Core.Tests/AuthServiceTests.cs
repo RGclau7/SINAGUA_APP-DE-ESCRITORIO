@@ -208,6 +208,19 @@ public sealed class AuthServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task Superadmin_does_not_sync_community_data()
+    {
+        _api.AddUser("root@x.mx", Password, panel: Panels.SuperAdmin);
+        await _auth.LoginAsync("root@x.mx", Password);
+
+        var report = await _sync.RunOnceAsync();
+
+        Assert.Equal(SyncState.Idle, report.State);
+        Assert.Empty(_api.Registrations);
+        Assert.Contains("superadministrador", report.Message);
+    }
+
+    [Fact]
     public async Task Roles_without_desktop_panel_are_refused()
     {
         _api.AddUser("vecino@x.mx", Password, panel: "habitante");

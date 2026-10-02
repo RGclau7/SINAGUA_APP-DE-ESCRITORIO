@@ -14,6 +14,12 @@ Todas usan la contraseña **`prueba12345`**.
 | `admin@lacanada.test` | Administrador | La Cañada (prueba) |
 | `superadmin@sinagua.test` | Superadministrador | (ninguna) |
 
+**Importante:** cada equipo queda ligado a la comunidad de la primera cuenta que inicia sesión en él.
+En tu Mac ya es **San Isidro**, así que ahí entran `admin@sanisidro.test`, `cobrador@sanisidro.test`
+y el superadministrador; `admin@lacanada.test` se rechaza a propósito ("Este equipo está
+registrado en la comunidad San Isidro…"). Para probar La Cañada usa otro equipo o borra los datos
+locales de la app (ver "Utilidades").
+
 Son solo para pruebas en tu computadora. Si una cuenta se bloquea o la desactivas, vuelve a
 dejarlas como al inicio con el paso 1.4.
 

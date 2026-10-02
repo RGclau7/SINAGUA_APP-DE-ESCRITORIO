@@ -65,7 +65,7 @@
                 <TextBox Text="{Binding Email}" Watermark="nombre@comunidad.mx" Margin="0,0,0,10" />
 
                 <TextBlock Classes="label" Text="Contraseña" />
-                <TextBox Text="{Binding Password}" PasswordChar="•" Watermark="••••••••••" Margin="0,0,0,6" />
+                <TextBox Text="{Binding Password}" PasswordChar="•" Watermark="Escribe tu contraseña" Margin="0,0,0,6" />
 
                 <Border Classes="errorbox" Margin="0,6,0,0"
                         IsVisible="{Binding ErrorMessage, Converter={x:Static ObjectConverters.IsNotNull}}">

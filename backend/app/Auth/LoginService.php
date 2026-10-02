@@ -51,7 +51,9 @@ class LoginService
         if ($user->community_id !== null && ! $user->community?->is_active) {
             throw new ApiException('community_inactive', 'La comunidad está desactivada.', 403);
         }
-        if ($deviceId !== null) {
+        // El superadministrador no pertenece a ninguna comunidad: puede entrar en cualquier equipo
+        // (no ve ni sincroniza datos de comunidades).
+        if ($deviceId !== null && $user->community_id !== null) {
             $this->assertDeviceUsable($user, $deviceId);
         }
 
@@ -120,7 +122,12 @@ class LoginService
             return; // Se registrará en su primera sincronización.
         }
         if ($device->community_id !== $user->community_id) {
-            throw new ApiException('device_other_community', 'Este equipo pertenece a otra comunidad.', 403);
+            $name = $this->context->runAsSystem(fn () => $device->community?->name);
+            throw new ApiException(
+                'device_other_community',
+                "Este equipo está registrado en la comunidad {$name}. Para entrar con una cuenta de otra comunidad use otro equipo.",
+                403,
+            );
         }
         if (! $device->is_active) {
             throw new ApiException('device_inactive', 'El equipo fue desactivado por el administrador.', 403);

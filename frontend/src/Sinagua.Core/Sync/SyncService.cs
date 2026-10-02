@@ -26,6 +26,12 @@ public class SyncService(
 
     public event EventHandler<SyncReport>? Completed;
 
+    /// <summary>
+    /// Si devuelve false no se sincroniza (el superadministrador no tiene datos de comunidad).
+    /// Lo fija AuthService según la sesión.
+    /// </summary>
+    public Func<bool>? IsAllowed { get; set; }
+
     public async Task<int> PendingCountAsync(CancellationToken ct = default)
     {
         await using var db = await dbFactory.CreateDbContextAsync(ct);
@@ -57,6 +63,10 @@ public class SyncService(
         if (!api.HasSession)
         {
             return new SyncReport(SyncState.NoSession, Message: "Inicie sesión para sincronizar.");
+        }
+        if (IsAllowed?.Invoke() == false)
+        {
+            return new SyncReport(SyncState.Idle, Message: "El superadministrador no sincroniza datos de comunidades.");
         }
 
         try

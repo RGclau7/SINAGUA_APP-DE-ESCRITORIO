@@ -60,6 +60,7 @@ public sealed class AuthService : IDisposable
 
         _connectivity.StatusChanged += OnConnectivityChanged;
         _sync.Completed += OnSyncCompleted;
+        _sync.IsAllowed = () => Current?.Panel != Panels.SuperAdmin;
     }
 
     public AuthOptions Options { get; }
