@@ -52,11 +52,11 @@
                                         <Border Classes="pill" Classes.success="{Binding User.IsActive}">
                                             <TextBlock Text="{Binding ActiveLabel}" />
                                         </Border>
-                                        <Border Classes="pill warning" IsVisible="{Binding IsPending}" ToolTip.Tip="Se enviará al servidor al sincronizar">
+                                        <Border Classes="pill warning" IsVisible="{Binding IsPending}" ToolTip.Tip="Guardado en este equipo; se enviará cuando haya internet">
                                             <TextBlock Text="Pendiente" />
                                         </Border>
                                         <Border Classes="pill danger" IsVisible="{Binding IsRejected}" ToolTip.Tip="{Binding Message}">
-                                            <TextBlock Text="Rechazado" />
+                                            <TextBlock Text="No aceptado" />
                                         </Border>
                                     </StackPanel>
                                 </Grid>

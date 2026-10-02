@@ -67,7 +67,7 @@ public class UserDirectory(IDbContextFactory<SinaguaDbContext> dbFactory)
 
             return m.Status switch
             {
-                OutboxStatus.Pending => new UserRow(u, UserSyncState.Pending, "Pendiente de sincronizar"),
+                OutboxStatus.Pending => new UserRow(u, UserSyncState.Pending, "Guardado en este equipo; se enviará cuando haya internet."),
                 OutboxStatus.Rejected => new UserRow(u, UserSyncState.Rejected, m.RejectionMessage),
                 _ => new UserRow(u, UserSyncState.Synced, m.ServerNotices),
             };
@@ -189,7 +189,7 @@ public class UserDirectory(IDbContextFactory<SinaguaDbContext> dbFactory)
         var messages = await db.Outbox.Where(o => o.Entity == LocalUser.Entity && o.EntityId == id).ToListAsync(ct);
         if (messages.Count == 0 || messages.Any(m => m.Status != OutboxStatus.Rejected) || messages.All(m => m.Op != SyncOp.Create))
         {
-            return UserResult.Fail("Solo se pueden descartar altas rechazadas por el servidor.");
+            return UserResult.Fail("Solo se puede descartar un alta que el servidor no aceptó.");
         }
 
         await db.Set<LocalUser>().Where(u => u.Id == id).ExecuteDeleteAsync(ct);

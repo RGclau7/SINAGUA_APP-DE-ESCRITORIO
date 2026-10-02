@@ -102,7 +102,7 @@ public class MainWindowTests
 
         Assert.True(shell.Connection.IsOnline);
         Assert.Single(api.Registrations);
-        Assert.StartsWith("Sincronizado", shell.Connection.SyncMessage);
+        Assert.StartsWith("Todo al día", shell.Connection.SyncMessage);
         Snapshot(window, "panel-administrador");
     }
 
@@ -163,7 +163,7 @@ public class MainWindowTests
         var row = Assert.Single(users.Rows);
         Assert.Equal("Activo · pendiente", row.StatusLabel);
         Assert.Equal(1, shell.Connection.PendingCount);
-        Assert.Contains("cuando haya conexión", users.Notice);
+        Assert.Contains("cuando haya internet", users.Notice);
         Assert.False(users.IsFormOpen); // al guardar vuelve a la tabla
         Snapshot(window, "usuarios-sin-conexion");
 

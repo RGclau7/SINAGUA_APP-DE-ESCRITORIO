@@ -214,11 +214,19 @@ Necesita el servidor encendido (`docker compose start nginx`).
 
 Entra como `admin@sanisidro.test` y pulsa **Sincronizar** para descargar lo más reciente.
 
-- [ ] Ve a **Bitácora**: ves una tabla de solo lectura con fecha, qué pasó, quién y el tipo
-      (accesos, usuarios, anulaciones…). No hay botón **+**: la bitácora no se edita.
-- [ ] Filtra por **usuario**, por **tipo** y por fechas **Desde / Hasta**. Si no hay
-      resultados dice "No hay registros para los filtros elegidos." **Limpiar filtros** los quita.
-- [ ] Haz clic en un registro: se abre el detalle con quién, cuándo, los datos y su huella.
+- [ ] Ve a **Bitácora**: cada registro se lee como una frase sencilla, por ejemplo
+      "Ana María López registró a José Martínez como cobrador.", con un ícono de color según el
+      tipo (entrar, alta, cambio, baja, anulación, aviso) y la fecha en palabras ("Hoy 10:32",
+      "Ayer 18:05"). No hay botón **+**: la bitácora no se edita.
+- [ ] Filtra por **usuario** y por **tipo**. Pulsa el campo de fechas: se abre un calendario
+      con el mes en español, el día de hoy marcado y atajos (**Hoy**, **Ayer**,
+      **Últimos 7 días**, **Este mes**, **Mes pasado**). Elige un rango con dos clics (primer y
+      último día): se resalta y la tabla se filtra. También funciona con las flechas del teclado
+      y **Enter**. **Limpiar** quita las fechas.
+- [ ] Si no hay resultados dice "No hay registros para los filtros elegidos."
+- [ ] Haz clic en un registro: el panel cuenta quién lo hizo, cuándo y, si cambió datos de una
+      persona, cada cambio como **Antes → Ahora** (Teléfono, Dirección, Rol…). Los datos
+      técnicos están escondidos en **Detalles técnicos (para soporte)**.
 - [ ] Sin internet (`docker compose stop nginx`) la bitácora sigue disponible con lo último
       que se sincronizó.
 - [ ] Entra como `cobrador@sanisidro.test`: no aparece la Bitácora en su menú.

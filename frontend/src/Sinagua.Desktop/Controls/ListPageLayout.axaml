@@ -33,7 +33,7 @@
                             <Grid RowDefinitions="Auto,*,Auto">
                                 <Grid ColumnDefinitions="*,Auto" Margin="24,20,16,12">
                                     <StackPanel>
-                                        <TextBlock Classes="h2" Text="{TemplateBinding FormTitle}" FontSize="18" />
+                                        <TextBlock Classes="h2" Text="{TemplateBinding FormTitle}" FontSize="18" TextWrapping="Wrap" />
                                         <TextBlock Classes="muted small" Text="{TemplateBinding FormSubtitle}" TextWrapping="Wrap"
                                                    IsVisible="{TemplateBinding FormSubtitle, Converter={x:Static ObjectConverters.IsNotNull}}" />
                                     </StackPanel>

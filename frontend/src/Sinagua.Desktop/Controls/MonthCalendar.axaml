@@ -1,0 +1,50 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:Sinagua.Desktop.Controls"
+             x:Class="Sinagua.Desktop.Controls.MonthCalendar"
+             x:DataType="c:CalendarModel" Width="280">
+
+    <StackPanel Spacing="8">
+        <!-- Mes y año con flechas -->
+        <Grid ColumnDefinitions="Auto,*,Auto">
+            <Button Classes="ghost icon" Click="OnPrevious" ToolTip.Tip="Mes anterior" AutomationProperties.Name="Mes anterior">
+                <PathIcon Data="{StaticResource IconChevronLeft}" Width="14" Height="14" />
+            </Button>
+            <TextBlock Grid.Column="1" Text="{Binding MonthTitle}" FontWeight="SemiBold" FontSize="15"
+                       HorizontalAlignment="Center" VerticalAlignment="Center" />
+            <Button Grid.Column="2" Classes="ghost icon" Click="OnNext" ToolTip.Tip="Mes siguiente" AutomationProperties.Name="Mes siguiente">
+                <PathIcon Data="{StaticResource IconChevronRight}" Width="14" Height="14" />
+            </Button>
+        </Grid>
+
+        <!-- Días de la semana -->
+        <UniformGrid Columns="7">
+            <TextBlock Classes="weekday" Text="L" />
+            <TextBlock Classes="weekday" Text="M" />
+            <TextBlock Classes="weekday" Text="M" />
+            <TextBlock Classes="weekday" Text="J" />
+            <TextBlock Classes="weekday" Text="V" />
+            <TextBlock Classes="weekday" Text="S" />
+            <TextBlock Classes="weekday" Text="D" />
+        </UniformGrid>
+
+        <!-- Días -->
+        <ItemsControl Name="DaysGrid" ItemsSource="{Binding Days}" KeyDown="OnKeyDown">
+            <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                    <UniformGrid Columns="7" />
+                </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="c:DayCell">
+                    <Button Classes="day" Content="{Binding Text}" Click="OnDayClick"
+                            AutomationProperties.Name="{Binding AccessibleName}"
+                            Classes.other="{Binding IsOtherMonth}" Classes.today="{Binding IsToday}"
+                            Classes.selected="{Binding IsSelected}" Classes.inrange="{Binding IsInRange}"
+                            Classes.focused="{Binding IsFocused}" />
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
+    </StackPanel>
+
+</UserControl>

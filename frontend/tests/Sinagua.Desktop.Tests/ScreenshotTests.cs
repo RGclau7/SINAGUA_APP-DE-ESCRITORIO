@@ -2,6 +2,7 @@ using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using Sinagua.Core.Api;
 using Sinagua.Core.Audit;
 using Sinagua.Core.Auth;
@@ -81,6 +82,25 @@ public class ScreenshotTests
         await Task.Delay(300);
         Save(window, $"bitacora-detalle-{suffix}");
         bitacora.CloseDetailCommand.Execute(null);
+        await Task.Delay(300);
+        bitacora.Selected = bitacora.Rows.First(r => r.HasChanges);
+        await Task.Delay(300);
+        Save(window, $"bitacora-cambios-{suffix}");
+        bitacora.CloseDetailCommand.Execute(null);
+        await Task.Delay(300);
+
+        // Calendario del filtro de fechas abierto, con un rango elegido.
+        var picker = window.GetVisualDescendants().OfType<Sinagua.Desktop.Controls.DateRangePicker>().First();
+        var trigger = picker.GetVisualDescendants().OfType<Button>().First();
+        trigger.Flyout!.ShowAt(trigger);
+        Dispatcher.UIThread.RunJobs();
+        var today = picker.Model.Today;
+        picker.Model.Pick(today.AddDays(-9));
+        picker.Model.Pick(today.AddDays(-3));
+        Dispatcher.UIThread.RunJobs();
+        var popup = Avalonia.Controls.TopLevel.GetTopLevel(picker.CalendarView);
+        Save(window, $"calendario-{suffix}", popup);
+        trigger.Flyout.Hide();
         shell.SelectedModule = shell.Modules.First(m => m.Title == ModuleViewModel.UsersKey);
         await Task.Delay(300);
 
@@ -119,7 +139,7 @@ public class ScreenshotTests
         theme.SetModeCommand.Execute(ThemeMode.Light);
     }
 
-    private static void Save(Window window, string name)
+    private static void Save(Window window, string name, Avalonia.Controls.TopLevel? popup = null)
     {
         var dir = Environment.GetEnvironmentVariable("SINAGUA_SNAPSHOTS");
         Dispatcher.UIThread.RunJobs();
@@ -132,5 +152,10 @@ public class ScreenshotTests
 
         Directory.CreateDirectory(dir);
         window.CaptureRenderedFrame()?.Save(Path.Combine(dir, name + ".png"));
+        if (popup is not null && popup != window)
+        {
+            AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+            popup.CaptureRenderedFrame()?.Save(Path.Combine(dir, name + "-ventana.png"));
+        }
     }
 }

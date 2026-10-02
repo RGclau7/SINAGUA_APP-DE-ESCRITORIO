@@ -169,7 +169,7 @@ class UserManagementTest extends TestCase
             ->assertJsonPath('data.role', Roles::ADMIN);
 
         $log = AuditLog::where('action', 'user.updated')->where('entity_id', $id)->firstOrFail();
-        $this->assertSame(Roles::ADMIN, $log->data['role']['to']);
+        $this->assertSame(Roles::ADMIN, $log->data['changes']['role']['to']);
     }
 
     public function test_password_change_closes_open_sessions(): void
@@ -181,7 +181,7 @@ class UserManagementTest extends TestCase
         $this->patchJson("/api/v1/users/{$id}", ['password' => 'otra-clave-segura'])->assertOk();
 
         $this->assertSame(0, $user->tokens()->count());
-        $this->assertTrue(AuditLog::where('action', 'user.updated')->latest('id')->first()->data['password_changed']);
+        $this->assertTrue(AuditLog::where('action', 'user.updated')->latest('id')->first()->data['changes']['password_changed']);
     }
 
     public function test_admin_cannot_lock_themselves_out(): void

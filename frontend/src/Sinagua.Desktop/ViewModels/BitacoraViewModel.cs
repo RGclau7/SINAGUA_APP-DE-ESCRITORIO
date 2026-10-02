@@ -1,5 +1,6 @@
 using System;
 using System.Collections.ObjectModel;
+using System.Collections.Generic;
 using System.Linq;
 using System.Text.Encodings.Web;
 using System.Text.Json;
@@ -17,25 +18,58 @@ public record UserOption(Guid? Value, string Label);
 
 public record CategoryOption(string? Value, string Label);
 
-public class AuditRowViewModel(AuditEntry entry)
+public record ChangeRow(string Field, string Before, string After);
+
+/// <summary>Un registro de la bitácora contado en palabras sencillas (ver AuditDescriber).</summary>
+public class AuditRowViewModel
 {
-    public AuditEntry Entry { get; } = entry;
+    public AuditRowViewModel(AuditEntry entry, Func<string?, string?> nameOf, DateTimeOffset now)
+    {
+        Entry = entry;
+        var description = AuditDescriber.Describe(entry, nameOf);
+        Sentence = description.Sentence;
+        Kind = description.Kind;
+        Changes = description.Changes.Select(c => new ChangeRow(c.Field, c.Before, c.After)).ToList();
+        Notes = description.Notes;
+        When = FriendlyDate.Short(entry.CreatedAtValue, now);
+        WhenLong = FriendlyDate.Long(entry.CreatedAtValue, now);
+    }
 
-    public string When => Entry.CreatedAtValue.ToLocalTime().ToString("dd/MM/yyyy HH:mm");
+    public AuditEntry Entry { get; }
 
-    public string Label => Entry.Label;
+    public string Sentence { get; }
 
-    public string Who => Entry.UserName ?? "Sistema";
+    public AuditKind Kind { get; }
 
-    public string Initials => Entry.UserName is null ? "—" : Initial.Of(Entry.UserName);
+    public IReadOnlyList<ChangeRow> Changes { get; }
 
-    public string CategoryLabel => AuditQuery.Categories.TryGetValue(Entry.Category, out var label) ? label : Entry.Category;
+    public IReadOnlyList<string> Notes { get; }
 
-    public bool IsVoid => Entry.Action == "movement.voided";
+    public bool HasChanges => Changes.Count > 0;
 
-    public bool IsWarning => Entry.Action is "auth.failed" or "auth.locked" or "sync.rejected" or "auth.rejected_inactive";
+    public bool HasNotes => Notes.Count > 0;
 
-    public string? What => Entry.Entity is null ? null : $"{Entry.Entity} · {Entry.EntityId?[..Math.Min(8, Entry.EntityId.Length)]}";
+    public string When { get; }
+
+    public string WhenLong { get; }
+
+    public string Who => Entry.UserName ?? "El sistema";
+
+    public string Initials => Entry.UserName is null ? "S" : Initial.Of(Entry.UserName);
+
+    public string CategoryLabel => AuditQuery.Categories.TryGetValue(Entry.Category, out var label) ? label : "Otros";
+
+    public bool IsVoid => Kind == AuditKind.Voided;
+
+    public bool IsWarning => Kind == AuditKind.Warning;
+
+    public bool IsCreated => Kind == AuditKind.Created;
+
+    public bool IsChanged => Kind == AuditKind.Changed;
+
+    public bool IsDisabled => Kind == AuditKind.Disabled;
+
+    public bool IsAccess => Kind == AuditKind.Access;
 }
 
 /// <summary>
@@ -51,8 +85,8 @@ public partial class BitacoraViewModel : ViewModelBase
 
     [ObservableProperty] private UserOption _userFilter;
     [ObservableProperty] private CategoryOption _categoryFilter;
-    [ObservableProperty] private DateTimeOffset? _fromDate;
-    [ObservableProperty] private DateTimeOffset? _toDate;
+    [ObservableProperty] private DateOnly? _fromDate;
+    [ObservableProperty] private DateOnly? _toDate;
 
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(PreviousPageCommand), nameof(NextPageCommand))]
@@ -66,7 +100,7 @@ public partial class BitacoraViewModel : ViewModelBase
     [ObservableProperty] private string? _emptyMessage;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(DetailJson), nameof(DetailWhen), nameof(DetailWho), nameof(DetailHashShort))]
+    [NotifyPropertyChangedFor(nameof(DetailJson), nameof(DetailHashShort), nameof(DetailEntity))]
     private AuditRowViewModel? _selected;
 
     [ObservableProperty] private bool _isDetailOpen;
@@ -94,9 +128,8 @@ public partial class BitacoraViewModel : ViewModelBase
 
     public ObservableCollection<AuditRowViewModel> Rows { get; } = [];
 
-    public string DetailWhen => Selected?.Entry.CreatedAtValue.ToLocalTime().ToString("dddd d 'de' MMMM 'de' yyyy, HH:mm:ss") ?? "";
-
-    public string DetailWho => Selected?.Who ?? "";
+    /// <summary>Para "Detalles técnicos": qué registro es, con su identificador.</summary>
+    public string DetailEntity => Selected?.Entry is { } e ? $"Registro n.º {e.Id} · {e.Action}" + (e.Entity is null ? "" : $" · {e.Entity} {e.EntityId}") : "";
 
     /// <summary>Huella abreviada para mostrar; la completa se puede copiar.</summary>
     public string DetailHashShort => Selected?.Entry.Hash is { Length: > 24 } h ? $"{h[..12]}…{h[^12..]}" : Selected?.Entry.Hash ?? "";
@@ -119,9 +152,9 @@ public partial class BitacoraViewModel : ViewModelBase
 
     partial void OnCategoryFilterChanged(CategoryOption value) => Reload();
 
-    partial void OnFromDateChanged(DateTimeOffset? value) => Reload();
+    partial void OnFromDateChanged(DateOnly? value) => Reload();
 
-    partial void OnToDateChanged(DateTimeOffset? value) => Reload();
+    partial void OnToDateChanged(DateOnly? value) => Reload();
 
     partial void OnSelectedChanged(AuditRowViewModel? value)
     {
@@ -142,15 +175,17 @@ public partial class BitacoraViewModel : ViewModelBase
         var filter = new AuditFilter(
             UserFilter?.Value,
             CategoryFilter?.Value,
-            FromDate is { } f ? DateOnly.FromDateTime(f.Date) : null,
-            ToDate is { } t ? DateOnly.FromDateTime(t.Date) : null);
+            FromDate,
+            ToDate);
         var result = await _query.SearchAsync(_session, filter, Page);
+        var names = await _query.KnownNamesAsync();
+        var now = DateTimeOffset.Now;
 
         _refreshing = true;
         Rows.Clear();
         foreach (var entry in result.Entries)
         {
-            Rows.Add(new AuditRowViewModel(entry));
+            Rows.Add(new AuditRowViewModel(entry, id => id is not null && names.TryGetValue(id, out var n) ? n : null, now));
         }
         _refreshing = false;
 

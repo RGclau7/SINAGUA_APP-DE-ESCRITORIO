@@ -19,6 +19,7 @@ public class BitacoraTests
             ("user.created", "Registró un usuario", "usuarios"),
             ("movement.voided", "Anuló un movimiento", "anulaciones"),
             ("auth.failed", "Intento de acceso fallido", "acceso"),
+            ("user.updated", "Modificó un usuario", "usuarios"),
         };
         for (var i = 1; i <= count; i++)
         {
@@ -31,11 +32,18 @@ public class BitacoraTests
                 Action = action,
                 Label = label,
                 Category = category,
-                Entity = action == "movement.voided" ? "pagos" : "users",
+                Entity = action == "movement.voided" ? "pagos" : action.StartsWith("auth") ? null : "users",
                 EntityId = Guid.NewGuid().ToString(),
                 UserId = id,
                 UserName = name,
-                DataJson = action == "movement.voided" ? """{"reason":"Recibo duplicado"}""" : """{"email":"lupita@sanisidro.mx"}""",
+                DataJson = action switch
+                {
+                    "movement.voided" => """{"reason":"Recibo duplicado"}""",
+                    "user.created" => """{"name":"Lupita Hernández","role":"cobrador","email":"lupita@sanisidro.mx"}""",
+                    "auth.failed" => """{"attempt":2}""",
+                    "user.updated" => """{"name":"Lupita Hernández","changes":{"phone":{"from":"4151112233","to":"4159998877"},"address":{"from":"Calle del Pozo 3","to":"Av. Hidalgo 12, San Isidro"},"role":{"from":"cobrador","to":"administrador"}}}""",
+                    _ => null,
+                },
                 Hash = new string('a', 64),
             });
         }
@@ -56,17 +64,19 @@ public class BitacoraTests
 
         vm.CategoryFilter = vm.Categories.First(c => c.Value == "anulaciones");
         await vm.RefreshAsync();
-        Assert.Equal(2, vm.Rows.Count); // los registros 2 y 6 son anulaciones
+        Assert.Single(vm.Rows); // con 5 tipos, solo el registro 2 de 6 es anulación
         Assert.All(vm.Rows, r => Assert.True(r.IsVoid));
         var row = vm.Rows[0];
 
         vm.Selected = row;
         Assert.True(vm.IsDetailOpen);
-        Assert.Contains("Recibo duplicado", vm.DetailJson);
+        Assert.Equal("Ana López anuló un cobro.", row.Sentence);
+        Assert.Contains("Motivo: «Recibo duplicado».", row.Notes);
+        Assert.Contains("Recibo duplicado", vm.DetailJson); // en "Detalles técnicos"
         vm.CloseDetailCommand.Execute(null);
         Assert.False(vm.IsDetailOpen);
 
-        vm.FromDate = DateTimeOffset.Now.AddYears(1);
+        vm.FromDate = DateOnly.FromDateTime(DateTime.Today.AddYears(1));
         await vm.RefreshAsync();
         Assert.Empty(vm.Rows);
         Assert.Equal("No hay registros para los filtros elegidos.", vm.EmptyMessage);

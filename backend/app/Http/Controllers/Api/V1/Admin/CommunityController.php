@@ -104,7 +104,7 @@ class CommunityController extends Controller
                 'user_id' => $request->user()->id,
                 'entity' => 'communities',
                 'entity_id' => $community->id,
-                'data' => ['name' => $community->name, 'admin_id' => $admin->id, 'admin_email' => $admin->email],
+                'data' => ['name' => $community->name, 'admin_id' => $admin->id, 'admin_name' => $admin->name, 'admin_email' => $admin->email],
             ]);
 
             // Para que los equipos de la comunidad lo reciban en su primera sincronización.

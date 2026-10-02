@@ -80,12 +80,12 @@ public class SinaguaApiClient(HttpClient http, ITokenStore tokens) : ISinaguaApi
             throw new ApiException(
                 response.StatusCode,
                 error?.Error.Code ?? "http_error",
-                error?.Error.Message ?? $"La API respondió {(int)response.StatusCode}.",
+                error?.Error.Message ?? "No se pudo completar la operación en el servidor. Intenta de nuevo en unos minutos.",
                 FieldErrors(error?.Error.Details));
         }
 
         var envelope = await response.Content.ReadFromJsonAsync<ApiEnvelope<T>>(JsonDefaults.Options, ct);
 
-        return envelope is null ? throw new ApiException(response.StatusCode, "empty_response", "Respuesta vacía de la API.") : envelope.Data;
+        return envelope is null ? throw new ApiException(response.StatusCode, "empty_response", "No se pudo completar la operación en el servidor. Intenta de nuevo en unos minutos.") : envelope.Data;
     }
 }

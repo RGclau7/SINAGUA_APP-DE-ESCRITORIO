@@ -5,85 +5,74 @@
              x:Class="Sinagua.Desktop.Views.BitacoraView"
              x:DataType="vm:BitacoraViewModel">
 
-    <!-- Solo lectura: sin botón "+". Clic en un registro abre su detalle. -->
-    <c:ListPageLayout IsFormOpen="{Binding IsDetailOpen}" FormTitle="{Binding Selected.Label}" FormSubtitle="{Binding DetailWhen}"
-                      CloseCommand="{Binding CloseDetailCommand}" FormWidth="440">
+    <!-- Solo lectura: sin botón "+". Clic en un registro abre su detalle en palabras sencillas. -->
+    <c:ListPageLayout IsFormOpen="{Binding IsDetailOpen}" FormTitle="{Binding Selected.Sentence}" FormSubtitle="{Binding Selected.WhenLong}"
+                      CloseCommand="{Binding CloseDetailCommand}" FormWidth="460">
 
         <c:ListPageLayout.Toolbar>
-            <Grid ColumnDefinitions="200,10,170,10,150,10,150,10,Auto,*">
-                <ComboBox ItemsSource="{Binding Users}" SelectedItem="{Binding UserFilter}" HorizontalAlignment="Stretch" ToolTip.Tip="Usuario">
+            <Grid ColumnDefinitions="210,10,180,10,230,10,Auto,*">
+                <ComboBox ItemsSource="{Binding Users}" SelectedItem="{Binding UserFilter}" HorizontalAlignment="Stretch" ToolTip.Tip="¿Quién?">
                     <ComboBox.ItemTemplate>
                         <DataTemplate x:DataType="vm:UserOption">
                             <TextBlock Text="{Binding Label}" />
                         </DataTemplate>
                     </ComboBox.ItemTemplate>
                 </ComboBox>
-                <ComboBox Grid.Column="2" ItemsSource="{Binding Categories}" SelectedItem="{Binding CategoryFilter}" HorizontalAlignment="Stretch" ToolTip.Tip="Tipo de movimiento">
+                <ComboBox Grid.Column="2" ItemsSource="{Binding Categories}" SelectedItem="{Binding CategoryFilter}" HorizontalAlignment="Stretch" ToolTip.Tip="¿Qué tipo?">
                     <ComboBox.ItemTemplate>
                         <DataTemplate x:DataType="vm:CategoryOption">
                             <TextBlock Text="{Binding Label}" />
                         </DataTemplate>
                     </ComboBox.ItemTemplate>
                 </ComboBox>
-                <CalendarDatePicker Grid.Column="4" SelectedDate="{Binding FromDate}" Watermark="Desde" HorizontalAlignment="Stretch" />
-                <CalendarDatePicker Grid.Column="6" SelectedDate="{Binding ToDate}" Watermark="Hasta" HorizontalAlignment="Stretch" />
-                <Button Grid.Column="8" Classes="ghost" Content="Limpiar filtros" Command="{Binding ClearFiltersCommand}" />
-                <TextBlock Grid.Column="9" Text="{Binding PageLabel}" Classes="muted small" VerticalAlignment="Center" HorizontalAlignment="Right" />
+                <c:DateRangePicker Grid.Column="4" From="{Binding FromDate}" To="{Binding ToDate}" ToolTip.Tip="¿Cuándo?" />
+                <Button Grid.Column="6" Classes="ghost" Content="Limpiar filtros" Command="{Binding ClearFiltersCommand}" />
+                <TextBlock Grid.Column="7" Text="{Binding PageLabel}" Classes="muted small" VerticalAlignment="Center" HorizontalAlignment="Right" />
             </Grid>
         </c:ListPageLayout.Toolbar>
 
         <c:ListPageLayout.Table>
             <Border Classes="card" Padding="0">
-                <Grid RowDefinitions="Auto,*,Auto">
-                    <Border Background="{DynamicResource SurfaceAlt}" Padding="28,10" CornerRadius="8,8,0,0"
-                            BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1">
-                        <Grid ColumnDefinitions="140,*,220,140">
-                            <TextBlock Classes="label" Text="FECHA" />
-                            <TextBlock Grid.Column="1" Classes="label" Text="QUÉ PASÓ" />
-                            <TextBlock Grid.Column="2" Classes="label" Text="QUIÉN" />
-                            <TextBlock Grid.Column="3" Classes="label" Text="TIPO" />
-                        </Grid>
-                    </Border>
-
-                    <Panel Grid.Row="1">
+                <Grid RowDefinitions="*,Auto">
+                    <Panel>
                         <ListBox Classes="rows" ItemsSource="{Binding Rows}" SelectedItem="{Binding Selected}" Margin="8">
                             <ListBox.ItemTemplate>
                                 <DataTemplate x:DataType="vm:AuditRowViewModel">
-                                    <Grid ColumnDefinitions="140,*,220,140">
-                                        <TextBlock Text="{Binding When}" Classes="mono small" VerticalAlignment="Center" />
-                                        <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                                            <TextBlock Text="{Binding Label}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
-                                            <TextBlock Text="{Binding What}" Classes="muted small mono" TextTrimming="CharacterEllipsis"
-                                                       IsVisible="{Binding What, Converter={x:Static ObjectConverters.IsNotNull}}" />
-                                        </StackPanel>
-                                        <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
-                                            <Border Classes="avatar" Width="28" Height="28" CornerRadius="14">
-                                                <TextBlock Text="{Binding Initials}" FontSize="11" />
-                                            </Border>
-                                            <TextBlock Text="{Binding Who}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" MaxWidth="170" />
-                                        </StackPanel>
-                                        <Border Grid.Column="3" Classes="pill" Classes.danger="{Binding IsVoid}" Classes.warning="{Binding IsWarning}">
-                                            <TextBlock Text="{Binding CategoryLabel}" />
+                                    <Grid ColumnDefinitions="Auto,*,Auto" Margin="4,2">
+                                        <Border Classes="kind" Margin="0,0,14,0" VerticalAlignment="Center"
+                                                Classes.access="{Binding IsAccess}" Classes.created="{Binding IsCreated}"
+                                                Classes.changed="{Binding IsChanged}" Classes.disabled="{Binding IsDisabled}"
+                                                Classes.voided="{Binding IsVoid}" Classes.warning="{Binding IsWarning}">
+                                            <PathIcon HorizontalAlignment="Center" VerticalAlignment="Center" />
                                         </Border>
+                                        <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                                            <TextBlock Text="{Binding Sentence}" FontWeight="Medium" TextTrimming="CharacterEllipsis" />
+                                            <TextBlock Classes="muted small">
+                                                <Run Text="{Binding When}" />
+                                                <Run Text="  ·  " />
+                                                <Run Text="{Binding CategoryLabel}" />
+                                            </TextBlock>
+                                        </StackPanel>
+                                        <PathIcon Grid.Column="2" Data="{StaticResource IconChevronRight}" Width="12" Height="12" Margin="12,0,4,0" />
                                     </Grid>
                                 </DataTemplate>
                             </ListBox.ItemTemplate>
                         </ListBox>
-                        <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="6"
+                        <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="8"
                                     IsVisible="{Binding EmptyMessage, Converter={x:Static ObjectConverters.IsNotNull}}">
-                            <PathIcon Data="{StaticResource IconSearch}" Width="28" Height="28" HorizontalAlignment="Center" />
+                            <PathIcon Data="{StaticResource IconSearch}" Width="30" Height="30" HorizontalAlignment="Center" />
                             <TextBlock Text="{Binding EmptyMessage}" Classes="muted" />
                         </StackPanel>
                     </Panel>
 
-                    <Border Grid.Row="2" Padding="16,12" BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0">
+                    <Border Grid.Row="1" Padding="16,12" BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0">
                         <Grid ColumnDefinitions="Auto,*">
                             <StackPanel Orientation="Horizontal" Spacing="8">
                                 <Button Classes="outline" Content="Anterior" Command="{Binding PreviousPageCommand}" />
                                 <Button Classes="outline" Content="Siguiente" Command="{Binding NextPageCommand}" />
                             </StackPanel>
                             <TextBlock Grid.Column="1" Classes="muted small" VerticalAlignment="Center" HorizontalAlignment="Right"
-                                       Text="Solo lectura. Lo más reciente aparece al sincronizar." />
+                                       Text="Aquí queda todo lo que se hace en el sistema. Nadie puede borrarlo ni cambiarlo." />
                         </Grid>
                     </Border>
                 </Grid>
@@ -91,29 +80,73 @@
         </c:ListPageLayout.Table>
 
         <c:ListPageLayout.Form>
-            <StackPanel Spacing="12">
-                <StackPanel Spacing="4">
-                    <TextBlock Classes="label" Text="Quién" />
-                    <TextBlock Text="{Binding DetailWho}" FontWeight="SemiBold" />
+            <StackPanel Spacing="18" Margin="0,4,0,0">
+                <!-- Quién -->
+                <StackPanel Spacing="8">
+                    <TextBlock Classes="label" Text="QUIÉN LO HIZO" />
+                    <StackPanel Orientation="Horizontal" Spacing="12">
+                        <Border Classes="avatar">
+                            <TextBlock Text="{Binding Selected.Initials}" />
+                        </Border>
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock Text="{Binding Selected.Who}" FontWeight="SemiBold" />
+                            <TextBlock Text="{Binding Selected.CategoryLabel}" Classes="muted small" />
+                        </StackPanel>
+                    </StackPanel>
                 </StackPanel>
-                <StackPanel Spacing="4" IsVisible="{Binding Selected.Entry.Entity, Converter={x:Static ObjectConverters.IsNotNull}}">
-                    <TextBlock Classes="label" Text="Registro" />
-                    <TextBlock Text="{Binding Selected.Entry.Entity}" />
-                    <TextBlock Text="{Binding Selected.Entry.EntityId}" Classes="mono small muted" TextWrapping="Wrap" />
-                </StackPanel>
-                <StackPanel Spacing="4">
-                    <TextBlock Classes="label" Text="Detalle" />
-                    <Border Background="{DynamicResource SurfaceAlt}" CornerRadius="8" Padding="12">
-                        <SelectableTextBlock Text="{Binding DetailJson}" Classes="mono" FontFamily="{StaticResource MonoFont}" FontSize="12" TextWrapping="Wrap" />
+
+                <!-- Qué cambió: Antes → Ahora -->
+                <StackPanel Spacing="8" IsVisible="{Binding Selected.HasChanges}">
+                    <TextBlock Classes="label" Text="QUÉ CAMBIÓ" />
+                    <Border Classes="card" Padding="0">
+                        <ItemsControl ItemsSource="{Binding Selected.Changes}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="vm:ChangeRow">
+                                    <Border Padding="14,10" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1">
+                                        <StackPanel Spacing="4">
+                                            <TextBlock Text="{Binding Field}" Classes="label" />
+                                            <Grid ColumnDefinitions="*,Auto,*">
+                                                <TextBlock Text="{Binding Before}" Classes="muted" TextWrapping="Wrap" TextDecorations="Strikethrough" />
+                                                <PathIcon Grid.Column="1" Data="{StaticResource IconChevronRight}" Width="12" Height="12" Margin="10,0" />
+                                                <TextBlock Grid.Column="2" Text="{Binding After}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                                            </Grid>
+                                        </StackPanel>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
                     </Border>
                 </StackPanel>
-                <StackPanel Spacing="4">
-                    <TextBlock Classes="label" Text="Huella (SHA-256)" />
-                    <TextBlock Text="{Binding DetailHashShort}" FontFamily="{StaticResource MonoFont}" FontSize="12"
-                               ToolTip.Tip="{Binding Selected.Entry.Hash}" />
-                    <TextBlock Classes="muted small" TextWrapping="Wrap" MaxWidth="380" HorizontalAlignment="Left"
-                               Text="Cada registro está encadenado al anterior: si alguien lo alterara, el servidor lo detectaría." />
-                </StackPanel>
+
+                <!-- Notas en palabras sencillas -->
+                <ItemsControl ItemsSource="{Binding Selected.Notes}" IsVisible="{Binding Selected.HasNotes}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="x:String">
+                            <Border Background="{DynamicResource SurfaceAlt}" CornerRadius="8" Padding="12,10" Margin="0,0,0,6">
+                                <TextBlock Text="{Binding}" TextWrapping="Wrap" />
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+
+                <Border Classes="okbox">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <PathIcon Data="{StaticResource IconCheck}" Width="16" Height="16" Foreground="{DynamicResource SuccessText}" />
+                        <TextBlock Text="Este registro está protegido: nadie puede borrarlo ni cambiarlo." TextWrapping="Wrap" MaxWidth="360" />
+                    </StackPanel>
+                </Border>
+
+                <!-- Datos técnicos, solo si alguien los necesita (soporte) -->
+                <Expander Header="Detalles técnicos (para soporte)" HorizontalAlignment="Stretch">
+                    <StackPanel Spacing="8">
+                        <TextBlock Text="{Binding DetailEntity}" Classes="muted small" TextWrapping="Wrap" MaxWidth="380" HorizontalAlignment="Left" />
+                        <Border Background="{DynamicResource SurfaceAlt}" CornerRadius="8" Padding="12">
+                            <SelectableTextBlock Text="{Binding DetailJson}" FontFamily="{StaticResource MonoFont}" FontSize="12" TextWrapping="Wrap" />
+                        </Border>
+                        <TextBlock Classes="muted small" Text="Sello de seguridad (SHA-256)" />
+                        <TextBlock Text="{Binding DetailHashShort}" FontFamily="{StaticResource MonoFont}" FontSize="12" ToolTip.Tip="{Binding Selected.Entry.Hash}" />
+                    </StackPanel>
+                </Expander>
             </StackPanel>
         </c:ListPageLayout.Form>
 

@@ -65,7 +65,7 @@ class UserService
             $user->save();
             $user->assignRole(Role::findByName($data['role'], 'web'));
 
-            $this->audit($actor, $user, 'user.created', ['role' => $data['role'], 'email' => $user->email]);
+            $this->audit($actor, $user, 'user.created', ['name' => $user->name, 'role' => $data['role'], 'email' => $user->email]);
 
             return $user;
         });
@@ -113,7 +113,7 @@ class UserService
             }
 
             if ($changes !== []) {
-                $this->audit($actor, $user, 'user.updated', $changes);
+                $this->audit($actor, $user, 'user.updated', ['name' => $user->name, 'changes' => $changes]);
             }
 
             return $user;
@@ -130,7 +130,7 @@ class UserService
         }
 
         $user->forceFill(['is_active' => true, 'failed_login_attempts' => 0, 'locked_until' => null])->save();
-        $this->audit($actor, $user, 'user.activated');
+        $this->audit($actor, $user, 'user.activated', ['name' => $user->name]);
 
         return $user;
     }
@@ -153,7 +153,7 @@ class UserService
         DB::transaction(function () use ($actor, $user) {
             $user->forceFill(['is_active' => false])->save();
             $user->tokens()->delete();
-            $this->audit($actor, $user, 'user.deactivated');
+            $this->audit($actor, $user, 'user.deactivated', ['name' => $user->name]);
         });
 
         $notices = [];
@@ -204,7 +204,7 @@ class UserService
             ...PersonData::messages(),
             'email.unique' => 'Ese correo ya está registrado.',
             'role.in' => 'Rol no válido. Use administrador, cobrador o habitante.',
-            'password_hash.regex' => 'El hash de contraseña no es válido.',
+            'password_hash.regex' => 'La contraseña no se pudo guardar; escríbela de nuevo.',
         ]);
 
         $validator->after(function ($v) use ($data, $creating) {

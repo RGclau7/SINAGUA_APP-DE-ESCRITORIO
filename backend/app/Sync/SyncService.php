@@ -90,10 +90,10 @@ class SyncService
             $record = DB::transaction(function () use ($m, &$notices) {
                 $handler = $this->registry->handlerFor($m->entity);
                 if ($handler === null) {
-                    throw new SyncRejected('entity_not_supported', "La entidad '{$m->entity}' no se sincroniza todavía.");
+                    throw new SyncRejected('entity_not_supported', 'Este tipo de registro todavía no se puede guardar en el servidor.');
                 }
                 if ($handler->policy() === SyncPolicy::AppendOnly && ! in_array($m->op, [Mutation::OP_CREATE, Mutation::OP_VOID], true)) {
-                    throw new SyncRejected('append_only', "'{$m->entity}' solo admite altas; use una anulación.");
+                    throw new SyncRejected('append_only', 'Este movimiento no se puede modificar; si está mal, anúlalo con un motivo.');
                 }
 
                 $applied = $handler->apply($m);
@@ -130,7 +130,7 @@ class SyncService
                     'mutation_id' => $m->mutationId,
                     'status' => SyncMutation::STATUS_REJECTED,
                     'code' => 'duplicate_mutation_id',
-                    'message' => 'El identificador de la mutación ya fue usado.',
+                    'message' => 'Este cambio ya se había enviado antes.',
                 ];
             }
         }

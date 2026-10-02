@@ -62,7 +62,7 @@ public class SyncService(
     {
         if (!api.HasSession)
         {
-            return new SyncReport(SyncState.NoSession, Message: "Inicie sesión para sincronizar.");
+            return new SyncReport(SyncState.NoSession, Message: "Inicia sesión con internet para enviar tus cambios.");
         }
         if (IsAllowed?.Invoke() == false)
         {
@@ -84,12 +84,12 @@ public class SyncService(
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
         {
             _logger.LogInformation(ex, "Sin conexión durante la sincronización; se reintentará");
-            return new SyncReport(SyncState.Offline, Message: "Sin conexión; los cambios siguen guardados en este equipo.");
+            return new SyncReport(SyncState.Offline, Message: "Sin internet: tus cambios están guardados en este equipo y se enviarán cuando vuelva la conexión.");
         }
         catch (System.Text.Json.JsonException ex)
         {
             _logger.LogError(ex, "Respuesta de la API con formato inesperado");
-            return new SyncReport(SyncState.Error, Message: "El servidor respondió con un formato inesperado.");
+            return new SyncReport(SyncState.Error, Message: "Hubo un problema al comunicarse con el servidor. Tus cambios siguen guardados en este equipo; intenta más tarde.");
         }
         catch (ApiException ex)
         {

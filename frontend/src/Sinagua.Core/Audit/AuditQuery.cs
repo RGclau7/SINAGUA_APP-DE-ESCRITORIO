@@ -75,6 +75,24 @@ public class AuditQuery(IDbContextFactory<SinaguaDbContext> dbFactory)
         return rows.GroupBy(r => r.UserId!.Value).Select(g => new AuditUser(g.Key, g.First().UserName!)).OrderBy(u => u.Name).ToList();
     }
 
+    /// <summary>Nombres conocidos por id (usuarios del equipo y quienes aparecen en la bitácora).</summary>
+    public async Task<IReadOnlyDictionary<string, string>> KnownNamesAsync(CancellationToken ct = default)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
+        var names = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var user in await db.Users.Select(u => new { u.Id, u.Name }).ToListAsync(ct))
+        {
+            names[user.Id.ToString()] = user.Name;
+        }
+        foreach (var entry in await db.AuditEntries.Where(a => a.UserId != null && a.UserName != null)
+                     .Select(a => new { a.UserId, a.UserName }).Distinct().ToListAsync(ct))
+        {
+            names.TryAdd(entry.UserId!.Value.ToString(), entry.UserName!);
+        }
+
+        return names;
+    }
+
     /// <summary>Las fechas del filtro son del día local del equipo.</summary>
     private static string ToUtcText(DateTime local)
         => new DateTimeOffset(DateTime.SpecifyKind(local, DateTimeKind.Local)).ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ", CultureInfo.InvariantCulture);

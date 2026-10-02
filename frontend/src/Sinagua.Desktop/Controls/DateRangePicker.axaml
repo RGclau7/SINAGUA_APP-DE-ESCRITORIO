@@ -1,0 +1,41 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:Sinagua.Desktop.Controls"
+             x:Class="Sinagua.Desktop.Controls.DateRangePicker">
+
+    <Button Name="Trigger" Classes="outline datefield" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
+        <Grid ColumnDefinitions="Auto,*,Auto">
+            <PathIcon Data="{StaticResource IconCalendar}" Width="16" Height="16" Margin="0,0,10,0" />
+            <TextBlock Grid.Column="1" Name="LabelText" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+            <PathIcon Grid.Column="2" Data="{StaticResource IconChevronDown}" Width="12" Height="12" Margin="8,0,0,0" />
+        </Grid>
+        <Button.Flyout>
+            <Flyout Placement="BottomEdgeAlignedLeft" Opened="OnOpened" FlyoutPresenterClasses="calendar">
+                <Grid ColumnDefinitions="Auto,Auto" RowDefinitions="*,Auto" Name="PopupRoot">
+                    <!-- Atajos -->
+                    <StackPanel Name="Shortcuts" Spacing="2" Margin="0,0,14,0" MinWidth="140">
+                        <TextBlock Classes="label" Text="ATAJOS" Margin="8,4,0,6" />
+                        <Button Classes="ghost shortcut" Content="Hoy" Click="OnShortcut" Tag="today" />
+                        <Button Classes="ghost shortcut" Content="Ayer" Click="OnShortcut" Tag="yesterday" />
+                        <Button Classes="ghost shortcut" Content="Últimos 7 días" Click="OnShortcut" Tag="last7" Name="Last7" />
+                        <Button Classes="ghost shortcut" Content="Este mes" Click="OnShortcut" Tag="month" Name="ThisMonth" />
+                        <Button Classes="ghost shortcut" Content="Mes pasado" Click="OnShortcut" Tag="lastmonth" Name="LastMonth" />
+                        <Button Classes="ghost shortcut" Content="Todas las fechas" Click="OnShortcut" Tag="all" Name="AllDates" />
+                    </StackPanel>
+
+                    <Border Grid.Column="1" BorderBrush="{DynamicResource Line}" BorderThickness="1,0,0,0" Padding="14,0,0,0">
+                        <c:MonthCalendar Name="Calendar" />
+                    </Border>
+
+                    <Border Grid.Row="1" Grid.ColumnSpan="2" BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0" Margin="0,12,0,0" Padding="0,10,0,0">
+                        <Grid ColumnDefinitions="*,Auto">
+                            <TextBlock Name="Hint" Classes="muted small" VerticalAlignment="Center" />
+                            <Button Grid.Column="1" Classes="ghost" Content="Limpiar" Click="OnClear" />
+                        </Grid>
+                    </Border>
+                </Grid>
+            </Flyout>
+        </Button.Flyout>
+    </Button>
+
+</UserControl>

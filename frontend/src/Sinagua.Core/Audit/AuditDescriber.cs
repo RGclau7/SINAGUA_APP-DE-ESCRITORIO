@@ -1,0 +1,230 @@
+using System.Globalization;
+using System.Text.Json;
+
+namespace Sinagua.Core.Audit;
+
+/// <summary>Tipo visual de una acción (ícono y color en la pantalla).</summary>
+public enum AuditKind
+{
+    Access,
+    Created,
+    Changed,
+    Disabled,
+    Voided,
+    Warning,
+    Sent,
+}
+
+/// <summary>Un cambio en palabras: "Teléfono: 415 111 2233 → 415 999 8877".</summary>
+public record AuditChange(string Field, string Before, string After);
+
+/// <summary>Un registro de la bitácora contado en lenguaje sencillo.</summary>
+public record AuditDescription(string Sentence, AuditKind Kind, IReadOnlyList<AuditChange> Changes, IReadOnlyList<string> Notes);
+
+/// <summary>
+/// Convierte cada registro de la bitácora en frases que cualquier persona entiende, sin nombres
+/// técnicos, identificadores ni códigos (esos quedan en "Detalles técnicos").
+/// </summary>
+public static class AuditDescriber
+{
+    private static readonly IReadOnlyDictionary<string, string> FieldNames = new Dictionary<string, string>
+    {
+        ["given_names"] = "Nombre(s)",
+        ["paternal_surname"] = "Apellido paterno",
+        ["maternal_surname"] = "Apellido materno",
+        ["phone"] = "Teléfono",
+        ["address"] = "Dirección",
+        ["email"] = "Correo",
+        ["role"] = "Rol",
+        ["name"] = "Nombre",
+    };
+
+    private static readonly IReadOnlyDictionary<string, string> RoleNames = new Dictionary<string, string>
+    {
+        ["administrador"] = "administrador",
+        ["cobrador"] = "cobrador",
+        ["habitante"] = "habitante",
+        ["superadministrador"] = "superadministrador",
+    };
+
+    private static readonly IReadOnlyDictionary<string, string> EntityNames = new Dictionary<string, string>
+    {
+        ["usuarios"] = "un usuario",
+        ["pagos"] = "un cobro",
+        ["gastos"] = "un gasto",
+        ["ingresos"] = "un ingreso",
+        ["entregas"] = "una entrega de dinero",
+    };
+
+    /// <param name="nameOf">Busca el nombre de una persona por su id (usuarios del equipo).</param>
+    public static AuditDescription Describe(AuditEntry entry, Func<string?, string?>? nameOf = null)
+    {
+        var who = entry.UserName ?? "El sistema";
+        var data = Parse(entry.DataJson);
+        var target = Text(data, "name") ?? nameOf?.Invoke(entry.EntityId) ?? "un usuario";
+        var notes = new List<string>();
+        var changes = new List<AuditChange>();
+
+        switch (entry.Action)
+        {
+            case "auth.login":
+                return new($"{who} entró al sistema.", AuditKind.Access, changes, notes);
+
+            case "auth.logout":
+                return new($"{who} salió del sistema.", AuditKind.Access, changes, notes);
+
+            case "auth.failed":
+                if (Number(data, "attempt") is { } attempt)
+                {
+                    notes.Add($"Fue el intento {attempt} de 5. Al quinto, la cuenta se bloquea 15 minutos.");
+                }
+                return new($"Alguien intentó entrar a la cuenta de {who} con una contraseña equivocada.", AuditKind.Warning, changes, notes);
+
+            case "auth.locked":
+                if (Date(data, "until") is { } until)
+                {
+                    notes.Add($"Podrá volver a intentarlo a partir de las {until.ToLocalTime():HH:mm}.");
+                }
+                return new($"La cuenta de {who} se bloqueó 15 minutos por demasiados intentos fallidos.", AuditKind.Warning, changes, notes);
+
+            case "auth.rejected_inactive":
+                return new($"{who} intentó entrar, pero su cuenta está desactivada.", AuditKind.Warning, changes, notes);
+
+            case "user.created":
+                var role = Role(Text(data, "role"));
+                if (Text(data, "email") is { } email)
+                {
+                    notes.Add($"Entrará con el correo {email}.");
+                }
+                return new($"{who} registró a {target}" + (role is null ? "." : $" como {role}."), AuditKind.Created, changes, notes);
+
+            case "user.updated":
+                var raw = data is { } d && d.TryGetProperty("changes", out var c) ? c : data;
+                changes.AddRange(Changes(raw));
+                return new($"{who} cambió los datos de {target}.", AuditKind.Changed, changes, notes);
+
+            case "user.activated":
+                notes.Add("Ya puede volver a entrar al sistema.");
+                return new($"{who} volvió a activar la cuenta de {target}.", AuditKind.Created, changes, notes);
+
+            case "user.deactivated":
+                notes.Add("Ya no puede entrar al sistema. Su historial se conserva.");
+                return new($"{who} desactivó la cuenta de {target}.", AuditKind.Disabled, changes, notes);
+
+            case "device.registered":
+                if (Text(data, "receipt_prefix") is { } prefix)
+                {
+                    notes.Add($"Sus recibos llevarán la clave {prefix} al inicio del folio.");
+                }
+                var device = Text(data, "name");
+                return new(device is null ? $"{who} registró este equipo." : $"{who} registró el equipo «{device}».", AuditKind.Created, changes, notes);
+
+            case "community.created":
+                var admin = Text(data, "admin_name") ?? Text(data, "admin_email");
+                if (admin is not null)
+                {
+                    notes.Add($"Su primer administrador es {admin}.");
+                }
+                return new($"Se registró la comunidad «{Text(data, "name") ?? "nueva"}».", AuditKind.Created, changes, notes);
+
+            case "movement.voided":
+                if (Text(data, "reason") is { } reason)
+                {
+                    notes.Add($"Motivo: «{reason}».");
+                }
+                notes.Add("El movimiento no se borró: queda guardado como anulado.");
+                return new($"{who} anuló {Thing(entry.Entity, "un movimiento")}.", AuditKind.Voided, changes, notes);
+
+            case "sync.accepted":
+                return new($"Se guardó en el servidor {Thing(entry.Entity, "un cambio")} hecho en un equipo.", AuditKind.Sent, changes, notes);
+
+            case "sync.rejected":
+                if (Text(data, "message") is { } why)
+                {
+                    notes.Add($"Motivo: {why}");
+                }
+                return new($"El servidor no aceptó {Thing(entry.Entity, "un cambio")} hecho en un equipo.", AuditKind.Warning, changes, notes);
+
+            default:
+                return new($"{who}: {entry.Label}.", AuditKind.Changed, changes, notes);
+        }
+    }
+
+    private static IEnumerable<AuditChange> Changes(JsonElement? raw)
+    {
+        if (raw is not { ValueKind: JsonValueKind.Object } obj)
+        {
+            yield break;
+        }
+
+        foreach (var prop in obj.EnumerateObject())
+        {
+            if (prop.Name == "password_changed" || prop.Name == "password")
+            {
+                yield return new AuditChange("Contraseña", "—", "Se cambió");
+                continue;
+            }
+            if (prop.Value.ValueKind != JsonValueKind.Object || !FieldNames.TryGetValue(prop.Name, out var field))
+            {
+                continue;
+            }
+
+            var before = Value(prop.Name, prop.Value, "from");
+            var after = Value(prop.Name, prop.Value, "to");
+            yield return new AuditChange(field, before, after);
+        }
+    }
+
+    private static string Value(string field, JsonElement change, string side)
+    {
+        var text = change.TryGetProperty(side, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;
+        if (string.IsNullOrWhiteSpace(text))
+        {
+            return "(vacío)";
+        }
+
+        return field switch
+        {
+            "role" => Capitalize(Role(text) ?? text),
+            "phone" when text.Length == 10 => $"{text[..3]} {text[3..6]} {text[6..]}",
+            _ => text,
+        };
+    }
+
+    private static string Thing(string? entity, string fallback)
+        => entity is not null && EntityNames.TryGetValue(entity, out var name) ? name : fallback;
+
+    private static string? Role(string? role) => role is not null && RoleNames.TryGetValue(role, out var name) ? name : role;
+
+    private static JsonElement? Parse(string? json)
+    {
+        if (string.IsNullOrWhiteSpace(json))
+        {
+            return null;
+        }
+
+        try
+        {
+            return JsonDocument.Parse(json).RootElement.Clone();
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+    }
+
+    private static string? Text(JsonElement? data, string property)
+        => data is { ValueKind: JsonValueKind.Object } d && d.TryGetProperty(property, out var v) && v.ValueKind == JsonValueKind.String
+            ? v.GetString()
+            : null;
+
+    private static long? Number(JsonElement? data, string property)
+        => data is { ValueKind: JsonValueKind.Object } d && d.TryGetProperty(property, out var v) && v.ValueKind == JsonValueKind.Number
+            ? v.GetInt64()
+            : null;
+
+    private static DateTimeOffset? Date(JsonElement? data, string property)
+        => DateTimeOffset.TryParse(Text(data, property), CultureInfo.InvariantCulture, DateTimeStyles.None, out var date) ? date : null;
+
+    private static string Capitalize(string text) => text.Length == 0 ? text : char.ToUpperInvariant(text[0]) + text[1..];
+}

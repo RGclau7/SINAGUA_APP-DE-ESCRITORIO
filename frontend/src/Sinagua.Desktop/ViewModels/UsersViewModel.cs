@@ -27,7 +27,7 @@ public class UserRowViewModel(UserRow row)
     public string StatusLabel => (User.IsActive ? "Activo" : "Inactivo") + State switch
     {
         UserSyncState.Pending => " · pendiente",
-        UserSyncState.Rejected => " · rechazado",
+        UserSyncState.Rejected => " · no aceptado",
         _ => "",
     };
 
@@ -255,7 +255,7 @@ public partial class UsersViewModel : ViewModelBase
     {
         var activate = !Selected!.User.IsActive;
         var result = await _directory.SetActiveAsync(_session, Selected.User.Id, activate);
-        await AfterChangeAsync(result, activate ? "Usuario activado." : "Usuario desactivado; se cerrarán sus sesiones al sincronizar.");
+        await AfterChangeAsync(result, activate ? "Usuario activado." : "Usuario desactivado. Ya no podrá entrar al sistema.");
     }
 
     [RelayCommand(CanExecute = nameof(CanDiscard))]
@@ -292,7 +292,7 @@ public partial class UsersViewModel : ViewModelBase
             return;
         }
 
-        Notice = _connection.IsOnline ? success : success + " Se enviará al servidor cuando haya conexión.";
+        Notice = _connection.IsOnline ? success : success + " Se enviará cuando haya internet.";
         CloseForm();
         await RefreshAsync();
         await _connection.RefreshPendingAsync();

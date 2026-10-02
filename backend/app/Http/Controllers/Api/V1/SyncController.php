@@ -90,7 +90,7 @@ class SyncController extends Controller
             throw new ApiException('device_other_community', 'Este equipo pertenece a otra comunidad.', 403);
         }
         if ($device === null) {
-            throw new ApiException('device_not_registered', 'El equipo no está registrado; regístrelo en /devices.', 409);
+            throw new ApiException('device_not_registered', 'Este equipo aún no está registrado. Inicia sesión con internet una vez para registrarlo.', 409);
         }
         if (! $device->is_active) {
             throw new ApiException('device_inactive', 'El equipo fue desactivado por el administrador.', 403);
