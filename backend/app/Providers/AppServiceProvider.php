@@ -5,8 +5,10 @@ namespace App\Providers;
 use App\Auth\AccessRules;
 use App\Auth\Assignments;
 use App\Auth\NoAssignments;
+use App\Movements\MovementRegistry;
 use App\Tenancy\CurrentCommunity;
 use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
@@ -23,6 +25,7 @@ class AppServiceProvider extends ServiceProvider
         $this->app->singleton(CurrentCommunity::class);
         // M6 reemplaza esto por las asignaciones reales de viviendas.
         $this->app->bind(Assignments::class, NoAssignments::class);
+        $this->app->singleton(MovementRegistry::class);
     }
 
     /**
@@ -38,6 +41,14 @@ class AppServiceProvider extends ServiceProvider
         });
 
         AccessRules::register();
+
+        // Columnas de anulación para las tablas de movimientos: $table->voidable();
+        Blueprint::macro('voidable', function () {
+            /** @var Blueprint $this */
+            $this->timestamp('voided_at')->nullable();
+            $this->uuid('voided_by')->nullable();
+            $this->text('void_reason')->nullable();
+        });
 
         // Freno general por IP para el login (el bloqueo por cuenta está en LoginService).
         RateLimiter::for('login', fn (Request $request) => Limit::perMinute(30)->by($request->ip()));

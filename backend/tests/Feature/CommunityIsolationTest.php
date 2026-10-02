@@ -157,7 +157,7 @@ class CommunityIsolationTest extends TestCase
             ->assertJsonMissingPath('data.results.0.entity');
 
         $this->useCommunity($this->b);
-        $this->assertSame(0, SyncChange::count());
+        $this->assertSame(0, SyncChange::where('entity', '!=', 'bitacora')->count());
     }
 
     public function test_models_only_see_current_community(): void

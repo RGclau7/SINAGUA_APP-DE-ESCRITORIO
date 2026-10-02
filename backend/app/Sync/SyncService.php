@@ -92,7 +92,7 @@ class SyncService
                 if ($handler === null) {
                     throw new SyncRejected('entity_not_supported', "La entidad '{$m->entity}' no se sincroniza todavía.");
                 }
-                if ($handler->policy() === SyncPolicy::AppendOnly && $m->op !== Mutation::OP_CREATE) {
+                if ($handler->policy() === SyncPolicy::AppendOnly && ! in_array($m->op, [Mutation::OP_CREATE, Mutation::OP_VOID], true)) {
                     throw new SyncRejected('append_only', "'{$m->entity}' solo admite altas; use una anulación.");
                 }
 

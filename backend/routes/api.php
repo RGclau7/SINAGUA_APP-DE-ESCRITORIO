@@ -1,9 +1,11 @@
 <?php
 
 use App\Http\Controllers\Api\V1\Admin\CommunityController;
+use App\Http\Controllers\Api\V1\AuditLogController;
 use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\DeviceController;
 use App\Http\Controllers\Api\V1\HealthController;
+use App\Http\Controllers\Api\V1\MovementController;
 use App\Http\Controllers\Api\V1\RoleController;
 use App\Http\Controllers\Api\V1\SyncController;
 use App\Http\Controllers\Api\V1\UserController;
@@ -26,6 +28,16 @@ Route::middleware(['auth:sanctum', 'active'])->group(function () {
 
         Route::post('/sync/push', [SyncController::class, 'push'])->name('sync.push');
         Route::get('/sync/pull', [SyncController::class, 'pull'])->name('sync.pull');
+
+        // Bitácora (M3): solo lectura, para quien tiene bitacora.consultar.
+        Route::middleware('perm:'.Permissions::BITACORA_CONSULTAR)->group(function () {
+            Route::get('/audit-logs', [AuditLogController::class, 'index'])->name('audit-logs.index');
+            Route::get('/audit-logs/verify', [AuditLogController::class, 'verify'])->name('audit-logs.verify');
+        });
+
+        // Anulación de movimientos (M3): solo quien tiene movimientos.anular.
+        Route::post('/movements/{entity}/{id}/void', [MovementController::class, 'void'])
+            ->middleware('perm:'.Permissions::MOVIMIENTOS_ANULAR)->whereUuid('id')->name('movements.void');
 
         // Usuarios y permisos (M2): solo quien tiene usuarios.gestionar (administrador).
         Route::middleware('perm:'.Permissions::USUARIOS_GESTIONAR)->group(function () {

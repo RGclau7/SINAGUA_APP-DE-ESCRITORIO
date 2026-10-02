@@ -93,7 +93,8 @@ class UserService
 
             $passwordChanged = $this->applyPassword($user, $data);
             if ($passwordChanged) {
-                $changes['password'] = 'changed';
+                // Solo se anota que cambió; la bitácora nunca guarda contraseñas.
+                $changes['password_changed'] = true;
             }
             $user->save();
 

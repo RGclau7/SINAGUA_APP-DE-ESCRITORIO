@@ -181,7 +181,7 @@ class UserManagementTest extends TestCase
         $this->patchJson("/api/v1/users/{$id}", ['password' => 'otra-clave-segura'])->assertOk();
 
         $this->assertSame(0, $user->tokens()->count());
-        $this->assertSame('changed', AuditLog::where('action', 'user.updated')->latest('id')->first()->data['password']);
+        $this->assertTrue(AuditLog::where('action', 'user.updated')->latest('id')->first()->data['password_changed']);
     }
 
     public function test_admin_cannot_lock_themselves_out(): void

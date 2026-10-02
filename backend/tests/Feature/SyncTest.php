@@ -81,7 +81,7 @@ class SyncTest extends TestCase
             ->assertJsonPath('data.results.0.code', 'entity_not_supported');
 
         $this->assertTrue(AuditLog::where('action', 'sync.rejected')->where('entity_id', $m['entity_id'])->exists());
-        $this->assertSame(0, SyncChange::count());
+        $this->assertSame(0, SyncChange::where('entity', '!=', 'bitacora')->count());
     }
 
     public function test_accepted_mutation_appears_in_pull(): void
@@ -123,7 +123,7 @@ class SyncTest extends TestCase
         $this->push([$m])->assertJsonPath('data.results.0.status', 'accepted');
 
         $this->assertSame(1, $calls);
-        $this->assertSame(1, SyncChange::count());
+        $this->assertSame(1, SyncChange::where('entity', '!=', 'bitacora')->count());
     }
 
     public function test_server_wins_conflict_reverts_partial_writes(): void

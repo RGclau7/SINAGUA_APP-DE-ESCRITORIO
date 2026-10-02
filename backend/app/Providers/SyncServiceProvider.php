@@ -2,6 +2,8 @@
 
 namespace App\Providers;
 
+use App\Audit\AuditFeed;
+use App\Sync\Handlers\AuditLogSyncHandler;
 use App\Sync\Handlers\UserSyncHandler;
 use App\Sync\SyncRegistry;
 use App\Users\UserChangePublisher;
@@ -16,6 +18,7 @@ class SyncServiceProvider extends ServiceProvider
 
             // Cada módulo registra aquí sus entidades.
             $registry->register(UserChangePublisher::ENTITY, $this->app->make(UserSyncHandler::class));
+            $registry->register(AuditFeed::ENTITY, new AuditLogSyncHandler);
 
             return $registry;
         });

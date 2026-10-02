@@ -100,13 +100,14 @@ class UserSyncTest extends TestCase
 
         $admin = $this->getJson("/api/v1/sync/pull?device_id={$this->deviceId}")->assertOk();
         $this->assertSame('all', $admin->json('data.scope'));
-        $this->assertSame($id, $admin->json('data.changes.0.entity_id'));
-        $this->assertArrayNotHasKey('password_hash', $admin->json('data.changes.0.payload'));
+        $userChange = collect($admin->json('data.changes'))->firstWhere('entity', 'usuarios');
+        $this->assertSame($id, $userChange['entity_id']);
+        $this->assertArrayNotHasKey('password_hash', $userChange['payload']);
 
         Sanctum::actingAs(User::findOrFail($id));
         $cobrador = $this->getJson("/api/v1/sync/pull?device_id={$this->deviceId}")->assertOk();
         $this->assertSame([], $cobrador->json('data.changes'));
-        $this->assertSame('hidden:usuarios', $cobrador->json('data.scope'));
+        $this->assertSame('hidden:bitacora,usuarios', $cobrador->json('data.scope'));
     }
 
     public function test_cobrador_cannot_manage_users_via_sync(): void
