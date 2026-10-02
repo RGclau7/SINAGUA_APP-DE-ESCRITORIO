@@ -18,12 +18,6 @@
                     <TextBlock Text="Oscuro" />
                 </StackPanel>
             </ToggleButton>
-            <ToggleButton IsChecked="{Binding IsSystem}" ToolTip.Tip="Igual que el sistema" AutomationProperties.Name="Tema según el sistema">
-                <StackPanel Orientation="Horizontal" Spacing="6">
-                    <PathIcon Data="{StaticResource IconMonitor}" Width="14" Height="14" />
-                    <TextBlock Text="Sistema" />
-                </StackPanel>
-            </ToggleButton>
         </StackPanel>
     </Border>
 

@@ -14,13 +14,16 @@ public partial class MainViewModel : ViewModelBase
     private readonly UserDirectory _users;
     private readonly SyncService _sync;
     private readonly ThemeViewModel _theme;
+    private readonly PreferencesStore _preferences;
 
     [ObservableProperty]
     private ViewModelBase _currentPage;
 
-    public MainViewModel(ConnectionStatusViewModel connection, AuthService auth, UserDirectory users, SyncService sync, ThemeViewModel theme)
+    public MainViewModel(ConnectionStatusViewModel connection, AuthService auth, UserDirectory users, SyncService sync,
+        ThemeViewModel theme, PreferencesStore preferences)
     {
         _theme = theme;
+        _preferences = preferences;
         _connection = connection;
         _auth = auth;
         _users = users;
@@ -33,7 +36,7 @@ public partial class MainViewModel : ViewModelBase
 
     private void OnLoggedIn(UserSession session)
     {
-        CurrentPage = new ShellViewModel(session, _connection, _auth, _theme,
+        CurrentPage = new ShellViewModel(session, _connection, _auth, _theme, _preferences,
             s => new UsersViewModel(_users, s, _connection, _sync));
         _ = _connection.SyncNowCommand.ExecuteAsync(null);
     }

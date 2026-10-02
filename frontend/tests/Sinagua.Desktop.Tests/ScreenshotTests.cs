@@ -32,8 +32,8 @@ public class ScreenshotTests
         var connection = new ConnectionStatusViewModel(connectivity, sync, new SyncScheduler(sync, connectivity));
         var auth = new AuthService(db, api, new InMemoryTokenStore(), connectivity, sync);
         var directory = new UserDirectory(db);
-        var theme = new ThemeViewModel(null);
-        var vm = new MainViewModel(connection, auth, directory, sync, theme);
+        var theme = new ThemeViewModel(PreferencesStore.InMemory());
+        var vm = new MainViewModel(connection, auth, directory, sync, theme, PreferencesStore.InMemory());
         var window = new MainWindow(auth) { DataContext = vm, Width = 1366, Height = 768 };
         window.Show();
 
@@ -64,7 +64,11 @@ public class ScreenshotTests
         Dispatcher.UIThread.RunJobs();
         Save(window, $"usuarios-{suffix}");
 
-        theme.SetModeCommand.Execute(ThemeMode.System);
+        shell.ToggleSidebarCommand.Execute(null);
+        await Task.Delay(300); // la animación del ancho
+        Save(window, $"menu-compacto-{suffix}");
+
+        theme.SetModeCommand.Execute(ThemeMode.Light);
     }
 
     private static void Save(Window window, string name)

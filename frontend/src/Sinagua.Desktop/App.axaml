@@ -2,7 +2,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              x:Class="Sinagua.Desktop.App"
              xmlns:local="using:Sinagua.Desktop"
-             RequestedThemeVariant="Default">
+             RequestedThemeVariant="Light">
 
     <Application.DataTemplates>
         <local:ViewLocator />
@@ -64,6 +64,7 @@
             <CornerRadius x:Key="OverlayCornerRadius">8</CornerRadius>
 
             <!-- Íconos (trazos propios, 24x24). -->
+            <StreamGeometry x:Key="IconMenu">M3,6H21V8H3V6M3,11H21V13H3V11M3,16H21V18H3V16Z</StreamGeometry>
             <StreamGeometry x:Key="IconDrop">M12,2.5C12,2.5 5,10.2 5,14.8A7,7 0 0,0 19,14.8C19,10.2 12,2.5 12,2.5Z</StreamGeometry>
             <StreamGeometry x:Key="IconSun">M12,7A5,5 0 1,1 12,17A5,5 0 1,1 12,7Z M11,1H13V4H11Z M11,20H13V23H11Z M1,11H4V13H1Z M20,11H23V13H20Z M4.2,5.6L5.6,4.2L7.7,6.3L6.3,7.7Z M16.3,17.7L17.7,16.3L19.8,18.4L18.4,19.8Z M4.2,18.4L6.3,16.3L7.7,17.7L5.6,19.8Z M16.3,6.3L18.4,4.2L19.8,5.6L17.7,7.7Z</StreamGeometry>
             <StreamGeometry x:Key="IconMoon">M12.5,3A9,9 0 1,0 21,13.5A7,7 0 0,1 12.5,3Z</StreamGeometry>
@@ -329,6 +330,21 @@
         </Style>
         <Style Selector="ListBox.nav ListBoxItem:selected PathIcon">
             <Setter Property="Foreground" Value="{DynamicResource AccentText}" />
+        </Style>
+
+        <!-- Menú lateral contraído: solo íconos (el nombre aparece al pasar el ratón) -->
+        <Style Selector="Border.sidebar">
+            <Setter Property="Transitions">
+                <Transitions>
+                    <DoubleTransition Property="Width" Duration="0:0:0.18" Easing="CubicEaseOut" />
+                </Transitions>
+            </Setter>
+        </Style>
+        <Style Selector="Border.sidebar.collapsed :is(Control).navtext">
+            <Setter Property="IsVisible" Value="False" />
+        </Style>
+        <Style Selector="Border.sidebar.collapsed ListBox.nav ListBoxItem">
+            <Setter Property="Padding" Value="13,9" />
         </Style>
 
         <!-- Filas de tablas -->

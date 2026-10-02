@@ -169,12 +169,21 @@ Con el servidor web apagado (`docker compose stop nginx`) y entrando como `admin
 
 ### Tema claro y oscuro
 
-- [ ] En el login y en la barra superior está el selector **Claro / Oscuro / Sistema**.
-      Cambia entre los tres: toda la app cambia de colores al momento.
+- [ ] En el login y en la barra superior está el selector **Claro / Oscuro**. Cambia entre los
+      dos: toda la app cambia de colores al momento. Si nunca elegiste, arranca en **Claro**.
 - [ ] Elige uno, cierra la app y vuelve a abrirla: recuerda tu elección (se guarda por equipo).
-- [ ] Con **Sistema**, cambia el modo de la Mac (Ajustes del Sistema → Apariencia): la app lo sigue.
 
-Capturas de referencia en `docs/capturas/`.
+### Ocultar el menú
+
+- [ ] En la barra superior, a la izquierda del título, pulsa el botón **☰**: el menú lateral se
+      reduce a solo íconos y la pantalla gana espacio. Pasa el ratón sobre un ícono: aparece su nombre.
+- [ ] Pulsa **☰** otra vez para verlo completo. También funciona con el teclado:
+      **Cmd+B** en Mac o **Ctrl+B** en Windows.
+- [ ] Déjalo compacto, cierra la app y vuelve a abrirla: sigue compacto.
+- [ ] En una pantalla pequeña (ventana de menos de 1100 px de ancho) el menú arranca compacto
+      si nunca lo has cambiado.
+
+Capturas de referencia en `docs/capturas/` (menú completo y compacto, en claro y oscuro).
 
 ### Cierre por inactividad
 
