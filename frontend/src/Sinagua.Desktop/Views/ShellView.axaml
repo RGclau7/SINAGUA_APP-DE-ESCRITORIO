@@ -85,9 +85,8 @@
                 </Grid>
             </Border>
 
-            <ScrollViewer Grid.Row="1">
-                <ContentControl Content="{Binding CurrentContent}" Margin="28,24" />
-            </ScrollViewer>
+            <!-- Cada pantalla maneja su propio desplazamiento (las tablas tienen el suyo y el botón "+" queda fijo). -->
+            <ContentControl Grid.Row="1" Content="{Binding CurrentContent}" ClipToBounds="True" ZIndex="1" />
 
             <Border Grid.Row="2" Padding="28,8" BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0">
                 <TextBlock Classes="muted small" Text="{Binding Connection.SyncMessage}" />

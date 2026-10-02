@@ -219,6 +219,10 @@ dotnet test Sinagua.sln                       # pruebas
 dotnet publish src/Sinagua.Desktop -c Release -r win-x64 --self-contained -o publish   # SINAGUA.exe
 ```
 
+- Las pantallas de registros (usuarios, comunidades y las que vengan: familias, ingresos,
+  egresos…) usan el componente `Controls/ListPageLayout`: tabla a todo lo ancho, botón
+  flotante **+** abajo a la derecha y panel lateral con el formulario (alta o edición; se cierra
+  con Cancelar, X, Esc o clic fuera). Ver `Views/UsersView.axaml` como ejemplo.
 - La base local se crea y actualiza con migraciones de EF Core (`Sinagua.Core/Data/Migrations`).
   Para una nueva: `dotnet ef migrations add <Nombre> --project src/Sinagua.Core --output-dir Data/Migrations`.
 - La URL de la API está en `src/Sinagua.Desktop/appsettings.json` o en la variable `SINAGUA_API_URL`.

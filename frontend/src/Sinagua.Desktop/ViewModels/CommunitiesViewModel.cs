@@ -38,6 +38,11 @@ public partial class CommunitiesViewModel : ViewModelBase
 
     [ObservableProperty] private bool _messageIsError;
 
+    /// <summary>Confirmación sobre la tabla.</summary>
+    [ObservableProperty] private string? _notice;
+
+    [ObservableProperty] private bool _isFormOpen;
+
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(CreateCommand))]
     private bool _isBusy;
@@ -77,6 +82,21 @@ public partial class CommunitiesViewModel : ViewModelBase
         }
     }
 
+    [RelayCommand]
+    private void New()
+    {
+        Clear();
+        Message = null;
+        IsFormOpen = true;
+    }
+
+    [RelayCommand]
+    private void CloseForm()
+    {
+        IsFormOpen = false;
+        Message = null;
+    }
+
     private bool CanCreate() => !IsBusy;
 
     [RelayCommand(CanExecute = nameof(CanCreate))]
@@ -99,7 +119,8 @@ public partial class CommunitiesViewModel : ViewModelBase
                 new NewAdminRequest(admin.GivenNames, admin.PaternalSurname, admin.MaternalSurname,
                     admin.Phone, admin.Address, AdminEmail.Trim().ToLowerInvariant(), AdminPassword)));
 
-            Show($"Comunidad «{created.Name}» registrada. Su administrador ya puede iniciar sesión con {AdminEmail.Trim().ToLowerInvariant()}.", isError: false);
+            Notice = $"Comunidad «{created.Name}» registrada. Su administrador ya puede iniciar sesión con {AdminEmail.Trim().ToLowerInvariant()}.";
+            CloseForm();
             Clear();
             await RefreshAsync();
         }
@@ -147,6 +168,7 @@ public partial class CommunitiesViewModel : ViewModelBase
     private void Clear()
     {
         Name = Municipality = Locality = ContactPhone = ContactEmail = "";
+        State = "Guanajuato";
         AdminGivenNames = AdminPaternalSurname = AdminMaternalSurname = AdminPhone = AdminAddress = AdminEmail = AdminPassword = "";
     }
 }
