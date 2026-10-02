@@ -14,7 +14,18 @@ public class LocalUser : SyncableEntity
 
     public override string SyncEntityName => Entity;
 
+    /// <summary>Nombre completo (para mostrar y buscar); se arma con nombre(s) y apellidos.</summary>
     public string Name { get; set; } = "";
+
+    public string GivenNames { get; set; } = "";
+
+    public string PaternalSurname { get; set; } = "";
+
+    public string? MaternalSurname { get; set; }
+
+    public string Phone { get; set; } = "";
+
+    public string Address { get; set; } = "";
 
     public string Email { get; set; } = "";
 

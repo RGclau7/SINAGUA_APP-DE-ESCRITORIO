@@ -4,7 +4,7 @@
              x:Class="Sinagua.Desktop.Views.UsersView"
              x:DataType="vm:UsersViewModel">
 
-    <Grid ColumnDefinitions="*,20,340">
+    <Grid ColumnDefinitions="*,20,360">
         <!-- Lista -->
         <Border Classes="card" Padding="0" VerticalAlignment="Top">
             <Grid RowDefinitions="Auto,Auto,Auto,Auto">
@@ -42,7 +42,11 @@
                                 </Border>
                                 <StackPanel Grid.Column="1" VerticalAlignment="Center">
                                     <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
-                                    <TextBlock Text="{Binding Email}" Classes="muted small" TextTrimming="CharacterEllipsis" />
+                                    <TextBlock Classes="muted small" TextTrimming="CharacterEllipsis">
+                                        <Run Text="{Binding Email}" />
+                                        <Run Text=" · " />
+                                        <Run Text="{Binding Phone}" FontFamily="{StaticResource MonoFont}" />
+                                    </TextBlock>
                                 </StackPanel>
                                 <Border Grid.Column="2" Classes="pill">
                                     <TextBlock Text="{Binding RoleLabel}" />
@@ -78,23 +82,45 @@
 
         <!-- Formulario -->
         <Border Grid.Column="2" Classes="card" VerticalAlignment="Top">
-            <StackPanel Spacing="6">
-                <TextBlock Classes="h2" Text="{Binding FormTitle}" Margin="0,0,0,10" />
+            <StackPanel Spacing="5">
+                <TextBlock Classes="h2" Text="{Binding FormTitle}" Margin="0,0,0,6" />
 
-                <TextBlock Classes="label" Text="Nombre" />
-                <TextBox Text="{Binding FormName}" Margin="0,0,0,8" />
+                <TextBlock Classes="label" Text="Nombre(s) *" />
+                <TextBox Text="{Binding FormGivenNames}" Margin="0,0,0,8" />
 
-                <TextBlock Classes="label" Text="Correo electrónico" />
+                <Grid ColumnDefinitions="*,10,*" Margin="0,0,0,8">
+                    <StackPanel Spacing="6">
+                        <TextBlock Classes="label" Text="Apellido paterno *" />
+                        <TextBox Text="{Binding FormPaternalSurname}" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="2" Spacing="6">
+                        <TextBlock Classes="label" Text="Apellido materno" />
+                        <TextBox Text="{Binding FormMaternalSurname}" />
+                    </StackPanel>
+                </Grid>
+
+                <Grid ColumnDefinitions="*,10,*" Margin="0,0,0,8">
+                    <StackPanel Spacing="6">
+                        <TextBlock Classes="label" Text="Teléfono (10 dígitos) *" />
+                        <TextBox Text="{Binding FormPhone}" Watermark="415 123 4567" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="2" Spacing="6">
+                        <TextBlock Classes="label" Text="Rol *" />
+                        <ComboBox ItemsSource="{Binding Roles}" SelectedItem="{Binding FormRole}" HorizontalAlignment="Stretch">
+                            <ComboBox.ItemTemplate>
+                                <DataTemplate x:DataType="vm:RoleOption">
+                                    <TextBlock Text="{Binding Label}" />
+                                </DataTemplate>
+                            </ComboBox.ItemTemplate>
+                        </ComboBox>
+                    </StackPanel>
+                </Grid>
+
+                <TextBlock Classes="label" Text="Dirección *" />
+                <TextBox Text="{Binding FormAddress}" Watermark="Calle, número y localidad" Margin="0,0,0,8" />
+
+                <TextBlock Classes="label" Text="Correo electrónico *" />
                 <TextBox Text="{Binding FormEmail}" Margin="0,0,0,8" />
-
-                <TextBlock Classes="label" Text="Rol" />
-                <ComboBox ItemsSource="{Binding Roles}" SelectedItem="{Binding FormRole}" HorizontalAlignment="Stretch" Margin="0,0,0,8">
-                    <ComboBox.ItemTemplate>
-                        <DataTemplate x:DataType="vm:RoleOption">
-                            <TextBlock Text="{Binding Label}" />
-                        </DataTemplate>
-                    </ComboBox.ItemTemplate>
-                </ComboBox>
 
                 <TextBlock Classes="label" Text="{Binding PasswordHint}" />
                 <TextBox Text="{Binding FormPassword}" PasswordChar="•" Margin="0,0,0,8" />

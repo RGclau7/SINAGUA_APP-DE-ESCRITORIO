@@ -29,7 +29,7 @@ public class LoginInputTests
         var sync = new SyncService(db, api, []);
         var connection = new ConnectionStatusViewModel(connectivity, sync, new SyncScheduler(sync, connectivity));
         var auth = new AuthService(db, api, new InMemoryTokenStore(), connectivity, sync);
-        var vm = new MainViewModel(connection, auth, new UserDirectory(db), sync, new ThemeViewModel(PreferencesStore.InMemory()), PreferencesStore.InMemory());
+        var vm = new MainViewModel(connection, auth, new UserDirectory(db), sync, new ThemeViewModel(PreferencesStore.InMemory()), PreferencesStore.InMemory(), api);
         var window = new MainWindow(auth) { DataContext = vm, Width = 1366, Height = 768 };
         window.Show();
         Dispatcher.UIThread.RunJobs();

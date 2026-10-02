@@ -32,7 +32,7 @@ public sealed class SidebarTests : IDisposable
         var connection = new ConnectionStatusViewModel(connectivity, sync, new SyncScheduler(sync, connectivity));
         var auth = new AuthService(db, api, new InMemoryTokenStore(), connectivity, sync);
         var prefs = new PreferencesStore(_prefsPath);
-        var vm = new MainViewModel(connection, auth, new UserDirectory(db), sync, new ThemeViewModel(prefs), prefs);
+        var vm = new MainViewModel(connection, auth, new UserDirectory(db), sync, new ThemeViewModel(prefs), prefs, api);
         var window = new MainWindow(auth) { DataContext = vm, Width = width, Height = 768 };
         window.Show();
 

@@ -33,7 +33,7 @@ public class ScreenshotTests
         var auth = new AuthService(db, api, new InMemoryTokenStore(), connectivity, sync);
         var directory = new UserDirectory(db);
         var theme = new ThemeViewModel(PreferencesStore.InMemory());
-        var vm = new MainViewModel(connection, auth, directory, sync, theme, PreferencesStore.InMemory());
+        var vm = new MainViewModel(connection, auth, directory, sync, theme, PreferencesStore.InMemory(), api);
         var window = new MainWindow(auth) { DataContext = vm, Width = 1366, Height = 768 };
         window.Show();
 
@@ -53,9 +53,9 @@ public class ScreenshotTests
         Save(window, $"menu-{suffix}");
 
         var session = shell.Session;
-        await directory.CreateAsync(session, "Juan Pérez Gómez", "juan@sanisidro.mx", "cobrador", "clave-segura-123");
-        await directory.CreateAsync(session, "María López", "maria@sanisidro.mx", "administrador", "clave-segura-123");
-        var rosa = (await directory.CreateAsync(session, "Rosa Hernández", "rosa@sanisidro.mx", "cobrador", "clave-segura-123")).User!;
+        await directory.CreateAsync(session, new PersonForm("Juan", "Pérez", "Gómez", "4151234567", "Calle del Pozo 1, San Isidro"), "juan@sanisidro.mx", "cobrador", "clave-segura-123");
+        await directory.CreateAsync(session, new PersonForm("María", "López", "", "4151234567", "Calle del Pozo 1, San Isidro"), "maria@sanisidro.mx", "administrador", "clave-segura-123");
+        var rosa = (await directory.CreateAsync(session, new PersonForm("Rosa", "Hernández", "", "4151234567", "Calle del Pozo 1, San Isidro"), "rosa@sanisidro.mx", "cobrador", "clave-segura-123")).User!;
         await directory.SetActiveAsync(session, rosa.Id, false);
         shell.SelectedModule = shell.Modules.First(m => m.Title == ModuleViewModel.UsersKey);
         var users = Assert.IsType<UsersViewModel>(shell.CurrentContent);
@@ -67,6 +67,30 @@ public class ScreenshotTests
         shell.ToggleSidebarCommand.Execute(null);
         await Task.Delay(300); // la animación del ancho
         Save(window, $"menu-compacto-{suffix}");
+
+        // Superadministrador: pantalla de comunidades.
+        shell.ToggleSidebarCommand.Execute(null);
+        await shell.LogoutCommand.ExecuteAsync(null);
+        Dispatcher.UIThread.RunJobs();
+        api.AddUser("superadmin@sinagua.test", "clave-correcta", panel: "superadministrador");
+        api.Communities.Add(new CommunitySummary(Guid.NewGuid(), "San Isidro", "Guanajuato", "San Miguel de Allende", "San Isidro, camino al pozo s/n", "4151234567", null, true));
+        api.Communities.Add(new CommunitySummary(Guid.NewGuid(), "La Cañada", "Guanajuato", "San Miguel de Allende", "La Cañada de la Virgen, km 3", "4157654321", null, true));
+        var superLogin = (LoginViewModel)vm.CurrentPage;
+        superLogin.Email = "superadmin@sinagua.test";
+        superLogin.Password = "clave-correcta";
+        await superLogin.LoginCommand.ExecuteAsync(null);
+        Dispatcher.UIThread.RunJobs();
+        var superShell = Assert.IsType<ShellViewModel>(vm.CurrentPage);
+        var communities = Assert.IsType<CommunitiesViewModel>(superShell.CurrentContent);
+        await communities.RefreshAsync();
+        communities.Name = "El Salto";
+        communities.Municipality = "San Miguel de Allende";
+        communities.Locality = "El Salto, calle del pozo s/n";
+        communities.ContactPhone = "4151112233";
+        communities.AdminGivenNames = "Felipe";
+        communities.AdminPaternalSurname = "Ramírez";
+        Dispatcher.UIThread.RunJobs();
+        Save(window, $"comunidades-{suffix}");
 
         theme.SetModeCommand.Execute(ThemeMode.Light);
     }

@@ -30,6 +30,26 @@ public class SinaguaApiClient(HttpClient http, ITokenStore tokens) : ISinaguaApi
     public Task<PullResponse> PullAsync(Guid deviceId, long cursor, int limit, CancellationToken ct = default)
         => SendAsync<PullResponse>(HttpMethod.Get, $"sync/pull?device_id={deviceId}&cursor={cursor}&limit={limit}", null, ct);
 
+    public Task<IReadOnlyList<CommunitySummary>> ListCommunitiesAsync(CancellationToken ct = default)
+        => SendAsync<IReadOnlyList<CommunitySummary>>(HttpMethod.Get, "admin/communities", null, ct);
+
+    public Task<CommunitySummary> CreateCommunityAsync(CreateCommunityRequest request, CancellationToken ct = default)
+        => SendAsync<CommunitySummary>(HttpMethod.Post, "admin/communities", request, ct);
+
+    private static Dictionary<string, string[]>? FieldErrors(JsonElement? details)
+    {
+        if (details is not { ValueKind: JsonValueKind.Object } obj)
+        {
+            return null;
+        }
+
+        return obj.EnumerateObject().ToDictionary(
+            p => p.Name,
+            p => p.Value.ValueKind == JsonValueKind.Array
+                ? p.Value.EnumerateArray().Select(e => e.GetString() ?? "").ToArray()
+                : [p.Value.ToString()]);
+    }
+
     private async Task<T> SendAsync<T>(HttpMethod method, string path, object? body, CancellationToken ct)
     {
         using var request = new HttpRequestMessage(method, path);
@@ -60,7 +80,8 @@ public class SinaguaApiClient(HttpClient http, ITokenStore tokens) : ISinaguaApi
             throw new ApiException(
                 response.StatusCode,
                 error?.Error.Code ?? "http_error",
-                error?.Error.Message ?? $"La API respondió {(int)response.StatusCode}.");
+                error?.Error.Message ?? $"La API respondió {(int)response.StatusCode}.",
+                FieldErrors(error?.Error.Details));
         }
 
         var envelope = await response.Content.ReadFromJsonAsync<ApiEnvelope<T>>(JsonDefaults.Options, ct);

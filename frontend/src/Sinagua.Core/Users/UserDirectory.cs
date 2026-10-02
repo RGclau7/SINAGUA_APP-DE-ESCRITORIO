@@ -1,4 +1,3 @@
-using System.Net.Mail;
 using Microsoft.EntityFrameworkCore;
 using Sinagua.Core.Auth;
 using Sinagua.Core.Data;
@@ -78,13 +77,13 @@ public class UserDirectory(IDbContextFactory<SinaguaDbContext> dbFactory)
     }
 
     /// <summary>CDU25: alta con rol inicial.</summary>
-    public async Task<UserResult> CreateAsync(UserSession session, string name, string email, string role, string password, CancellationToken ct = default)
+    public async Task<UserResult> CreateAsync(UserSession session, PersonForm person, string email, string role, string password, CancellationToken ct = default)
     {
         EnsureAdmin(session);
         email = NormalizeEmail(email);
-        name = name.Trim();
+        person = Registration.Normalize(person);
 
-        var error = ValidateFields(name, email, role) ?? ValidatePassword(password, required: true);
+        var error = Registration.Validate(person) ?? ValidateFields(email, role) ?? ValidatePassword(password, required: true);
         if (error is not null)
         {
             return UserResult.Fail(error);
@@ -96,7 +95,8 @@ public class UserDirectory(IDbContextFactory<SinaguaDbContext> dbFactory)
             return UserResult.Fail("Ese correo ya está registrado.");
         }
 
-        var user = new LocalUser { Name = name, Email = email, Role = role, IsActive = true, PasswordHash = HashPassword(password) };
+        var user = new LocalUser { Email = email, Role = role, IsActive = true, PasswordHash = HashPassword(password) };
+        Apply(user, person);
         db.Record(user, SyncOp.Create);
         await db.SaveChangesAsync(ct);
 
@@ -104,13 +104,13 @@ public class UserDirectory(IDbContextFactory<SinaguaDbContext> dbFactory)
     }
 
     /// <summary>CDU26: edita datos, rol y, si se indica, la contraseña.</summary>
-    public async Task<UserResult> UpdateAsync(UserSession session, Guid id, string name, string email, string role, string? newPassword, CancellationToken ct = default)
+    public async Task<UserResult> UpdateAsync(UserSession session, Guid id, PersonForm person, string email, string role, string? newPassword, CancellationToken ct = default)
     {
         EnsureAdmin(session);
         email = NormalizeEmail(email);
-        name = name.Trim();
+        person = Registration.Normalize(person);
 
-        var error = ValidateFields(name, email, role) ?? ValidatePassword(newPassword, required: false);
+        var error = Registration.Validate(person) ?? ValidateFields(email, role) ?? ValidatePassword(newPassword, required: false);
         if (error is not null)
         {
             return UserResult.Fail(error);
@@ -138,7 +138,7 @@ public class UserDirectory(IDbContextFactory<SinaguaDbContext> dbFactory)
             }
         }
 
-        user.Name = name;
+        Apply(user, person);
         user.Email = email;
         user.Role = role;
         user.PasswordHash = string.IsNullOrEmpty(newPassword) ? null : HashPassword(newPassword);
@@ -204,13 +204,19 @@ public class UserDirectory(IDbContextFactory<SinaguaDbContext> dbFactory)
 
     private static string NormalizeEmail(string email) => email.Trim().ToLowerInvariant();
 
-    private static string? ValidateFields(string name, string email, string role)
+    private static void Apply(LocalUser user, PersonForm person)
     {
-        if (name.Length == 0)
-        {
-            return "El nombre es obligatorio.";
-        }
-        if (!MailAddress.TryCreate(email, out var parsed) || parsed.Address != email)
+        user.GivenNames = person.GivenNames;
+        user.PaternalSurname = person.PaternalSurname;
+        user.MaternalSurname = person.MaternalSurname;
+        user.Phone = person.Phone;
+        user.Address = person.Address;
+        user.Name = person.FullName;
+    }
+
+    private static string? ValidateFields(string email, string role)
+    {
+        if (!Registration.IsEmail(email))
         {
             return "El correo no es válido.";
         }

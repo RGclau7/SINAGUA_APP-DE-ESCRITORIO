@@ -25,7 +25,7 @@ public class MainWindowTests
         var sync = new SyncService(db, api, []);
         var connection = new ConnectionStatusViewModel(connectivity, sync, new SyncScheduler(sync, connectivity));
         var auth = new AuthService(db, api, new InMemoryTokenStore(), connectivity, sync);
-        var vm = new MainViewModel(connection, auth, new UserDirectory(db), sync, new ThemeViewModel(PreferencesStore.InMemory()), PreferencesStore.InMemory());
+        var vm = new MainViewModel(connection, auth, new UserDirectory(db), sync, new ThemeViewModel(PreferencesStore.InMemory()), PreferencesStore.InMemory(), api);
         var window = new MainWindow(auth) { DataContext = vm };
         window.Show();
         return (window, vm, api, db);
@@ -145,7 +145,10 @@ public class MainWindowTests
         var users = Assert.IsType<UsersViewModel>(shell.CurrentContent);
         window.UpdateLayout();
 
-        users.FormName = "Lupita Hernández";
+        users.FormGivenNames = "Lupita";
+        users.FormPaternalSurname = "Hernández";
+        users.FormPhone = "415 123 4567";
+        users.FormAddress = "Calle del Pozo 3, San Isidro";
         users.FormEmail = "lupita@sinagua.mx";
         users.FormRole = users.Roles.First(r => r.Value == "cobrador");
         users.FormPassword = "clave-segura-123";
@@ -162,7 +165,10 @@ public class MainWindowTests
         await users.SaveCommand.ExecuteAsync(null);
         Assert.True(users.MessageIsError is false);
         users.NewCommand.Execute(null);
-        users.FormName = "Otra";
+        users.FormGivenNames = "Otra";
+        users.FormPaternalSurname = "Persona";
+        users.FormPhone = "4159876543";
+        users.FormAddress = "Calle 2, San Isidro";
         users.FormEmail = "lupita@sinagua.mx";
         users.FormPassword = "clave-segura-123";
         await users.SaveCommand.ExecuteAsync(null);

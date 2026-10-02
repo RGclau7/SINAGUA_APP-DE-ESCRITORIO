@@ -277,5 +277,9 @@ public sealed class AuthServiceTests : IDisposable
         public Task<PushResponse> PushAsync(PushRequest request, CancellationToken ct = default) => inner.PushAsync(request, ct);
 
         public Task<PullResponse> PullAsync(Guid deviceId, long cursor, int limit, CancellationToken ct = default) => inner.PullAsync(deviceId, cursor, limit, ct);
+
+        public Task<IReadOnlyList<CommunitySummary>> ListCommunitiesAsync(CancellationToken ct = default) => inner.ListCommunitiesAsync(ct);
+
+        public Task<CommunitySummary> CreateCommunityAsync(CreateCommunityRequest request, CancellationToken ct = default) => inner.CreateCommunityAsync(request, ct);
     }
 }

@@ -15,4 +15,10 @@ public interface ISinaguaApi
     Task<PushResponse> PushAsync(PushRequest request, CancellationToken ct = default);
 
     Task<PullResponse> PullAsync(Guid deviceId, long cursor, int limit, CancellationToken ct = default);
+
+    /// <summary>Solo superadministrador; requiere conexión.</summary>
+    Task<IReadOnlyList<CommunitySummary>> ListCommunitiesAsync(CancellationToken ct = default);
+
+    /// <summary>Solo superadministrador; requiere conexión.</summary>
+    Task<CommunitySummary> CreateCommunityAsync(CreateCommunityRequest request, CancellationToken ct = default);
 }

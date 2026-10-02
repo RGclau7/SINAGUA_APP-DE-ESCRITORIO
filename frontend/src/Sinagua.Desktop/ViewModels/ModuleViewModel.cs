@@ -8,6 +8,8 @@ public class ModuleViewModel(string title, string milestone, string description,
 {
     public const string UsersKey = "Usuarios y permisos";
 
+    public const string CommunitiesKey = "Comunidades";
+
     public string Title { get; } = title;
 
     public string Milestone { get; } = milestone;

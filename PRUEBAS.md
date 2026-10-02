@@ -153,10 +153,14 @@ Para volver a tener "internet": `docker compose start nginx`.
 
 Con el servidor web apagado (`docker compose stop nginx`) y entrando como `admin@sanisidro.test`:
 
-- [ ] Ve a **Usuarios y permisos** → **Nuevo usuario**. Crea, por ejemplo, "María López",
-      `maria@sanisidro.test`, rol Cobrador, contraseña de al menos 10 caracteres → **Guardar**.
+- [ ] Ve a **Usuarios y permisos** → **Nuevo usuario**. Llena el registro completo, por ejemplo:
+      Nombre(s) "María", Apellido paterno "López", Apellido materno "Ruiz" (opcional),
+      Teléfono "415 123 4567", Dirección "Calle Hidalgo 10, San Isidro",
+      Correo `maria@sanisidro.test`, Rol Cobrador, contraseña de al menos 10 caracteres → **Guardar**.
       Aparece en la lista como **Activo · pendiente** y arriba sube el número de pendientes.
-- [ ] Edita su nombre y guarda. Sigue pendiente.
+- [ ] Intenta guardar sin teléfono, con un teléfono de menos de 10 dígitos o sin dirección:
+      la pantalla dice qué falta y no lo guarda.
+- [ ] Edita su teléfono o su dirección y guarda. Sigue pendiente.
 - [ ] Intenta crear otro usuario con el mismo correo: "Ese correo ya está registrado."
 - [ ] Intenta desactivarte a ti misma: no lo permite.
 - [ ] Vuelve a encender: `docker compose start nginx`. Pulsa **Sincronizar** (o espera).
@@ -184,6 +188,20 @@ Con el servidor web apagado (`docker compose stop nginx`) y entrando como `admin
       si nunca lo has cambiado.
 
 Capturas de referencia en `docs/capturas/` (menú completo y compacto, en claro y oscuro).
+
+### Alta de comunidades (superadministrador)
+
+Necesita el servidor encendido (`docker compose start nginx`).
+
+- [ ] Entra con `superadmin@sinagua.test`. Solo ves **Comunidades**, con la lista de las
+      comunidades registradas.
+- [ ] Llena **Registrar comunidad**: nombre, estado, municipio, localidad o dirección del pozo,
+      teléfono de contacto (y correo, opcional), y los datos del **administrador inicial**
+      (nombre, apellidos, teléfono, dirección, correo y contraseña) → **Registrar comunidad**.
+- [ ] Deja vacío algún campo con * o pon un teléfono incompleto: te dice cuál falta.
+- [ ] Intenta registrar otra con el mismo nombre: "Ya existe una comunidad con ese nombre."
+- [ ] Con el servidor web apagado (`docker compose stop nginx`) avisa que se necesita internet.
+- [ ] El administrador nuevo puede entrar **desde otro equipo** (este ya es de San Isidro).
 
 ### Cierre por inactividad
 

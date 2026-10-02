@@ -26,7 +26,7 @@ public partial class ShellViewModel : ViewModelBase
         new("Reportes", "M12", "Reportes por periodo, cobrador y rubro en PDF.", ModuleIcons.Chart, Panels.Admin),
         new("Bitácora", "M3", "Quién hizo qué y cuándo; anulaciones con motivo.", ModuleIcons.History, Panels.Admin),
         new(ModuleViewModel.UsersKey, "M2", "Cuentas, roles y permisos.", ModuleIcons.Shield, Panels.Admin),
-        new("Comunidades", "M1", "Alta de comunidades y de su primer administrador (requiere conexión).", ModuleIcons.Building, Panels.SuperAdmin),
+        new(ModuleViewModel.CommunitiesKey, "M1", "Alta de comunidades y de su primer administrador (requiere conexión).", ModuleIcons.Building, Panels.SuperAdmin),
     ];
 
     private readonly AuthService _auth;
@@ -36,15 +36,15 @@ public partial class ShellViewModel : ViewModelBase
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(SidebarWidth), nameof(SidebarToggleTip))]
     private bool _isSidebarCollapsed;
-    private readonly Func<UserSession, UsersViewModel>? _usersFactory;
-    private UsersViewModel? _users;
+    private readonly Func<string, UserSession, ViewModelBase?>? _pages;
+    private readonly Dictionary<string, ViewModelBase?> _pageCache = [];
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CurrentContent))]
     private ModuleViewModel _selectedModule;
 
     public ShellViewModel(UserSession session, ConnectionStatusViewModel connection, AuthService auth,
-        ThemeViewModel theme, PreferencesStore preferences, Func<UserSession, UsersViewModel>? usersFactory = null)
+        ThemeViewModel theme, PreferencesStore preferences, Func<string, UserSession, ViewModelBase?>? pages = null)
     {
         _preferences = preferences;
         _sidebarChosen = preferences.Load().SidebarCollapsed;
@@ -53,15 +53,26 @@ public partial class ShellViewModel : ViewModelBase
         Theme = theme;
         Connection = connection;
         _auth = auth;
-        _usersFactory = usersFactory;
+        _pages = pages;
         Modules = new ObservableCollection<ModuleViewModel>(ModulesFor(session.Panel));
         _selectedModule = Modules[0];
     }
 
     /// <summary>Pantalla del módulo elegido; los que aún no existen muestran su descripción.</summary>
-    public ViewModelBase CurrentContent => SelectedModule.Title == ModuleViewModel.UsersKey && _usersFactory is not null
-        ? _users ??= _usersFactory(Session)
-        : SelectedModule;
+    public ViewModelBase CurrentContent
+    {
+        get
+        {
+            var title = SelectedModule.Title;
+            if (!_pageCache.TryGetValue(title, out var page))
+            {
+                page = _pages?.Invoke(title, Session);
+                _pageCache[title] = page;
+            }
+
+            return page ?? SelectedModule;
+        }
+    }
 
     public UserSession Session { get; }
 
