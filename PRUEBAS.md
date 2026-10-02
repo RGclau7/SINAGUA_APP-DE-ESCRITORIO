@@ -1,0 +1,209 @@
+# Cómo probar SINAGUA (M0, M1 y M2)
+
+Guía paso a paso para revisar lo construido hasta ahora: inicio de sesión, trabajo sin
+internet y gestión de usuarios. Todavía no hay módulos de padrón, cobros ni gastos.
+
+## Cuentas de prueba
+
+Todas usan la contraseña **`prueba12345`**.
+
+| Correo | Rol | Comunidad |
+|---|---|---|
+| `admin@sanisidro.test` | Administradora | San Isidro (prueba) |
+| `cobrador@sanisidro.test` | Cobrador | San Isidro (prueba) |
+| `admin@lacanada.test` | Administrador | La Cañada (prueba) |
+| `superadmin@sinagua.test` | Superadministrador | (ninguna) |
+
+Son solo para pruebas en tu computadora. Si una cuenta se bloquea o la desactivas, vuelve a
+dejarlas como al inicio con el paso 1.4.
+
+---
+
+## 1. Levantar el servidor (backend) en la Mac
+
+Necesitas **Docker Desktop** abierto (la ballena en la barra de arriba).
+
+Abre la app **Terminal** y escribe, una línea a la vez:
+
+```bash
+cd ~/Desktop/SINAGUA_ESCRITORIO/backend
+docker compose up -d
+```
+
+1.1. Espera unos segundos y comprueba que responde:
+
+```bash
+curl http://localhost:8081/api/v1/health
+```
+
+Debe mostrar algo con `"status":"ok"`.
+
+1.2. **Solo la primera vez** (o si quieres empezar desde cero), crea las tablas y los roles:
+
+```bash
+docker compose exec api php artisan migrate:fresh --seed
+```
+
+1.3. Carga las cuentas de prueba:
+
+```bash
+docker compose exec api php artisan db:seed --class=DemoSeeder
+```
+
+1.4. Para **reiniciar las cuentas de prueba** (quitar bloqueos, reactivarlas, restaurar
+contraseñas), repite el paso 1.3.
+
+Para apagar el servidor: `docker compose stop` (en la misma carpeta).
+
+> Si `backend/.env` no existe (por ejemplo, en otra computadora), primero:
+> `cp .env.example .env`, cambia las contraseñas que dicen `cambiar-...`, y después
+> `docker compose up -d --build` y `docker compose exec api php artisan key:generate`.
+
+---
+
+## 2. Abrir la app de escritorio
+
+### En la Mac (sin instalar nada más)
+
+Ya dejé la app compilada en `frontend/dist/mac/SINAGUA.app`.
+
+1. En Finder, ve a `Escritorio > SINAGUA_ESCRITORIO > frontend > dist > mac`.
+2. Doble clic en **SINAGUA**.
+3. Si macOS dice que no puede verificar la app: clic derecho sobre SINAGUA → **Abrir** →
+   **Abrir**. (Solo la primera vez.)
+
+La carpeta `dist/` no se sube a GitHub. Si la borras o cambias el código, vuelve a generarla
+(ver "Volver a compilar la app" al final).
+
+### En la Mac con el código (opcional, para desarrollar)
+
+Hace falta el **.NET 8 SDK**. Para instalarlo con Homebrew:
+
+```bash
+brew install --cask dotnet-sdk@8
+```
+
+(o descárgalo de https://dotnet.microsoft.com/download/dotnet/8.0, "macOS Arm64 Installer").
+Después:
+
+```bash
+cd ~/Desktop/SINAGUA_ESCRITORIO/frontend
+dotnet run --project src/Sinagua.Desktop
+```
+
+### En Windows
+
+1. Copia a la computadora con Windows la carpeta `frontend/dist/windows/SINAGUA` completa
+   (por USB, por ejemplo).
+2. Averigua la dirección de tu Mac en la red: en la Mac, en Terminal,
+   `ipconfig getifaddr en0` (por ejemplo `192.168.1.50`).
+3. En la carpeta copiada, abre `appsettings.json` con el Bloc de notas y cambia
+   `localhost` por esa dirección:
+   `"ApiBaseUrl": "http://192.168.1.50:8081/api/v1/"`
+4. Doble clic en **SINAGUA.exe**. Si Windows muestra "Windows protegió su PC", clic en
+   **Más información** → **Ejecutar de todas formas**.
+
+Las dos computadoras deben estar en la misma red Wi-Fi, y la Mac con el servidor encendido.
+
+---
+
+## 3. Qué probar
+
+Marca cada punto cuando lo hayas comprobado.
+
+### Inicio de sesión
+
+- [ ] Entra con `admin@sanisidro.test`. Arriba debe decir **Administrador · San Isidro (prueba)**
+      y el indicador **En línea** en verde.
+- [ ] Cierra sesión (botón **Cerrar sesión**) y entra con una contraseña equivocada:
+      aparece "Correo o contraseña incorrectos."
+- [ ] Equivócate **5 veces seguidas** con `cobrador@sanisidro.test`: la cuenta se bloquea
+      15 minutos y ni la contraseña correcta funciona. (Para no esperar, paso 1.4.)
+- [ ] Un correo que no existe da el mismo mensaje que una contraseña mala.
+
+### Menú según el rol
+
+- [ ] Con `admin@sanisidro.test` ves todos los módulos, incluido **Usuarios y permisos**.
+- [ ] Con `cobrador@sanisidro.test` solo ves **Inicio**, **Cobranza** y **Entregas y cortes**.
+- [ ] Con `superadmin@sinagua.test` solo ves **Comunidades**.
+
+### Trabajar sin internet
+
+Para simular que no hay internet, apaga solo la parte web del servidor (en Terminal, dentro
+de `backend/`):
+
+```bash
+docker compose stop nginx
+```
+
+- [ ] Con la app abierta, en unos segundos el indicador cambia a **Sin conexión** (gris).
+- [ ] Cierra sesión y vuelve a entrar con `admin@sanisidro.test`: entra igual, porque ya había
+      iniciado sesión antes en este equipo.
+- [ ] Intenta entrar con `admin@lacanada.test`: no puede, porque nunca entró en este equipo.
+
+Para volver a tener "internet": `docker compose start nginx`.
+
+### Usuarios sin conexión y sincronización
+
+Con el servidor web apagado (`docker compose stop nginx`) y entrando como `admin@sanisidro.test`:
+
+- [ ] Ve a **Usuarios y permisos** → **Nuevo usuario**. Crea, por ejemplo, "María López",
+      `maria@sanisidro.test`, rol Cobrador, contraseña de al menos 10 caracteres → **Guardar**.
+      Aparece en la lista como **Activo · pendiente** y arriba sube el número de pendientes.
+- [ ] Edita su nombre y guarda. Sigue pendiente.
+- [ ] Intenta crear otro usuario con el mismo correo: "Ese correo ya está registrado."
+- [ ] Intenta desactivarte a ti misma: no lo permite.
+- [ ] Vuelve a encender: `docker compose start nginx`. Pulsa **Sincronizar** (o espera).
+      María queda **Activo** sin "pendiente" y los pendientes vuelven a 0.
+- [ ] Cierra sesión y entra como `maria@sanisidro.test` con la contraseña que le pusiste:
+      entra con el menú de cobrador.
+- [ ] Vuelve a entrar como administradora, desactiva a María y sincroniza. Ahora María
+      ya no puede entrar ("La cuenta está desactivada").
+- [ ] Actívala de nuevo y comprueba que puede volver a entrar.
+
+### Cierre por inactividad
+
+- [ ] Deja la app sin tocar teclado ni ratón **30 minutos**: se cierra la sesión y el login
+      avisa "La sesión se cerró tras 30 minutos sin actividad".
+
+### Una comunidad no ve a la otra
+
+- [ ] Como `admin@sanisidro.test`, en **Usuarios y permisos** solo aparecen personas de
+      San Isidro; nunca `admin@lacanada.test`.
+- [ ] En este mismo equipo (que ya quedó registrado en San Isidro), intenta entrar con
+      `admin@lacanada.test` con el servidor encendido: "Este equipo pertenece a otra comunidad."
+- [ ] Para ver La Cañada desde la Mac, borra los datos locales de la app (ver abajo), abre la
+      app y entra con `admin@lacanada.test`: solo verás a la gente de La Cañada.
+
+---
+
+## Utilidades
+
+**Borrar los datos locales de la app en la Mac** (empezar como equipo nuevo): cierra la app y en
+Terminal:
+
+```bash
+rm -rf ~/Library/Application\ Support/SINAGUA
+```
+
+En Windows, borra la carpeta `%LOCALAPPDATA%\SINAGUA`.
+
+**Volver a compilar la app** (necesita Docker; tarda unos minutos):
+
+```bash
+cd ~/Desktop/SINAGUA_ESCRITORIO/frontend
+docker run --rm -v "$PWD":/src -w /src mcr.microsoft.com/dotnet/sdk:8.0 sh -c \
+  'dotnet publish src/Sinagua.Desktop -c Release -r osx-arm64 --self-contained -o dist/mac/SINAGUA.app/Contents/MacOS && \
+   dotnet publish src/Sinagua.Desktop -c Release -r win-x64 --self-contained -o dist/windows/SINAGUA'
+codesign --force --deep -s - dist/mac/SINAGUA.app
+```
+
+(La primera vez también hay que crear `dist/mac/SINAGUA.app/Contents/Info.plist`; si falta,
+pídeme que lo genere.)
+
+**Ver lo que quedó en la bitácora** del servidor:
+
+```bash
+cd ~/Desktop/SINAGUA_ESCRITORIO/backend
+docker compose exec postgres psql -U postgres -d sinagua -c "select created_at, action, entity from audit_logs order by id desc limit 20"
+```
