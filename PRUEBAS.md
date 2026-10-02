@@ -1,4 +1,4 @@
-# Cómo probar SINAGUA (M0, M1 y M2)
+# Cómo probar SINAGUA (M0 a M3)
 
 Guía paso a paso para revisar lo construido hasta ahora: inicio de sesión, trabajo sin
 internet y gestión de usuarios. Todavía no hay módulos de padrón, cobros ni gastos.
@@ -209,6 +209,28 @@ Necesita el servidor encendido (`docker compose start nginx`).
 - [ ] Intenta registrar otra con el mismo nombre: "Ya existe una comunidad con ese nombre."
 - [ ] Con el servidor web apagado (`docker compose stop nginx`) avisa que se necesita internet.
 - [ ] El administrador nuevo puede entrar **desde otro equipo** (este ya es de San Isidro).
+
+### Bitácora (M3)
+
+Entra como `admin@sanisidro.test` y pulsa **Sincronizar** para descargar lo más reciente.
+
+- [ ] Ve a **Bitácora**: ves una tabla de solo lectura con fecha, qué pasó, quién y el tipo
+      (accesos, usuarios, anulaciones…). No hay botón **+**: la bitácora no se edita.
+- [ ] Filtra por **usuario**, por **tipo** y por fechas **Desde / Hasta**. Si no hay
+      resultados dice "No hay registros para los filtros elegidos." **Limpiar filtros** los quita.
+- [ ] Haz clic en un registro: se abre el detalle con quién, cuándo, los datos y su huella.
+- [ ] Sin internet (`docker compose stop nginx`) la bitácora sigue disponible con lo último
+      que se sincronizó.
+- [ ] Entra como `cobrador@sanisidro.test`: no aparece la Bitácora en su menú.
+- [ ] Comprueba que nadie la alteró (en Terminal, dentro de `backend/`):
+      `docker compose exec api php artisan sinagua:verificar-bitacora` → todas las comunidades
+      con "registros íntegros".
+- [ ] La base de datos no deja modificarla, ni siquiera al superusuario. Este comando
+      **debe fallar** con "La bitácora es inmutable" (y no borra nada):
+      `docker compose exec postgres psql -U postgres -d sinagua -c "delete from audit_logs"`
+
+La **anulación de movimientos** (con motivo obligatorio) ya está lista por dentro, pero se
+verá en pantalla cuando existan los primeros movimientos de dinero (cobros, gastos, entregas).
 
 ### Cierre por inactividad
 

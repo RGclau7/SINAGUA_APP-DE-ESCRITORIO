@@ -5,6 +5,9 @@ public enum SyncOp
     Create,
     Update,
     Delete,
+
+    /// <summary>Anulación de un movimiento con motivo (no lo borra).</summary>
+    Void,
 }
 
 public enum OutboxStatus

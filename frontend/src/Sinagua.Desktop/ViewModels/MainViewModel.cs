@@ -1,6 +1,7 @@
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Sinagua.Core.Api;
+using Sinagua.Core.Audit;
 using Sinagua.Core.Auth;
 using Sinagua.Core.Sync;
 using Sinagua.Core.Users;
@@ -17,14 +18,16 @@ public partial class MainViewModel : ViewModelBase
     private readonly ThemeViewModel _theme;
     private readonly PreferencesStore _preferences;
     private readonly ISinaguaApi _api;
+    private readonly AuditQuery _audit;
 
     [ObservableProperty]
     private ViewModelBase _currentPage;
 
     public MainViewModel(ConnectionStatusViewModel connection, AuthService auth, UserDirectory users, SyncService sync,
-        ThemeViewModel theme, PreferencesStore preferences, ISinaguaApi api)
+        ThemeViewModel theme, PreferencesStore preferences, ISinaguaApi api, AuditQuery audit)
     {
         _api = api;
+        _audit = audit;
         _theme = theme;
         _preferences = preferences;
         _connection = connection;
@@ -43,6 +46,7 @@ public partial class MainViewModel : ViewModelBase
         {
             ModuleViewModel.UsersKey => new UsersViewModel(_users, s, _connection, _sync),
             ModuleViewModel.CommunitiesKey => new CommunitiesViewModel(_api),
+            ModuleViewModel.AuditKey => new BitacoraViewModel(_audit, s, _sync),
             _ => null,
         });
         _ = _connection.SyncNowCommand.ExecuteAsync(null);

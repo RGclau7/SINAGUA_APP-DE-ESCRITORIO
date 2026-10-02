@@ -6,6 +6,7 @@ using Avalonia.Input;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Sinagua.Core.Api;
+using Sinagua.Core.Audit;
 using Sinagua.Core.Auth;
 using Sinagua.Core.Connectivity;
 using Sinagua.Core.Sync;
@@ -29,7 +30,7 @@ public class LoginInputTests
         var sync = new SyncService(db, api, []);
         var connection = new ConnectionStatusViewModel(connectivity, sync, new SyncScheduler(sync, connectivity));
         var auth = new AuthService(db, api, new InMemoryTokenStore(), connectivity, sync);
-        var vm = new MainViewModel(connection, auth, new UserDirectory(db), sync, new ThemeViewModel(PreferencesStore.InMemory()), PreferencesStore.InMemory(), api);
+        var vm = new MainViewModel(connection, auth, new UserDirectory(db), sync, new ThemeViewModel(PreferencesStore.InMemory()), PreferencesStore.InMemory(), api, new AuditQuery(db));
         var window = new MainWindow(auth) { DataContext = vm, Width = 1366, Height = 768 };
         window.Show();
         Dispatcher.UIThread.RunJobs();

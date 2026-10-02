@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Sinagua.Core.Auth;
+using Sinagua.Core.Audit;
 using Sinagua.Core.Users;
 
 namespace Sinagua.Core.Data;
@@ -18,6 +19,8 @@ public class SinaguaDbContext(DbContextOptions<SinaguaDbContext> options) : DbCo
 
     public DbSet<LocalUser> Users => Set<LocalUser>();
 
+    public DbSet<AuditEntry> AuditEntries => Set<AuditEntry>();
+
     /// <summary>
     /// Registra una escritura de negocio: guarda el registro y encola su mutación.
     /// Ambas cosas se confirman juntas en el siguiente SaveChanges.
@@ -32,6 +35,10 @@ public class SinaguaDbContext(DbContextOptions<SinaguaDbContext> options) : DbCo
                 Add(entity);
                 break;
             case SyncOp.Update:
+                Update(entity);
+                break;
+            case SyncOp.Void:
+                // Solo cambian los campos de anulación; el movimiento sigue existiendo.
                 Update(entity);
                 break;
             case SyncOp.Delete:
@@ -75,6 +82,15 @@ public class SinaguaDbContext(DbContextOptions<SinaguaDbContext> options) : DbCo
             b.HasKey(u => u.Id);
             b.HasIndex(u => u.Email).IsUnique();
             b.Ignore(u => u.PasswordHash);
+        });
+
+        modelBuilder.Entity<AuditEntry>(b =>
+        {
+            b.HasKey(a => a.Id);
+            b.Property(a => a.Id).ValueGeneratedNever();
+            b.HasIndex(a => a.CreatedAt);
+            b.HasIndex(a => a.UserId);
+            b.HasIndex(a => a.Category);
         });
 
         modelBuilder.Entity<LocalCredential>(b =>

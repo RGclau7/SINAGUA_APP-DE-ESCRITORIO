@@ -1,0 +1,125 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Sinagua.Desktop.ViewModels"
+             xmlns:c="using:Sinagua.Desktop.Controls"
+             x:Class="Sinagua.Desktop.Views.BitacoraView"
+             x:DataType="vm:BitacoraViewModel">
+
+    <!-- Solo lectura: sin botón "+". Clic en un registro abre su detalle. -->
+    <c:ListPageLayout IsFormOpen="{Binding IsDetailOpen}" FormTitle="{Binding Selected.Label}" FormSubtitle="{Binding DetailWhen}"
+                      CloseCommand="{Binding CloseDetailCommand}" FormWidth="440">
+
+        <c:ListPageLayout.Toolbar>
+            <Grid ColumnDefinitions="200,10,170,10,150,10,150,10,Auto,*">
+                <ComboBox ItemsSource="{Binding Users}" SelectedItem="{Binding UserFilter}" HorizontalAlignment="Stretch" ToolTip.Tip="Usuario">
+                    <ComboBox.ItemTemplate>
+                        <DataTemplate x:DataType="vm:UserOption">
+                            <TextBlock Text="{Binding Label}" />
+                        </DataTemplate>
+                    </ComboBox.ItemTemplate>
+                </ComboBox>
+                <ComboBox Grid.Column="2" ItemsSource="{Binding Categories}" SelectedItem="{Binding CategoryFilter}" HorizontalAlignment="Stretch" ToolTip.Tip="Tipo de movimiento">
+                    <ComboBox.ItemTemplate>
+                        <DataTemplate x:DataType="vm:CategoryOption">
+                            <TextBlock Text="{Binding Label}" />
+                        </DataTemplate>
+                    </ComboBox.ItemTemplate>
+                </ComboBox>
+                <CalendarDatePicker Grid.Column="4" SelectedDate="{Binding FromDate}" Watermark="Desde" HorizontalAlignment="Stretch" />
+                <CalendarDatePicker Grid.Column="6" SelectedDate="{Binding ToDate}" Watermark="Hasta" HorizontalAlignment="Stretch" />
+                <Button Grid.Column="8" Classes="ghost" Content="Limpiar filtros" Command="{Binding ClearFiltersCommand}" />
+                <TextBlock Grid.Column="9" Text="{Binding PageLabel}" Classes="muted small" VerticalAlignment="Center" HorizontalAlignment="Right" />
+            </Grid>
+        </c:ListPageLayout.Toolbar>
+
+        <c:ListPageLayout.Table>
+            <Border Classes="card" Padding="0">
+                <Grid RowDefinitions="Auto,*,Auto">
+                    <Border Background="{DynamicResource SurfaceAlt}" Padding="28,10" CornerRadius="8,8,0,0"
+                            BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1">
+                        <Grid ColumnDefinitions="140,*,220,140">
+                            <TextBlock Classes="label" Text="FECHA" />
+                            <TextBlock Grid.Column="1" Classes="label" Text="QUÉ PASÓ" />
+                            <TextBlock Grid.Column="2" Classes="label" Text="QUIÉN" />
+                            <TextBlock Grid.Column="3" Classes="label" Text="TIPO" />
+                        </Grid>
+                    </Border>
+
+                    <Panel Grid.Row="1">
+                        <ListBox Classes="rows" ItemsSource="{Binding Rows}" SelectedItem="{Binding Selected}" Margin="8">
+                            <ListBox.ItemTemplate>
+                                <DataTemplate x:DataType="vm:AuditRowViewModel">
+                                    <Grid ColumnDefinitions="140,*,220,140">
+                                        <TextBlock Text="{Binding When}" Classes="mono small" VerticalAlignment="Center" />
+                                        <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding Label}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                            <TextBlock Text="{Binding What}" Classes="muted small mono" TextTrimming="CharacterEllipsis"
+                                                       IsVisible="{Binding What, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                                        </StackPanel>
+                                        <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                                            <Border Classes="avatar" Width="28" Height="28" CornerRadius="14">
+                                                <TextBlock Text="{Binding Initials}" FontSize="11" />
+                                            </Border>
+                                            <TextBlock Text="{Binding Who}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" MaxWidth="170" />
+                                        </StackPanel>
+                                        <Border Grid.Column="3" Classes="pill" Classes.danger="{Binding IsVoid}" Classes.warning="{Binding IsWarning}">
+                                            <TextBlock Text="{Binding CategoryLabel}" />
+                                        </Border>
+                                    </Grid>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+                        <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="6"
+                                    IsVisible="{Binding EmptyMessage, Converter={x:Static ObjectConverters.IsNotNull}}">
+                            <PathIcon Data="{StaticResource IconSearch}" Width="28" Height="28" HorizontalAlignment="Center" />
+                            <TextBlock Text="{Binding EmptyMessage}" Classes="muted" />
+                        </StackPanel>
+                    </Panel>
+
+                    <Border Grid.Row="2" Padding="16,12" BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0">
+                        <Grid ColumnDefinitions="Auto,*">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <Button Classes="outline" Content="Anterior" Command="{Binding PreviousPageCommand}" />
+                                <Button Classes="outline" Content="Siguiente" Command="{Binding NextPageCommand}" />
+                            </StackPanel>
+                            <TextBlock Grid.Column="1" Classes="muted small" VerticalAlignment="Center" HorizontalAlignment="Right"
+                                       Text="Solo lectura. Lo más reciente aparece al sincronizar." />
+                        </Grid>
+                    </Border>
+                </Grid>
+            </Border>
+        </c:ListPageLayout.Table>
+
+        <c:ListPageLayout.Form>
+            <StackPanel Spacing="12">
+                <StackPanel Spacing="4">
+                    <TextBlock Classes="label" Text="Quién" />
+                    <TextBlock Text="{Binding DetailWho}" FontWeight="SemiBold" />
+                </StackPanel>
+                <StackPanel Spacing="4" IsVisible="{Binding Selected.Entry.Entity, Converter={x:Static ObjectConverters.IsNotNull}}">
+                    <TextBlock Classes="label" Text="Registro" />
+                    <TextBlock Text="{Binding Selected.Entry.Entity}" />
+                    <TextBlock Text="{Binding Selected.Entry.EntityId}" Classes="mono small muted" TextWrapping="Wrap" />
+                </StackPanel>
+                <StackPanel Spacing="4">
+                    <TextBlock Classes="label" Text="Detalle" />
+                    <Border Background="{DynamicResource SurfaceAlt}" CornerRadius="8" Padding="12">
+                        <SelectableTextBlock Text="{Binding DetailJson}" Classes="mono" FontFamily="{StaticResource MonoFont}" FontSize="12" TextWrapping="Wrap" />
+                    </Border>
+                </StackPanel>
+                <StackPanel Spacing="4">
+                    <TextBlock Classes="label" Text="Huella (SHA-256)" />
+                    <TextBlock Text="{Binding DetailHashShort}" FontFamily="{StaticResource MonoFont}" FontSize="12"
+                               ToolTip.Tip="{Binding Selected.Entry.Hash}" />
+                    <TextBlock Classes="muted small" TextWrapping="Wrap" MaxWidth="380" HorizontalAlignment="Left"
+                               Text="Cada registro está encadenado al anterior: si alguien lo alterara, el servidor lo detectaría." />
+                </StackPanel>
+            </StackPanel>
+        </c:ListPageLayout.Form>
+
+        <c:ListPageLayout.FormFooter>
+            <Button Classes="outline" Content="Cerrar" Command="{Binding CloseDetailCommand}" HorizontalAlignment="Right" />
+        </c:ListPageLayout.FormFooter>
+    </c:ListPageLayout>
+
+</UserControl>

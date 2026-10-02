@@ -42,7 +42,7 @@
                                         <PathIcon Data="{StaticResource IconClose}" Width="14" Height="14" />
                                     </Button>
                                 </Grid>
-                                <ScrollViewer Grid.Row="1" Padding="24,0,24,12">
+                                <ScrollViewer Grid.Row="1" Padding="24,0,24,12" HorizontalScrollBarVisibility="Disabled">
                                     <ContentPresenter Content="{TemplateBinding Form}" />
                                 </ScrollViewer>
                                 <Border Grid.Row="2" BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0" Padding="24,14">
@@ -85,6 +85,9 @@
         </Style>
         <Style Selector="^:open /template/ Border#PART_Drawer">
             <Setter Property="RenderTransform" Value="none" />
+        </Style>
+        <Style Selector="^:readonly /template/ Button#PART_Add">
+            <Setter Property="IsVisible" Value="False" />
         </Style>
         <Style Selector="^:open /template/ Button#PART_Add">
             <Setter Property="IsVisible" Value="False" />

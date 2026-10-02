@@ -14,14 +14,25 @@ public class Nota : SyncableEntity
     public override string SyncEntityName => "notas";
 }
 
+/// <summary>Movimiento de ejemplo para probar la anulación (los reales llegan en M7 a M10).</summary>
+public class PagoPrueba : Sinagua.Core.Movements.VoidableMovement
+{
+    public decimal Monto { get; set; }
+
+    public override string SyncEntityName => "pruebas";
+}
+
 public class TestDbContext(DbContextOptions<SinaguaDbContext> options) : SinaguaDbContext(options)
 {
     public DbSet<Nota> Notas => Set<Nota>();
+
+    public DbSet<PagoPrueba> Pagos => Set<PagoPrueba>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
         modelBuilder.Entity<Nota>().HasKey(n => n.Id);
+        modelBuilder.Entity<PagoPrueba>().HasKey(p => p.Id);
     }
 }
 

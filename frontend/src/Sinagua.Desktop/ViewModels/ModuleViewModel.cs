@@ -10,6 +10,8 @@ public class ModuleViewModel(string title, string milestone, string description,
 
     public const string CommunitiesKey = "Comunidades";
 
+    public const string AuditKey = "Bitácora";
+
     public string Title { get; } = title;
 
     public string Milestone { get; } = milestone;

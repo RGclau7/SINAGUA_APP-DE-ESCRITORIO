@@ -3,6 +3,7 @@ using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Threading;
 using Sinagua.Core.Api;
+using Sinagua.Core.Audit;
 using Sinagua.Core.Auth;
 using Sinagua.Core.Connectivity;
 using Sinagua.Core.Sync;
@@ -33,7 +34,7 @@ public class ScreenshotTests
         var auth = new AuthService(db, api, new InMemoryTokenStore(), connectivity, sync);
         var directory = new UserDirectory(db);
         var theme = new ThemeViewModel(PreferencesStore.InMemory());
-        var vm = new MainViewModel(connection, auth, directory, sync, theme, PreferencesStore.InMemory(), api);
+        var vm = new MainViewModel(connection, auth, directory, sync, theme, PreferencesStore.InMemory(), api, new AuditQuery(db));
         var window = new MainWindow(auth) { DataContext = vm, Width = 1366, Height = 768 };
         window.Show();
 
@@ -67,6 +68,20 @@ public class ScreenshotTests
         await Task.Delay(300); // animación del panel
         Save(window, $"usuarios-formulario-{suffix}");
         users.CloseFormCommand.Execute(null);
+        await Task.Delay(300);
+
+        // Bitácora (solo lectura, sin botón +) y su detalle.
+        await BitacoraTests.SeedAsync(db, 14);
+        shell.SelectedModule = shell.Modules.First(m => m.Title == ModuleViewModel.AuditKey);
+        var bitacora = Assert.IsType<BitacoraViewModel>(shell.CurrentContent);
+        await bitacora.RefreshAsync();
+        Dispatcher.UIThread.RunJobs();
+        Save(window, $"bitacora-{suffix}");
+        bitacora.Selected = bitacora.Rows.First(r => r.IsVoid);
+        await Task.Delay(300);
+        Save(window, $"bitacora-detalle-{suffix}");
+        bitacora.CloseDetailCommand.Execute(null);
+        shell.SelectedModule = shell.Modules.First(m => m.Title == ModuleViewModel.UsersKey);
         await Task.Delay(300);
 
         shell.ToggleSidebarCommand.Execute(null);

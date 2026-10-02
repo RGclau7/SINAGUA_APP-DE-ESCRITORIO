@@ -4,7 +4,7 @@ Gestor financiero del pozo comunitario: cuotas por familia, cobranza, gastos con
 entregas, cortes, alertas y bitácora. Por ahora solo la **app de escritorio**, que funciona
 **sin internet** y sincroniza con el servidor al reconectarse.
 
-Estado: **M0 Cimientos**, **M1 Autenticación** y **M2 Usuarios y permisos** (sin módulos de negocio todavía).
+Estado: **M0 Cimientos**, **M1 Autenticación**, **M2 Usuarios y permisos** y **M3 Bitácora y anulación** (sin módulos de dinero todavía).
 
 El sistema atiende **varias comunidades**, cada una con su información independiente
 (ver [Varias comunidades](#varias-comunidades)).
@@ -170,6 +170,22 @@ Una sola base PostgreSQL; cada tabla de negocio lleva `community_id`.
   `cobrador`, `habitante`, `publico` (la matriz de permisos llega en M2).
 - Al crear un modelo de negocio: `use BelongsToCommunity`, columna `community_id`, la tabla en
   la lista de RLS y sus índices únicos con `community_id`.
+
+## Bitácora y anulación (M3)
+
+- **Bitácora inmutable:** cada registro guarda una huella SHA-256 encadenada a la del registro
+  anterior de su comunidad; `php artisan sinagua:verificar-bitacora` o `GET /api/v1/audit-logs/verify`
+  detectan cualquier alteración. La base de datos rechaza UPDATE, DELETE y TRUNCATE en
+  `audit_logs`. Nunca se guardan contraseñas ni sus hashes.
+- **Consulta:** `GET /api/v1/audit-logs?user_id=&category=&from=&to=` (20 por página), y en el
+  escritorio la pantalla Bitácora, que funciona sin conexión con lo sincronizado (entidad
+  `bitacora`, solo para quien tiene `bitacora.consultar`).
+- **Anulación:** los movimientos de dinero usan el trait `App\Movements\Voidable`
+  (columnas con `$table->voidable()`): motivo obligatorio, aviso si ya estaba anulado, nunca
+  se borran ni se modifican, queda en la bitácora y se dispara `MovementVoided` para que los
+  módulos recalculen adeudos y cortes. Se anula con `POST /api/v1/movements/{entidad}/{id}/void`
+  o, sin conexión, con la operación `void` de la sincronización (`VoidsMovements` en el handler
+  y `VoidableMovement` / `MovementVoider` en el escritorio).
 
 ## Sincronización sin conexión
 

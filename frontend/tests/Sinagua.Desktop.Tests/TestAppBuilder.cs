@@ -8,8 +8,12 @@ namespace Sinagua.Desktop.Tests;
 
 public class TestAppBuilder
 {
-    public static AppBuilder BuildAvaloniaApp() => AppBuilder.Configure<App>()
+    public static AppBuilder BuildAvaloniaApp()
+    {
+        Program.UseSpanish();
+        return AppBuilder.Configure<App>()
         .UseSkia()
         .WithInterFont()
         .UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false });
+    }
 }

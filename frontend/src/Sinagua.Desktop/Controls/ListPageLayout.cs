@@ -42,6 +42,8 @@ public class ListPageLayout : TemplatedControl
     static ListPageLayout()
     {
         IsFormOpenProperty.Changed.AddClassHandler<ListPageLayout>((page, e) => page.PseudoClasses.Set(":open", e.NewValue is true));
+        // Pantallas de solo lectura (como la bitácora) no tienen botón "+".
+        AddCommandProperty.Changed.AddClassHandler<ListPageLayout>((page, e) => page.PseudoClasses.Set(":readonly", e.NewValue is null));
     }
 
     /// <summary>Búsqueda o filtros sobre la tabla.</summary>
@@ -91,6 +93,7 @@ public class ListPageLayout : TemplatedControl
         }
 
         PseudoClasses.Set(":open", IsFormOpen);
+        PseudoClasses.Set(":readonly", AddCommand is null);
     }
 
     protected override void OnKeyDown(KeyEventArgs e)

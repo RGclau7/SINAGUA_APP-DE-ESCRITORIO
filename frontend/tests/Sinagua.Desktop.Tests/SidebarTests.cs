@@ -5,6 +5,7 @@ using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.Threading;
 using Sinagua.Core.Api;
+using Sinagua.Core.Audit;
 using Sinagua.Core.Auth;
 using Sinagua.Core.Connectivity;
 using Sinagua.Core.Sync;
@@ -32,7 +33,7 @@ public sealed class SidebarTests : IDisposable
         var connection = new ConnectionStatusViewModel(connectivity, sync, new SyncScheduler(sync, connectivity));
         var auth = new AuthService(db, api, new InMemoryTokenStore(), connectivity, sync);
         var prefs = new PreferencesStore(_prefsPath);
-        var vm = new MainViewModel(connection, auth, new UserDirectory(db), sync, new ThemeViewModel(prefs), prefs, api);
+        var vm = new MainViewModel(connection, auth, new UserDirectory(db), sync, new ThemeViewModel(prefs), prefs, api, new AuditQuery(db));
         var window = new MainWindow(auth) { DataContext = vm, Width = width, Height = 768 };
         window.Show();
 
