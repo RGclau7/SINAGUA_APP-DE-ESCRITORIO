@@ -1,0 +1,112 @@
+using System.Text.Json;
+using Microsoft.EntityFrameworkCore;
+using Sinagua.Core.Auth;
+using Sinagua.Core.Users;
+
+namespace Sinagua.Core.Data;
+
+/// <summary>
+/// Base de datos local (SQLite). La app lee y escribe siempre aquí; la red solo la usa la sincronización.
+/// </summary>
+public class SinaguaDbContext(DbContextOptions<SinaguaDbContext> options) : DbContext(options)
+{
+    public DbSet<OutboxMessage> Outbox => Set<OutboxMessage>();
+
+    public DbSet<LocalSetting> Settings => Set<LocalSetting>();
+
+    public DbSet<LocalCredential> Credentials => Set<LocalCredential>();
+
+    public DbSet<LocalUser> Users => Set<LocalUser>();
+
+    /// <summary>
+    /// Registra una escritura de negocio: guarda el registro y encola su mutación.
+    /// Ambas cosas se confirman juntas en el siguiente SaveChanges.
+    /// </summary>
+    public void Record(SyncableEntity entity, SyncOp op)
+    {
+        entity.UpdatedAt = DateTimeOffset.UtcNow;
+
+        switch (op)
+        {
+            case SyncOp.Create:
+                Add(entity);
+                break;
+            case SyncOp.Update:
+                Update(entity);
+                break;
+            case SyncOp.Delete:
+                // Nada se borra físicamente: los módulos implementan la baja lógica en el propio registro.
+                Update(entity);
+                break;
+        }
+
+        Outbox.Add(new OutboxMessage
+        {
+            Entity = entity.SyncEntityName,
+            EntityId = entity.Id,
+            Op = op,
+            PayloadJson = JsonSerializer.Serialize(entity, entity.GetType(), JsonDefaults.EntityPayload),
+            Sequence = NextOutboxSequence(),
+        });
+    }
+
+    public async Task<string?> GetSettingAsync(string key, CancellationToken ct = default)
+        => (await Settings.FindAsync([key], ct))?.Value;
+
+    public async Task SetSettingAsync(string key, string? value, CancellationToken ct = default)
+    {
+        var setting = await Settings.FindAsync([key], ct);
+        if (setting is null)
+        {
+            Settings.Add(new LocalSetting { Key = key, Value = value });
+        }
+        else
+        {
+            setting.Value = value;
+        }
+    }
+
+    protected override void OnModelCreating(ModelBuilder modelBuilder)
+    {
+        modelBuilder.Entity<LocalSetting>().HasKey(s => s.Key);
+
+        modelBuilder.Entity<LocalUser>(b =>
+        {
+            b.HasKey(u => u.Id);
+            b.HasIndex(u => u.Email).IsUnique();
+            b.Ignore(u => u.PasswordHash);
+        });
+
+        modelBuilder.Entity<LocalCredential>(b =>
+        {
+            b.HasKey(c => c.UserId);
+            b.HasIndex(c => c.Email).IsUnique();
+            b.Property(c => c.LockedUntil).HasConversion(
+                v => v.HasValue ? v.Value.ToString("O") : null,
+                v => v == null ? null : DateTimeOffset.Parse(v, System.Globalization.CultureInfo.InvariantCulture));
+        });
+
+        modelBuilder.Entity<OutboxMessage>(b =>
+        {
+            b.HasKey(o => o.Id);
+            b.HasIndex(o => new { o.Status, o.Sequence });
+            b.Property(o => o.Op).HasConversion<string>();
+            b.Property(o => o.Status).HasConversion<string>();
+            // SQLite no ordena DateTimeOffset de forma nativa; se guarda como texto ISO.
+            b.Property(o => o.OccurredAt).HasConversion(v => v.ToString("O"), v => DateTimeOffset.Parse(v, System.Globalization.CultureInfo.InvariantCulture));
+        });
+    }
+
+    private long NextOutboxSequence()
+    {
+        // Orden de envío estable: lo ya guardado más lo pendiente en este contexto.
+        var stored = Outbox.Max(o => (long?)o.Sequence) ?? 0;
+        var tracked = ChangeTracker.Entries<OutboxMessage>()
+            .Where(e => e.State == EntityState.Added)
+            .Select(e => e.Entity.Sequence)
+            .DefaultIfEmpty(0)
+            .Max();
+
+        return Math.Max(stored, tracked) + 1;
+    }
+}

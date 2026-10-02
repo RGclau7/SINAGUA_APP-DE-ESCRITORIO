@@ -1,0 +1,34 @@
+using Microsoft.Data.Sqlite;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Sinagua.Core.Api;
+using Sinagua.Core.Auth;
+using Sinagua.Core.Connectivity;
+using Sinagua.Core.Data;
+using Sinagua.Core.Sync;
+using Sinagua.Core.Users;
+
+namespace Sinagua.Core;
+
+public static class ServiceCollectionExtensions
+{
+    /// <summary>Registra la base local, la sincronización y el monitor de conexión.</summary>
+    public static IServiceCollection AddSinaguaCore(this IServiceCollection services, string databasePath)
+    {
+        var connectionString = new SqliteConnectionStringBuilder { DataSource = databasePath }.ToString();
+
+        services.AddDbContextFactory<SinaguaDbContext>(o => o.UseSqlite(connectionString));
+        services.AddSingleton<ITokenStore, InMemoryTokenStore>();
+        services.AddSingleton<FolioService>();
+        services.AddSingleton<ConnectivityMonitor>();
+        services.AddSingleton<SyncService>();
+        services.AddSingleton<SyncScheduler>();
+        services.AddSingleton(TimeProvider.System);
+        services.AddSingleton(new AuthOptions());
+        services.AddSingleton<AuthService>();
+        services.AddSingleton<UserDirectory>();
+        services.AddSingleton<IChangeApplier, UsersChangeApplier>();
+
+        return services;
+    }
+}

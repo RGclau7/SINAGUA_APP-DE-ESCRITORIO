@@ -1,0 +1,35 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Sinagua.Desktop.ViewModels"
+             x:Class="Sinagua.Desktop.Views.LoginView"
+             x:DataType="vm:LoginViewModel">
+
+    <Border Width="360" HorizontalAlignment="Center" VerticalAlignment="Center"
+            Padding="32" CornerRadius="8" Background="White"
+            BorderBrush="#DADCE0" BorderThickness="1">
+        <StackPanel Spacing="12">
+            <TextBlock Classes="title" Text="SINAGUA" HorizontalAlignment="Center" />
+            <TextBlock Classes="muted" Text="Gestión del pozo comunitario" HorizontalAlignment="Center" Margin="0,0,0,12" />
+
+            <Border Classes="notice" IsVisible="{Binding Notice, Converter={x:Static ObjectConverters.IsNotNull}}">
+                <TextBlock Text="{Binding Notice}" TextWrapping="Wrap" />
+            </Border>
+
+            <TextBlock Text="Correo" />
+            <TextBox Text="{Binding Email}" />
+
+            <TextBlock Text="Contraseña" />
+            <TextBox Text="{Binding Password}" PasswordChar="•" />
+
+            <TextBlock Classes="error" Text="{Binding ErrorMessage}" TextWrapping="Wrap"
+                       IsVisible="{Binding ErrorMessage, Converter={x:Static ObjectConverters.IsNotNull}}" />
+
+            <Button Content="Entrar" Command="{Binding LoginCommand}" IsDefault="True"
+                    HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Margin="0,8,0,0" />
+
+            <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap"
+                       Text="Sin conexión solo pueden entrar usuarios que ya iniciaron sesión antes en este equipo." />
+        </StackPanel>
+    </Border>
+
+</UserControl>

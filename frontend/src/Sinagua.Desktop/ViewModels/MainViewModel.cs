@@ -1,0 +1,47 @@
+using Avalonia.Threading;
+using CommunityToolkit.Mvvm.ComponentModel;
+using Sinagua.Core.Auth;
+using Sinagua.Core.Sync;
+using Sinagua.Core.Users;
+
+namespace Sinagua.Desktop.ViewModels;
+
+/// <summary>Raíz de la ventana: muestra el login y, al entrar, el panel según el rol.</summary>
+public partial class MainViewModel : ViewModelBase
+{
+    private readonly ConnectionStatusViewModel _connection;
+    private readonly AuthService _auth;
+    private readonly UserDirectory _users;
+    private readonly SyncService _sync;
+
+    [ObservableProperty]
+    private ViewModelBase _currentPage;
+
+    public MainViewModel(ConnectionStatusViewModel connection, AuthService auth, UserDirectory users, SyncService sync)
+    {
+        _connection = connection;
+        _auth = auth;
+        _users = users;
+        _sync = sync;
+        _currentPage = NewLogin(null);
+        _auth.SessionEnded += (_, reason) => Dispatcher.UIThread.Post(() => CurrentPage = NewLogin(Notice(reason)));
+    }
+
+    private LoginViewModel NewLogin(string? notice) => new(_auth, OnLoggedIn, notice);
+
+    private void OnLoggedIn(UserSession session)
+    {
+        CurrentPage = new ShellViewModel(session, _connection, _auth,
+            s => new UsersViewModel(_users, s, _connection, _sync));
+        _ = _connection.SyncNowCommand.ExecuteAsync(null);
+    }
+
+    private static string? Notice(SessionEndReason reason) => reason switch
+    {
+        SessionEndReason.Idle => "La sesión se cerró tras 30 minutos sin actividad.",
+        SessionEndReason.Deactivated => "Su cuenta o su comunidad fue desactivada. Consulte al administrador.",
+        SessionEndReason.Expired => "La sesión expiró; vuelva a iniciar sesión.",
+        SessionEndReason.OtherCommunity => "Este equipo pertenece a otra comunidad.",
+        _ => null,
+    };
+}

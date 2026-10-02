@@ -1,1 +1,238 @@
 # SINAGUA_APP-DE-ESCRITORIO
+
+Gestor financiero del pozo comunitario: cuotas por familia, cobranza, gastos con comprobante,
+entregas, cortes, alertas y bitácora. Por ahora solo la **app de escritorio**, que funciona
+**sin internet** y sincroniza con el servidor al reconectarse.
+
+Estado: **M0 Cimientos**, **M1 Autenticación** y **M2 Usuarios y permisos** (sin módulos de negocio todavía).
+
+El sistema atiende **varias comunidades**, cada una con su información independiente
+(ver [Varias comunidades](#varias-comunidades)).
+
+## Estructura
+
+```
+backend/                     API Laravel 13 (PHP 8.3) — autoridad central
+  app/Http/Controllers/Api/V1  health, devices, sync
+  app/Sync/                  contrato de sincronización (handlers, políticas, servicio)
+  app/Models/                User (UUID), Device, AuditLog (inmutable), SyncChange, SyncMutation
+  docker-compose.yml         api (php-fpm), nginx, postgres, minio (+ creación del bucket)
+  tests/                     PHPUnit
+frontend/                    App de escritorio .NET 8 + Avalonia 11 (MVVM)
+  src/Sinagua.Core/          sin UI: SQLite/EF Core, cola de salida, cliente HTTP,
+                             monitor de conexión, sincronización, folios
+  src/Sinagua.Desktop/       ventanas y view models (login, menú de módulos, indicador)
+  tests/Sinagua.Core.Tests/  xUnit (SQLite en memoria, API falsa, prueba E2E opcional)
+  tests/Sinagua.Desktop.Tests/ pruebas de UI headless (Avalonia.Headless)
+.github/workflows/ci.yml     pruebas de backend y frontend, compilación para Windows
+```
+
+## Backend
+
+Requisitos: Docker. No hace falta PHP ni Composer en el equipo.
+
+```bash
+cd backend
+cp .env.example .env          # cambie DB_PASSWORD, DB_ROOT_PASSWORD y AWS_SECRET_ACCESS_KEY
+docker compose up -d --build
+docker compose exec api php artisan key:generate
+docker compose exec api php artisan migrate --seed          # tablas y roles
+docker compose exec api php artisan sinagua:superadmin correo@ejemplo.mx "Nombre"
+curl http://localhost:8081/api/v1/health
+```
+
+| Servicio | URL / puerto en el equipo |
+|---|---|
+| API (nginx) | http://localhost:8081/api/v1 (`APP_PORT`) |
+| PostgreSQL 16 | localhost:5433 (`DB_FORWARD_PORT`) |
+| MinIO (S3) | API en :9000, consola en http://localhost:9001 |
+
+El `.env` no se versiona; las credenciales solo viven ahí. PostgreSQL tiene dos usuarios: el
+superusuario `postgres` (`DB_ROOT_PASSWORD`, solo administración) y el rol de la API
+(`DB_USERNAME`), que no es superusuario ni tiene `BYPASSRLS`; lo crea
+`docker/postgres/init-app-role.sh` al crear el volumen por primera vez. La imagen oficial `minio/minio`
+ya no se publica en Docker Hub, por eso se usa `cgr.dev/chainguard/minio`.
+
+Pruebas:
+
+```bash
+docker compose exec api php artisan test                       # SQLite en memoria
+docker compose exec -e DB_CONNECTION=pgsql -e DB_HOST=postgres -e DB_DATABASE=sinagua_test api php artisan test
+```
+
+La base `sinagua_test` la crea el mismo script de inicio. Las pruebas de Row-Level Security
+solo corren en PostgreSQL (en SQLite se omiten).
+
+### Formato de respuestas
+
+- Éxito: `{ "data": ... }`
+- Error: `{ "error": { "code": "validation_error", "message": "...", "details": { ... } } }`
+
+Códigos: `invalid_credentials` (401), `account_locked` (423, con `details.retry_after_seconds`),
+`account_inactive` (403), `validation_error` (422), `unauthenticated` (401), `forbidden` (403), `not_found` (404),
+`method_not_allowed` (405), `too_many_requests` (429), `device_not_registered` (409),
+`device_inactive` (403), `device_other_community` (403/409), `community_required` (403),
+`community_inactive` (403), `server_error` (500).
+
+### Endpoints de M0
+
+| Método | Ruta | Auth | Uso |
+|---|---|---|---|
+| GET | `/api/v1/health` | no | Estado de la API y de la base |
+| POST | `/api/v1/auth/login` | no | `{email, password, device_id?}` → token, expiración, usuario, roles, panel y comunidad |
+| GET | `/api/v1/auth/me` | Sanctum | Usuario actual |
+| POST | `/api/v1/auth/logout` | Sanctum | Invalida el token de la sesión |
+| POST | `/api/v1/devices` | Sanctum | Registra el equipo `{id, name}` y devuelve su `receipt_prefix` (E01, E02...) |
+| POST | `/api/v1/sync/push` | Sanctum | Envía la cola de salida |
+| GET | `/api/v1/sync/pull` | Sanctum | Descarga cambios de su comunidad desde un cursor |
+| GET | `/api/v1/users?search=&active=&page=` | `usuarios.gestionar` | Usuarios de la comunidad, de 20 en 20 |
+| POST | `/api/v1/users` | `usuarios.gestionar` | Alta `{name, email, role, password}` |
+| GET / PATCH | `/api/v1/users/{id}` | `usuarios.gestionar` | Consulta / edita datos, rol o contraseña |
+| POST | `/api/v1/users/{id}/activate` · `/deactivate` | `usuarios.gestionar` | Activa / desactiva (devuelve `notices`) |
+| GET | `/api/v1/roles` | `usuarios.gestionar` | Roles asignables y sus permisos |
+| GET | `/api/v1/admin/communities` | superadministrador | Lista comunidades |
+| POST | `/api/v1/admin/communities` | superadministrador | Crea una comunidad y su primer administrador `{name, admin: {name, email, password}}` |
+
+## Autenticación (M1)
+
+- **Bloqueo:** 5 intentos fallidos bloquean la cuenta 15 minutos (`423 account_locked`). Un correo
+  inexistente responde igual y también se bloquea, para no revelar qué correos existen.
+- **Token:** expira tras **30 minutos sin usarse** y, en todo caso, a las 12 horas.
+- **Desactivación:** un usuario desactivado no puede entrar y, si tenía sesión, su siguiente
+  petición (por ejemplo, al sincronizar) responde `account_inactive` y se revocan sus tokens.
+  Lo mismo ocurre con una comunidad desactivada (`community_inactive`).
+- **Panel según rol:** `panel` en la respuesta es el rol de mayor jerarquía (superadministrador >
+  administrador > cobrador > habitante > público). El escritorio muestra el menú según ese panel
+  y no admite habitante ni público.
+- Tiempos configurables en `.env` (`AUTH_*`).
+
+## Usuarios y permisos (M2)
+
+Matriz del SRS 2.3 en `backend/app/Models/Permissions.php`. Los permisos se asignan a roles
+(`php artisan db:seed` los deja al día), nunca a personas:
+
+| Permiso | Administrador | Cobrador |
+|---|---|---|
+| Gestionar usuarios, permisos y cobradores | Sí | No |
+| Gestionar habitantes, viviendas y cuotas | Sí | Solo consulta de asignadas |
+| Registrar cobros y multas | Sí | Solo asignadas |
+| Confirmar recepción de dinero, ingresos de baños y gastos | Sí | No |
+| Generar cortes y reportes | Sí | Solo el propio |
+| Anular movimientos y consultar bitácora | Sí | No |
+
+Habitante y público no tienen permisos en el escritorio; el superadministrador solo gestiona comunidades.
+
+- **Por ruta:** middleware `perm:<permiso>`, siempre después de `community`.
+- **Por registro:** `App\Auth\AccessRules` (vivienda asignada, corte propio), con
+  `Gate::forUser($user)->allows(AccessRules::COBRAR_VIVIENDA, $viviendaId)`. Las asignaciones
+  reales llegan en M6; hasta entonces `NoAssignments` dice que ningún cobrador tiene viviendas.
+- **Reglas de usuarios:** no puede cambiar su propio rol ni desactivarse a sí mismo, y siempre
+  queda un administrador activo. Desactivar revoca los tokens; si es cobrador con viviendas, avisa
+  que hay que reasignarlas (`reassign_viviendas`). Cambiar la contraseña cierra sus sesiones.
+- **Sin conexión:** los usuarios se sincronizan como entidad `usuarios` (gana el servidor). El
+  escritorio envía un hash bcrypt `$2y$` generado en el equipo, nunca la contraseña. Una edición
+  basada en una versión vieja se rechaza (`conflict`) si el último cambio vino de otro equipo.
+- **Visibilidad:** el feed de `usuarios` solo lo descarga quien tiene `usuarios.gestionar`
+  (`scope` en `/sync/pull`). Si en el equipo entra alguien con otros permisos, el escritorio
+  borra lo que ya no puede ver y descarga de nuevo desde el cursor 0.
+
+**En el escritorio** (`Sinagua.Core/Auth/AuthService.cs`):
+
+- Con red, valida en la API y guarda en SQLite una credencial local con hash PBKDF2-SHA256
+  (nunca la contraseña).
+- Sin red, solo entra quien ya inició sesión antes en ese equipo, verificando ese hash, con el
+  mismo bloqueo de 5 intentos / 15 minutos.
+- La contraseña se conserva solo en memoria mientras dure la sesión, para pedir un token nuevo
+  al volver la red o cuando expira. Si la API responde que el usuario fue desactivado, se cierra
+  la sesión y se borra su credencial local.
+- Cierre de sesión automático tras 30 minutos sin teclado ni ratón.
+
+## Varias comunidades
+
+Una sola base PostgreSQL; cada tabla de negocio lleva `community_id`.
+
+- **La comunidad sale siempre del usuario autenticado**, nunca del cliente. El middleware
+  `community` la fija en `App\Tenancy\CurrentCommunity`; si el cliente manda `community_id`,
+  se ignora.
+- **Primera barrera, Laravel:** el trait `App\Tenancy\BelongsToCommunity` agrega un filtro global
+  a cada modelo y llena `community_id` al crear. Sin comunidad activa no se ve nada, y no se puede
+  crear un registro en otra comunidad ni cambiarlo de comunidad.
+- **Segunda barrera, PostgreSQL:** Row-Level Security en `devices`, `sync_mutations`,
+  `sync_changes` y `audit_logs`, con la comunidad pasada en `app.community_id`. Aunque una
+  consulta se salte Eloquent, no ve ni escribe filas ajenas.
+- Índices únicos por comunidad: el prefijo de folio `E01` existe una vez en cada comunidad.
+  Los módulos siguientes harán lo mismo con folio + comunidad y familia + periodo + comunidad.
+- Usuarios y equipos pertenecen a una comunidad. Un equipo registrado en una comunidad no se
+  puede usar con un usuario de otra (`device_other_community`). La base SQLite del equipo
+  guarda el `community_id` y solo recibe datos de esa comunidad.
+- Rol **superadministrador** (sin comunidad): crea comunidades y su primer administrador, y
+  no tiene acceso a movimientos. Roles definidos: `superadministrador`, `administrador`,
+  `cobrador`, `habitante`, `publico` (la matriz de permisos llega en M2).
+- Al crear un modelo de negocio: `use BelongsToCommunity`, columna `community_id`, la tabla en
+  la lista de RLS y sus índices únicos con `community_id`.
+
+## Sincronización sin conexión
+
+1. Todo registro nace con un **UUID generado en el equipo** (`SyncableEntity`).
+2. La app **lee y escribe siempre en SQLite**. `SinaguaDbContext.Record(entidad, op)` guarda el
+   registro y su mutación en la **cola de salida** (`OutboxMessage`) en la misma transacción.
+3. `ConnectivityMonitor` sondea `/health`; al haber red, `SyncService` registra el equipo si hace
+   falta, **empuja** la cola en lotes de 100 y **descarga** cambios con su cursor en lotes de 500.
+4. En el servidor cada entidad registra un `SyncHandler` con su política:
+   - `append_only` (pagos, entregas, gastos): solo altas; corregir = anulación. Sin conflictos.
+   - `server_wins` (viviendas, cuotas, asignaciones): si hay conflicto el servidor rechaza y la
+     mutación queda en la bitácora y marcada como rechazada en el equipo para avisar al usuario.
+5. Reenviar la misma mutación es idempotente (`mutation_id`).
+6. Folios de recibo: `FolioService` genera `E01-000123` con el prefijo que asignó el servidor al
+   equipo y un consecutivo local, así son únicos aunque se emitan sin red.
+
+Contrato de `/sync/push`:
+
+```json
+{
+  "device_id": "uuid",
+  "mutations": [
+    { "mutation_id": "uuid", "entity": "pagos", "entity_id": "uuid",
+      "op": "create|update|delete", "payload": { }, "occurred_at": "2026-10-01T10:00:00Z" }
+  ]
+}
+```
+
+Respuesta: `{"data": {"results": [{"mutation_id": "...", "status": "accepted|rejected", "code": "...", "message": "..."}], "server_time": "..."}}`
+
+`/sync/pull?device_id=&cursor=0&limit=500` responde
+`{"data": {"changes": [{"cursor": 1, "entity": "...", "entity_id": "...", "op": "...", "payload": {}, "changed_at": "..."}], "next_cursor": 1, "has_more": false, "server_time": "..."}}`.
+
+Para agregar una entidad (M4 en adelante): un `SyncHandler` en `backend/app/Sync` registrado en
+`SyncServiceProvider`, y en el escritorio la entidad (`SyncableEntity`), su `DbSet` y un
+`IChangeApplier`.
+
+## Frontend (escritorio)
+
+Requisitos: [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0) (en Mac:
+`brew install --cask dotnet-sdk@8` o el instalador oficial).
+
+```bash
+cd frontend
+dotnet run --project src/Sinagua.Desktop      # abre la app
+dotnet test Sinagua.sln                       # pruebas
+dotnet publish src/Sinagua.Desktop -c Release -r win-x64 --self-contained -o publish   # SINAGUA.exe
+```
+
+- La base local se crea y actualiza con migraciones de EF Core (`Sinagua.Core/Data/Migrations`).
+  Para una nueva: `dotnet ef migrations add <Nombre> --project src/Sinagua.Core --output-dir Data/Migrations`.
+- La URL de la API está en `src/Sinagua.Desktop/appsettings.json` o en la variable `SINAGUA_API_URL`.
+- La base local se guarda en `%LOCALAPPDATA%\SINAGUA\sinagua.db` (Windows) o
+  `~/Library/Application Support/SINAGUA/sinagua.db` (macOS).
+- Se usa Avalonia 11.3 porque Avalonia 12 necesita un compilador más nuevo que el del SDK de .NET 8.
+
+Sin .NET instalado, las pruebas pueden correr en Docker:
+
+```bash
+docker run --rm -v "$PWD/frontend":/src -w /src mcr.microsoft.com/dotnet/sdk:8.0 \
+  sh -c 'apt-get update -qq && apt-get install -y -qq libfontconfig1 >/dev/null; dotnet test Sinagua.sln'
+```
+
+Prueba de extremo a extremo contra la API real (opcional): defina `SINAGUA_E2E_URL`,
+`SINAGUA_E2E_EMAIL` y `SINAGUA_E2E_PASSWORD` (un administrador de una comunidad) y ejecute
+`dotnet test --filter EndToEnd`.

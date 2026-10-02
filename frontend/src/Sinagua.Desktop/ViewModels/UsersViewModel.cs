@@ -1,0 +1,247 @@
+using System;
+using System.Collections.ObjectModel;
+using System.Threading.Tasks;
+using Avalonia.Threading;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using Sinagua.Core.Auth;
+using Sinagua.Core.Sync;
+using Sinagua.Core.Users;
+
+namespace Sinagua.Desktop.ViewModels;
+
+public class UserRowViewModel(UserRow row)
+{
+    public LocalUser User { get; } = row.User;
+
+    public UserSyncState State { get; } = row.State;
+
+    public string Name => User.Name;
+
+    public string Email => User.Email;
+
+    public string RoleLabel => RoleNames.Label(User.Role);
+
+    public string StatusLabel => (User.IsActive ? "Activo" : "Inactivo") + State switch
+    {
+        UserSyncState.Pending => " · pendiente",
+        UserSyncState.Rejected => " · rechazado",
+        _ => "",
+    };
+
+    public string? Message { get; } = row.Message;
+}
+
+public static class RoleNames
+{
+    public static string Label(string role) => role switch
+    {
+        Panels.Admin => "Administrador",
+        Panels.Cobrador => "Cobrador",
+        "habitante" => "Habitante",
+        _ => role,
+    };
+}
+
+public record RoleOption(string Value, string Label);
+
+/// <summary>Gestión de usuarios (CDU25 a 28). Trabaja sobre SQLite; la sincronización corre aparte.</summary>
+public partial class UsersViewModel : ViewModelBase
+{
+    private readonly UserDirectory _directory;
+    private readonly UserSession _session;
+    private readonly ConnectionStatusViewModel _connection;
+
+    [ObservableProperty]
+    private string _search = "";
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(PreviousPageCommand), nameof(NextPageCommand))]
+    private int _page = 1;
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(NextPageCommand))]
+    private int _totalPages = 1;
+
+    [ObservableProperty]
+    private string _pageLabel = "";
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsEditing), nameof(FormTitle), nameof(ToggleActiveLabel), nameof(CanDiscard), nameof(SelectedMessage))]
+    [NotifyCanExecuteChangedFor(nameof(ToggleActiveCommand), nameof(DiscardCommand))]
+    private UserRowViewModel? _selected;
+
+    [ObservableProperty]
+    private string _formName = "";
+
+    [ObservableProperty]
+    private string _formEmail = "";
+
+    [ObservableProperty]
+    private RoleOption _formRole;
+
+    [ObservableProperty]
+    private string _formPassword = "";
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasMessage))]
+    private string? _message;
+
+    [ObservableProperty]
+    private bool _messageIsError;
+
+    public UsersViewModel(UserDirectory directory, UserSession session, ConnectionStatusViewModel connection, SyncService sync)
+    {
+        _directory = directory;
+        _session = session;
+        _connection = connection;
+        _formRole = Roles[1];
+        sync.Completed += (_, _) => Dispatcher.UIThread.Post(() => _ = RefreshAsync());
+        _ = RefreshAsync();
+    }
+
+    public ObservableCollection<UserRowViewModel> Rows { get; } = [];
+
+    public RoleOption[] Roles { get; } = [.. Array.ConvertAll([.. UserDirectory.AssignableRoles], r => new RoleOption(r, RoleNames.Label(r)))];
+
+    public bool IsEditing => Selected is not null;
+
+    public string FormTitle => IsEditing ? "Editar usuario" : "Nuevo usuario";
+
+    public string PasswordHint => IsEditing ? "Nueva contraseña (opcional)" : "Contraseña (mínimo 10 caracteres)";
+
+    public string ToggleActiveLabel => Selected?.User.IsActive == true ? "Desactivar" : "Activar";
+
+    public bool CanDiscard => Selected?.State == UserSyncState.Rejected && Selected.User.ServerUpdatedAt is null;
+
+    public string? SelectedMessage => Selected?.Message;
+
+    public bool HasMessage => Message is not null;
+
+    partial void OnSelectedChanged(UserRowViewModel? value)
+    {
+        OnPropertyChanged(nameof(PasswordHint));
+        if (value is null)
+        {
+            return;
+        }
+
+        FormName = value.User.Name;
+        FormEmail = value.User.Email;
+        FormRole = Array.Find(Roles, r => r.Value == value.User.Role) ?? Roles[1];
+        FormPassword = "";
+    }
+
+    partial void OnSearchChanged(string value)
+    {
+        Page = 1;
+        _ = RefreshAsync();
+    }
+
+    public async Task RefreshAsync()
+    {
+        var selectedId = Selected?.User.Id;
+        var result = await _directory.ListAsync(_session, Search, Page);
+
+        Rows.Clear();
+        foreach (var row in result.Rows)
+        {
+            Rows.Add(new UserRowViewModel(row));
+        }
+
+        Page = result.Page;
+        TotalPages = result.TotalPages;
+        PageLabel = $"Página {result.Page} de {result.TotalPages} · {result.Total} usuarios";
+
+        if (selectedId is not null)
+        {
+            var again = System.Linq.Enumerable.FirstOrDefault(Rows, r => r.User.Id == selectedId);
+            if (again is not null)
+            {
+                Selected = again;
+            }
+        }
+    }
+
+    [RelayCommand]
+    private void New()
+    {
+        Selected = null;
+        FormName = "";
+        FormEmail = "";
+        FormRole = Roles[1];
+        FormPassword = "";
+        Message = null;
+    }
+
+    [RelayCommand]
+    private async Task SaveAsync()
+    {
+        var result = Selected is null
+            ? await _directory.CreateAsync(_session, FormName, FormEmail, FormRole.Value, FormPassword)
+            : await _directory.UpdateAsync(_session, Selected.User.Id, FormName, FormEmail, FormRole.Value, FormPassword);
+
+        await AfterChangeAsync(result, Selected is null ? "Usuario registrado." : "Cambios guardados.");
+    }
+
+    private bool HasSelection() => Selected is not null;
+
+    [RelayCommand(CanExecute = nameof(HasSelection))]
+    private async Task ToggleActiveAsync()
+    {
+        var activate = !Selected!.User.IsActive;
+        var result = await _directory.SetActiveAsync(_session, Selected.User.Id, activate);
+        await AfterChangeAsync(result, activate ? "Usuario activado." : "Usuario desactivado; se cerrarán sus sesiones al sincronizar.");
+    }
+
+    [RelayCommand(CanExecute = nameof(CanDiscard))]
+    private async Task DiscardAsync()
+    {
+        var result = await _directory.DiscardRejectedAsync(_session, Selected!.User.Id);
+        await AfterChangeAsync(result, "Alta rechazada descartada.");
+        New();
+    }
+
+    private bool CanGoBack() => Page > 1;
+
+    [RelayCommand(CanExecute = nameof(CanGoBack))]
+    private async Task PreviousPageAsync()
+    {
+        Page--;
+        await RefreshAsync();
+    }
+
+    private bool CanGoForward() => Page < TotalPages;
+
+    [RelayCommand(CanExecute = nameof(CanGoForward))]
+    private async Task NextPageAsync()
+    {
+        Page++;
+        await RefreshAsync();
+    }
+
+    private async Task AfterChangeAsync(UserResult result, string success)
+    {
+        if (!result.Success)
+        {
+            Message = result.Error;
+            MessageIsError = true;
+            return;
+        }
+
+        FormPassword = "";
+        Message = _connection.IsOnline ? success : success + " Se enviará al servidor cuando haya conexión.";
+        MessageIsError = false;
+        await RefreshAsync();
+        await _connection.RefreshPendingAsync();
+
+        if (result.User is not null)
+        {
+            Selected = System.Linq.Enumerable.FirstOrDefault(Rows, r => r.User.Id == result.User.Id);
+        }
+        if (_connection.IsOnline)
+        {
+            _ = _connection.SyncNowCommand.ExecuteAsync(null);
+        }
+    }
+}

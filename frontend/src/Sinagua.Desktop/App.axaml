@@ -1,0 +1,42 @@
+<Application xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="Sinagua.Desktop.App"
+             xmlns:local="using:Sinagua.Desktop"
+             RequestedThemeVariant="Light">
+
+    <Application.DataTemplates>
+        <local:ViewLocator />
+    </Application.DataTemplates>
+
+    <Application.Styles>
+        <FluentTheme />
+
+        <!-- Indicador de conexión -->
+        <Style Selector="Ellipse.status">
+            <Setter Property="Width" Value="10" />
+            <Setter Property="Height" Value="10" />
+            <Setter Property="Fill" Value="#9AA0A6" />
+        </Style>
+        <Style Selector="Ellipse.status.online">
+            <Setter Property="Fill" Value="#1E8E3E" />
+        </Style>
+
+        <Style Selector="TextBlock.title">
+            <Setter Property="FontSize" Value="22" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+        </Style>
+        <Style Selector="TextBlock.error">
+            <Setter Property="Foreground" Value="#C5221F" />
+        </Style>
+        <Style Selector="Border.notice">
+            <Setter Property="Background" Value="#FEF7E0" />
+            <Setter Property="BorderBrush" Value="#F9AB00" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="4" />
+            <Setter Property="Padding" Value="10,8" />
+        </Style>
+        <Style Selector="TextBlock.muted">
+            <Setter Property="Foreground" Value="#5F6368" />
+        </Style>
+    </Application.Styles>
+</Application>
