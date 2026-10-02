@@ -1,35 +1,86 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:Sinagua.Desktop.ViewModels"
+             xmlns:views="using:Sinagua.Desktop.Views"
              x:Class="Sinagua.Desktop.Views.LoginView"
              x:DataType="vm:LoginViewModel">
 
-    <Border Width="360" HorizontalAlignment="Center" VerticalAlignment="Center"
-            Padding="32" CornerRadius="8" Background="White"
-            BorderBrush="#DADCE0" BorderThickness="1">
-        <StackPanel Spacing="12">
-            <TextBlock Classes="title" Text="SINAGUA" HorizontalAlignment="Center" />
-            <TextBlock Classes="muted" Text="Gestión del pozo comunitario" HorizontalAlignment="Center" Margin="0,0,0,12" />
+    <Grid ColumnDefinitions="5*,6*">
+        <!-- Panel de marca -->
+        <Border>
+            <Border.Background>
+                <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,100%">
+                    <GradientStop Color="#0B6FA4" Offset="0" />
+                    <GradientStop Color="#08405F" Offset="1" />
+                </LinearGradientBrush>
+            </Border.Background>
+            <Grid RowDefinitions="Auto,*,Auto" Margin="48,44">
+                <StackPanel Orientation="Horizontal" Spacing="12">
+                    <Border Width="40" Height="40" CornerRadius="10" Background="#33FFFFFF">
+                        <PathIcon Data="{StaticResource IconDrop}" Width="20" Height="20" Foreground="White" />
+                    </Border>
+                    <TextBlock Text="SINAGUA" FontSize="20" FontWeight="Bold" Foreground="White" VerticalAlignment="Center" LetterSpacing="1" />
+                </StackPanel>
 
-            <Border Classes="notice" IsVisible="{Binding Notice, Converter={x:Static ObjectConverters.IsNotNull}}">
-                <TextBlock Text="{Binding Notice}" TextWrapping="Wrap" />
-            </Border>
+                <StackPanel Grid.Row="1" VerticalAlignment="Center" Spacing="16" MaxWidth="420" HorizontalAlignment="Left">
+                    <TextBlock Text="Cada peso del pozo, registrado y claro." FontSize="30" FontWeight="SemiBold"
+                               Foreground="White" TextWrapping="Wrap" LineHeight="38" />
+                    <TextBlock Text="Cuotas, cobros, gastos y cortes de tu comunidad en un solo lugar."
+                               Foreground="#D6E9F5" FontSize="15" TextWrapping="Wrap" LineHeight="22" />
+                    <StackPanel Spacing="10" Margin="0,16,0,0">
+                        <StackPanel Orientation="Horizontal" Spacing="10">
+                            <PathIcon Data="{StaticResource IconCheck}" Width="16" Height="16" Foreground="#9FD3F1" />
+                            <TextBlock Text="Funciona sin internet y se sincroniza solo" Foreground="White" />
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" Spacing="10">
+                            <PathIcon Data="{StaticResource IconCheck}" Width="16" Height="16" Foreground="#9FD3F1" />
+                            <TextBlock Text="Cada movimiento queda en la bitácora" Foreground="White" />
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" Spacing="10">
+                            <PathIcon Data="{StaticResource IconCheck}" Width="16" Height="16" Foreground="#9FD3F1" />
+                            <TextBlock Text="La información de cada comunidad es independiente" Foreground="White" />
+                        </StackPanel>
+                    </StackPanel>
+                </StackPanel>
 
-            <TextBlock Text="Correo" />
-            <TextBox Text="{Binding Email}" />
+                <TextBlock Grid.Row="2" Text="Sistema Normalizado de Administración y Gestión Unificada del Agua"
+                           Foreground="#A9CBE0" FontSize="12" TextWrapping="Wrap" />
+            </Grid>
+        </Border>
 
-            <TextBlock Text="Contraseña" />
-            <TextBox Text="{Binding Password}" PasswordChar="•" />
+        <!-- Formulario -->
+        <Grid Grid.Column="1" RowDefinitions="Auto,*">
+            <views:ThemeSwitcher DataContext="{Binding Theme}" HorizontalAlignment="Right" Margin="24" />
 
-            <TextBlock Classes="error" Text="{Binding ErrorMessage}" TextWrapping="Wrap"
-                       IsVisible="{Binding ErrorMessage, Converter={x:Static ObjectConverters.IsNotNull}}" />
+            <StackPanel Grid.Row="1" Width="360" VerticalAlignment="Center" Spacing="6" Margin="0,0,0,48">
+                <TextBlock Classes="h1" Text="Bienvenido" />
+                <TextBlock Classes="muted" Text="Inicia sesión para continuar" Margin="0,0,0,18" />
 
-            <Button Content="Entrar" Command="{Binding LoginCommand}" IsDefault="True"
-                    HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Margin="0,8,0,0" />
+                <Border Classes="notice" Margin="0,0,0,12"
+                        IsVisible="{Binding Notice, Converter={x:Static ObjectConverters.IsNotNull}}">
+                    <TextBlock Text="{Binding Notice}" TextWrapping="Wrap" />
+                </Border>
 
-            <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap"
-                       Text="Sin conexión solo pueden entrar usuarios que ya iniciaron sesión antes en este equipo." />
-        </StackPanel>
-    </Border>
+                <TextBlock Classes="label" Text="Correo electrónico" />
+                <TextBox Text="{Binding Email}" Watermark="nombre@comunidad.mx" Margin="0,0,0,10" />
+
+                <TextBlock Classes="label" Text="Contraseña" />
+                <TextBox Text="{Binding Password}" PasswordChar="•" Watermark="••••••••••" Margin="0,0,0,6" />
+
+                <Border Classes="errorbox" Margin="0,6,0,0"
+                        IsVisible="{Binding ErrorMessage, Converter={x:Static ObjectConverters.IsNotNull}}">
+                    <TextBlock Text="{Binding ErrorMessage}" TextWrapping="Wrap" />
+                </Border>
+
+                <Button Classes="primary" Command="{Binding LoginCommand}" IsDefault="True"
+                        HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Margin="0,14,0,0" Padding="14,11">
+                    <TextBlock Text="Entrar" FontWeight="SemiBold" />
+                </Button>
+
+                <TextBlock Classes="muted small" TextWrapping="Wrap" Margin="0,14,0,0" TextAlignment="Center"
+                           Text="Sin conexión solo pueden entrar usuarios que ya iniciaron sesión antes en este equipo." />
+            </StackPanel>
+        </Grid>
+    </Grid>
 
 </UserControl>

@@ -4,54 +4,91 @@
              x:Class="Sinagua.Desktop.Views.UsersView"
              x:DataType="vm:UsersViewModel">
 
-    <Grid ColumnDefinitions="*,24,340" RowDefinitions="Auto,Auto,*,Auto">
-        <TextBlock Classes="title" Text="Usuarios y permisos" Grid.ColumnSpan="3" Margin="0,0,0,12" />
-
-        <!-- Búsqueda y alta -->
-        <Grid Grid.Row="1" ColumnDefinitions="*,Auto" Margin="0,0,0,8">
-            <TextBox Text="{Binding Search}" Watermark="Buscar por nombre o correo" />
-            <Button Grid.Column="1" Content="Nuevo usuario" Command="{Binding NewCommand}" Margin="8,0,0,0" />
-        </Grid>
-
+    <Grid ColumnDefinitions="*,20,340">
         <!-- Lista -->
-        <Border Grid.Row="2" BorderBrush="#DADCE0" BorderThickness="1" CornerRadius="4">
-            <ListBox ItemsSource="{Binding Rows}" SelectedItem="{Binding Selected}">
-                <ListBox.ItemTemplate>
-                    <DataTemplate x:DataType="vm:UserRowViewModel">
-                        <Grid ColumnDefinitions="*,120,140">
-                            <StackPanel>
-                                <TextBlock Text="{Binding Name}" FontWeight="SemiBold" />
-                                <TextBlock Text="{Binding Email}" Classes="muted" FontSize="12" />
-                            </StackPanel>
-                            <TextBlock Grid.Column="1" Text="{Binding RoleLabel}" VerticalAlignment="Center" />
-                            <TextBlock Grid.Column="2" Text="{Binding StatusLabel}" VerticalAlignment="Center" Classes="muted" />
-                        </Grid>
-                    </DataTemplate>
-                </ListBox.ItemTemplate>
-            </ListBox>
+        <Border Classes="card" Padding="0" VerticalAlignment="Top">
+            <Grid RowDefinitions="Auto,Auto,Auto,Auto">
+                <Grid ColumnDefinitions="*,Auto" Margin="16,16,16,12">
+                    <TextBox Text="{Binding Search}" Watermark="Buscar por nombre o correo">
+                        <TextBox.InnerLeftContent>
+                            <PathIcon Data="{StaticResource IconSearch}" Width="15" Height="15" Margin="10,0,0,0" />
+                        </TextBox.InnerLeftContent>
+                    </TextBox>
+                    <Button Grid.Column="1" Classes="primary" Command="{Binding NewCommand}" Margin="10,0,0,0">
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                            <PathIcon Data="{StaticResource IconPlus}" Width="14" Height="14" />
+                            <TextBlock Text="Nuevo usuario" />
+                        </StackPanel>
+                    </Button>
+                </Grid>
+
+                <!-- Encabezados -->
+                <Border Grid.Row="1" Background="{DynamicResource SurfaceAlt}" Padding="28,8"
+                        BorderBrush="{DynamicResource Line}" BorderThickness="0,1">
+                    <Grid ColumnDefinitions="*,130,150">
+                        <TextBlock Classes="label" Text="NOMBRE" />
+                        <TextBlock Grid.Column="1" Classes="label" Text="ROL" />
+                        <TextBlock Grid.Column="2" Classes="label" Text="ESTADO" />
+                    </Grid>
+                </Border>
+
+                <ListBox Grid.Row="2" Classes="rows" ItemsSource="{Binding Rows}" SelectedItem="{Binding Selected}"
+                         Margin="8" MinHeight="120">
+                    <ListBox.ItemTemplate>
+                        <DataTemplate x:DataType="vm:UserRowViewModel">
+                            <Grid ColumnDefinitions="Auto,*,130,150">
+                                <Border Classes="avatar" Margin="0,0,12,0">
+                                    <TextBlock Text="{Binding Initials}" />
+                                </Border>
+                                <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                    <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                    <TextBlock Text="{Binding Email}" Classes="muted small" TextTrimming="CharacterEllipsis" />
+                                </StackPanel>
+                                <Border Grid.Column="2" Classes="pill">
+                                    <TextBlock Text="{Binding RoleLabel}" />
+                                </Border>
+                                <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                                    <Border Classes="pill" Classes.success="{Binding User.IsActive}">
+                                        <TextBlock Text="{Binding ActiveLabel}" />
+                                    </Border>
+                                    <Border Classes="pill warning" IsVisible="{Binding IsPending}" ToolTip.Tip="Se enviará al servidor al sincronizar">
+                                        <TextBlock Text="Pendiente" />
+                                    </Border>
+                                    <Border Classes="pill danger" IsVisible="{Binding IsRejected}" ToolTip.Tip="{Binding Message}">
+                                        <TextBlock Text="Rechazado" />
+                                    </Border>
+                                </StackPanel>
+                            </Grid>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+
+                <!-- Paginación -->
+                <Border Grid.Row="3" Padding="16,12" BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0">
+                    <Grid ColumnDefinitions="*,Auto">
+                        <TextBlock Text="{Binding PageLabel}" Classes="muted small" VerticalAlignment="Center" />
+                        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
+                            <Button Classes="outline" Content="Anterior" Command="{Binding PreviousPageCommand}" />
+                            <Button Classes="outline" Content="Siguiente" Command="{Binding NextPageCommand}" />
+                        </StackPanel>
+                    </Grid>
+                </Border>
+            </Grid>
         </Border>
 
-        <!-- Paginación -->
-        <StackPanel Grid.Row="3" Orientation="Horizontal" Spacing="8" Margin="0,8,0,0">
-            <Button Content="Anterior" Command="{Binding PreviousPageCommand}" />
-            <Button Content="Siguiente" Command="{Binding NextPageCommand}" />
-            <TextBlock Text="{Binding PageLabel}" Classes="muted" VerticalAlignment="Center" />
-        </StackPanel>
-
         <!-- Formulario -->
-        <Border Grid.Row="1" Grid.RowSpan="3" Grid.Column="2" Padding="16" CornerRadius="6"
-                Background="#F8F9FA" BorderBrush="#DADCE0" BorderThickness="1" VerticalAlignment="Top">
-            <StackPanel Spacing="8">
-                <TextBlock Text="{Binding FormTitle}" FontSize="16" FontWeight="SemiBold" />
+        <Border Grid.Column="2" Classes="card" VerticalAlignment="Top">
+            <StackPanel Spacing="6">
+                <TextBlock Classes="h2" Text="{Binding FormTitle}" Margin="0,0,0,10" />
 
-                <TextBlock Text="Nombre" />
-                <TextBox Text="{Binding FormName}" />
+                <TextBlock Classes="label" Text="Nombre" />
+                <TextBox Text="{Binding FormName}" Margin="0,0,0,8" />
 
-                <TextBlock Text="Correo" />
-                <TextBox Text="{Binding FormEmail}" />
+                <TextBlock Classes="label" Text="Correo electrónico" />
+                <TextBox Text="{Binding FormEmail}" Margin="0,0,0,8" />
 
-                <TextBlock Text="Rol" />
-                <ComboBox ItemsSource="{Binding Roles}" SelectedItem="{Binding FormRole}" HorizontalAlignment="Stretch">
+                <TextBlock Classes="label" Text="Rol" />
+                <ComboBox ItemsSource="{Binding Roles}" SelectedItem="{Binding FormRole}" HorizontalAlignment="Stretch" Margin="0,0,0,8">
                     <ComboBox.ItemTemplate>
                         <DataTemplate x:DataType="vm:RoleOption">
                             <TextBlock Text="{Binding Label}" />
@@ -59,21 +96,27 @@
                     </ComboBox.ItemTemplate>
                 </ComboBox>
 
-                <TextBlock Text="{Binding PasswordHint}" />
-                <TextBox Text="{Binding FormPassword}" PasswordChar="•" />
+                <TextBlock Classes="label" Text="{Binding PasswordHint}" />
+                <TextBox Text="{Binding FormPassword}" PasswordChar="•" Margin="0,0,0,8" />
 
-                <Border Classes="notice" IsVisible="{Binding SelectedMessage, Converter={x:Static ObjectConverters.IsNotNull}}">
+                <Border Classes="notice" IsVisible="{Binding SelectedMessage, Converter={x:Static ObjectConverters.IsNotNull}}"
+                        Classes.errorbox="{Binding SelectedIsRejected}">
                     <TextBlock Text="{Binding SelectedMessage}" TextWrapping="Wrap" />
                 </Border>
 
-                <TextBlock Text="{Binding Message}" TextWrapping="Wrap" IsVisible="{Binding HasMessage}"
-                           Classes.error="{Binding MessageIsError}" />
+                <Border IsVisible="{Binding HasMessage}" Classes="okbox" Classes.errorbox="{Binding MessageIsError}">
+                    <TextBlock Text="{Binding Message}" TextWrapping="Wrap" />
+                </Border>
 
-                <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,8,0,0">
-                    <Button Content="Guardar" Command="{Binding SaveCommand}" Classes="accent" />
-                    <Button Content="{Binding ToggleActiveLabel}" Command="{Binding ToggleActiveCommand}" IsVisible="{Binding IsEditing}" />
-                    <Button Content="Descartar alta" Command="{Binding DiscardCommand}" IsVisible="{Binding CanDiscard}" />
-                </StackPanel>
+                <Grid ColumnDefinitions="*,Auto" Margin="0,12,0,0">
+                    <Button Classes="primary" Command="{Binding SaveCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center">
+                        <TextBlock Text="Guardar" FontWeight="SemiBold" />
+                    </Button>
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" Margin="8,0,0,0">
+                        <Button Classes="outline" Content="{Binding ToggleActiveLabel}" Command="{Binding ToggleActiveCommand}" IsVisible="{Binding IsEditing}" />
+                        <Button Classes="outline" Content="Descartar alta" Command="{Binding DiscardCommand}" IsVisible="{Binding CanDiscard}" />
+                    </StackPanel>
+                </Grid>
             </StackPanel>
         </Border>
     </Grid>

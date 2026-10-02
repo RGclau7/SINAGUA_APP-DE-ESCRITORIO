@@ -30,6 +30,14 @@ public class UserRowViewModel(UserRow row)
     };
 
     public string? Message { get; } = row.Message;
+
+    public string Initials => Initial.Of(User.Name);
+
+    public string ActiveLabel => User.IsActive ? "Activo" : "Inactivo";
+
+    public bool IsPending => State == UserSyncState.Pending;
+
+    public bool IsRejected => State == UserSyncState.Rejected;
 }
 
 public static class RoleNames
@@ -67,7 +75,7 @@ public partial class UsersViewModel : ViewModelBase
     private string _pageLabel = "";
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsEditing), nameof(FormTitle), nameof(ToggleActiveLabel), nameof(CanDiscard), nameof(SelectedMessage))]
+    [NotifyPropertyChangedFor(nameof(IsEditing), nameof(FormTitle), nameof(ToggleActiveLabel), nameof(CanDiscard), nameof(SelectedMessage), nameof(SelectedIsRejected))]
     [NotifyCanExecuteChangedFor(nameof(ToggleActiveCommand), nameof(DiscardCommand))]
     private UserRowViewModel? _selected;
 
@@ -115,6 +123,8 @@ public partial class UsersViewModel : ViewModelBase
     public bool CanDiscard => Selected?.State == UserSyncState.Rejected && Selected.User.ServerUpdatedAt is null;
 
     public string? SelectedMessage => Selected?.Message;
+
+    public bool SelectedIsRejected => Selected?.IsRejected == true;
 
     public bool HasMessage => Message is not null;
 

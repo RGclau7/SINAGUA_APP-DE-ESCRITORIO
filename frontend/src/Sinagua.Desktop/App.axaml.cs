@@ -65,6 +65,7 @@ public partial class App : Application
             http.Timeout = TimeSpan.FromSeconds(30);
         });
 
+        services.AddSingleton(new ThemeViewModel(Path.Combine(AppSettings.DataDirectory, "preferencias.json")));
         services.AddSingleton<ConnectionStatusViewModel>();
         services.AddSingleton<MainViewModel>();
 

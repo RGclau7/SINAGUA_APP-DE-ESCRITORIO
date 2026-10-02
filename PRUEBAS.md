@@ -161,6 +161,15 @@ Con el servidor web apagado (`docker compose stop nginx`) y entrando como `admin
       ya no puede entrar ("La cuenta está desactivada").
 - [ ] Actívala de nuevo y comprueba que puede volver a entrar.
 
+### Tema claro y oscuro
+
+- [ ] En el login y en la barra superior está el selector **Claro / Oscuro / Sistema**.
+      Cambia entre los tres: toda la app cambia de colores al momento.
+- [ ] Elige uno, cierra la app y vuelve a abrirla: recuerda tu elección (se guarda por equipo).
+- [ ] Con **Sistema**, cambia el modo de la Mac (Ajustes del Sistema → Apariencia): la app lo sigue.
+
+Capturas de referencia en `docs/capturas/`.
+
 ### Cierre por inactividad
 
 - [ ] Deja la app sin tocar teclado ni ratón **30 minutos**: se cierra la sesión y el login

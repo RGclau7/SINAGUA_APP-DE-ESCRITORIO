@@ -1,0 +1,30 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Sinagua.Desktop.ViewModels"
+             x:Class="Sinagua.Desktop.Views.ThemeSwitcher"
+             x:DataType="vm:ThemeViewModel">
+
+    <Border Classes="segmented">
+        <StackPanel Orientation="Horizontal" Spacing="2">
+            <ToggleButton IsChecked="{Binding IsLight}" ToolTip.Tip="Tema claro" AutomationProperties.Name="Tema claro">
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                    <PathIcon Data="{StaticResource IconSun}" Width="14" Height="14" />
+                    <TextBlock Text="Claro" />
+                </StackPanel>
+            </ToggleButton>
+            <ToggleButton IsChecked="{Binding IsDark}" ToolTip.Tip="Tema oscuro" AutomationProperties.Name="Tema oscuro">
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                    <PathIcon Data="{StaticResource IconMoon}" Width="14" Height="14" />
+                    <TextBlock Text="Oscuro" />
+                </StackPanel>
+            </ToggleButton>
+            <ToggleButton IsChecked="{Binding IsSystem}" ToolTip.Tip="Igual que el sistema" AutomationProperties.Name="Tema según el sistema">
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                    <PathIcon Data="{StaticResource IconMonitor}" Width="14" Height="14" />
+                    <TextBlock Text="Sistema" />
+                </StackPanel>
+            </ToggleButton>
+        </StackPanel>
+    </Border>
+
+</UserControl>

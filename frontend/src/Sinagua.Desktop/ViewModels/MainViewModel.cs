@@ -13,12 +13,14 @@ public partial class MainViewModel : ViewModelBase
     private readonly AuthService _auth;
     private readonly UserDirectory _users;
     private readonly SyncService _sync;
+    private readonly ThemeViewModel _theme;
 
     [ObservableProperty]
     private ViewModelBase _currentPage;
 
-    public MainViewModel(ConnectionStatusViewModel connection, AuthService auth, UserDirectory users, SyncService sync)
+    public MainViewModel(ConnectionStatusViewModel connection, AuthService auth, UserDirectory users, SyncService sync, ThemeViewModel theme)
     {
+        _theme = theme;
         _connection = connection;
         _auth = auth;
         _users = users;
@@ -27,11 +29,11 @@ public partial class MainViewModel : ViewModelBase
         _auth.SessionEnded += (_, reason) => Dispatcher.UIThread.Post(() => CurrentPage = NewLogin(Notice(reason)));
     }
 
-    private LoginViewModel NewLogin(string? notice) => new(_auth, OnLoggedIn, notice);
+    private LoginViewModel NewLogin(string? notice) => new(_auth, OnLoggedIn, _theme, notice);
 
     private void OnLoggedIn(UserSession session)
     {
-        CurrentPage = new ShellViewModel(session, _connection, _auth,
+        CurrentPage = new ShellViewModel(session, _connection, _auth, _theme,
             s => new UsersViewModel(_users, s, _connection, _sync));
         _ = _connection.SyncNowCommand.ExecuteAsync(null);
     }

@@ -4,11 +4,17 @@
              x:Class="Sinagua.Desktop.Views.ModuleView"
              x:DataType="vm:ModuleViewModel">
 
-    <StackPanel Spacing="8">
-        <TextBlock Classes="title" Text="{Binding Title}" />
-        <TextBlock Classes="muted" Text="{Binding Description}" TextWrapping="Wrap" />
-        <TextBlock Classes="muted" Margin="0,16,0,0"
-                   Text="{Binding Milestone, StringFormat='Módulo en construcción ({0}).'}" />
-    </StackPanel>
+    <Border Classes="card" Padding="40" HorizontalAlignment="Stretch">
+        <StackPanel Spacing="12" HorizontalAlignment="Center" MaxWidth="440" Margin="0,24">
+            <Border Width="56" Height="56" CornerRadius="14" Background="{DynamicResource AccentSoft}" HorizontalAlignment="Center">
+                <PathIcon Data="{Binding Icon}" Width="26" Height="26" Foreground="{DynamicResource AccentText}" />
+            </Border>
+            <TextBlock Classes="h2" Text="{Binding Title}" HorizontalAlignment="Center" FontSize="18" />
+            <TextBlock Classes="muted" Text="{Binding Description}" TextWrapping="Wrap" TextAlignment="Center" />
+            <Border Classes="pill accent" HorizontalAlignment="Center" Margin="0,6,0,0">
+                <TextBlock Text="{Binding MilestoneLabel}" />
+            </Border>
+        </StackPanel>
+    </Border>
 
 </UserControl>
