@@ -1,0 +1,372 @@
+using System.Globalization;
+using Microsoft.EntityFrameworkCore;
+using Sinagua.Core.Auth;
+using Sinagua.Core.Data;
+using Sinagua.Core.Padron;
+using Sinagua.Core.Users;
+
+namespace Sinagua.Core.Cuotas;
+
+public record CuotaRow(LocalCuota Cuota, bool IsCurrent, bool IsFuture, bool InUse, RowState State, string? Message);
+
+public record PeriodoRow(LocalPeriodo Periodo, int Cargos, int Voided, long TotalCents, RowState State, string? Message);
+
+public record CargoRow(LocalCargo Cargo, string FamiliaName, string ViviendaLabel, RowState State, string? Message);
+
+/// <summary>Lo que pasará al generar un mes, para confirmarlo antes.</summary>
+public record GenerationPreview(int Year, int Month, LocalCuota? Cuota, int Missing, long TotalCents, bool AlreadyGenerated)
+{
+    public bool CanGenerate => Cuota is not null && Missing > 0;
+}
+
+public record CuotaResult(bool Success, string? Error = null, Guid? Id = null, string? Notice = null)
+{
+    public static CuotaResult Fail(string error) => new(false, error);
+}
+
+/// <summary>
+/// Cuotas y cargos en el escritorio (M5), sin esperar a la red. Generar un mes encola una
+/// sola mutación ("periodos"); los cargos se calculan aquí con los mismos ids que usará el
+/// servidor, que los crea y los manda de regreso.
+/// </summary>
+public class CuotasDirectory(IDbContextFactory<SinaguaDbContext> dbFactory, TimeProvider? time = null)
+{
+    public const int PageSize = 20;
+    public const long MaxCents = 10_000_000;
+
+    /// <summary>Se puede generar hasta este número de meses adelante.</summary>
+    public const int MonthsAhead = 12;
+
+    private readonly TimeProvider _time = time ?? TimeProvider.System;
+
+    // ---- Cuotas --------------------------------------------------------------------------
+
+    public async Task<IReadOnlyList<CuotaRow>> ListCuotasAsync(UserSession session, CancellationToken ct = default)
+    {
+        EnsureAdmin(session);
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
+        var cuotas = await db.Set<LocalCuota>().AsNoTracking().OrderByDescending(c => c.ValidFrom).ToListAsync(ct);
+        var used = (await db.Set<LocalPeriodo>().AsNoTracking().Select(p => p.CuotaId).ToListAsync(ct)).ToHashSet();
+        var states = await StatesAsync(db, LocalCuota.Entity, cuotas.Select(c => c.Id), ct);
+        var today = Today();
+        var current = cuotas.FirstOrDefault(c => string.CompareOrdinal(c.ValidFrom, today) <= 0);
+
+        return cuotas.Select(c =>
+        {
+            var (state, message) = states.GetValueOrDefault(c.Id, (RowState.Synced, null));
+            return new CuotaRow(c, c == current, string.CompareOrdinal(c.ValidFrom, today) > 0, used.Contains(c.Id), state, message);
+        }).ToList();
+    }
+
+    public async Task<CuotaResult> CreateCuotaAsync(UserSession session, string amount, int year, int month, string? note, CancellationToken ct = default)
+    {
+        EnsureAdmin(session);
+        if (ValidateCuota(amount, year, month, note, out var cents) is { } error)
+        {
+            return CuotaResult.Fail(error);
+        }
+
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
+        var validFrom = Months.FirstDay(year, month);
+        if (await db.Set<LocalCuota>().AnyAsync(c => c.ValidFrom == validFrom, ct))
+        {
+            return CuotaResult.Fail($"Ya hay una cuota que empieza en {Months.Label(year, month)}.");
+        }
+
+        var cuota = new LocalCuota { AmountCents = cents, ValidFrom = validFrom, Note = Clean(note) };
+        db.Record(cuota, SyncOp.Create);
+        await db.SaveChangesAsync(ct);
+
+        return new CuotaResult(true, Id: cuota.Id);
+    }
+
+    public async Task<CuotaResult> UpdateCuotaAsync(UserSession session, Guid id, string amount, int year, int month, string? note, CancellationToken ct = default)
+    {
+        EnsureAdmin(session);
+        if (ValidateCuota(amount, year, month, note, out var cents) is { } error)
+        {
+            return CuotaResult.Fail(error);
+        }
+
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
+        var cuota = await db.Set<LocalCuota>().FindAsync([id], ct);
+        if (cuota is null)
+        {
+            return CuotaResult.Fail("Cuota no encontrada.");
+        }
+
+        var validFrom = Months.FirstDay(year, month);
+        var changesMoney = cuota.AmountCents != cents || cuota.ValidFrom != validFrom;
+        if (changesMoney && await db.Set<LocalPeriodo>().AnyAsync(p => p.CuotaId == id, ct))
+        {
+            return CuotaResult.Fail("Ya se generaron cargos con esta cuota. Para cambiar el monto, registre una cuota nueva a partir de otro mes.");
+        }
+        if (validFrom != cuota.ValidFrom && await db.Set<LocalCuota>().AnyAsync(c => c.ValidFrom == validFrom && c.Id != id, ct))
+        {
+            return CuotaResult.Fail($"Ya hay una cuota que empieza en {Months.Label(year, month)}.");
+        }
+
+        cuota.AmountCents = cents;
+        cuota.ValidFrom = validFrom;
+        cuota.Note = Clean(note);
+        db.Record(cuota, SyncOp.Update);
+        await db.SaveChangesAsync(ct);
+
+        return new CuotaResult(true, Id: id);
+    }
+
+    /// <summary>Cuota vigente en un mes: la de fecha más reciente que no sea posterior a ese mes.</summary>
+    public static async Task<LocalCuota?> CuotaForAsync(SinaguaDbContext db, int year, int month, CancellationToken ct = default)
+    {
+        var first = Months.FirstDay(year, month);
+        return await db.Set<LocalCuota>()
+            .Where(c => string.Compare(c.ValidFrom, first) <= 0)
+            .OrderByDescending(c => c.ValidFrom)
+            .FirstOrDefaultAsync(ct);
+    }
+
+    // ---- Generación ----------------------------------------------------------------------
+
+    public async Task<GenerationPreview> PreviewAsync(UserSession session, int year, int month, CancellationToken ct = default)
+    {
+        EnsureAdmin(session);
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
+        var periodo = await db.Set<LocalPeriodo>().AsNoTracking().FirstOrDefaultAsync(p => p.Year == year && p.Month == month, ct);
+        var cuota = periodo is null ? await CuotaForAsync(db, year, month, ct) : await db.Set<LocalCuota>().FindAsync([periodo.CuotaId], ct);
+        var amount = periodo?.AmountCents ?? cuota?.AmountCents ?? 0;
+        var missing = (await MissingFamiliasAsync(db, periodo?.Id, ct)).Count;
+
+        return new GenerationPreview(year, month, cuota, missing, missing * amount, periodo is not null);
+    }
+
+    /// <summary>
+    /// Genera el cargo del mes para cada familia activa que no lo tenga. Se puede repetir para
+    /// agregar a las familias nuevas.
+    /// </summary>
+    public async Task<CuotaResult> GenerateAsync(UserSession session, int year, int month, CancellationToken ct = default)
+    {
+        EnsureAdmin(session);
+        if (ValidateMonth(year, month) is { } monthError)
+        {
+            return CuotaResult.Fail(monthError);
+        }
+        if (session.CommunityId is not { } communityId)
+        {
+            return CuotaResult.Fail("Esta acción es solo para usuarios de una comunidad.");
+        }
+
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
+        var periodo = await db.Set<LocalPeriodo>().FirstOrDefaultAsync(p => p.Year == year && p.Month == month, ct);
+        if (periodo is null)
+        {
+            var cuota = await CuotaForAsync(db, year, month, ct);
+            if (cuota is null)
+            {
+                return CuotaResult.Fail($"No hay una cuota vigente para {Months.Label(year, month)}. Registre primero la cuota.");
+            }
+            periodo = new LocalPeriodo { Id = CuotaIds.Periodo(communityId, year, month), Year = year, Month = month, CuotaId = cuota.Id, AmountCents = cuota.AmountCents };
+        }
+
+        var missing = await MissingFamiliasAsync(db, periodo.Id, ct);
+        if (missing.Count == 0)
+        {
+            return CuotaResult.Fail($"Todas las familias activas ya tienen su cargo de {periodo.Label}.");
+        }
+
+        // Una sola mutación: el servidor genera los mismos cargos y los manda de regreso.
+        db.Record(periodo, db.Entry(periodo).State == EntityState.Detached ? SyncOp.Create : SyncOp.Update);
+        foreach (var familiaId in missing)
+        {
+            db.Add(new LocalCargo
+            {
+                Id = CuotaIds.Cargo(periodo.Id, familiaId),
+                PeriodoId = periodo.Id,
+                FamiliaId = familiaId,
+                Year = year,
+                Month = month,
+                AmountCents = periodo.AmountCents,
+            });
+        }
+        await db.SaveChangesAsync(ct);
+
+        return new CuotaResult(true, Id: periodo.Id,
+            Notice: $"Se generaron {missing.Count} cargo(s) de {periodo.Label} por {PadronDirectory.Money(missing.Count * periodo.AmountCents)}.");
+    }
+
+    // ---- Consultas -----------------------------------------------------------------------
+
+    public async Task<PadronPage<PeriodoRow>> ListPeriodosAsync(UserSession session, int page = 1, CancellationToken ct = default)
+    {
+        EnsureAdmin(session);
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
+        var periodos = await db.Set<LocalPeriodo>().AsNoTracking().OrderByDescending(p => p.Year).ThenByDescending(p => p.Month).ToListAsync(ct);
+        var total = periodos.Count;
+        var totalPages = Math.Max(1, (int)Math.Ceiling(total / (double)PageSize));
+        page = Math.Clamp(page, 1, totalPages);
+        var items = periodos.Skip((page - 1) * PageSize).Take(PageSize).ToList();
+        var ids = items.Select(p => p.Id).ToList();
+        var stats = (await db.Set<LocalCargo>().AsNoTracking().Where(c => ids.Contains(c.PeriodoId)).ToListAsync(ct)).ToLookup(c => c.PeriodoId);
+        var states = await StatesAsync(db, LocalPeriodo.Entity, ids, ct);
+
+        var rows = items.Select(p =>
+        {
+            var cargos = stats[p.Id].ToList();
+            var (state, message) = states.GetValueOrDefault(p.Id, (RowState.Synced, null));
+            return new PeriodoRow(p, cargos.Count, cargos.Count(c => c.IsVoided), cargos.Where(c => !c.IsVoided).Sum(c => c.AmountCents), state, message);
+        }).ToList();
+
+        return new PadronPage<PeriodoRow>(rows, page, totalPages, total);
+    }
+
+    public async Task<PadronPage<CargoRow>> ListCargosAsync(UserSession session, Guid periodoId, string? search = null, int page = 1, CancellationToken ct = default)
+    {
+        EnsureAdmin(session);
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
+        var familias = await db.Set<LocalFamilia>().AsNoTracking().ToDictionaryAsync(f => f.Id, ct);
+        var viviendas = await db.Set<LocalVivienda>().AsNoTracking().ToDictionaryAsync(v => v.Id, ct);
+        var term = PadronDirectory.SearchKey(search);
+
+        string NameOf(LocalCargo c) => familias.TryGetValue(c.FamiliaId, out var f) ? f.Name : "(familia sin descargar)";
+        string LabelOf(LocalCargo c) => familias.TryGetValue(c.FamiliaId, out var f) && viviendas.TryGetValue(f.ViviendaId, out var v) ? v.Label : "";
+
+        var cargos = (await db.Set<LocalCargo>().AsNoTracking().Where(c => c.PeriodoId == periodoId).ToListAsync(ct))
+            .Where(c => term.Length == 0 || PadronDirectory.SearchKey($"{NameOf(c)} {LabelOf(c)}").Contains(term))
+            .OrderBy(NameOf, StringComparer.CurrentCultureIgnoreCase)
+            .ToList();
+
+        var total = cargos.Count;
+        var totalPages = Math.Max(1, (int)Math.Ceiling(total / (double)PageSize));
+        page = Math.Clamp(page, 1, totalPages);
+        var items = cargos.Skip((page - 1) * PageSize).Take(PageSize).ToList();
+        var states = await StatesAsync(db, LocalCargo.Entity, items.Select(c => c.Id), ct);
+
+        var rows = items.Select(c =>
+        {
+            var (state, message) = states.GetValueOrDefault(c.Id, (RowState.Synced, null));
+            return new CargoRow(c, NameOf(c), LabelOf(c), state, message);
+        }).ToList();
+
+        return new PadronPage<CargoRow>(rows, page, totalPages, total);
+    }
+
+    /// <summary>Cargos de una familia por mes (base de la cuadrícula de cobro de M7).</summary>
+    public async Task<IReadOnlyList<LocalCargo>> CargosForFamiliaAsync(Guid familiaId, CancellationToken ct = default)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
+        return await db.Set<LocalCargo>().AsNoTracking().Where(c => c.FamiliaId == familiaId)
+            .OrderBy(c => c.Year).ThenBy(c => c.Month).ToListAsync(ct);
+    }
+
+    // ---- Reglas --------------------------------------------------------------------------
+
+    /// <summary>"150", "150.50", "$1,500.00" → centavos; null si no es un monto válido.</summary>
+    public static long? ParseMoney(string? text)
+    {
+        var clean = (text ?? "").Replace("$", "").Replace(",", "").Replace(" ", "").Trim();
+        if (!decimal.TryParse(clean, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var value)
+            || decimal.Round(value, 2) != value)
+        {
+            return null;
+        }
+
+        return (long)(value * 100);
+    }
+
+    public string? ValidateMonth(int year, int month)
+    {
+        var now = _time.GetLocalNow();
+        var max = new DateTime(now.Year, now.Month, 1).AddMonths(MonthsAhead);
+        return month is < 1 or > 12 || year < 2000 || new DateTime(year, month, 1) > max
+            ? $"Elija un mes válido (hasta {MonthsAhead} meses adelante)."
+            : null;
+    }
+
+    private static string? ValidateCuota(string amount, int year, int month, string? note, out long cents)
+    {
+        cents = ParseMoney(amount) ?? -1;
+        if (string.IsNullOrWhiteSpace(amount))
+        {
+            return "El monto de la cuota es obligatorio.";
+        }
+        if (cents < 0)
+        {
+            return "Escriba el monto en pesos, por ejemplo 150 o 150.50.";
+        }
+        if (cents == 0)
+        {
+            return "El monto debe ser mayor a cero.";
+        }
+        if (cents > MaxCents)
+        {
+            return "El monto es demasiado alto.";
+        }
+        if (month is < 1 or > 12 || year < 2000)
+        {
+            return "Indique desde qué mes aplica la cuota.";
+        }
+
+        return Clean(note)?.Length > 190 ? "La nota es demasiado larga (máximo 190 caracteres)." : null;
+    }
+
+    private static async Task<List<Guid>> MissingFamiliasAsync(SinaguaDbContext db, Guid? periodoId, CancellationToken ct)
+    {
+        var charged = periodoId is { } id
+            ? await db.Set<LocalCargo>().Where(c => c.PeriodoId == id).Select(c => c.FamiliaId).ToListAsync(ct)
+            : [];
+        return await db.Set<LocalFamilia>().Where(f => f.IsActive && !charged.Contains(f.Id)).Select(f => f.Id).ToListAsync(ct);
+    }
+
+    private static async Task<Dictionary<Guid, (RowState, string?)>> StatesAsync(SinaguaDbContext db, string entity, IEnumerable<Guid> ids, CancellationToken ct)
+    {
+        var list = ids.ToList();
+        return (await db.Outbox.AsNoTracking().Where(o => o.Entity == entity && list.Contains(o.EntityId)).ToListAsync(ct))
+            .GroupBy(o => o.EntityId)
+            .ToDictionary(g => g.Key, g =>
+            {
+                var m = g.OrderByDescending(o => o.Sequence).First();
+                return m.Status switch
+                {
+                    OutboxStatus.Pending => (RowState.Pending, (string?)"Guardado en este equipo; se enviará cuando haya internet."),
+                    OutboxStatus.Rejected => (RowState.Rejected, m.RejectionMessage),
+                    _ => (RowState.Synced, m.ServerNotices),
+                };
+            });
+    }
+
+    private string Today()
+    {
+        var now = _time.GetLocalNow();
+        return Months.FirstDay(now.Year, now.Month);
+    }
+
+    private static string? Clean(string? value)
+    {
+        var clean = Registration.Clean(value);
+        return clean.Length == 0 ? null : clean;
+    }
+
+    private static void EnsureAdmin(UserSession session)
+    {
+        if (session.Panel != Panels.Admin)
+        {
+            throw new UnauthorizedAccessException("Solo el administrador gestiona cuotas y cargos.");
+        }
+    }
+}
+
+/// <summary>Adeudo = cargos sin anular guardados en el equipo; M7 restará los pagos.</summary>
+public class CargoDebts(IDbContextFactory<SinaguaDbContext> dbFactory) : IDebtLookup
+{
+    public async Task<long> OwedByFamiliaAsync(Guid familiaId, CancellationToken ct = default)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
+        return await db.Set<LocalCargo>().Where(c => c.FamiliaId == familiaId && c.VoidedAt == null).SumAsync(c => c.AmountCents, ct);
+    }
+
+    public async Task<long> OwedByViviendaAsync(Guid viviendaId, CancellationToken ct = default)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
+        var familias = await db.Set<LocalFamilia>().Where(f => f.ViviendaId == viviendaId).Select(f => f.Id).ToListAsync(ct);
+        return await db.Set<LocalCargo>().Where(c => familias.Contains(c.FamiliaId) && c.VoidedAt == null).SumAsync(c => c.AmountCents, ct);
+    }
+}

@@ -2,6 +2,7 @@ using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Sinagua.Core.Auth;
 using Sinagua.Core.Audit;
+using Sinagua.Core.Cuotas;
 using Sinagua.Core.Padron;
 using Sinagua.Core.Users;
 
@@ -27,6 +28,12 @@ public class SinaguaDbContext(DbContextOptions<SinaguaDbContext> options) : DbCo
     public DbSet<LocalFamilia> Familias => Set<LocalFamilia>();
 
     public DbSet<LocalHabitante> Habitantes => Set<LocalHabitante>();
+
+    public DbSet<LocalCuota> Cuotas => Set<LocalCuota>();
+
+    public DbSet<LocalPeriodo> Periodos => Set<LocalPeriodo>();
+
+    public DbSet<LocalCargo> Cargos => Set<LocalCargo>();
 
     /// <summary>
     /// Registra una escritura de negocio: guarda el registro y encola su mutación.
@@ -109,6 +116,24 @@ public class SinaguaDbContext(DbContextOptions<SinaguaDbContext> options) : DbCo
             b.HasKey(h => h.Id);
             b.HasIndex(h => h.FamiliaId);
             b.Ignore(h => h.ConfirmDebt);
+        });
+
+        // Cuotas y cargos (M5).
+        modelBuilder.Entity<LocalCuota>(b =>
+        {
+            b.HasKey(c => c.Id);
+            b.HasIndex(c => c.ValidFrom);
+        });
+        modelBuilder.Entity<LocalPeriodo>(b =>
+        {
+            b.HasKey(p => p.Id);
+            b.HasIndex(p => new { p.Year, p.Month }).IsUnique();
+        });
+        modelBuilder.Entity<LocalCargo>(b =>
+        {
+            b.HasKey(c => c.Id);
+            b.HasIndex(c => c.PeriodoId);
+            b.HasIndex(c => c.FamiliaId);
         });
 
         modelBuilder.Entity<AuditEntry>(b =>

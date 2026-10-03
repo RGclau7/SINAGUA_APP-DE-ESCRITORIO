@@ -42,6 +42,9 @@ public static class AuditDescriber
         ["vivienda"] = "Domicilio",
         ["head"] = "Titular",
         ["familia"] = "Familia",
+        ["amount_cents"] = "Monto",
+        ["valid_from"] = "Vigente desde",
+        ["note"] = "Nota",
     };
 
     private static readonly IReadOnlyDictionary<string, string> RoleNames = new Dictionary<string, string>
@@ -62,6 +65,9 @@ public static class AuditDescriber
         ["viviendas"] = "una vivienda",
         ["familias"] = "una familia",
         ["habitantes"] = "un habitante",
+        ["cuotas"] = "una cuota",
+        ["periodos"] = "la generación de cargos de un mes",
+        ["cargos"] = "un cargo de cuota",
     };
 
     /// <param name="nameOf">Busca el nombre de una persona por su id (usuarios del equipo).</param>
@@ -152,6 +158,25 @@ public static class AuditDescriber
                     notes.Add($"Motivo: {why}");
                 }
                 return new($"El servidor no aceptó {Thing(entry.Entity, "un cambio")} hecho en un equipo.", AuditKind.Warning, changes, notes);
+
+            case "cuota.created":
+                if (Text(data, "note") is { } note)
+                {
+                    notes.Add($"Nota: «{note}».");
+                }
+                notes.Add("Los cargos ya generados no cambian; la cuota nueva aplica a los meses que se generen después.");
+                return new($"{who} registró la cuota de {MoneyOf(data, "amount_cents")} al mes a partir de {MonthOf(Text(data, "valid_from"))}.", AuditKind.Created, changes, notes);
+
+            case "cuota.updated":
+                changes.AddRange(Changes(data is { } cd && cd.TryGetProperty("changes", out var cc) ? cc : data));
+                return new($"{who} corrigió la cuota que aplica desde {MonthOf(Text(data, "valid_from"))}.", AuditKind.Changed, changes, notes);
+
+            case "periodo.generated":
+                if (Number(data, "familias") is { } count)
+                {
+                    notes.Add($"{count} familia(s) con un cargo de {MoneyOf(data, "amount_cents")} cada una.");
+                }
+                return new($"{who} generó los cargos de {Text(data, "month") ?? "un mes"} por {MoneyOf(data, "total_cents")}.", AuditKind.Created, changes, notes);
 
             default:
                 if (DescribePadron(entry, who, data, changes, notes) is { } padron)
@@ -253,9 +278,24 @@ public static class AuditDescriber
         }
     }
 
+    private static string MoneyOf(JsonElement? data, string property)
+        => Number(data, property) is { } cents ? Padron.PadronDirectory.Money(cents) : "$0.00";
+
+    /// <summary>"2026-11" o "2026-11-01" → "noviembre 2026".</summary>
+    private static string MonthOf(string? date)
+        => date is { Length: >= 7 } ? Cuotas.Months.Label(int.Parse(date[..4], CultureInfo.InvariantCulture), int.Parse(date[5..7], CultureInfo.InvariantCulture)) : "un mes";
+
     private static string Value(string field, JsonElement change, string side)
     {
+        if (field == "amount_cents" && change.TryGetProperty(side, out var number) && number.ValueKind == JsonValueKind.Number)
+        {
+            return Padron.PadronDirectory.Money(number.GetInt64());
+        }
         var text = change.TryGetProperty(side, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;
+        if (field == "valid_from" && text is { Length: >= 7 })
+        {
+            return MonthOf(text);
+        }
         if (string.IsNullOrWhiteSpace(text))
         {
             return "(vacío)";
