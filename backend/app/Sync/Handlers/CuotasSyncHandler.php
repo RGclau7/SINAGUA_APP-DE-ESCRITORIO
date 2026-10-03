@@ -27,7 +27,9 @@ use Illuminate\Validation\ValidationException;
  * - cuotas (gana el servidor): {amount_cents, valid_from, note, base_updated_at}.
  * - periodos: create o update = "generar los cargos del mes" {year, month}. El id debe ser
  *   el que se deriva de la comunidad y el mes (CuotasService::periodoId).
- * - cargos: solo se anulan (op void, {void_reason}); los crea la generación del periodo.
+ * - cargos: los de cuota los crea la generación del periodo; las multas se crean con
+ *   {concept: "multa", familia_id, description, amount_cents, year, month}. Todos se anulan
+ *   (op void, {void_reason}).
  *
  * Cuotas y meses los descarga quien los gestiona; el cobrador solo los cargos de sus viviendas.
  */
@@ -62,8 +64,11 @@ class CuotasSyncHandler implements RestrictsRecords, RestrictsVisibility, SyncHa
     public function apply(Mutation $mutation): SyncApplied
     {
         if ($this->entity === Cargo::ENTITY) {
+            if ($mutation->op === Mutation::OP_CREATE && ($mutation->payload['concept'] ?? null) === Cargo::MULTA) {
+                return $this->applyMulta($mutation);
+            }
             if ($mutation->op !== Mutation::OP_VOID) {
-                throw new SyncRejected('not_supported', 'Los cargos se generan desde el mes; si uno está mal, anúlelo con un motivo.');
+                throw new SyncRejected('not_supported', 'Los cargos de cuota se generan desde el mes; si uno está mal, anúlelo con un motivo.');
             }
 
             return new SyncApplied(CuotasService::present(Cargo::findOrFail($this->voidFromSync($mutation, Cargo::class)['id'])));
@@ -84,6 +89,25 @@ class CuotasSyncHandler implements RestrictsRecords, RestrictsVisibility, SyncHa
         } finally {
             $this->publisher->originDeviceId = null;
         }
+    }
+
+    private function applyMulta(Mutation $m): SyncApplied
+    {
+        $actor = User::find($m->userId);
+        if ($actor === null || ! $actor->can(Permissions::PADRON_GESTIONAR)) {
+            throw new SyncRejected('forbidden', 'No tiene permiso para asignar multas.');
+        }
+
+        try {
+            $cargo = $this->cuotas->createMulta($actor, (string) ($m->payload['familia_id'] ?? ''),
+                array_intersect_key($m->payload, array_flip(['description', 'amount_cents', 'year', 'month'])), $m->entityId);
+        } catch (ValidationException $e) {
+            throw new SyncRejected('validation_error', collect($e->errors())->flatten()->implode(' '));
+        } catch (ApiException $e) {
+            throw new SyncRejected($e->errorCode, $e->getMessage());
+        }
+
+        return new SyncApplied(CuotasService::present($cargo->fresh()));
     }
 
     private function applyCuota(User $actor, Mutation $m): SyncApplied

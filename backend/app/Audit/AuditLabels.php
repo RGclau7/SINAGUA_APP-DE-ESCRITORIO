@@ -38,6 +38,7 @@ final class AuditLabels
         'cuota.created' => ['Registró una cuota', 'cuotas'],
         'cuota.updated' => ['Modificó una cuota', 'cuotas'],
         'periodo.generated' => ['Generó los cargos de un mes', 'cuotas'],
+        'multa.created' => ['Asignó una multa', 'cuotas'],
         'asignacion.created' => ['Asignó una vivienda a un cobrador', 'cobradores'],
         'asignacion.ended' => ['Quitó una vivienda a un cobrador', 'cobradores'],
     ];

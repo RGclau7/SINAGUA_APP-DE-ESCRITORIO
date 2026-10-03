@@ -11,6 +11,7 @@ use App\Models\Periodo;
 use App\Support\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Cuotas y cargos (M5). El escritorio usa /sync; estas rutas sirven a clientes en línea.
@@ -73,17 +74,53 @@ class CuotasController extends Controller
         ]);
     }
 
-    /** Genera (o completa) los cargos de un mes: {year, month}. */
+    /**
+     * Asigna la cuota del mes y genera (o completa) sus cargos: {year, month, amount_cents?}.
+     * Con amount_cents distinto a la cuota vigente, ese monto aplica desde ese mes.
+     */
     public function generate(Request $request): JsonResponse
     {
-        $data = $request->validate(['year' => ['required', 'integer'], 'month' => ['required', 'integer']]);
-        $result = $this->cuotas->generate($request->user(), $data['year'], $data['month']);
+        $data = $request->validate(['year' => ['required', 'integer'], 'month' => ['required', 'integer'], 'amount_cents' => ['nullable', 'integer']]);
+        $result = $this->cuotas->assignMonth($request->user(), $data['year'], $data['month'], $data['amount_cents'] ?? null);
+        if ($result['cuota'] !== null) {
+            $this->publisher->publish($result['cuota'], 'update');
+        }
         $this->publisher->publish($result['periodo'], 'update');
 
         return response()->json([
             'data' => CuotasService::present($result['periodo']->fresh()),
             'notices' => [['code' => 'cargos_generated', 'message' => CuotasService::generatedNotice($result)]],
         ], $result['created'] > 0 ? 201 : 200);
+    }
+
+    /** Multas, la más reciente primero, de 20 en 20. */
+    public function multas(): JsonResponse
+    {
+        $rows = Cargo::where('concept', Cargo::MULTA)->with('familia.vivienda')->orderByDesc('created_at')->paginate(self::PER_PAGE);
+
+        return response()->json([
+            'data' => collect($rows->items())->map(fn (Cargo $c) => [
+                ...CuotasService::present($c),
+                'familia_name' => $c->familia?->name,
+                'vivienda_label' => $c->familia?->vivienda?->label(),
+            ])->all(),
+            'meta' => ['page' => $rows->currentPage(), 'per_page' => $rows->perPage(), 'total' => $rows->total(), 'last_page' => $rows->lastPage()],
+        ]);
+    }
+
+    /** Asigna una multa a una o varias familias: {familia_ids, description, amount_cents, year, month}. */
+    public function storeMulta(Request $request): JsonResponse
+    {
+        $data = $request->validate(['familia_ids' => ['required', 'array', 'min:1', 'max:500'], 'familia_ids.*' => ['uuid', 'distinct']]);
+        $fields = $request->only(['description', 'amount_cents', 'year', 'month']);
+
+        $created = DB::transaction(fn () => collect($data['familia_ids'])
+            ->map(fn (string $id) => $this->cuotas->createMulta($request->user(), $id, $fields))->all());
+        foreach ($created as $cargo) {
+            $this->publisher->publish($cargo, 'create');
+        }
+
+        return ApiResponse::ok(array_map(fn (Cargo $c) => CuotasService::present($c->fresh()), $created), 201);
     }
 
     /** Cargos de un mes, de 20 en 20, buscando por familia. */

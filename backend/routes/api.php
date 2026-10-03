@@ -63,6 +63,8 @@ Route::middleware(['auth:sanctum', 'active'])->group(function () {
             Route::post('/periodos/generar', [CuotasController::class, 'generate'])->name('periodos.generate');
             Route::get('/periodos/{id}/cargos', [CuotasController::class, 'cargos'])->whereUuid('id')->name('periodos.cargos');
             Route::get('/familias/{id}/cargos', [CuotasController::class, 'familia'])->whereUuid('id')->name('familias.cargos');
+            Route::get('/multas', [CuotasController::class, 'multas'])->name('multas.index');
+            Route::post('/multas', [CuotasController::class, 'storeMulta'])->name('multas.store');
         });
 
         // Cobradores y asignación de viviendas (M6): quien gestiona usuarios y cobradores.

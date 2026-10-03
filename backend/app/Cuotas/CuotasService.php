@@ -150,7 +150,7 @@ class CuotasService
                 $periodo->save();
             }
 
-            $charged = Cargo::where('periodo_id', $periodo->id)->pluck('familia_id')->all();
+            $charged = Cargo::where('periodo_id', $periodo->id)->where('concept', Cargo::CUOTA)->pluck('familia_id')->all();
             $familias = Familia::where('is_active', true)->whereNotIn('id', $charged)->orderBy('name')->get();
 
             foreach ($familias as $familia) {
@@ -161,6 +161,7 @@ class CuotasService
                     'familia_id' => $familia->id,
                     'year' => $year,
                     'month' => $month,
+                    'concept' => Cargo::CUOTA,
                     'amount_cents' => $periodo->amount_cents,
                 ]);
                 $cargo->save();
@@ -196,6 +197,88 @@ class CuotasService
             : "Se generaron {$result['created']} cargo(s) de {$label} por ".PadronService::money($result['total_cents']).'.';
     }
 
+    /**
+     * "Asignar la cuota del mes": deja el monto indicado como cuota de ese mes (registrando una
+     * cuota a partir de ese mes si cambió) y genera los cargos.
+     *
+     * @return array{periodo: Periodo, created: int, total_cents: int, cuota: ?Cuota}
+     */
+    public function assignMonth(User $actor, int $year, int $month, ?int $amountCents): array
+    {
+        $this->validateMonth($year, $month);
+        $cuota = null;
+        $exists = Periodo::where('year', $year)->where('month', $month)->first();
+
+        if ($amountCents !== null && $exists === null && Cuota::forMonth($year, $month)?->amount_cents !== $amountCents) {
+            $first = sprintf('%04d-%02d-01', $year, $month);
+            $sameMonth = Cuota::whereDate('valid_from', $first)->first();
+            $cuota = $sameMonth !== null
+                ? $this->updateCuota($actor, $sameMonth, ['amount_cents' => $amountCents])
+                : $this->createCuota($actor, ['amount_cents' => $amountCents, 'valid_from' => $first]);
+        } elseif ($amountCents !== null && $exists !== null && $exists->amount_cents !== $amountCents) {
+            throw new ApiException('month_has_cuota', Periodo::monthLabel($year, $month).' ya se asignó con '.PadronService::money($exists->amount_cents).' por familia; ese monto ya no cambia.', 422);
+        }
+
+        return [...$this->generate($actor, $year, $month), 'cuota' => $cuota];
+    }
+
+    // ---- Multas ---------------------------------------------------------------------------
+
+    /**
+     * Asigna una multa (motivo y monto) a una familia activa en un mes.
+     */
+    public function createMulta(User $actor, string $familiaId, array $data, ?string $id = null): Cargo
+    {
+        $this->communityId();
+        $data = Validator::make($data, [
+            'description' => ['required', 'string', 'min:3', 'max:190'],
+            'amount_cents' => ['required', 'integer', 'min:1', 'max:'.self::MAX_CENTS],
+            'year' => ['required', 'integer'],
+            'month' => ['required', 'integer'],
+        ], [
+            'description.required' => 'Escriba el motivo de la multa.',
+            'description.min' => 'Escriba el motivo de la multa.',
+            'amount_cents.required' => 'El monto de la multa es obligatorio.',
+            'amount_cents.min' => 'El monto debe ser mayor a cero.',
+        ])->validate();
+        $this->validateMonth((int) $data['year'], (int) $data['month']);
+
+        $familia = Familia::find($familiaId) ?? throw new ApiException('not_found', 'Familia no encontrada.', 404);
+        if (! $familia->is_active) {
+            throw new ApiException('parent_inactive', "La familia {$familia->name} está dada de baja.", 422);
+        }
+        if ($id !== null && $this->context->runAsSystem(fn () => Cargo::whereKey($id)->exists())) {
+            throw new ApiException('id_taken', 'El identificador del registro ya existe.', 409);
+        }
+
+        $cargo = new Cargo;
+        if ($id !== null) {
+            $cargo->id = $id;
+        }
+        $cargo->forceFill([
+            'familia_id' => $familia->id,
+            'concept' => Cargo::MULTA,
+            'description' => trim(preg_replace('/\s+/', ' ', $data['description'])),
+            'year' => (int) $data['year'],
+            'month' => (int) $data['month'],
+            'amount_cents' => (int) $data['amount_cents'],
+        ])->save();
+
+        AuditLog::record('multa.created', [
+            'user_id' => $actor->id,
+            'entity' => Cargo::ENTITY,
+            'entity_id' => $cargo->id,
+            'data' => [
+                'familia' => $familia->name,
+                'description' => $cargo->description,
+                'amount_cents' => $cargo->amount_cents,
+                'month' => Periodo::monthLabel($cargo->year, $cargo->month),
+            ],
+        ]);
+
+        return $cargo;
+    }
+
     // ---- Forma pública ---------------------------------------------------------------------
 
     public static function present(Model $record): array
@@ -223,6 +306,8 @@ class CuotasService
                 'id' => $record->id,
                 'periodo_id' => $record->periodo_id,
                 'familia_id' => $record->familia_id,
+                'concept' => $record->concept ?? Cargo::CUOTA,
+                'description' => $record->description,
                 'year' => $record->year,
                 'month' => $record->month,
                 'amount_cents' => $record->amount_cents,
