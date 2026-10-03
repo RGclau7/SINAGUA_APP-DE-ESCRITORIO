@@ -2,6 +2,7 @@ using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Sinagua.Core.Auth;
 using Sinagua.Core.Audit;
+using Sinagua.Core.Cobradores;
 using Sinagua.Core.Cuotas;
 using Sinagua.Core.Padron;
 using Sinagua.Core.Users;
@@ -34,6 +35,8 @@ public class SinaguaDbContext(DbContextOptions<SinaguaDbContext> options) : DbCo
     public DbSet<LocalPeriodo> Periodos => Set<LocalPeriodo>();
 
     public DbSet<LocalCargo> Cargos => Set<LocalCargo>();
+
+    public DbSet<LocalAsignacion> Asignaciones => Set<LocalAsignacion>();
 
     /// <summary>
     /// Registra una escritura de negocio: guarda el registro y encola su mutación.
@@ -134,6 +137,14 @@ public class SinaguaDbContext(DbContextOptions<SinaguaDbContext> options) : DbCo
             b.HasKey(c => c.Id);
             b.HasIndex(c => c.PeriodoId);
             b.HasIndex(c => c.FamiliaId);
+        });
+
+        // Asignaciones de viviendas a cobradores (M6).
+        modelBuilder.Entity<LocalAsignacion>(b =>
+        {
+            b.HasKey(a => a.Id);
+            b.HasIndex(a => new { a.CobradorId, a.EndsOn });
+            b.HasIndex(a => a.ViviendaId);
         });
 
         modelBuilder.Entity<AuditEntry>(b =>

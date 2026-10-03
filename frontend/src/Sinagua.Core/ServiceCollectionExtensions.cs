@@ -6,6 +6,7 @@ using Sinagua.Core.Audit;
 using Sinagua.Core.Movements;
 using Sinagua.Core.Padron;
 using Sinagua.Core.Auth;
+using Sinagua.Core.Cobradores;
 using Sinagua.Core.Connectivity;
 using Sinagua.Core.Cuotas;
 using Sinagua.Core.Data;
@@ -36,6 +37,8 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<AuditQuery>();
         services.AddSingleton<IDebtLookup, CargoDebts>();
         services.AddSingleton<CuotasDirectory>();
+        services.AddSingleton<AsignacionesDirectory>();
+        services.AddSingleton<IChangeApplier, AsignacionesChangeApplier>();
         services.AddSingleton<IChangeApplier, CuotasChangeApplier>();
         services.AddSingleton<IChangeApplier, PeriodosChangeApplier>();
         services.AddSingleton<IChangeApplier, CargosChangeApplier>();

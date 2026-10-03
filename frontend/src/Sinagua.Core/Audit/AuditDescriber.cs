@@ -68,6 +68,7 @@ public static class AuditDescriber
         ["cuotas"] = "una cuota",
         ["periodos"] = "la generación de cargos de un mes",
         ["cargos"] = "un cargo de cuota",
+        ["asignaciones"] = "una asignación de vivienda",
     };
 
     /// <param name="nameOf">Busca el nombre de una persona por su id (usuarios del equipo).</param>
@@ -170,6 +171,17 @@ public static class AuditDescriber
             case "cuota.updated":
                 changes.AddRange(Changes(data is { } cd && cd.TryGetProperty("changes", out var cc) ? cc : data));
                 return new($"{who} corrigió la cuota que aplica desde {MonthOf(Text(data, "valid_from"))}.", AuditKind.Changed, changes, notes);
+
+            case "asignacion.created":
+                if (Text(data, "previous_cobrador") is { } previous)
+                {
+                    notes.Add($"Antes la cobraba {previous}.");
+                }
+                return new($"{who} asignó {Text(data, "address") ?? "una vivienda"} a {Text(data, "cobrador") ?? "un cobrador"}.", AuditKind.Created, changes, notes);
+
+            case "asignacion.ended":
+                notes.Add("La asignación terminó; su historial se conserva.");
+                return new($"{who} quitó {Text(data, "address") ?? "una vivienda"} a {Text(data, "cobrador") ?? "un cobrador"}.", AuditKind.Disabled, changes, notes);
 
             case "periodo.generated":
                 if (Number(data, "familias") is { } count)

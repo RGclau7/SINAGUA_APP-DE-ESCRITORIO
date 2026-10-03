@@ -224,7 +224,10 @@ public class SyncService(
                 await db.SetSettingAsync(SettingKeys.PullScope, page.Scope, ct);
                 if (storedScope is not null || cursor != 0)
                 {
-                    foreach (var applier in _appliers.Values.Where(a => IsHidden(page.Scope, a.Entity)))
+                    // Se borra lo que ya no puede ver y lo que solo ve en parte (antes o ahora):
+                    // por ejemplo, al cobrador le cambiaron sus viviendas asignadas.
+                    foreach (var applier in _appliers.Values.Where(a => IsHidden(page.Scope, a.Entity)
+                                 || IsRestricted(page.Scope, a.Entity) || (storedScope is not null && IsRestricted(storedScope, a.Entity))))
                     {
                         await applier.ClearAsync(db, ct);
                     }
@@ -261,9 +264,18 @@ public class SyncService(
         }
     }
 
+    /// <summary>scope: "all" o "hidden:a,b", y opcionalmente "|restricted:x,y:huella".</summary>
     private static bool IsHidden(string scope, string entity)
-        => scope.StartsWith("hidden:", StringComparison.Ordinal)
-           && scope["hidden:".Length..].Split(',').Contains(entity);
+    {
+        var main = scope.Split('|')[0];
+        return main.StartsWith("hidden:", StringComparison.Ordinal) && main["hidden:".Length..].Split(',').Contains(entity);
+    }
+
+    private static bool IsRestricted(string scope, string entity)
+    {
+        var part = scope.Split('|').FirstOrDefault(p => p.StartsWith("restricted:", StringComparison.Ordinal));
+        return part is not null && part["restricted:".Length..].Split(':')[0].Split(',').Contains(entity);
+    }
 
     private static PushMutation ToMutation(OutboxMessage m) => new(
         m.Id,
