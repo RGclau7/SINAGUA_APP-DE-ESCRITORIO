@@ -25,7 +25,8 @@ public class CuotasTests
         var sync = new SyncService(db, api, []);
         var connection = new ConnectionStatusViewModel(connectivity, sync, new SyncScheduler(sync, connectivity));
         var cuotas = new CuotasDirectory(db);
-        return (new CuotasViewModel(cuotas, new MovementVoider(db), session ?? Admin, connection, sync), cuotas, new PadronDirectory(db, new CargoDebts(db)));
+        var padron = new PadronDirectory(db, new CargoDebts(db));
+        return (new CuotasViewModel(cuotas, new MovementVoider(db), padron, session ?? Admin, connection, sync), cuotas, padron);
     }
 
     /// <summary>Cuota vigente y tres meses generados.</summary>
@@ -46,46 +47,85 @@ public class CuotasTests
     }
 
     [AvaloniaFact]
-    public async Task Registers_cuota_and_generates_the_month_with_preview()
+    public async Task Assigns_the_month_cuota_with_its_amount()
     {
         using var db = new TestDb();
         var (vm, _, padron) = Create(db);
         await PadronTests.SeedAsync(padron);
         await vm.RefreshAsync();
-        Assert.Equal("Todavía no se generan cargos. Pulse el botón + para generar los del mes.", vm.Periodos.EmptyMessage);
+        Assert.Equal("Todavía no se asigna ninguna cuota. Pulse el botón + para asignar la del mes.", vm.Periodos.EmptyMessage);
 
-        // Sin cuota no deja generar y ofrece registrarla.
+        // Sin cuota previa el monto viene vacío; al escribirlo se ve el total.
         await vm.Periodos.NewCommand.ExecuteAsync(null);
-        Assert.Contains("No hay una cuota vigente", vm.Periodos.PreviewWarning);
+        Assert.Equal("Asignar cuota del mes", vm.Periodos.FormTitle);
+        Assert.Equal("", vm.Periodos.FormAmount);
         Assert.False(vm.Periodos.CanGenerateMissing);
-        await vm.Periodos.AddCuotaCommand.ExecuteAsync(null);
-        Assert.True(vm.IsCuotas);
-        Assert.True(vm.Cuotas.IsFormOpen);
-
-        var today = DateTime.Today;
-        vm.Cuotas.FormAmount = "150";
-        vm.Cuotas.FormMonth = CuotasViewModel.MonthOptions[today.Month - 1];
-        vm.Cuotas.FormYear = today.Year;
-        await vm.Cuotas.SaveCommand.ExecuteAsync(null);
-        Assert.False(vm.Cuotas.IsFormOpen);
-        var cuota = Assert.Single(vm.Cuotas.Rows);
-        Assert.Equal("$150.00 al mes", cuota.AmountLabel);
-        Assert.True(cuota.IsCurrent);
-
-        vm.IsPeriodos = true;
-        await vm.Periodos.NewCommand.ExecuteAsync(null);
-        Assert.Equal("$150.00 al mes", vm.Periodos.PreviewCuota);
+        vm.Periodos.FormAmount = "150";
+        Assert.True(vm.Periodos.CanGenerateMissing);
         Assert.Equal("5 familias", vm.Periodos.PreviewMissing);
         Assert.Equal("$750.00", vm.Periodos.PreviewTotal);
-        Assert.True(vm.Periodos.CanGenerateMissing);
+        Assert.Equal("Asignar a 5 familias", vm.Periodos.SaveLabel);
         await vm.Periodos.GenerateCommand.ExecuteAsync(null);
 
         Assert.False(vm.Periodos.IsFormOpen);
         Assert.StartsWith("Se generaron 5 cargo(s) de", vm.Periodos.Notice);
         var row = Assert.Single(vm.Periodos.Rows);
-        Assert.Equal("5 familias", row.CargosLabel);
+        Assert.Equal("$150.00 por familia", row.AmountLabel);
         Assert.Equal("$750.00", row.TotalLabel);
-        Assert.True(row.IsPending);
+
+        // El mes siguiente propone $150 y se puede cambiar: aplica desde ese mes.
+        var next = DateTime.Today.AddMonths(1);
+        await vm.Periodos.NewCommand.ExecuteAsync(null);
+        vm.Periodos.FormMonth = CuotasViewModel.MonthOptions[next.Month - 1];
+        vm.Periodos.FormYear = next.Year;
+        await Wait(() => vm.Periodos.FormAmount == "150");
+        vm.Periodos.FormAmount = "180";
+        await vm.Periodos.GenerateCommand.ExecuteAsync(null);
+        Assert.Equal(["$180.00 por familia", "$150.00 por familia"], vm.Periodos.Rows.Select(r => r.AmountLabel));
+        Assert.Equal(2, vm.Cuotas.Rows.Count);
+
+        // Un mes ya asignado: el monto queda fijo.
+        await vm.Periodos.NewCommand.ExecuteAsync(null);
+        vm.Periodos.FormMonth = CuotasViewModel.MonthOptions[DateTime.Today.Month - 1];
+        vm.Periodos.FormYear = DateTime.Today.Year;
+        await Wait(() => vm.Periodos.AmountFixed);
+        Assert.Contains("ya tienen su cuota", vm.Periodos.PreviewWarning);
+    }
+
+    [AvaloniaFact]
+    public async Task Multas_are_assigned_to_chosen_families_and_voided()
+    {
+        using var db = new TestDb();
+        var (vm, _, padron) = Create(db);
+        await PadronTests.SeedAsync(padron);
+        await vm.RefreshAsync();
+        vm.IsMultas = true;
+        Assert.Equal("No hay multas. Pulse el botón + para asignar una.", vm.Multas.EmptyMessage);
+
+        await vm.Multas.NewCommand.ExecuteAsync(null);
+        Assert.Equal(5, vm.Multas.Familias.Count);
+        vm.Multas.FamiliaSearch = "torres";
+        Assert.Single(vm.Multas.Familias);
+        vm.Multas.Familias[0].IsChecked = true;
+        vm.Multas.FamiliaSearch = "perez";
+        Assert.Equal(2, vm.Multas.Familias.Count);
+        vm.Multas.Familias[0].IsChecked = true;
+        Assert.Equal("Asignar a 2 familias", vm.Multas.SaveLabel);
+
+        await vm.Multas.SaveCommand.ExecuteAsync(null);
+        Assert.Equal("Escriba el motivo de la multa.", vm.Multas.Message);
+        vm.Multas.FormDescription = "No asistió a la faena";
+        vm.Multas.FormAmount = "100";
+        await vm.Multas.SaveCommand.ExecuteAsync(null);
+        Assert.StartsWith("Multa de $100.00 asignada a 2 familias.", vm.Multas.Notice);
+        Assert.Equal(2, vm.Multas.Rows.Count);
+        Assert.All(vm.Multas.Rows, r => Assert.Equal("No asistió a la faena", r.Description));
+
+        vm.Multas.Selected = vm.Multas.Rows[0];
+        Assert.True(vm.Multas.CanVoid);
+        vm.Multas.VoidReason = "Sí asistió, error en la lista";
+        await vm.Multas.VoidCommand.ExecuteAsync(null);
+        Assert.Contains(vm.Multas.Rows, r => r.IsVoided && r.StatusLabel == "Anulada");
     }
 
     [AvaloniaFact]
@@ -120,7 +160,7 @@ public class CuotasTests
         await padron.RegisterFamilyAsync(Admin, new FamilyRegistration(null, "Calle Nueva 1", null, null, null, new HabitanteForm("Nora", "Vega", null, null)));
         await vm.Periodos.RefreshAsync();
         Assert.True(vm.Periodos.CanGenerateMissing);
-        Assert.Equal("Generar faltantes", vm.Periodos.SaveLabel);
+        Assert.Equal("Asignar a las familias nuevas", vm.Periodos.SaveLabel);
         await vm.Periodos.GenerateCommand.ExecuteAsync(null);
         Assert.StartsWith("Se generaron 1 cargo(s)", vm.Periodos.Notice);
     }
@@ -159,7 +199,10 @@ public class CuotasTests
         Dispatcher.UIThread.RunJobs();
 
         Assert.NotNull(window.GetVisualDescendants().OfType<PeriodosView>().FirstOrDefault());
-        vm.IsCuotas = true;
+        vm.IsMultas = true;
+        Dispatcher.UIThread.RunJobs();
+        Assert.NotNull(window.GetVisualDescendants().OfType<MultasView>().FirstOrDefault());
+        vm.IsHistorial = true;
         Dispatcher.UIThread.RunJobs();
         Assert.NotNull(window.GetVisualDescendants().OfType<CuotasListView>().FirstOrDefault());
     }

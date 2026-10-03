@@ -121,7 +121,7 @@ public class CobradoresTests
         Assert.Equal("$300.00", pozo.PendingLabel);
         vm.Selected = pozo;
         Assert.True(vm.IsDetailOpen);
-        Assert.Equal("1 mes(es) · $150.00", pozo.Familias[0].Pending);
+        Assert.Equal("1 pendiente · $150.00", pozo.Familias[0].Pending);
         Assert.Equal("415 555 1201", pozo.Familias[0].Phone);
 
         var rosa = new MisViviendasViewModel(dir, jose with { UserId = Rosa }, sync);

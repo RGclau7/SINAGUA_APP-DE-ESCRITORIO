@@ -129,6 +129,7 @@ public class ScreenshotTests
         cuotasVm.Periodos.FormMonth = CuotasViewModel.MonthOptions[nextMonth.Month - 1];
         cuotasVm.Periodos.FormYear = nextMonth.Year;
         await Task.Delay(300);
+        Dispatcher.UIThread.RunJobs();
         Save(window, $"cuotas-generar-{suffix}");
         cuotasVm.Periodos.CloseFormCommand.Execute(null);
         cuotasVm.Periodos.Selected = cuotasVm.Periodos.Rows[0];
@@ -138,10 +139,21 @@ public class ScreenshotTests
         await Task.Delay(100);
         Save(window, $"cuotas-cargos-{suffix}");
         cuotasVm.Periodos.CloseFormCommand.Execute(null);
-        cuotasVm.IsCuotas = true;
+        cuotasVm.IsMultas = true;
+        await cuotasVm.Multas.NewCommand.ExecuteAsync(null);
+        cuotasVm.Multas.FormDescription = "No asistió a la faena del 28 de septiembre";
+        cuotasVm.Multas.FormAmount = "100";
+        cuotasVm.Multas.Familias[0].IsChecked = true;
+        cuotasVm.Multas.Familias[2].IsChecked = true;
+        await Task.Delay(300);
+        Save(window, $"cuotas-multa-{suffix}");
+        await cuotasVm.Multas.SaveCommand.ExecuteAsync(null);
+        await Task.Delay(300);
+        Save(window, $"cuotas-multas-{suffix}");
+        cuotasVm.IsHistorial = true;
         await Task.Delay(300);
         Save(window, $"cuotas-lista-{suffix}");
-        cuotasVm.IsPeriodos = true;
+        cuotasVm.IsMeses = true;
 
         // Cobradores: lista y panel de asignación.
         await CobradoresTests.SeedCobradoresAsync(db);

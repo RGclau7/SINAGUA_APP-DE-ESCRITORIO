@@ -336,9 +336,14 @@ public class MiFamiliaViewModel(MiFamilia f)
 
     public string Phone => f.HeadPhone is { Length: 10 } p ? $"{p[..3]} {p[3..6]} {p[6..]}" : "Sin teléfono";
 
-    public string Pending => f.PendingMonths == 0 ? "Al corriente" : $"{f.PendingMonths} mes(es) · {PadronDirectory.Money(f.PendingCents)}";
+    public string Pending => f.PendingCount switch
+    {
+        0 => "Al corriente",
+        1 => $"1 pendiente · {PadronDirectory.Money(f.PendingCents)}",
+        var n => $"{n} pendientes · {PadronDirectory.Money(f.PendingCents)}",
+    };
 
-    public bool HasDebt => f.PendingMonths > 0;
+    public bool HasDebt => f.PendingCount > 0;
 }
 
 /// <summary>El cobrador ve sus viviendas asignadas (también sin conexión). Solo consulta.</summary>

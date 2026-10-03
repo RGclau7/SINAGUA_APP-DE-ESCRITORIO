@@ -7,8 +7,8 @@
              x:DataType="vm:CuotasListViewModel">
 
     <c:ListPageLayout IsFormOpen="{Binding IsFormOpen}" FormTitle="{Binding FormTitle}"
-                      FormSubtitle="La cuota es lo que paga cada familia al mes. Los cargos ya generados no cambian."
-                      AddCommand="{Binding NewCommand}" AddLabel="Nueva cuota" CloseCommand="{Binding CloseFormCommand}"
+                      FormSubtitle="Normalmente el monto se pone al asignar la cuota del mes. Aquí puede programar uno a partir de un mes futuro."
+                      AddCommand="{Binding NewCommand}" AddLabel="Programar monto" CloseCommand="{Binding CloseFormCommand}"
                       Notice="{Binding Notice}" FormWidth="420">
 
         <c:ListPageLayout.Toolbar>

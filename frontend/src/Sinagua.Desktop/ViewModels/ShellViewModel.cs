@@ -16,7 +16,7 @@ public partial class ShellViewModel : ViewModelBase
     [
         new("Inicio", "M12", "Resumen de ingresos, egresos y saldo del periodo.", ModuleIcons.Home, Panels.Admin, Panels.Cobrador),
         new(ModuleViewModel.PadronKey, "M4", "Habitantes, familias y viviendas.", ModuleIcons.People, Panels.Admin),
-        new(ModuleViewModel.CuotasKey, "M5", "Periodos, cuotas vigentes y generación de cargos por familia.", ModuleIcons.Calendar, Panels.Admin),
+        new(ModuleViewModel.CuotasKey, "M5", "Cuota de cada mes por familia y multas.", ModuleIcons.Calendar, Panels.Admin),
         new(ModuleViewModel.CobradoresKey, "M6", "Cobradores y asignación de viviendas.", ModuleIcons.Walk, Panels.Admin),
         new(ModuleViewModel.MisViviendasKey, "M6", "Viviendas que tiene asignadas para cobrar, con sus familias.", ModuleIcons.House, Panels.Cobrador),
         new("Cobranza", "M7", "Pagos, recibos con folio, adeudos y multas.", ModuleIcons.Cash, Panels.Admin, Panels.Cobrador),

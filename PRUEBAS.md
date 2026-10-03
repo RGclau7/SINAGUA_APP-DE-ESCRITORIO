@@ -293,34 +293,29 @@ Capturas de referencia: `docs/capturas/padron-*.png` (claro y oscuro).
 
 ### Cuotas y cargos (M5)
 
-Entra como `admin@sanisidro.test`, pulsa **Sincronizar** y ve a **Cuotas y cargos**. Hay dos
-pestañas: **Cargos por mes** y **Cuotas**.
+Entra como `admin@sanisidro.test`, pulsa **Sincronizar** y ve a **Cuotas y cargos**. Hay tres
+pestañas: **Cuotas por mes**, **Multas** e **Historial de montos**.
 
-- [ ] En **Cuotas** está la de ejemplo: **$150.00 al mes**, "Desde enero …", con la etiqueta
-      **Vigente**.
-- [ ] Pulsa **+** y registra una cuota nueva de `180` a partir del mes que viene, con una nota.
-      Aparece como **Programada**: los cargos de este mes siguen con $150.00. Intenta registrar
-      otra en el mismo mes: "Ya hay una cuota que empieza en …". Con `cero` o `mucho` como monto
-      te dice cómo escribirlo.
-- [ ] En **Cargos por mes** pulsa **+**: elige el mes actual y ve la vista previa (cuota vigente,
-      cuántas familias activas no tienen cargo y el total). **Generar cargos**: aparece el mes con
-      sus familias y el total por cobrar.
-- [ ] Vuelve a pulsar **+** con el mismo mes: "Todas las familias activas ya tienen su cargo".
-      Registra una familia nueva en **Padrón**, regresa y abre el mes: ofrece **Generar faltantes**
-      solo para ella. Nunca se duplica un cargo.
-- [ ] Abre un mes: ves cada familia con su domicilio, el monto y "Por pagar". Busca por familia o
-      domicilio. Elige una, escribe un motivo (mínimo 5 letras) y **Anular cargo**: queda
-      **Anulado** con su motivo y deja de contar en el total.
-- [ ] Ahora en **Padrón**, al dar de baja una familia con cargos sin pagar, aparece el aviso
+- [ ] **Cuota del mes:** en **Cuotas por mes** pulsa **+**, elige el mes actual. El monto ya
+      viene puesto ($150, el de ejemplo). Abajo ves cuántas familias quedarán debiendo y el total.
+      Pulsa **Asignar a 5 familias**: aparece el mes con su total por cobrar.
+- [ ] Pulsa **+** con el mes siguiente y cambia el monto a `180`: desde ese mes la cuota es $180
+      (en **Historial de montos** aparece la nueva). Los meses anteriores no cambian.
+- [ ] Vuelve a elegir un mes ya asignado: el monto queda fijo y dice que todas las familias ya
+      tienen su cuota. Registra una familia nueva en **Padrón**, abre el mes y pulsa
+      **Asignar a las familias nuevas**: solo se le asigna a ella. Nunca se duplica.
+- [ ] Abre un mes: ves cada familia con su domicilio, el monto y "Por pagar". Elige una, escribe
+      un motivo (mínimo 5 letras) y **Anular cargo**: queda **Anulado** y deja de contar.
+- [ ] **Multas:** en la pestaña **Multas** pulsa **+**, escribe el motivo ("No asistió a la
+      faena"), el monto (`100`) y el mes; busca y marca una o varias familias y pulsa
+      **Asignar a N familias**. Aparecen en la lista como "Por pagar". Ábrela y **anúlala** con
+      un motivo si fue un error.
+- [ ] En **Padrón**, al dar de baja una familia con cuotas o multas sin pagar, aparece el aviso
       "La familia … tiene un adeudo de $… ¿Darla de baja de todos modos?".
-- [ ] Abre la cuota que ya se usó: solo deja cambiar la nota (el monto y la fecha están
-      bloqueados y explica por qué).
-- [ ] **Sin internet** (`docker compose stop nginx`) también se generan meses y se anulan
-      cargos; quedan **Pendiente** y suben al reconectar. Si otro equipo generó el mismo mes, al
-      sincronizar no se duplica nada.
-- [ ] En la **Bitácora**, tipo **Cuotas y cargos**: "… registró la cuota de $180.00 al mes a
-      partir de …", "… generó los cargos de octubre 2026 por $…" y las anulaciones.
-- [ ] El cobrador no ve este módulo (verá sus cargos en Mis viviendas y cobrará en M7).
+- [ ] **Sin internet** también se asignan meses y multas y se anulan; quedan **Pendiente** y
+      suben al reconectar. Si otro equipo asignó el mismo mes, no se duplica nada.
+- [ ] En la **Bitácora**, tipo **Cuotas y cargos**: "… generó los cargos de octubre 2026 por $…",
+      "… asignó una multa de $100.00 a la familia …" y las anulaciones.
 
 Capturas de referencia: `docs/capturas/cuotas-*.png`.
 

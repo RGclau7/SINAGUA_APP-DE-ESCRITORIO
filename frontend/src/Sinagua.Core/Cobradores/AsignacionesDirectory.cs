@@ -40,7 +40,7 @@ public record AsignadaRow(LocalAsignacion Asignacion, LocalVivienda Vivienda, IR
 public record ViviendaOption(LocalVivienda Vivienda, IReadOnlyList<string> Familias, Guid? CobradorId, string? CobradorName);
 
 /// <summary>Lo que ve el cobrador de cada vivienda suya.</summary>
-public record MiFamilia(string Name, string? HeadName, string? HeadPhone, long PendingCents, int PendingMonths);
+public record MiFamilia(string Name, string? HeadName, string? HeadPhone, long PendingCents, int PendingCount);
 
 public record MiViviendaRow(LocalVivienda Vivienda, IReadOnlyList<MiFamilia> Familias)
 {

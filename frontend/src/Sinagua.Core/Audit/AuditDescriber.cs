@@ -172,6 +172,17 @@ public static class AuditDescriber
                 changes.AddRange(Changes(data is { } cd && cd.TryGetProperty("changes", out var cc) ? cc : data));
                 return new($"{who} corrigió la cuota que aplica desde {MonthOf(Text(data, "valid_from"))}.", AuditKind.Changed, changes, notes);
 
+            case "multa.created":
+                if (Text(data, "description") is { } motivo)
+                {
+                    notes.Add($"Motivo: «{motivo}».");
+                }
+                if (Text(data, "month") is { } mes)
+                {
+                    notes.Add($"Se cobra con el mes de {mes}.");
+                }
+                return new($"{who} asignó una multa de {MoneyOf(data, "amount_cents")} a la familia {Text(data, "familia") ?? ""}.".Replace(" .", "."), AuditKind.Warning, changes, notes);
+
             case "asignacion.created":
                 if (Text(data, "previous_cobrador") is { } previous)
                 {

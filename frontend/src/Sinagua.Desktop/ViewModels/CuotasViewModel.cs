@@ -9,6 +9,8 @@ using Sinagua.Core.Auth;
 using Sinagua.Core.Cuotas;
 using Sinagua.Core.Movements;
 using Sinagua.Core.Padron;
+using System.Collections.Generic;
+using System.ComponentModel;
 using Sinagua.Core.Sync;
 
 namespace Sinagua.Desktop.ViewModels;
@@ -19,15 +21,23 @@ public record MonthOption(int Value, string Label);
 /// Cuotas y cargos (M5): "Cargos por mes" genera el cargo mensual de cada familia y deja ver o
 /// anular cargos; "Cuotas" guarda el monto mensual con la fecha desde la que aplica.
 /// </summary>
+public enum CuotasTab
+{
+    Meses,
+    Multas,
+    Historial,
+}
+
 public partial class CuotasViewModel : ViewModelBase
 {
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(Current), nameof(IsPeriodos), nameof(IsCuotas))]
-    private bool _showCuotas;
+    [NotifyPropertyChangedFor(nameof(Current), nameof(IsMeses), nameof(IsMultas), nameof(IsHistorial))]
+    private CuotasTab _tab;
 
-    public CuotasViewModel(CuotasDirectory cuotas, MovementVoider voider, UserSession session, ConnectionStatusViewModel connection, SyncService sync)
+    public CuotasViewModel(CuotasDirectory cuotas, MovementVoider voider, PadronDirectory padron, UserSession session, ConnectionStatusViewModel connection, SyncService sync)
     {
         Periodos = new PeriodosViewModel(this, cuotas, voider, session, connection);
+        Multas = new MultasViewModel(this, cuotas, voider, padron, session, connection);
         Cuotas = new CuotasListViewModel(this, cuotas, session, connection);
         sync.Completed += (_, _) => Dispatcher.UIThread.Post(() => _ = RefreshAsync());
         _ = RefreshAsync();
@@ -35,27 +45,44 @@ public partial class CuotasViewModel : ViewModelBase
 
     public PeriodosViewModel Periodos { get; }
 
+    public MultasViewModel Multas { get; }
+
     public CuotasListViewModel Cuotas { get; }
 
-    public ViewModelBase Current => ShowCuotas ? Cuotas : Periodos;
-
-    public bool IsPeriodos
+    public ViewModelBase Current => Tab switch
     {
-        get => !ShowCuotas;
-        set
-        {
-            if (value) ShowCuotas = false;
-            else OnPropertyChanged(nameof(IsPeriodos));
-        }
+        CuotasTab.Multas => Multas,
+        CuotasTab.Historial => Cuotas,
+        _ => Periodos,
+    };
+
+    public bool IsMeses
+    {
+        get => Tab == CuotasTab.Meses;
+        set => SetTab(value, CuotasTab.Meses, nameof(IsMeses));
     }
 
-    public bool IsCuotas
+    public bool IsMultas
     {
-        get => ShowCuotas;
-        set
+        get => Tab == CuotasTab.Multas;
+        set => SetTab(value, CuotasTab.Multas, nameof(IsMultas));
+    }
+
+    public bool IsHistorial
+    {
+        get => Tab == CuotasTab.Historial;
+        set => SetTab(value, CuotasTab.Historial, nameof(IsHistorial));
+    }
+
+    private void SetTab(bool selected, CuotasTab tab, string property)
+    {
+        if (selected)
         {
-            if (value) ShowCuotas = true;
-            else OnPropertyChanged(nameof(IsCuotas));
+            Tab = tab;
+        }
+        else
+        {
+            OnPropertyChanged(property);
         }
     }
 
@@ -67,13 +94,8 @@ public partial class CuotasViewModel : ViewModelBase
     public async Task RefreshAsync()
     {
         await Periodos.RefreshAsync();
+        await Multas.RefreshAsync();
         await Cuotas.RefreshAsync();
-    }
-
-    public async Task GoToCuotasAndAddAsync()
-    {
-        ShowCuotas = true;
-        await Cuotas.NewCommand.ExecuteAsync(null);
     }
 
     private static string Capitalize(string text) => char.ToUpperInvariant(text[0]) + text[1..];
@@ -209,8 +231,17 @@ public partial class PeriodosViewModel : CuotasPageViewModel
     private int _formYear;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasPreview), nameof(PreviewCuota), nameof(PreviewMissing), nameof(PreviewTotal), nameof(PreviewWarning), nameof(CanGenerateMissing), nameof(ShowGenerateButton))]
+    [NotifyPropertyChangedFor(nameof(HasPreview), nameof(PreviewMissing), nameof(PreviewTotal), nameof(PreviewWarning), nameof(CanGenerateMissing), nameof(ShowGenerateButton), nameof(SaveLabel))]
     private GenerationPreview? _preview;
+
+    /// <summary>Monto por familia del mes (viene puesto el de la cuota vigente).</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(PreviewTotal))]
+    private string _formAmount = "";
+
+    /// <summary>El mes ya se asignó: su monto ya no cambia.</summary>
+    [ObservableProperty]
+    private bool _amountFixed;
 
     // Detalle de un mes
     [ObservableProperty]
@@ -253,36 +284,37 @@ public partial class PeriodosViewModel : CuotasPageViewModel
 
     public bool IsGenerating => Selected is null;
 
-    public string FormTitle => Selected is null ? "Generar cargos del mes" : $"Cargos de {Selected.Periodo.Label}";
+    public string FormTitle => Selected is null ? "Asignar cuota del mes" : $"Cuota de {Selected.Periodo.Label}";
 
     public string FormSubtitle => Selected is null
-        ? "Se crea un cargo con la cuota vigente para cada familia activa que aún no lo tenga."
+        ? "Elija el mes y el monto: cada familia activa quedará debiendo esa cuota."
         : $"{Selected.AmountLabel} · {Selected.CargosLabel} · {Selected.TotalLabel} por cobrar";
 
-    public string SaveLabel => Selected is null ? "Generar cargos" : "Generar faltantes";
+    public string SaveLabel => Selected is not null ? "Asignar a las familias nuevas"
+        : Preview is { Missing: > 0 } p ? (p.Missing == 1 ? "Asignar a 1 familia" : $"Asignar a {p.Missing} familias")
+        : "Asignar cuota";
 
     /// <summary>En el detalle de un mes solo se muestra si hay familias nuevas sin cargo.</summary>
     public bool HasPreview => Preview is not null && (Selected is null || Preview.Missing > 0);
 
     public bool ShowGenerateButton => Selected is null || CanGenerateMissing;
 
-    public string PreviewCuota => Preview?.Cuota is { } c ? $"{PadronDirectory.Money(c.AmountCents)} al mes" : "Sin cuota";
-
     public string PreviewMissing => Preview is null ? "" : Preview.Missing == 1 ? "1 familia" : $"{Preview.Missing} familias";
 
-    public string PreviewTotal => Preview is null ? "" : PadronDirectory.Money(Preview.TotalCents);
+    public string PreviewTotal => Preview is null ? ""
+        : Selected is null ? (CuotasDirectory.ParseMoney(FormAmount) is { } cents ? PadronDirectory.Money(cents * Preview.Missing) : "—")
+        : PadronDirectory.Money(Preview.TotalCents);
 
     public string? PreviewWarning => Preview switch
     {
         null => null,
         _ when Selected is not null => null,
-        { Cuota: null } p => $"No hay una cuota vigente para {Months.Label(p.Year, p.Month)}. Regístrela en la pestaña Cuotas.",
-        { Missing: 0, AlreadyGenerated: true } p => $"Todas las familias activas ya tienen su cargo de {Months.Label(p.Year, p.Month)}.",
+        { Missing: 0, AlreadyGenerated: true } p => $"Todas las familias activas ya tienen su cuota de {Months.Label(p.Year, p.Month)}.",
         { Missing: 0 } => "No hay familias activas en el padrón.",
         _ => null,
     };
 
-    public bool CanGenerateMissing => Preview?.CanGenerate == true;
+    public bool CanGenerateMissing => Preview is { Missing: > 0 } && (Selected is not null || Preview.Cuota is not null || !string.IsNullOrWhiteSpace(FormAmount));
 
     public bool HasCargo => SelectedCargo is not null;
 
@@ -291,6 +323,12 @@ public partial class PeriodosViewModel : CuotasPageViewModel
     partial void OnFormMonthChanged(MonthOption value) => _ = LoadPreviewAsync();
 
     partial void OnFormYearChanged(int value) => _ = LoadPreviewAsync();
+
+    partial void OnFormAmountChanged(string value)
+    {
+        OnPropertyChanged(nameof(CanGenerateMissing));
+        OnPropertyChanged(nameof(ShowGenerateButton));
+    }
 
     partial void OnCargoSearchChanged(string value)
     {
@@ -332,6 +370,9 @@ public partial class PeriodosViewModel : CuotasPageViewModel
     {
         if (Selected is null)
         {
+            var suggested = await _cuotas.SuggestedAmountAsync(FormYear, FormMonth.Value);
+            AmountFixed = suggested.Fixed;
+            FormAmount = suggested.Cents is { } cents ? (cents / 100m).ToString("0.##", System.Globalization.CultureInfo.InvariantCulture) : "";
             Preview = await _cuotas.PreviewAsync(_session, FormYear, FormMonth.Value);
         }
     }
@@ -369,7 +410,7 @@ public partial class PeriodosViewModel : CuotasPageViewModel
         Page = page.Page;
         TotalPages = page.TotalPages;
         PageLabel = $"Página {page.Page} de {page.TotalPages} · {page.Total} meses";
-        EmptyMessage = page.Total == 0 ? "Todavía no se generan cargos. Pulse el botón + para generar los del mes." : null;
+        EmptyMessage = page.Total == 0 ? "Todavía no se asigna ninguna cuota. Pulse el botón + para asignar la del mes." : null;
         Selected = IsFormOpen && selectedId is not null ? Rows.FirstOrDefault(r => r.Periodo.Id == selectedId) : Selected;
         _refreshing = false;
 
@@ -407,16 +448,10 @@ public partial class PeriodosViewModel : CuotasPageViewModel
     [RelayCommand]
     private async Task GenerateAsync()
     {
-        var (year, month) = Selected is { } s ? (s.Periodo.Year, s.Periodo.Month) : (FormYear, FormMonth.Value);
-        var result = await _cuotas.GenerateAsync(_session, year, month);
+        var result = Selected is { } s
+            ? await _cuotas.GenerateAsync(_session, s.Periodo.Year, s.Periodo.Month)
+            : await _cuotas.AssignMonthAsync(_session, FormYear, FormMonth.Value, FormAmount);
         await DoneAsync(result.Success, result.Error, result.Notice ?? "", close: Selected is null);
-    }
-
-    [RelayCommand]
-    private Task AddCuotaAsync()
-    {
-        CloseForm();
-        return Owner.GoToCuotasAndAddAsync();
     }
 
     [RelayCommand]
@@ -617,5 +652,271 @@ public partial class CuotasListViewModel : CuotasPageViewModel
         {
             Selected = null;
         }
+    }
+}
+
+// ---- Multas -------------------------------------------------------------------------------
+
+public class MultaRowViewModel(CargoRow row)
+{
+    public LocalCargo Cargo { get; } = row.Cargo;
+
+    public string FamiliaName => row.FamiliaName;
+
+    public string ViviendaLabel => row.ViviendaLabel;
+
+    public string Description => Cargo.Description ?? "";
+
+    public string MonthLabel => Months.Capitalized(Cargo.Year, Cargo.Month);
+
+    public string AmountLabel => PadronDirectory.Money(Cargo.AmountCents);
+
+    public bool IsVoided => Cargo.IsVoided;
+
+    public string StatusLabel => Cargo.IsVoided ? "Anulada" : "Por pagar";
+
+    public string? VoidReason => Cargo.VoidReason is { } r ? $"Anulada: {r}" : null;
+
+    public bool IsPending => row.State == RowState.Pending;
+
+    public bool IsRejected => row.State == RowState.Rejected;
+
+    public string? Message => row.Message;
+}
+
+public partial class FamiliaOptionViewModel(PadronOption option) : ObservableObject
+{
+    [ObservableProperty]
+    private bool _isChecked;
+
+    public Guid Id => option.Id;
+
+    public string Label => option.Label;
+}
+
+/// <summary>
+/// Multas: se asignan a una o varias familias con su motivo, monto y mes. Quedan como un cargo
+/// más de la familia (se cobran junto con sus cuotas) y se anulan con motivo.
+/// </summary>
+public partial class MultasViewModel : CuotasPageViewModel
+{
+    private readonly CuotasDirectory _cuotas;
+    private readonly MovementVoider _voider;
+    private readonly PadronDirectory _padron;
+    private readonly UserSession _session;
+    private List<PadronOption> _allFamilias = [];
+    private bool _refreshing;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsNew), nameof(IsDetail), nameof(FormTitle), nameof(FormSubtitle), nameof(CanVoid))]
+    private MultaRowViewModel? _selected;
+
+    [ObservableProperty]
+    private string _search = "";
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(PreviousPageCommand), nameof(NextPageCommand))]
+    private int _page = 1;
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(NextPageCommand))]
+    private int _totalPages = 1;
+
+    [ObservableProperty]
+    private string _pageLabel = "";
+
+    [ObservableProperty]
+    private string? _emptyMessage;
+
+    [ObservableProperty]
+    private string _familiaSearch = "";
+
+    [ObservableProperty]
+    private string _formDescription = "";
+
+    [ObservableProperty]
+    private string _formAmount = "";
+
+    [ObservableProperty]
+    private MonthOption _formMonth;
+
+    [ObservableProperty]
+    private int _formYear;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(SaveLabel))]
+    private int _checkedCount;
+
+    [ObservableProperty]
+    private string _voidReason = "";
+
+    public MultasViewModel(CuotasViewModel owner, CuotasDirectory cuotas, MovementVoider voider, PadronDirectory padron, UserSession session, ConnectionStatusViewModel connection)
+        : base(owner, connection)
+    {
+        _cuotas = cuotas;
+        _voider = voider;
+        _padron = padron;
+        _session = session;
+        _formMonth = CuotasViewModel.MonthOptions[DateTime.Today.Month - 1];
+        _formYear = DateTime.Today.Year;
+    }
+
+    public ObservableCollection<MultaRowViewModel> Rows { get; } = [];
+
+    public ObservableCollection<FamiliaOptionViewModel> Familias { get; } = [];
+
+    public bool IsNew => Selected is null;
+
+    public bool IsDetail => Selected is not null;
+
+    public bool CanVoid => Selected is { IsVoided: false };
+
+    public string FormTitle => Selected is null ? "Asignar multa" : $"Multa de {Selected.FamiliaName}";
+
+    public string FormSubtitle => Selected is null
+        ? "Elija las familias, el motivo y el monto. La multa se cobra junto con sus cuotas."
+        : $"{Selected.Description} · {Selected.MonthLabel} · {Selected.AmountLabel}";
+
+    public string SaveLabel => CheckedCount switch
+    {
+        0 => "Asignar multa",
+        1 => "Asignar a 1 familia",
+        var n => $"Asignar a {n} familias",
+    };
+
+    partial void OnSearchChanged(string value)
+    {
+        Page = 1;
+        _ = RefreshAsync();
+    }
+
+    partial void OnFamiliaSearchChanged(string value) => FilterFamilias();
+
+    partial void OnSelectedChanged(MultaRowViewModel? value)
+    {
+        if (value is null || _refreshing)
+        {
+            return;
+        }
+
+        VoidReason = "";
+        Message = null;
+        IsFormOpen = true;
+    }
+
+    public async Task RefreshAsync()
+    {
+        var page = await _cuotas.ListMultasAsync(_session, Search, Page);
+        var selectedId = Selected?.Cargo.Id;
+        _refreshing = true;
+        Rows.Clear();
+        foreach (var row in page.Rows)
+        {
+            Rows.Add(new MultaRowViewModel(row));
+        }
+        Selected = IsFormOpen && selectedId is not null ? Rows.FirstOrDefault(r => r.Cargo.Id == selectedId) : null;
+        _refreshing = false;
+        Page = page.Page;
+        TotalPages = page.TotalPages;
+        PageLabel = $"Página {page.Page} de {page.TotalPages} · {page.Total} multas";
+        EmptyMessage = page.Total > 0 ? null
+            : string.IsNullOrWhiteSpace(Search) ? "No hay multas. Pulse el botón + para asignar una." : "No hay multas que coincidan con la búsqueda.";
+    }
+
+    [RelayCommand]
+    private async Task NewAsync()
+    {
+        Selected = null;
+        FormDescription = "";
+        FormAmount = "";
+        FormMonth = CuotasViewModel.MonthOptions[DateTime.Today.Month - 1];
+        FormYear = DateTime.Today.Year;
+        FamiliaSearch = "";
+        _allFamilias = [.. await _padron.ActiveFamiliasAsync()];
+        FilterFamilias(clear: true);
+        Message = null;
+        IsFormOpen = true;
+    }
+
+    private readonly HashSet<Guid> _checked = [];
+
+    private void FilterFamilias(bool clear = false)
+    {
+        if (clear)
+        {
+            _checked.Clear();
+        }
+        foreach (var option in Familias)
+        {
+            option.PropertyChanged -= OnFamiliaChanged;
+        }
+        Familias.Clear();
+        var term = PadronDirectory.SearchKey(FamiliaSearch);
+        foreach (var f in _allFamilias.Where(f => term.Length == 0 || PadronDirectory.SearchKey(f.Label).Contains(term)))
+        {
+            var vm = new FamiliaOptionViewModel(f) { IsChecked = _checked.Contains(f.Id) };
+            vm.PropertyChanged += OnFamiliaChanged;
+            Familias.Add(vm);
+        }
+        CheckedCount = _checked.Count;
+    }
+
+    private void OnFamiliaChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (sender is FamiliaOptionViewModel option && e.PropertyName == nameof(FamiliaOptionViewModel.IsChecked))
+        {
+            if (option.IsChecked)
+            {
+                _checked.Add(option.Id);
+            }
+            else
+            {
+                _checked.Remove(option.Id);
+            }
+            CheckedCount = _checked.Count;
+        }
+    }
+
+    [RelayCommand]
+    private void CloseForm()
+    {
+        IsFormOpen = false;
+        Selected = null;
+        Message = null;
+    }
+
+    [RelayCommand]
+    private async Task SaveAsync()
+    {
+        var result = await _cuotas.CreateMultasAsync(_session, [.. _checked], FormDescription, FormAmount, FormYear, FormMonth.Value);
+        await DoneAsync(result.Success, result.Error, result.Notice ?? "");
+    }
+
+    [RelayCommand]
+    private async Task VoidAsync()
+    {
+        if (Selected is { } multa)
+        {
+            var result = await _voider.VoidAsync<LocalCargo>(_session, multa.Cargo.Id, VoidReason);
+            await DoneAsync(result.Success, result.Error, $"Se anuló la multa de {multa.FamiliaName}.");
+        }
+    }
+
+    private bool CanGoBack() => Page > 1;
+
+    [RelayCommand(CanExecute = nameof(CanGoBack))]
+    private async Task PreviousPageAsync()
+    {
+        Page--;
+        await RefreshAsync();
+    }
+
+    private bool CanGoForward() => Page < TotalPages;
+
+    [RelayCommand(CanExecute = nameof(CanGoForward))]
+    private async Task NextPageAsync()
+    {
+        Page++;
+        await RefreshAsync();
     }
 }

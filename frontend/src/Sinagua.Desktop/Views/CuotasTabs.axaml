@@ -6,16 +6,22 @@
 
     <Border Classes="segmented tabs">
         <StackPanel Orientation="Horizontal" Spacing="2">
-            <ToggleButton IsChecked="{Binding IsPeriodos}" AutomationProperties.Name="Cargos por mes">
+            <ToggleButton IsChecked="{Binding IsMeses}" AutomationProperties.Name="Cuotas por mes">
                 <StackPanel Orientation="Horizontal" Spacing="7">
                     <PathIcon Data="{StaticResource IconCalendar}" Width="15" Height="15" />
-                    <TextBlock Text="Cargos por mes" />
+                    <TextBlock Text="Cuotas por mes" />
                 </StackPanel>
             </ToggleButton>
-            <ToggleButton IsChecked="{Binding IsCuotas}" AutomationProperties.Name="Cuotas">
+            <ToggleButton IsChecked="{Binding IsMultas}" AutomationProperties.Name="Multas">
+                <StackPanel Orientation="Horizontal" Spacing="7">
+                    <PathIcon Data="{StaticResource IconWarning}" Width="15" Height="15" />
+                    <TextBlock Text="Multas" />
+                </StackPanel>
+            </ToggleButton>
+            <ToggleButton IsChecked="{Binding IsHistorial}" AutomationProperties.Name="Historial de montos">
                 <StackPanel Orientation="Horizontal" Spacing="7">
                     <PathIcon Data="{StaticResource IconCash}" Width="15" Height="15" />
-                    <TextBlock Text="Cuotas" />
+                    <TextBlock Text="Historial de montos" />
                 </StackPanel>
             </ToggleButton>
         </StackPanel>

@@ -98,7 +98,8 @@ Códigos: `invalid_credentials` (401), `account_locked` (423, con `details.retry
 | GET / POST | `/api/v1/cuotas` | `padron.gestionar` | Historial de cuotas (con `is_current`) / alta `{amount_cents, valid_from: "2026-11", note?}` |
 | PATCH | `/api/v1/cuotas/{id}` | `padron.gestionar` | Corrige una cuota (monto y fecha solo si aún no se usó) |
 | GET | `/api/v1/periodos` | `padron.gestionar` | Meses generados con cargos, anulados y total |
-| POST | `/api/v1/periodos/generar` | `padron.gestionar` | Genera o completa los cargos de un mes `{year, month}` |
+| POST | `/api/v1/periodos/generar` | `padron.gestionar` | Asigna la cuota del mes y genera o completa sus cargos `{year, month, amount_cents?}` |
+| GET / POST | `/api/v1/multas` | `padron.gestionar` | Multas / asignar `{familia_ids, description, amount_cents, year, month}` |
 | GET | `/api/v1/periodos/{id}/cargos?search=` | `padron.gestionar` | Cargos del mes, de 20 en 20 |
 | GET | `/api/v1/familias/{id}/cargos` | `padron.gestionar` | Cargos de una familia por mes (estado de cuenta) |
 | POST | `/api/v1/movements/cargos/{id}/void` | `movimientos.anular` | Anula un cargo `{reason}` |
@@ -243,6 +244,12 @@ RF3 a RF5, CDU3 a CDU5. Tablas `viviendas` (domicilios), `familias` y `habitante
   escritorio encola una sola mutación `periodos` y calcula los cargos con los mismos ids; el
   servidor los crea y los publica. El periodo trae `cargo_ids` para quitar del equipo lo que el
   servidor no generó.
+- **Pantalla "cuota por mes":** el administrador elige el mes y el monto (viene el del mes
+  anterior) y asigna. Si el monto cambia, se registra una cuota a partir de ese mes; un mes ya
+  asignado no cambia de monto (`month_has_cuota`). El historial de montos queda en su pestaña.
+- **Multas:** cargos con `concept = multa`, motivo (`description`), monto y mes, sin periodo,
+  para una o varias familias. Cuentan como adeudo, se cobrarán junto con las cuotas (M7) y se
+  anulan con motivo; también se crean sin conexión.
 - **Cargos = movimientos:** no se editan ni se borran; se anulan con motivo (M3).
 - **Adeudo:** `CargoDebts` (servidor y escritorio) = cargos sin anular; M7 restará lo pagado.
   Ya se usa para avisar al dar de baja una familia o vivienda.

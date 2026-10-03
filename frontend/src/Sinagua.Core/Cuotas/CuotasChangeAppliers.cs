@@ -79,7 +79,9 @@ public class CargosChangeApplier : IChangeApplier
         }
 
         var cargo = await db.Set<LocalCargo>().FindAsync([change.EntityId], ct) ?? CuotasChangeApplier.Add(db, new LocalCargo { Id = change.EntityId });
-        cargo.PeriodoId = Guid.TryParse(Json.Text(p, "periodo_id"), out var periodo) ? periodo : cargo.PeriodoId;
+        cargo.PeriodoId = Guid.TryParse(Json.Text(p, "periodo_id"), out var periodo) ? periodo : null;
+        cargo.Concept = Json.Text(p, "concept") ?? LocalCargo.Cuota;
+        cargo.Description = Json.Text(p, "description");
         cargo.FamiliaId = Guid.TryParse(Json.Text(p, "familia_id"), out var familia) ? familia : cargo.FamiliaId;
         cargo.Year = (int)Json.Long(p, "year");
         cargo.Month = (int)Json.Long(p, "month");

@@ -61,7 +61,7 @@ public partial class MainViewModel : ViewModelBase
             ModuleViewModel.CommunitiesKey => new CommunitiesViewModel(_api),
             ModuleViewModel.AuditKey => new BitacoraViewModel(_audit, s, _sync),
             ModuleViewModel.PadronKey => new PadronViewModel(_padron, s, _connection, _sync),
-            ModuleViewModel.CuotasKey => new CuotasViewModel(_cuotas, _voider, s, _connection, _sync),
+            ModuleViewModel.CuotasKey => new CuotasViewModel(_cuotas, _voider, _padron, s, _connection, _sync),
             ModuleViewModel.CobradoresKey => new CobradoresViewModel(_asignaciones, s, _connection, _sync),
             ModuleViewModel.MisViviendasKey => new MisViviendasViewModel(_asignaciones, s, _sync),
             _ => null,
