@@ -4,7 +4,7 @@ Gestor financiero del pozo comunitario: cuotas por familia, cobranza, gastos con
 entregas, cortes, alertas y bitácora. Por ahora solo la **app de escritorio**, que funciona
 **sin internet** y sincroniza con el servidor al reconectarse.
 
-Estado: **M0 Cimientos**, **M1 Autenticación**, **M2 Usuarios y permisos**, **M3 Bitácora y anulación**, **M4 Padrón** y **M5 Cuotas y cargos** (todavía sin cobros ni gastos).
+Estado: **M0 Cimientos**, **M1 Autenticación**, **M2 Usuarios y permisos**, **M3 Bitácora y anulación**, **M4 Padrón**, **M5 Cuotas y cargos** y **M6 Cobradores** (todavía sin cobros ni gastos).
 
 El sistema atiende **varias comunidades**, cada una con su información independiente
 (ver [Varias comunidades](#varias-comunidades)).
@@ -102,6 +102,10 @@ Códigos: `invalid_credentials` (401), `account_locked` (423, con `details.retry
 | GET | `/api/v1/periodos/{id}/cargos?search=` | `padron.gestionar` | Cargos del mes, de 20 en 20 |
 | GET | `/api/v1/familias/{id}/cargos` | `padron.gestionar` | Cargos de una familia por mes (estado de cuenta) |
 | POST | `/api/v1/movements/cargos/{id}/void` | `movimientos.anular` | Anula un cargo `{reason}` |
+| GET | `/api/v1/cobradores` | `usuarios.gestionar` | Cobradores con su número de viviendas |
+| GET / POST | `/api/v1/asignaciones` | `usuarios.gestionar` | Asignaciones (`?cobrador_id=&vivienda_id=&historial=1`) / asignar `{cobrador_id, vivienda_ids: []}` |
+| POST | `/api/v1/asignaciones/{id}/end` · `/asignaciones/reasignar` | `usuarios.gestionar` | Quitar una vivienda / pasar todas `{from_cobrador_id, to_cobrador_id}` |
+| GET | `/api/v1/mis-viviendas` | `padron.consultar_asignadas` | El cobrador consulta sus viviendas, familias y titulares |
 | GET | `/api/v1/admin/communities` | superadministrador | Lista comunidades |
 | POST | `/api/v1/admin/communities` | superadministrador | Crea una comunidad y su primer administrador `{name, admin: {name, email, password}}` |
 
@@ -170,7 +174,8 @@ Una sola base PostgreSQL; cada tabla de negocio lleva `community_id`.
   a cada modelo y llena `community_id` al crear. Sin comunidad activa no se ve nada, y no se puede
   crear un registro en otra comunidad ni cambiarlo de comunidad.
 - **Segunda barrera, PostgreSQL:** Row-Level Security en `devices`, `sync_mutations`,
-  `sync_changes`, `audit_logs`, `viviendas`, `familias` y `habitantes`, con la comunidad pasada en `app.community_id`. Aunque una
+  `sync_changes`, `audit_logs`, `viviendas`, `familias`, `habitantes`, `cuotas`, `periodos`,
+  `cargos` y `asignaciones`, con la comunidad pasada en `app.community_id`. Aunque una
   consulta se salte Eloquent, no ve ni escribe filas ajenas.
 - Índices únicos por comunidad: el prefijo de folio `E01` existe una vez en cada comunidad.
   Los módulos siguientes harán lo mismo con folio + comunidad y familia + periodo + comunidad.
@@ -242,6 +247,23 @@ RF3 a RF5, CDU3 a CDU5. Tablas `viviendas` (domicilios), `familias` y `habitante
 - **Adeudo:** `CargoDebts` (servidor y escritorio) = cargos sin anular; M7 restará lo pagado.
   Ya se usa para avisar al dar de baja una familia o vivienda.
 - Todo con `community_id`, filtro global, RLS y bitácora (tipo "Cuotas y cargos").
+
+## Cobradores (M6)
+
+- **Asignaciones con vigencia:** tabla `asignaciones` (cobrador, vivienda, `starts_on`, `ends_on`).
+  Una vivienda tiene a lo más un cobrador vigente (índice único parcial en PostgreSQL); asignarla
+  a otro cierra la anterior, que se conserva como historial. Se puede quitar una vivienda o pasar
+  todas las de un cobrador a otro (por ejemplo, al desactivarlo; el aviso `reassign_viviendas`
+  ya usa las asignaciones reales).
+- **Lo que descarga el cobrador:** `App\Sync\RestrictsRecords` filtra el feed por registro. El
+  cobrador recibe solo sus viviendas asignadas, las familias que viven ahí, sus integrantes,
+  sus cargos y sus propias asignaciones. El `scope` lleva `|restricted:entidades:huella`; si le
+  cambian las viviendas, cambia la huella y el escritorio borra esas tablas y descarga de nuevo.
+- **Reglas de acceso** (`AccessRules`): ver o cobrar una vivienda = administrador o cobrador con
+  esa vivienda vigente (`DbAssignments`). El cobrador consulta, pero no modifica el padrón.
+- **Escritorio:** el administrador tiene el módulo Cobradores (lista, y panel para ver, quitar,
+  agregar o pasar viviendas); el cobrador tiene **Mis viviendas** (familias, titular, teléfono y
+  adeudo; sin conexión con lo último sincronizado).
 
 ## Diseño acordado para el cobro (M5/M7)
 

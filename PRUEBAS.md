@@ -1,8 +1,8 @@
-# Cómo probar SINAGUA (M0 a M5)
+# Cómo probar SINAGUA (M0 a M6)
 
 Guía paso a paso para revisar lo construido hasta ahora: inicio de sesión, trabajo sin
 internet, gestión de usuarios, bitácora, padrón (familias, habitantes y viviendas) y cuotas
-con sus cargos mensuales. Todavía no hay cobros ni gastos.
+con sus cargos mensuales, y cobradores con sus viviendas asignadas. Todavía no hay cobros ni gastos.
 
 ## Cuentas de prueba
 
@@ -58,7 +58,8 @@ docker compose exec api php artisan db:seed --class=DemoSeeder
 ```
 
    La primera vez también deja **5 familias de ejemplo** en San Isidro (dos de ellas en el mismo
-   domicilio, Calle del Pozo 3) y una **cuota de $150.00 al mes** desde enero. Si ya tenías el servidor de antes, primero agrega las tablas
+   domicilio, Calle del Pozo 3), una **cuota de $150.00 al mes** desde enero y le asigna a
+   `cobrador@sanisidro.test` 3 viviendas (Calle del Pozo 3, Calle Hidalgo 10 y Callejón Real 9). Si ya tenías el servidor de antes, primero agrega las tablas
    nuevas sin borrar nada: `docker compose exec api php artisan migrate` y luego repite este paso.
 
 1.4. Para **reiniciar las cuentas de prueba** (quitar bloqueos, reactivarlas, restaurar
@@ -135,7 +136,7 @@ Marca cada punto cuando lo hayas comprobado.
 ### Menú según el rol
 
 - [ ] Con `admin@sanisidro.test` ves todos los módulos, incluido **Usuarios y permisos**.
-- [ ] Con `cobrador@sanisidro.test` solo ves **Inicio**, **Cobranza** y **Entregas y cortes**.
+- [ ] Con `cobrador@sanisidro.test` solo ves **Inicio**, **Mis viviendas**, **Cobranza** y **Entregas y cortes**.
 - [ ] Con `superadmin@sinagua.test` solo ves **Comunidades**.
 
 ### Trabajar sin internet
@@ -283,8 +284,8 @@ pestañas, **Familias**, **Habitantes** y **Viviendas**.
 - [ ] En la **Bitácora**, filtra por tipo **Padrón**: "Ana María López registró a la familia
       Martínez Luna en Calle Morelos 5.", "… dio de baja a la familia …" con su motivo, y los
       cambios como **Antes → Ahora** (Titular, Domicilio, Teléfono…).
-- [ ] Con `cobrador@sanisidro.test` no aparece **Padrón** en el menú (en M6 verá solo sus
-      viviendas asignadas).
+- [ ] Con `cobrador@sanisidro.test` no aparece **Padrón** en el menú: ve solo sus viviendas
+      en **Mis viviendas** (M6).
 - [ ] Una comunidad no ve el padrón de la otra: `admin@lacanada.test` (desde otro equipo o
       borrando los datos locales) no ve ninguna de estas familias.
 
@@ -319,9 +320,37 @@ pestañas: **Cargos por mes** y **Cuotas**.
       sincronizar no se duplica nada.
 - [ ] En la **Bitácora**, tipo **Cuotas y cargos**: "… registró la cuota de $180.00 al mes a
       partir de …", "… generó los cargos de octubre 2026 por $…" y las anulaciones.
-- [ ] El cobrador no ve este módulo todavía (cobrará en M7).
+- [ ] El cobrador no ve este módulo (verá sus cargos en Mis viviendas y cobrará en M7).
 
 Capturas de referencia: `docs/capturas/cuotas-*.png`.
+
+### Cobradores (M6)
+
+Entra como `admin@sanisidro.test`, pulsa **Sincronizar** y ve a **Cobradores**.
+
+- [ ] Ves a "José Martínez Ruiz" con **3 viviendas**. Haz clic: el panel muestra sus viviendas
+      asignadas (con las familias y desde cuándo).
+- [ ] En **Agregar viviendas** marca "Camino al Salto 21" y pulsa **Asignar 1 vivienda(s)**.
+      Ahora tiene 4. Quita una con **Quitar**: deja de ser suya (no se borra: queda en el historial).
+- [ ] Desmarca **Solo viviendas sin cobrador**: cada vivienda dice de quién es ahora ("Ahora: …").
+      Si eliges una de otro cobrador, se le quita a él y pasa a este (una vivienda tiene un solo
+      cobrador a la vez).
+- [ ] Con el botón **+** eliges primero el cobrador y luego las viviendas.
+- [ ] Registra otro cobrador en **Usuarios y permisos**, vuelve y usa **Pasar todas a otro
+      cobrador**: todas las viviendas de José pasan al nuevo.
+- [ ] Desactiva a un cobrador con viviendas en **Usuarios y permisos**: avisa que hay que
+      reasignarlas, y en Cobradores aparece con la etiqueta **Reasignar**.
+- [ ] **El cobrador solo ve lo suyo:** cierra sesión y entra como `cobrador@sanisidro.test`.
+      Pulsa **Sincronizar** y ve a **Mis viviendas**: solo aparecen sus viviendas, con cada
+      familia, su titular, el teléfono y lo que debe ("1 mes(es) · $150.00" si ya se generaron
+      cargos). No ve las demás familias, ni usuarios, ni cuotas, ni bitácora.
+- [ ] Vuelve como administradora, asígnale o quítale una vivienda y sincroniza; al entrar de
+      nuevo como cobrador y sincronizar, su lista cambia.
+- [ ] Sin internet el cobrador sigue viendo sus viviendas con lo último que descargó.
+- [ ] En la **Bitácora**, tipo **Cobradores**: "… asignó Calle 1 a José Martínez Ruiz." (y quién
+      la cobraba antes) y "… quitó … a …".
+
+Capturas de referencia: `docs/capturas/cobradores-*.png`.
 
 ### Cierre por inactividad
 
