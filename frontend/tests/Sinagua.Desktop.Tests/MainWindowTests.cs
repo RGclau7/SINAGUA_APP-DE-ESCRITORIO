@@ -26,7 +26,7 @@ public class MainWindowTests
         var sync = new SyncService(db, api, []);
         var connection = new ConnectionStatusViewModel(connectivity, sync, new SyncScheduler(sync, connectivity));
         var auth = new AuthService(db, api, new InMemoryTokenStore(), connectivity, sync);
-        var vm = new MainViewModel(connection, auth, new UserDirectory(db), sync, new ThemeViewModel(PreferencesStore.InMemory()), PreferencesStore.InMemory(), api, new AuditQuery(db));
+        var vm = new MainViewModel(connection, auth, new UserDirectory(db), sync, new ThemeViewModel(PreferencesStore.InMemory()), PreferencesStore.InMemory(), api, new AuditQuery(db), new Sinagua.Core.Padron.PadronDirectory(db, new Sinagua.Core.Padron.NoDebts()));
         var window = new MainWindow(auth) { DataContext = vm };
         window.Show();
         return (window, vm, api, db);

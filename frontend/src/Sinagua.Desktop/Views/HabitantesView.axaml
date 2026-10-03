@@ -1,0 +1,117 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Sinagua.Desktop.ViewModels"
+             xmlns:views="using:Sinagua.Desktop.Views"
+             xmlns:padron="using:Sinagua.Core.Padron"
+             xmlns:c="using:Sinagua.Desktop.Controls"
+             x:Class="Sinagua.Desktop.Views.HabitantesView"
+             x:DataType="vm:HabitantesViewModel">
+
+    <c:ListPageLayout IsFormOpen="{Binding IsFormOpen}" FormTitle="{Binding FormTitle}" FormSubtitle="{Binding FormSubtitle}"
+                      AddCommand="{Binding NewCommand}" AddLabel="Agregar integrante" CloseCommand="{Binding CloseFormCommand}"
+                      Notice="{Binding Notice}" FormWidth="440">
+
+        <c:ListPageLayout.Toolbar>
+            <views:PadronToolbar SearchHint="Buscar por nombre, teléfono o familia" />
+        </c:ListPageLayout.Toolbar>
+
+        <c:ListPageLayout.Table>
+            <Border Classes="card" Padding="0">
+                <Grid RowDefinitions="Auto,*,Auto">
+                    <Border Background="{DynamicResource SurfaceAlt}" Padding="28,10" CornerRadius="8,8,0,0"
+                            BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1">
+                        <Grid ColumnDefinitions="*,*,130,250">
+                            <TextBlock Classes="label" Text="NOMBRE" />
+                            <TextBlock Grid.Column="1" Classes="label" Text="FAMILIA" />
+                            <TextBlock Grid.Column="2" Classes="label" Text="TELÉFONO" />
+                            <TextBlock Grid.Column="3" Classes="label" Text="ESTADO" />
+                        </Grid>
+                    </Border>
+
+                    <Panel Grid.Row="1">
+                        <ListBox Classes="rows" ItemsSource="{Binding Rows}" SelectedItem="{Binding Selected}" Margin="8">
+                            <ListBox.ItemTemplate>
+                                <DataTemplate x:DataType="vm:HabitanteRowViewModel">
+                                    <Grid ColumnDefinitions="Auto,*,*,130,250">
+                                        <Border Classes="avatar" Margin="0,0,12,0">
+                                            <TextBlock Text="{Binding Initials}" />
+                                        </Border>
+                                        <TextBlock Grid.Column="1" Text="{Binding Name}" FontWeight="SemiBold" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,0,12,0" />
+                                        <StackPanel Grid.Column="2" VerticalAlignment="Center" Margin="0,0,12,0">
+                                            <TextBlock Text="{Binding FamiliaLabel}" TextTrimming="CharacterEllipsis" />
+                                            <TextBlock Text="{Binding ViviendaLabel}" Classes="muted small" TextTrimming="CharacterEllipsis" />
+                                        </StackPanel>
+                                        <TextBlock Grid.Column="3" Text="{Binding Phone}" Classes="mono" VerticalAlignment="Center" />
+                                        <WrapPanel Grid.Column="4" VerticalAlignment="Center">
+                                            <Border Classes="pill accent" IsVisible="{Binding IsHead}" Margin="0,2,6,2" ToolTip.Tip="Responde por la cuota de su familia">
+                                                <TextBlock Text="Titular" />
+                                            </Border>
+                                            <Border Classes="pill" Classes.success="{Binding IsActive}" Margin="0,2,6,2">
+                                                <TextBlock Text="{Binding ActiveLabel}" />
+                                            </Border>
+                                            <Border Classes="pill warning" IsVisible="{Binding IsPending}" Margin="0,2,6,2" ToolTip.Tip="Guardado en este equipo; se enviará cuando haya internet">
+                                                <TextBlock Text="Pendiente" />
+                                            </Border>
+                                            <Border Classes="pill danger" IsVisible="{Binding IsRejected}" Margin="0,2,6,2" ToolTip.Tip="{Binding Message}">
+                                                <TextBlock Text="No aceptado" />
+                                            </Border>
+                                        </WrapPanel>
+                                    </Grid>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+                        <TextBlock Text="{Binding EmptyMessage}" Classes="muted" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                   IsVisible="{Binding EmptyMessage, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                    </Panel>
+
+                    <Border Grid.Row="2" Padding="16,12,88,12" BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <Button Classes="outline" Content="Anterior" Command="{Binding PreviousPageCommand}" />
+                            <Button Classes="outline" Content="Siguiente" Command="{Binding NextPageCommand}" />
+                        </StackPanel>
+                    </Border>
+                </Grid>
+            </Border>
+        </c:ListPageLayout.Table>
+
+        <c:ListPageLayout.Form>
+            <StackPanel Spacing="5">
+                <TextBlock Classes="label" Text="Nombre(s) *" />
+                <TextBox Text="{Binding FormGivenNames}" Margin="0,0,0,8" />
+
+                <Grid ColumnDefinitions="*,10,*" Margin="0,0,0,8">
+                    <StackPanel Spacing="6">
+                        <TextBlock Classes="label" Text="Apellido paterno *" />
+                        <TextBox Text="{Binding FormPaternalSurname}" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="2" Spacing="6">
+                        <TextBlock Classes="label" Text="Apellido materno" />
+                        <TextBox Text="{Binding FormMaternalSurname}" />
+                    </StackPanel>
+                </Grid>
+
+                <TextBlock Classes="label" Text="Teléfono (opcional, 10 dígitos)" />
+                <TextBox Text="{Binding FormPhone}" Watermark="415 123 4567" Margin="0,0,0,8" />
+
+                <TextBlock Classes="label" Text="Familia *" />
+                <ComboBox ItemsSource="{Binding Familias}" SelectedItem="{Binding FormFamilia}" HorizontalAlignment="Stretch"
+                          PlaceholderText="Elija la familia" Margin="0,0,0,8">
+                    <ComboBox.ItemTemplate>
+                        <DataTemplate x:DataType="padron:PadronOption">
+                            <TextBlock Text="{Binding Label}" />
+                        </DataTemplate>
+                    </ComboBox.ItemTemplate>
+                </ComboBox>
+                <TextBlock Classes="muted small" TextWrapping="Wrap" Margin="0,0,0,8"
+                           Text="Para registrar una familia nueva con su titular, use la pestaña Familias." />
+
+                <views:PadronRecordStatus />
+            </StackPanel>
+        </c:ListPageLayout.Form>
+
+        <c:ListPageLayout.FormFooter>
+            <views:PadronFormFooter />
+        </c:ListPageLayout.FormFooter>
+    </c:ListPageLayout>
+
+</UserControl>

@@ -1,0 +1,31 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Sinagua.Desktop.ViewModels"
+             x:Class="Sinagua.Desktop.Views.PadronTabs"
+             x:DataType="vm:PadronViewModel">
+
+    <!-- Selector de pestañas del padrón -->
+    <Border Classes="segmented tabs">
+        <StackPanel Orientation="Horizontal" Spacing="2">
+            <ToggleButton IsChecked="{Binding IsFamilias}" AutomationProperties.Name="Familias">
+                <StackPanel Orientation="Horizontal" Spacing="7">
+                    <PathIcon Data="{StaticResource IconFamily}" Width="15" Height="15" />
+                    <TextBlock Text="Familias" />
+                </StackPanel>
+            </ToggleButton>
+            <ToggleButton IsChecked="{Binding IsHabitantes}" AutomationProperties.Name="Habitantes">
+                <StackPanel Orientation="Horizontal" Spacing="7">
+                    <PathIcon Data="{StaticResource IconPerson}" Width="15" Height="15" />
+                    <TextBlock Text="Habitantes" />
+                </StackPanel>
+            </ToggleButton>
+            <ToggleButton IsChecked="{Binding IsViviendas}" AutomationProperties.Name="Viviendas">
+                <StackPanel Orientation="Horizontal" Spacing="7">
+                    <PathIcon Data="{StaticResource IconHouse}" Width="15" Height="15" />
+                    <TextBlock Text="Viviendas" />
+                </StackPanel>
+            </ToggleButton>
+        </StackPanel>
+    </Border>
+
+</UserControl>

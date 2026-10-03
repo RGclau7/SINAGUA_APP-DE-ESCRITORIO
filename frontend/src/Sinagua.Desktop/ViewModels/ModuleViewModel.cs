@@ -12,6 +12,8 @@ public class ModuleViewModel(string title, string milestone, string description,
 
     public const string AuditKey = "Bitácora";
 
+    public const string PadronKey = "Padrón";
+
     public string Title { get; } = title;
 
     public string Milestone { get; } = milestone;

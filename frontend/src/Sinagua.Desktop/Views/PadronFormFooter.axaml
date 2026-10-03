@@ -1,0 +1,21 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Sinagua.Desktop.ViewModels"
+             x:Class="Sinagua.Desktop.Views.PadronFormFooter"
+             x:DataType="vm:PadronListViewModel">
+
+    <Grid ColumnDefinitions="Auto,*,Auto">
+        <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding ShowRecordActions}">
+            <Button Classes="outline" Content="Dar de baja" Command="{Binding StartDeactivateCommand}" IsVisible="{Binding SelectedIsActive}" />
+            <Button Classes="outline" Content="Reactivar" Command="{Binding ActivateCommand}" IsVisible="{Binding SelectedIsInactive}" />
+            <Button Classes="outline" Content="Descartar alta" Command="{Binding DiscardCommand}" IsVisible="{Binding CanDiscard}" />
+        </StackPanel>
+        <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8">
+            <Button Classes="ghost" Content="Cancelar" Command="{Binding CloseFormCommand}" />
+            <Button Classes="primary" Command="{Binding SaveCommand}" Padding="22,8" IsVisible="{Binding !IsDeactivating}">
+                <TextBlock Text="Guardar" FontWeight="SemiBold" />
+            </Button>
+        </StackPanel>
+    </Grid>
+
+</UserControl>

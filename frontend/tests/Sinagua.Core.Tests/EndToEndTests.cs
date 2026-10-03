@@ -3,6 +3,7 @@ using Sinagua.Core.Api;
 using Sinagua.Core.Auth;
 using Sinagua.Core.Connectivity;
 using Sinagua.Core.Data;
+using Sinagua.Core.Padron;
 using Sinagua.Core.Sync;
 using Sinagua.Core.Users;
 
@@ -113,5 +114,47 @@ public class EndToEndTests
         Assert.Equal(1, (await sync.RunOnceAsync()).Pushed);
         var ex = await Assert.ThrowsAsync<ApiException>(() => other.LoginAsync(new LoginRequest(newEmail, "clave-del-equipo-1", null)));
         Assert.Equal("account_inactive", ex.Code);
+    }
+
+    [Fact]
+    public async Task Family_registered_offline_on_desktop_reaches_the_server_and_comes_back()
+    {
+        var url = Environment.GetEnvironmentVariable("SINAGUA_E2E_URL");
+        var email = Environment.GetEnvironmentVariable("SINAGUA_E2E_EMAIL");
+        var password = Environment.GetEnvironmentVariable("SINAGUA_E2E_PASSWORD");
+        if (url is null || email is null || password is null)
+        {
+            return;
+        }
+
+        using var testDb = new TestDb();
+        var tokens = new InMemoryTokenStore();
+        var api = new SinaguaApiClient(new HttpClient { BaseAddress = new Uri(url) }, tokens);
+        var sync = new SyncService(testDb, api, [new ViviendasChangeApplier(), new FamiliasChangeApplier(), new HabitantesChangeApplier()]);
+        using var auth = new AuthService(testDb, api, tokens, new ConnectivityMonitor(api), sync);
+        var padron = new PadronDirectory(testDb, new NoDebts());
+        var admin = (await auth.LoginAsync(email, password)).Session!;
+
+        // Alta completa en el equipo: vivienda, familia, titular y titular asignado (4 cambios).
+        var street = $"Calle de prueba E2E {Guid.NewGuid():N}"[..32];
+        var registered = await padron.RegisterFamilyAsync(admin, new FamilyRegistration(null, street, "Centro", null, null,
+            new HabitanteForm("Prueba", "Equipo", "E2E", null)));
+        Assert.True(registered.Success, registered.Error);
+        var report = await sync.RunOnceAsync();
+        Assert.Equal(0, report.Rejected);
+        Assert.Equal(4, report.Pushed);
+
+        var row = Assert.Single((await padron.ListFamiliasAsync(admin, street)).Rows);
+        Assert.Equal(RowState.Synced, row.State);
+        Assert.Equal("Prueba Equipo E2E", row.HeadName);
+        Assert.NotNull(row.Familia.ServerUpdatedAt);
+
+        // Baja de la vivienda: el servidor da de baja la familia y su titular, y los manda de regreso.
+        Assert.True((await padron.DeactivateAsync(admin, LocalVivienda.Entity, row.Familia.ViviendaId, "Prueba automática")).Success);
+        report = await sync.RunOnceAsync();
+        Assert.Equal(1, report.Pushed);
+        var inactive = Assert.Single((await padron.ListFamiliasAsync(admin, street, PadronStatus.Inactive)).Rows);
+        Assert.Equal(PadronDirectory.CascadeVivienda, inactive.Familia.DeactivationReason);
+        Assert.Equal(RowState.Synced, inactive.State);
     }
 }
