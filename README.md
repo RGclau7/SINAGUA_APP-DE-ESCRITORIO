@@ -219,6 +219,14 @@ RF3 a RF5, CDU3 a CDU5. Tablas `viviendas` (domicilios), `familias` y `habitante
 - **Escritorio:** módulo Padrón con pestañas Familias / Habitantes / Viviendas, búsqueda sin
   acentos de 20 en 20 y filtro Activos / Dados de baja / Todos.
 
+## Diseño acordado para el cobro (M5/M7)
+
+- Para cobrar, el cobrador o administrador **busca por domicilio** y ve las **familias
+  registradas** en él (puede haber varias); elige a qué familia cobra.
+- De esa familia se muestra una **cuadrícula de meses** (una celda por mes con su estado:
+  pagado, pendiente, con multa) y se **seleccionan las celdas** de los meses que va a pagar;
+  el total se calcula con esas celdas y el recibo lista los meses pagados.
+
 ## Diseño acordado para ingresos y egresos (M8/M9)
 
 - Las **categorías de ingreso** las crea el administrador de cada comunidad (por ejemplo,
