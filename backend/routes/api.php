@@ -6,6 +6,7 @@ use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\DeviceController;
 use App\Http\Controllers\Api\V1\HealthController;
 use App\Http\Controllers\Api\V1\MovementController;
+use App\Http\Controllers\Api\V1\PadronController;
 use App\Http\Controllers\Api\V1\RoleController;
 use App\Http\Controllers\Api\V1\SyncController;
 use App\Http\Controllers\Api\V1\UserController;
@@ -38,6 +39,18 @@ Route::middleware(['auth:sanctum', 'active'])->group(function () {
         // Anulación de movimientos (M3): solo quien tiene movimientos.anular.
         Route::post('/movements/{entity}/{id}/void', [MovementController::class, 'void'])
             ->middleware('perm:'.Permissions::MOVIMIENTOS_ANULAR)->whereUuid('id')->name('movements.void');
+
+        // Padrón (M4): viviendas, familias y habitantes; solo quien tiene padron.gestionar.
+        Route::middleware('perm:'.Permissions::PADRON_GESTIONAR)->prefix('padron')->name('padron.')->group(function () {
+            $entity = 'viviendas|familias|habitantes';
+            Route::post('/registro', [PadronController::class, 'register'])->name('register');
+            Route::get('/{entity}', [PadronController::class, 'index'])->where('entity', $entity)->name('index');
+            Route::post('/{entity}', [PadronController::class, 'store'])->where('entity', $entity)->name('store');
+            Route::get('/{entity}/{id}', [PadronController::class, 'show'])->where('entity', $entity)->whereUuid('id')->name('show');
+            Route::patch('/{entity}/{id}', [PadronController::class, 'update'])->where('entity', $entity)->whereUuid('id')->name('update');
+            Route::post('/{entity}/{id}/deactivate', [PadronController::class, 'deactivate'])->where('entity', $entity)->whereUuid('id')->name('deactivate');
+            Route::post('/{entity}/{id}/activate', [PadronController::class, 'activate'])->where('entity', $entity)->whereUuid('id')->name('activate');
+        });
 
         // Usuarios y permisos (M2): solo quien tiene usuarios.gestionar (administrador).
         Route::middleware('perm:'.Permissions::USUARIOS_GESTIONAR)->group(function () {

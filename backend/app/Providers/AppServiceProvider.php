@@ -6,6 +6,9 @@ use App\Auth\AccessRules;
 use App\Auth\Assignments;
 use App\Auth\NoAssignments;
 use App\Movements\MovementRegistry;
+use App\Padron\Debts;
+use App\Padron\NoDebts;
+use App\Padron\PadronPublisher;
 use App\Tenancy\CurrentCommunity;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Database\Schema\Blueprint;
@@ -26,6 +29,9 @@ class AppServiceProvider extends ServiceProvider
         // M6 reemplaza esto por las asignaciones reales de viviendas.
         $this->app->bind(Assignments::class, NoAssignments::class);
         $this->app->singleton(MovementRegistry::class);
+        // M7 reemplaza esto por los adeudos reales (cargos menos pagos).
+        $this->app->bind(Debts::class, NoDebts::class);
+        $this->app->singleton(PadronPublisher::class);
     }
 
     /**
