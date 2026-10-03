@@ -2,7 +2,10 @@
 
 namespace Database\Seeders;
 
+use App\Cuotas\CuotasPublisher;
+use App\Cuotas\CuotasService;
 use App\Models\Community;
+use App\Models\Cuota;
 use App\Models\Familia;
 use App\Models\Roles;
 use App\Models\User;
@@ -63,6 +66,13 @@ class DemoSeeder extends Seeder
         $context->set($community->id);
 
         try {
+            // Cuota de ejemplo: $150.00 al mes desde enero del año en curso.
+            if (! Cuota::exists()) {
+                $admin = User::where('email', 'admin@sanisidro.test')->firstOrFail();
+                $cuota = app(CuotasService::class)->createCuota($admin, ['amount_cents' => 15000, 'valid_from' => now()->format('Y').'-01', 'note' => 'Cuota de ejemplo']);
+                app(CuotasPublisher::class)->publish($cuota, 'create');
+            }
+
             if (Familia::exists()) {
                 return;
             }

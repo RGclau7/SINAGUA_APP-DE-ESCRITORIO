@@ -35,9 +35,12 @@ final class AuditLabels
         'habitante.updated' => ['Modificó un habitante', 'padrón'],
         'habitante.deactivated' => ['Dio de baja un habitante', 'padrón'],
         'habitante.activated' => ['Reactivó un habitante', 'padrón'],
+        'cuota.created' => ['Registró una cuota', 'cuotas'],
+        'cuota.updated' => ['Modificó una cuota', 'cuotas'],
+        'periodo.generated' => ['Generó los cargos de un mes', 'cuotas'],
     ];
 
-    public const CATEGORIES = ['acceso', 'usuarios', 'padrón', 'equipos', 'comunidad', 'sincronización', 'anulaciones'];
+    public const CATEGORIES = ['acceso', 'usuarios', 'padrón', 'cuotas', 'equipos', 'comunidad', 'sincronización', 'anulaciones'];
 
     public static function label(string $action): string
     {

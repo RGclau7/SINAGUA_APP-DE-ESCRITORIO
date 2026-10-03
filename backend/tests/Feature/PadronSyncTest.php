@@ -109,7 +109,7 @@ class PadronSyncTest extends TestCase
         Sanctum::actingAs($cobrador);
         $pull = $this->getJson("/api/v1/sync/pull?device_id={$this->deviceId}")->assertOk();
         $this->assertSame([], $pull->json('data.changes'));
-        $this->assertSame('hidden:bitacora,familias,habitantes,usuarios,viviendas', $pull->json('data.scope'));
+        $this->assertSame('hidden:bitacora,cargos,cuotas,familias,habitantes,periodos,usuarios,viviendas', $pull->json('data.scope'));
 
         $this->push([['entity' => 'viviendas', 'entity_id' => (string) Str::uuid(), 'op' => 'create', 'payload' => ['address' => 'Calle 1']]])
             ->assertJsonPath('data.results.0.status', 'rejected')

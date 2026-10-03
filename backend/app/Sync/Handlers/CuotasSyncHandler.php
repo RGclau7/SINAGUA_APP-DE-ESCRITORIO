@@ -1,0 +1,121 @@
+<?php
+
+namespace App\Sync\Handlers;
+
+use App\Cuotas\CuotasPublisher;
+use App\Cuotas\CuotasService;
+use App\Exceptions\ApiException;
+use App\Models\Cargo;
+use App\Models\Permissions;
+use App\Models\SyncChange;
+use App\Models\User;
+use App\Movements\VoidsMovements;
+use App\Sync\Mutation;
+use App\Sync\RestrictsVisibility;
+use App\Sync\SyncApplied;
+use App\Sync\SyncHandler;
+use App\Sync\SyncPolicy;
+use App\Sync\SyncRejected;
+use Carbon\CarbonImmutable;
+use Illuminate\Validation\ValidationException;
+
+/**
+ * Cuotas y cargos hechos en el escritorio, quizá sin conexión (M5).
+ *
+ * - cuotas (gana el servidor): {amount_cents, valid_from, note, base_updated_at}.
+ * - periodos: create o update = "generar los cargos del mes" {year, month}. El id debe ser
+ *   el que se deriva de la comunidad y el mes (CuotasService::periodoId).
+ * - cargos: solo se anulan (op void, {void_reason}); los crea la generación del periodo.
+ *
+ * Por ahora los descarga solo quien gestiona el padrón y las cuotas.
+ */
+class CuotasSyncHandler implements RestrictsVisibility, SyncHandler
+{
+    use VoidsMovements;
+
+    public function __construct(
+        private readonly string $entity,
+        private readonly CuotasService $cuotas,
+        private readonly CuotasPublisher $publisher,
+    ) {}
+
+    public function policy(): SyncPolicy
+    {
+        return $this->entity === Cargo::ENTITY ? SyncPolicy::AppendOnly : SyncPolicy::ServerWins;
+    }
+
+    public function visibleTo(User $user): bool
+    {
+        return $user->can(Permissions::PADRON_GESTIONAR);
+    }
+
+    public function apply(Mutation $mutation): SyncApplied
+    {
+        if ($this->entity === Cargo::ENTITY) {
+            if ($mutation->op !== Mutation::OP_VOID) {
+                throw new SyncRejected('not_supported', 'Los cargos se generan desde el mes; si uno está mal, anúlelo con un motivo.');
+            }
+
+            return new SyncApplied(CuotasService::present(Cargo::findOrFail($this->voidFromSync($mutation, Cargo::class)['id'])));
+        }
+
+        $actor = User::find($mutation->userId);
+        if ($actor === null || ! $this->visibleTo($actor)) {
+            throw new SyncRejected('forbidden', 'No tiene permiso para gestionar cuotas.');
+        }
+
+        $this->publisher->originDeviceId = $mutation->deviceId;
+        try {
+            return $this->entity === CuotasService::CUOTAS ? $this->applyCuota($actor, $mutation) : $this->applyPeriodo($actor, $mutation);
+        } catch (ValidationException $e) {
+            throw new SyncRejected('validation_error', collect($e->errors())->flatten()->implode(' '));
+        } catch (ApiException $e) {
+            throw new SyncRejected($e->errorCode, $e->getMessage());
+        } finally {
+            $this->publisher->originDeviceId = null;
+        }
+    }
+
+    private function applyCuota(User $actor, Mutation $m): SyncApplied
+    {
+        $fields = array_intersect_key($m->payload, array_flip(['amount_cents', 'valid_from', 'note']));
+
+        if ($m->op === Mutation::OP_CREATE) {
+            return new SyncApplied(CuotasService::present($this->cuotas->createCuota($actor, $fields, $m->entityId)->fresh()));
+        }
+        if ($m->op !== Mutation::OP_UPDATE) {
+            throw new SyncRejected('not_supported', 'Las cuotas no se borran; registre una nueva a partir de otro mes.');
+        }
+
+        $cuota = $this->cuotas->findCuota($m->entityId);
+        $base = $m->payload['base_updated_at'] ?? null;
+        if ($base !== null && $cuota->updated_at->gt(CarbonImmutable::parse($base)->addSecond())) {
+            $last = SyncChange::where('entity', CuotasService::CUOTAS)->where('entity_id', $cuota->id)->latest('id')->first();
+            if ($last?->origin_device_id !== $m->deviceId) {
+                throw new SyncRejected('conflict', 'Otro equipo modificó esta cuota antes; se conservó la versión del servidor.');
+            }
+        }
+
+        return new SyncApplied(CuotasService::present($this->cuotas->updateCuota($actor, $cuota, $fields)->fresh()));
+    }
+
+    private function applyPeriodo(User $actor, Mutation $m): SyncApplied
+    {
+        if (! in_array($m->op, [Mutation::OP_CREATE, Mutation::OP_UPDATE], true)) {
+            throw new SyncRejected('not_supported', 'Los meses generados no se borran; anule los cargos que estén mal.');
+        }
+
+        $year = (int) ($m->payload['year'] ?? 0);
+        $month = (int) ($m->payload['month'] ?? 0);
+        if ($m->entityId !== CuotasService::periodoId($actor->community_id, $year, $month)) {
+            throw new SyncRejected('invalid_id', 'El identificador del mes no corresponde a esta comunidad.');
+        }
+
+        $result = $this->cuotas->generate($actor, $year, $month);
+
+        return new SyncApplied(
+            CuotasService::present($result['periodo']->fresh()),
+            [['code' => 'cargos_generated', 'message' => CuotasService::generatedNotice($result)]],
+        );
+    }
+}
