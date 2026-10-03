@@ -37,6 +37,11 @@ public static class AuditDescriber
         ["email"] = "Correo",
         ["role"] = "Rol",
         ["name"] = "Nombre",
+        ["neighborhood"] = "Barrio o colonia",
+        ["reference"] = "Referencia",
+        ["vivienda"] = "Domicilio",
+        ["head"] = "Titular",
+        ["familia"] = "Familia",
     };
 
     private static readonly IReadOnlyDictionary<string, string> RoleNames = new Dictionary<string, string>
@@ -54,6 +59,9 @@ public static class AuditDescriber
         ["gastos"] = "un gasto",
         ["ingresos"] = "un ingreso",
         ["entregas"] = "una entrega de dinero",
+        ["viviendas"] = "una vivienda",
+        ["familias"] = "una familia",
+        ["habitantes"] = "un habitante",
     };
 
     /// <param name="nameOf">Busca el nombre de una persona por su id (usuarios del equipo).</param>
@@ -146,7 +154,77 @@ public static class AuditDescriber
                 return new($"El servidor no aceptó {Thing(entry.Entity, "un cambio")} hecho en un equipo.", AuditKind.Warning, changes, notes);
 
             default:
+                if (DescribePadron(entry, who, data, changes, notes) is { } padron)
+                {
+                    return padron;
+                }
                 return new($"{who}: {entry.Label}.", AuditKind.Changed, changes, notes);
+        }
+    }
+
+    /// <summary>Padrón (M4): viviendas, familias y habitantes.</summary>
+    private static AuditDescription? DescribePadron(AuditEntry entry, string who, JsonElement? data, List<AuditChange> changes, List<string> notes)
+    {
+        var parts = entry.Action.Split('.');
+        if (parts.Length != 2 || parts[0] is not ("vivienda" or "familia" or "habitante"))
+        {
+            return null;
+        }
+
+        var (kind, verb) = (parts[0], parts[1]);
+        var subject = kind switch
+        {
+            "vivienda" => $"la vivienda {Text(data, "address") ?? ""}".TrimEnd(),
+            "familia" => $"la familia {Text(data, "name") ?? ""}".TrimEnd(),
+            _ => Text(data, "name") ?? "un habitante",
+        };
+
+        // "dio de baja la vivienda…", pero "dio de baja a la familia…" y "a José…".
+        var target = kind == "vivienda" ? subject : $"a {subject}";
+
+        switch (verb)
+        {
+            case "created":
+                var sentence = kind switch
+                {
+                    "familia" when Text(data, "address") is { } address => $"{who} registró a {subject} en {address}.",
+                    "habitante" when Text(data, "familia") is { } familia => $"{who} registró a {subject} en la familia {familia}.",
+                    "habitante" => $"{who} registró a {subject}.",
+                    _ => $"{who} registró {subject}.",
+                };
+                return new(sentence, AuditKind.Created, changes, notes);
+
+            case "updated":
+                var raw = data is { } d && d.TryGetProperty("changes", out var c) ? c : data;
+                changes.AddRange(Changes(raw));
+                return new($"{who} cambió los datos de {subject}.", AuditKind.Changed, changes, notes);
+
+            case "deactivated":
+                var reason = Text(data, "reason");
+                if (reason == "Baja de la vivienda")
+                {
+                    notes.Add("Se dio de baja junto con su vivienda.");
+                }
+                else if (reason == "Baja de la familia")
+                {
+                    notes.Add("Se dio de baja junto con su familia.");
+                }
+                else if (reason is not null)
+                {
+                    notes.Add($"Motivo: «{reason}».");
+                }
+                if (Number(data, "debt_cents") is { } debt and > 0)
+                {
+                    notes.Add($"Tenía un adeudo de {Padron.PadronDirectory.Money(debt)}; el adeudo se conserva.");
+                }
+                notes.Add("No se borró: sus datos y su historial se conservan.");
+                return new($"{who} dio de baja {target}.", AuditKind.Disabled, changes, notes);
+
+            case "activated":
+                return new($"{who} volvió a dar de alta {target}.", AuditKind.Created, changes, notes);
+
+            default:
+                return null;
         }
     }
 
