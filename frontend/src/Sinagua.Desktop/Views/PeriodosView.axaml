@@ -1,0 +1,194 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Sinagua.Desktop.ViewModels"
+             xmlns:views="using:Sinagua.Desktop.Views"
+             xmlns:c="using:Sinagua.Desktop.Controls"
+             x:Class="Sinagua.Desktop.Views.PeriodosView"
+             x:DataType="vm:PeriodosViewModel">
+
+    <c:ListPageLayout IsFormOpen="{Binding IsFormOpen}" FormTitle="{Binding FormTitle}" FormSubtitle="{Binding FormSubtitle}"
+                      AddCommand="{Binding NewCommand}" AddLabel="Generar cargos del mes" CloseCommand="{Binding CloseFormCommand}"
+                      Notice="{Binding Notice}" FormWidth="480">
+
+        <c:ListPageLayout.Toolbar>
+            <Grid ColumnDefinitions="Auto,*,Auto">
+                <views:CuotasTabs DataContext="{Binding Owner}" />
+                <TextBlock Grid.Column="2" Text="{Binding PageLabel}" Classes="muted small" VerticalAlignment="Center" />
+            </Grid>
+        </c:ListPageLayout.Toolbar>
+
+        <c:ListPageLayout.Table>
+            <Border Classes="card" Padding="0">
+                <Grid RowDefinitions="Auto,*,Auto">
+                    <Border Background="{DynamicResource SurfaceAlt}" Padding="28,10" CornerRadius="8,8,0,0"
+                            BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1">
+                        <Grid ColumnDefinitions="*,*,160,230">
+                            <TextBlock Classes="label" Text="MES" />
+                            <TextBlock Grid.Column="1" Classes="label" Text="CUOTA" />
+                            <TextBlock Grid.Column="2" Classes="label" Text="POR COBRAR" />
+                            <TextBlock Grid.Column="3" Classes="label" Text="ESTADO" />
+                        </Grid>
+                    </Border>
+
+                    <Panel Grid.Row="1">
+                        <ListBox Classes="rows" ItemsSource="{Binding Rows}" SelectedItem="{Binding Selected}" Margin="8">
+                            <ListBox.ItemTemplate>
+                                <DataTemplate x:DataType="vm:PeriodoRowViewModel">
+                                    <Grid ColumnDefinitions="Auto,*,*,160,230">
+                                        <Border Classes="avatar" Margin="0,0,12,0">
+                                            <PathIcon Data="{StaticResource IconCalendar}" Width="16" Height="16" />
+                                        </Border>
+                                        <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding Label}" FontWeight="SemiBold" />
+                                            <TextBlock Text="{Binding CargosLabel}" Classes="muted small" />
+                                        </StackPanel>
+                                        <TextBlock Grid.Column="2" Text="{Binding AmountLabel}" VerticalAlignment="Center" />
+                                        <TextBlock Grid.Column="3" Text="{Binding TotalLabel}" Classes="mono" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                        <WrapPanel Grid.Column="4" VerticalAlignment="Center">
+                                            <Border Classes="pill" IsVisible="{Binding HasVoided}" Margin="0,2,6,2">
+                                                <TextBlock Text="{Binding VoidedLabel}" />
+                                            </Border>
+                                            <Border Classes="pill warning" IsVisible="{Binding IsPending}" Margin="0,2,6,2" ToolTip.Tip="Guardado en este equipo; se enviará cuando haya internet">
+                                                <TextBlock Text="Pendiente" />
+                                            </Border>
+                                            <Border Classes="pill danger" IsVisible="{Binding IsRejected}" Margin="0,2,6,2" ToolTip.Tip="{Binding Message}">
+                                                <TextBlock Text="No aceptado" />
+                                            </Border>
+                                        </WrapPanel>
+                                    </Grid>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+                        <TextBlock Text="{Binding EmptyMessage}" Classes="muted" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                   IsVisible="{Binding EmptyMessage, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                    </Panel>
+
+                    <Border Grid.Row="2" Padding="16,12,88,12" BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <Button Classes="outline" Content="Anterior" Command="{Binding PreviousPageCommand}" />
+                            <Button Classes="outline" Content="Siguiente" Command="{Binding NextPageCommand}" />
+                        </StackPanel>
+                    </Border>
+                </Grid>
+            </Border>
+        </c:ListPageLayout.Table>
+
+        <c:ListPageLayout.Form>
+            <StackPanel Spacing="5">
+                <!-- Generar un mes -->
+                <StackPanel Spacing="5" IsVisible="{Binding IsGenerating}">
+                    <Grid ColumnDefinitions="*,10,120" Margin="0,0,0,8">
+                        <StackPanel Spacing="6">
+                            <TextBlock Classes="label" Text="Mes *" />
+                            <ComboBox ItemsSource="{x:Static vm:CuotasViewModel.MonthOptions}" SelectedItem="{Binding FormMonth}" HorizontalAlignment="Stretch">
+                                <ComboBox.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:MonthOption">
+                                        <TextBlock Text="{Binding Label}" />
+                                    </DataTemplate>
+                                </ComboBox.ItemTemplate>
+                            </ComboBox>
+                        </StackPanel>
+                        <StackPanel Grid.Column="2" Spacing="6">
+                            <TextBlock Classes="label" Text="Año *" />
+                            <ComboBox ItemsSource="{x:Static vm:CuotasViewModel.YearOptions}" SelectedItem="{Binding FormYear}" HorizontalAlignment="Stretch" />
+                        </StackPanel>
+                    </Grid>
+                </StackPanel>
+
+                <!-- Lo que se va a generar -->
+                <Border Classes="listbox" IsVisible="{Binding HasPreview}" Padding="16,12" Margin="0,0,0,8">
+                    <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto,Auto" >
+                        <TextBlock Classes="muted" Text="Cuota vigente" Margin="0,3" />
+                        <TextBlock Grid.Column="1" Text="{Binding PreviewCuota}" FontWeight="SemiBold" Margin="0,3" />
+                        <TextBlock Grid.Row="1" Classes="muted" Text="Familias activas sin cargo de este mes" Margin="0,3" />
+                        <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding PreviewMissing}" FontWeight="SemiBold" Margin="0,3" />
+                        <TextBlock Grid.Row="2" Classes="muted" Text="Total a cargar" Margin="0,3" />
+                        <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding PreviewTotal}" Classes="mono" FontWeight="SemiBold" Margin="0,3" />
+                    </Grid>
+                </Border>
+                <Border Classes="notice" IsVisible="{Binding PreviewWarning, Converter={x:Static ObjectConverters.IsNotNull}}" Margin="0,0,0,8">
+                    <Grid ColumnDefinitions="Auto,*">
+                        <PathIcon Data="{StaticResource IconWarning}" Width="15" Height="15" VerticalAlignment="Top" Margin="0,2,8,0" />
+                        <TextBlock Grid.Column="1" Text="{Binding PreviewWarning}" TextWrapping="Wrap" />
+                    </Grid>
+                </Border>
+                <Button Classes="ghost" Command="{Binding AddCuotaCommand}" IsVisible="{Binding IsGenerating}" HorizontalAlignment="Left">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <PathIcon Data="{StaticResource IconCash}" Width="14" Height="14" />
+                        <TextBlock Text="Registrar o cambiar la cuota" />
+                    </StackPanel>
+                </Button>
+
+                <!-- Cargos de un mes -->
+                <StackPanel Spacing="8" IsVisible="{Binding IsDetail}">
+                    <TextBox Text="{Binding CargoSearch}" Watermark="Buscar familia o domicilio">
+                        <TextBox.InnerLeftContent>
+                            <PathIcon Data="{StaticResource IconSearch}" Width="15" Height="15" Margin="10,0,0,0" />
+                        </TextBox.InnerLeftContent>
+                    </TextBox>
+                    <Border Classes="listbox" Padding="4">
+                        <ListBox Classes="rows" ItemsSource="{Binding Cargos}" SelectedItem="{Binding SelectedCargo}" Background="Transparent">
+                            <ListBox.ItemTemplate>
+                                <DataTemplate x:DataType="vm:CargoRowViewModel">
+                                    <Grid ColumnDefinitions="*,Auto">
+                                        <StackPanel VerticalAlignment="Center" Margin="0,0,8,0">
+                                            <TextBlock Text="{Binding FamiliaName}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                            <TextBlock Text="{Binding ViviendaLabel}" Classes="muted small" TextTrimming="CharacterEllipsis" />
+                                        </StackPanel>
+                                        <StackPanel Grid.Column="1" Spacing="2" HorizontalAlignment="Right" VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding AmountLabel}" Classes="mono" HorizontalAlignment="Right" />
+                                            <Border Classes="pill warning" IsVisible="{Binding !IsVoided}" HorizontalAlignment="Right">
+                                                <TextBlock Text="{Binding StatusLabel}" />
+                                            </Border>
+                                            <Border Classes="pill" IsVisible="{Binding IsVoided}" HorizontalAlignment="Right" ToolTip.Tip="{Binding VoidReason}">
+                                                <TextBlock Text="{Binding StatusLabel}" />
+                                            </Border>
+                                        </StackPanel>
+                                    </Grid>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+                    </Border>
+                    <Grid ColumnDefinitions="*,Auto">
+                        <TextBlock Text="{Binding CargoPageLabel}" Classes="muted small" VerticalAlignment="Center" />
+                        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6">
+                            <Button Classes="outline" Content="Anterior" Command="{Binding PreviousCargosCommand}" />
+                            <Button Classes="outline" Content="Siguiente" Command="{Binding NextCargosCommand}" />
+                        </StackPanel>
+                    </Grid>
+
+                    <!-- Anular el cargo elegido -->
+                    <Border Classes="card deactivate" Padding="16" IsVisible="{Binding CanVoid}">
+                        <StackPanel Spacing="8">
+                            <TextBlock FontWeight="SemiBold" Text="{Binding SelectedCargo.FamiliaName, StringFormat='Anular el cargo de {0}'}" TextWrapping="Wrap" />
+                            <TextBlock Classes="muted small" TextWrapping="Wrap"
+                                       Text="El cargo no se borra: queda anulado con su motivo y deja de contar como adeudo." />
+                            <TextBlock Classes="label" Text="Motivo *" Margin="0,4,0,0" />
+                            <TextBox Text="{Binding VoidReason}" Watermark="Ej. Se generó por error" MaxLength="190" />
+                            <Button Classes="danger" Command="{Binding VoidCargoCommand}" HorizontalAlignment="Right">
+                                <TextBlock Text="Anular cargo" FontWeight="SemiBold" />
+                            </Button>
+                        </StackPanel>
+                    </Border>
+                    <Border Classes="infobox" IsVisible="{Binding SelectedCargo.IsVoided, FallbackValue=False}">
+                        <TextBlock Text="{Binding SelectedCargo.VoidReason}" TextWrapping="Wrap" />
+                    </Border>
+                </StackPanel>
+
+                <Border IsVisible="{Binding HasMessage}" Classes="okbox errorbox">
+                    <TextBlock Text="{Binding Message}" TextWrapping="Wrap" />
+                </Border>
+            </StackPanel>
+        </c:ListPageLayout.Form>
+
+        <c:ListPageLayout.FormFooter>
+            <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
+                <Button Classes="ghost" Content="Cerrar" Command="{Binding CloseFormCommand}" />
+                <Button Classes="primary" Command="{Binding GenerateCommand}" Padding="22,8" IsEnabled="{Binding CanGenerateMissing}" IsVisible="{Binding ShowGenerateButton}">
+                    <TextBlock Text="{Binding SaveLabel}" FontWeight="SemiBold" />
+                </Button>
+            </StackPanel>
+        </c:ListPageLayout.FormFooter>
+    </c:ListPageLayout>
+
+</UserControl>

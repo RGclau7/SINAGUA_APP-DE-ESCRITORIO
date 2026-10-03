@@ -1,0 +1,24 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Sinagua.Desktop.ViewModels"
+             x:Class="Sinagua.Desktop.Views.CuotasTabs"
+             x:DataType="vm:CuotasViewModel">
+
+    <Border Classes="segmented tabs">
+        <StackPanel Orientation="Horizontal" Spacing="2">
+            <ToggleButton IsChecked="{Binding IsPeriodos}" AutomationProperties.Name="Cargos por mes">
+                <StackPanel Orientation="Horizontal" Spacing="7">
+                    <PathIcon Data="{StaticResource IconCalendar}" Width="15" Height="15" />
+                    <TextBlock Text="Cargos por mes" />
+                </StackPanel>
+            </ToggleButton>
+            <ToggleButton IsChecked="{Binding IsCuotas}" AutomationProperties.Name="Cuotas">
+                <StackPanel Orientation="Horizontal" Spacing="7">
+                    <PathIcon Data="{StaticResource IconCash}" Width="15" Height="15" />
+                    <TextBlock Text="Cuotas" />
+                </StackPanel>
+            </ToggleButton>
+        </StackPanel>
+    </Border>
+
+</UserControl>

@@ -1,0 +1,113 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Sinagua.Desktop.ViewModels"
+             xmlns:views="using:Sinagua.Desktop.Views"
+             xmlns:c="using:Sinagua.Desktop.Controls"
+             x:Class="Sinagua.Desktop.Views.CuotasListView"
+             x:DataType="vm:CuotasListViewModel">
+
+    <c:ListPageLayout IsFormOpen="{Binding IsFormOpen}" FormTitle="{Binding FormTitle}"
+                      FormSubtitle="La cuota es lo que paga cada familia al mes. Los cargos ya generados no cambian."
+                      AddCommand="{Binding NewCommand}" AddLabel="Nueva cuota" CloseCommand="{Binding CloseFormCommand}"
+                      Notice="{Binding Notice}" FormWidth="420">
+
+        <c:ListPageLayout.Toolbar>
+            <views:CuotasTabs DataContext="{Binding Owner}" HorizontalAlignment="Left" />
+        </c:ListPageLayout.Toolbar>
+
+        <c:ListPageLayout.Table>
+            <Border Classes="card" Padding="0">
+                <Grid RowDefinitions="Auto,*">
+                    <Border Background="{DynamicResource SurfaceAlt}" Padding="28,10" CornerRadius="8,8,0,0"
+                            BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1">
+                        <Grid ColumnDefinitions="*,*,*,230">
+                            <TextBlock Classes="label" Text="MONTO" />
+                            <TextBlock Grid.Column="1" Classes="label" Text="APLICA" />
+                            <TextBlock Grid.Column="2" Classes="label" Text="NOTA" />
+                            <TextBlock Grid.Column="3" Classes="label" Text="ESTADO" />
+                        </Grid>
+                    </Border>
+
+                    <Panel Grid.Row="1">
+                        <ListBox Classes="rows" ItemsSource="{Binding Rows}" SelectedItem="{Binding Selected}" Margin="8">
+                            <ListBox.ItemTemplate>
+                                <DataTemplate x:DataType="vm:CuotaRowViewModel">
+                                    <Grid ColumnDefinitions="Auto,*,*,*,230">
+                                        <Border Classes="avatar" Margin="0,0,12,0">
+                                            <PathIcon Data="{StaticResource IconCash}" Width="16" Height="16" />
+                                        </Border>
+                                        <TextBlock Grid.Column="1" Text="{Binding AmountLabel}" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                        <TextBlock Grid.Column="2" Text="{Binding FromLabel}" VerticalAlignment="Center" />
+                                        <TextBlock Grid.Column="3" Text="{Binding Note}" Classes="muted" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,0,8,0" />
+                                        <WrapPanel Grid.Column="4" VerticalAlignment="Center">
+                                            <Border Classes="pill success" IsVisible="{Binding IsCurrent}" Margin="0,2,6,2">
+                                                <TextBlock Text="Vigente" />
+                                            </Border>
+                                            <Border Classes="pill accent" IsVisible="{Binding IsFuture}" Margin="0,2,6,2">
+                                                <TextBlock Text="Programada" />
+                                            </Border>
+                                            <Border Classes="pill" IsVisible="{Binding IsPast}" Margin="0,2,6,2">
+                                                <TextBlock Text="Anterior" />
+                                            </Border>
+                                            <Border Classes="pill warning" IsVisible="{Binding IsPending}" Margin="0,2,6,2" ToolTip.Tip="Guardado en este equipo; se enviará cuando haya internet">
+                                                <TextBlock Text="Pendiente" />
+                                            </Border>
+                                            <Border Classes="pill danger" IsVisible="{Binding IsRejected}" Margin="0,2,6,2" ToolTip.Tip="{Binding Message}">
+                                                <TextBlock Text="No aceptado" />
+                                            </Border>
+                                        </WrapPanel>
+                                    </Grid>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+                        <TextBlock Text="{Binding EmptyMessage}" Classes="muted" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                   IsVisible="{Binding EmptyMessage, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                    </Panel>
+                </Grid>
+            </Border>
+        </c:ListPageLayout.Table>
+
+        <c:ListPageLayout.Form>
+            <StackPanel Spacing="5">
+                <TextBlock Classes="label" Text="Monto al mes por familia (pesos) *" />
+                <TextBox Text="{Binding FormAmount}" Watermark="150.00" IsEnabled="{Binding CanEditAmount}" Margin="0,0,0,8">
+                    <TextBox.InnerLeftContent>
+                        <TextBlock Text="$" Classes="muted" VerticalAlignment="Center" Margin="10,0,0,0" />
+                    </TextBox.InnerLeftContent>
+                </TextBox>
+
+                <TextBlock Classes="label" Text="Aplica desde *" />
+                <Grid ColumnDefinitions="*,10,120" Margin="0,0,0,8">
+                    <ComboBox ItemsSource="{x:Static vm:CuotasViewModel.MonthOptions}" SelectedItem="{Binding FormMonth}" HorizontalAlignment="Stretch" IsEnabled="{Binding CanEditAmount}">
+                        <ComboBox.ItemTemplate>
+                            <DataTemplate x:DataType="vm:MonthOption">
+                                <TextBlock Text="{Binding Label}" />
+                            </DataTemplate>
+                        </ComboBox.ItemTemplate>
+                    </ComboBox>
+                    <ComboBox Grid.Column="2" ItemsSource="{x:Static vm:CuotasViewModel.YearOptions}" SelectedItem="{Binding FormYear}" HorizontalAlignment="Stretch" IsEnabled="{Binding CanEditAmount}" />
+                </Grid>
+
+                <TextBlock Classes="label" Text="Nota (opcional)" />
+                <TextBox Text="{Binding FormNote}" Watermark="Ej. Acuerdo de asamblea del 5 de octubre" MaxLength="190" Margin="0,0,0,8" />
+
+                <Border Classes="infobox" IsVisible="{Binding LockedHint, Converter={x:Static ObjectConverters.IsNotNull}}">
+                    <TextBlock Text="{Binding LockedHint}" TextWrapping="Wrap" />
+                </Border>
+                <Border IsVisible="{Binding HasMessage}" Classes="okbox errorbox">
+                    <TextBlock Text="{Binding Message}" TextWrapping="Wrap" />
+                </Border>
+            </StackPanel>
+        </c:ListPageLayout.Form>
+
+        <c:ListPageLayout.FormFooter>
+            <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
+                <Button Classes="ghost" Content="Cancelar" Command="{Binding CloseFormCommand}" />
+                <Button Classes="primary" Command="{Binding SaveCommand}" Padding="22,8">
+                    <TextBlock Text="Guardar" FontWeight="SemiBold" />
+                </Button>
+            </StackPanel>
+        </c:ListPageLayout.FormFooter>
+    </c:ListPageLayout>
+
+</UserControl>

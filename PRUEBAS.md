@@ -1,8 +1,8 @@
-# Cómo probar SINAGUA (M0 a M4)
+# Cómo probar SINAGUA (M0 a M5)
 
 Guía paso a paso para revisar lo construido hasta ahora: inicio de sesión, trabajo sin
-internet, gestión de usuarios, bitácora y padrón (familias, habitantes y viviendas).
-Todavía no hay cobros ni gastos.
+internet, gestión de usuarios, bitácora, padrón (familias, habitantes y viviendas) y cuotas
+con sus cargos mensuales. Todavía no hay cobros ni gastos.
 
 ## Cuentas de prueba
 
@@ -58,7 +58,7 @@ docker compose exec api php artisan db:seed --class=DemoSeeder
 ```
 
    La primera vez también deja **5 familias de ejemplo** en San Isidro (dos de ellas en el mismo
-   domicilio, Calle del Pozo 3). Si ya tenías el servidor de antes, primero agrega las tablas
+   domicilio, Calle del Pozo 3) y una **cuota de $150.00 al mes** desde enero. Si ya tenías el servidor de antes, primero agrega las tablas
    nuevas sin borrar nada: `docker compose exec api php artisan migrate` y luego repite este paso.
 
 1.4. Para **reiniciar las cuentas de prueba** (quitar bloqueos, reactivarlas, restaurar
@@ -289,6 +289,39 @@ pestañas, **Familias**, **Habitantes** y **Viviendas**.
       borrando los datos locales) no ve ninguna de estas familias.
 
 Capturas de referencia: `docs/capturas/padron-*.png` (claro y oscuro).
+
+### Cuotas y cargos (M5)
+
+Entra como `admin@sanisidro.test`, pulsa **Sincronizar** y ve a **Cuotas y cargos**. Hay dos
+pestañas: **Cargos por mes** y **Cuotas**.
+
+- [ ] En **Cuotas** está la de ejemplo: **$150.00 al mes**, "Desde enero …", con la etiqueta
+      **Vigente**.
+- [ ] Pulsa **+** y registra una cuota nueva de `180` a partir del mes que viene, con una nota.
+      Aparece como **Programada**: los cargos de este mes siguen con $150.00. Intenta registrar
+      otra en el mismo mes: "Ya hay una cuota que empieza en …". Con `cero` o `mucho` como monto
+      te dice cómo escribirlo.
+- [ ] En **Cargos por mes** pulsa **+**: elige el mes actual y ve la vista previa (cuota vigente,
+      cuántas familias activas no tienen cargo y el total). **Generar cargos**: aparece el mes con
+      sus familias y el total por cobrar.
+- [ ] Vuelve a pulsar **+** con el mismo mes: "Todas las familias activas ya tienen su cargo".
+      Registra una familia nueva en **Padrón**, regresa y abre el mes: ofrece **Generar faltantes**
+      solo para ella. Nunca se duplica un cargo.
+- [ ] Abre un mes: ves cada familia con su domicilio, el monto y "Por pagar". Busca por familia o
+      domicilio. Elige una, escribe un motivo (mínimo 5 letras) y **Anular cargo**: queda
+      **Anulado** con su motivo y deja de contar en el total.
+- [ ] Ahora en **Padrón**, al dar de baja una familia con cargos sin pagar, aparece el aviso
+      "La familia … tiene un adeudo de $… ¿Darla de baja de todos modos?".
+- [ ] Abre la cuota que ya se usó: solo deja cambiar la nota (el monto y la fecha están
+      bloqueados y explica por qué).
+- [ ] **Sin internet** (`docker compose stop nginx`) también se generan meses y se anulan
+      cargos; quedan **Pendiente** y suben al reconectar. Si otro equipo generó el mismo mes, al
+      sincronizar no se duplica nada.
+- [ ] En la **Bitácora**, tipo **Cuotas y cargos**: "… registró la cuota de $180.00 al mes a
+      partir de …", "… generó los cargos de octubre 2026 por $…" y las anulaciones.
+- [ ] El cobrador no ve este módulo todavía (cobrará en M7).
+
+Capturas de referencia: `docs/capturas/cuotas-*.png`.
 
 ### Cierre por inactividad
 

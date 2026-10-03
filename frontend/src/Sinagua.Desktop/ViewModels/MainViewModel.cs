@@ -3,6 +3,8 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using Sinagua.Core.Api;
 using Sinagua.Core.Audit;
 using Sinagua.Core.Auth;
+using Sinagua.Core.Cuotas;
+using Sinagua.Core.Movements;
 using Sinagua.Core.Padron;
 using Sinagua.Core.Sync;
 using Sinagua.Core.Users;
@@ -21,14 +23,19 @@ public partial class MainViewModel : ViewModelBase
     private readonly ISinaguaApi _api;
     private readonly AuditQuery _audit;
     private readonly PadronDirectory _padron;
+    private readonly CuotasDirectory _cuotas;
+    private readonly MovementVoider _voider;
 
     [ObservableProperty]
     private ViewModelBase _currentPage;
 
     public MainViewModel(ConnectionStatusViewModel connection, AuthService auth, UserDirectory users, SyncService sync,
-        ThemeViewModel theme, PreferencesStore preferences, ISinaguaApi api, AuditQuery audit, PadronDirectory padron)
+        ThemeViewModel theme, PreferencesStore preferences, ISinaguaApi api, AuditQuery audit, PadronDirectory padron,
+        CuotasDirectory cuotas, MovementVoider voider)
     {
         _padron = padron;
+        _cuotas = cuotas;
+        _voider = voider;
         _api = api;
         _audit = audit;
         _theme = theme;
@@ -51,6 +58,7 @@ public partial class MainViewModel : ViewModelBase
             ModuleViewModel.CommunitiesKey => new CommunitiesViewModel(_api),
             ModuleViewModel.AuditKey => new BitacoraViewModel(_audit, s, _sync),
             ModuleViewModel.PadronKey => new PadronViewModel(_padron, s, _connection, _sync),
+            ModuleViewModel.CuotasKey => new CuotasViewModel(_cuotas, _voider, s, _connection, _sync),
             _ => null,
         });
         _ = _connection.SyncNowCommand.ExecuteAsync(null);

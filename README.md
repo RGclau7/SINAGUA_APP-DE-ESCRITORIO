@@ -4,7 +4,7 @@ Gestor financiero del pozo comunitario: cuotas por familia, cobranza, gastos con
 entregas, cortes, alertas y bitácora. Por ahora solo la **app de escritorio**, que funciona
 **sin internet** y sincroniza con el servidor al reconectarse.
 
-Estado: **M0 Cimientos**, **M1 Autenticación**, **M2 Usuarios y permisos**, **M3 Bitácora y anulación** y **M4 Padrón** (sin módulos de dinero todavía).
+Estado: **M0 Cimientos**, **M1 Autenticación**, **M2 Usuarios y permisos**, **M3 Bitácora y anulación**, **M4 Padrón** y **M5 Cuotas y cargos** (todavía sin cobros ni gastos).
 
 El sistema atiende **varias comunidades**, cada una con su información independiente
 (ver [Varias comunidades](#varias-comunidades)).
@@ -95,6 +95,13 @@ Códigos: `invalid_credentials` (401), `account_locked` (423, con `details.retry
 | POST | `/api/v1/padron/{entidad}` | `padron.gestionar` | Alta de una vivienda, familia o habitante |
 | GET / PATCH | `/api/v1/padron/{entidad}/{id}` | `padron.gestionar` | Consulta / edita |
 | POST | `/api/v1/padron/{entidad}/{id}/deactivate` · `/activate` | `padron.gestionar` | Baja lógica `{reason?, confirm_debt?}` (devuelve `notices`) / reactivación |
+| GET / POST | `/api/v1/cuotas` | `padron.gestionar` | Historial de cuotas (con `is_current`) / alta `{amount_cents, valid_from: "2026-11", note?}` |
+| PATCH | `/api/v1/cuotas/{id}` | `padron.gestionar` | Corrige una cuota (monto y fecha solo si aún no se usó) |
+| GET | `/api/v1/periodos` | `padron.gestionar` | Meses generados con cargos, anulados y total |
+| POST | `/api/v1/periodos/generar` | `padron.gestionar` | Genera o completa los cargos de un mes `{year, month}` |
+| GET | `/api/v1/periodos/{id}/cargos?search=` | `padron.gestionar` | Cargos del mes, de 20 en 20 |
+| GET | `/api/v1/familias/{id}/cargos` | `padron.gestionar` | Cargos de una familia por mes (estado de cuenta) |
+| POST | `/api/v1/movements/cargos/{id}/void` | `movimientos.anular` | Anula un cargo `{reason}` |
 | GET | `/api/v1/admin/communities` | superadministrador | Lista comunidades |
 | POST | `/api/v1/admin/communities` | superadministrador | Crea una comunidad y su primer administrador `{name, admin: {name, email, password}}` |
 
@@ -218,6 +225,23 @@ RF3 a RF5, CDU3 a CDU5. Tablas `viviendas` (domicilios), `familias` y `habitante
   encola. Todo queda en la bitácora (tipo "Padrón") en frases sencillas.
 - **Escritorio:** módulo Padrón con pestañas Familias / Habitantes / Viviendas, búsqueda sin
   acentos de 20 en 20 y filtro Activos / Dados de baja / Todos.
+
+## Cuotas y cargos (M5)
+
+- **Cuota con vigencia:** tabla `cuotas` (monto en centavos + mes "vigente desde"). La vigente
+  para un mes es la más reciente que ya empezó. Cambiar la cuota = registrar otra a partir de
+  otro mes; una cuota ya usada en cargos solo admite cambiar su nota (`cuota_in_use`).
+- **Generar el mes:** `periodos` (uno por mes y comunidad, guarda el monto) y `cargos` (uno por
+  familia activa y mes, único por comunidad). Se puede repetir: solo agrega a las familias nuevas.
+- **Sin conexión y sin duplicados:** los ids de periodo y cargo son UUID v5 de la comunidad, el
+  mes y la familia (`CuotasService::periodoId/cargoId` y `CuotaIds` en el escritorio). El
+  escritorio encola una sola mutación `periodos` y calcula los cargos con los mismos ids; el
+  servidor los crea y los publica. El periodo trae `cargo_ids` para quitar del equipo lo que el
+  servidor no generó.
+- **Cargos = movimientos:** no se editan ni se borran; se anulan con motivo (M3).
+- **Adeudo:** `CargoDebts` (servidor y escritorio) = cargos sin anular; M7 restará lo pagado.
+  Ya se usa para avisar al dar de baja una familia o vivienda.
+- Todo con `community_id`, filtro global, RLS y bitácora (tipo "Cuotas y cargos").
 
 ## Diseño acordado para el cobro (M5/M7)
 

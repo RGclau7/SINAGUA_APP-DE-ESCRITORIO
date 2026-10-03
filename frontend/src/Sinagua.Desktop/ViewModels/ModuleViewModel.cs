@@ -14,6 +14,8 @@ public class ModuleViewModel(string title, string milestone, string description,
 
     public const string PadronKey = "Padrón";
 
+    public const string CuotasKey = "Cuotas y cargos";
+
     public string Title { get; } = title;
 
     public string Milestone { get; } = milestone;
