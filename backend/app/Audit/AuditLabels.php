@@ -23,9 +23,21 @@ final class AuditLabels
         'sync.accepted' => ['Sincronizó un cambio', 'sincronización'],
         'sync.rejected' => ['El servidor rechazó un cambio', 'sincronización'],
         'movement.voided' => ['Anuló un movimiento', 'anulaciones'],
+        'vivienda.created' => ['Registró una vivienda', 'padrón'],
+        'vivienda.updated' => ['Modificó una vivienda', 'padrón'],
+        'vivienda.deactivated' => ['Dio de baja una vivienda', 'padrón'],
+        'vivienda.activated' => ['Reactivó una vivienda', 'padrón'],
+        'familia.created' => ['Registró una familia', 'padrón'],
+        'familia.updated' => ['Modificó una familia', 'padrón'],
+        'familia.deactivated' => ['Dio de baja una familia', 'padrón'],
+        'familia.activated' => ['Reactivó una familia', 'padrón'],
+        'habitante.created' => ['Registró un habitante', 'padrón'],
+        'habitante.updated' => ['Modificó un habitante', 'padrón'],
+        'habitante.deactivated' => ['Dio de baja un habitante', 'padrón'],
+        'habitante.activated' => ['Reactivó un habitante', 'padrón'],
     ];
 
-    public const CATEGORIES = ['acceso', 'usuarios', 'equipos', 'comunidad', 'sincronización', 'anulaciones'];
+    public const CATEGORIES = ['acceso', 'usuarios', 'padrón', 'equipos', 'comunidad', 'sincronización', 'anulaciones'];
 
     public static function label(string $action): string
     {

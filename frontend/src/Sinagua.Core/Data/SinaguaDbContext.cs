@@ -2,6 +2,7 @@ using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Sinagua.Core.Auth;
 using Sinagua.Core.Audit;
+using Sinagua.Core.Padron;
 using Sinagua.Core.Users;
 
 namespace Sinagua.Core.Data;
@@ -20,6 +21,12 @@ public class SinaguaDbContext(DbContextOptions<SinaguaDbContext> options) : DbCo
     public DbSet<LocalUser> Users => Set<LocalUser>();
 
     public DbSet<AuditEntry> AuditEntries => Set<AuditEntry>();
+
+    public DbSet<LocalVivienda> Viviendas => Set<LocalVivienda>();
+
+    public DbSet<LocalFamilia> Familias => Set<LocalFamilia>();
+
+    public DbSet<LocalHabitante> Habitantes => Set<LocalHabitante>();
 
     /// <summary>
     /// Registra una escritura de negocio: guarda el registro y encola su mutación.
@@ -82,6 +89,26 @@ public class SinaguaDbContext(DbContextOptions<SinaguaDbContext> options) : DbCo
             b.HasKey(u => u.Id);
             b.HasIndex(u => u.Email).IsUnique();
             b.Ignore(u => u.PasswordHash);
+        });
+
+        // Padrón (M4). Sin llaves foráneas: los registros llegan del servidor en cualquier orden.
+        modelBuilder.Entity<LocalVivienda>(b =>
+        {
+            b.HasKey(v => v.Id);
+            b.HasIndex(v => v.AddressKey);
+            b.Ignore(v => v.ConfirmDebt);
+        });
+        modelBuilder.Entity<LocalFamilia>(b =>
+        {
+            b.HasKey(f => f.Id);
+            b.HasIndex(f => f.ViviendaId);
+            b.Ignore(f => f.ConfirmDebt);
+        });
+        modelBuilder.Entity<LocalHabitante>(b =>
+        {
+            b.HasKey(h => h.Id);
+            b.HasIndex(h => h.FamiliaId);
+            b.Ignore(h => h.ConfirmDebt);
         });
 
         modelBuilder.Entity<AuditEntry>(b =>

@@ -4,7 +4,7 @@ Gestor financiero del pozo comunitario: cuotas por familia, cobranza, gastos con
 entregas, cortes, alertas y bitácora. Por ahora solo la **app de escritorio**, que funciona
 **sin internet** y sincroniza con el servidor al reconectarse.
 
-Estado: **M0 Cimientos**, **M1 Autenticación**, **M2 Usuarios y permisos** y **M3 Bitácora y anulación** (sin módulos de dinero todavía).
+Estado: **M0 Cimientos**, **M1 Autenticación**, **M2 Usuarios y permisos**, **M3 Bitácora y anulación** y **M4 Padrón** (sin módulos de dinero todavía).
 
 El sistema atiende **varias comunidades**, cada una con su información independiente
 (ver [Varias comunidades](#varias-comunidades)).
@@ -90,6 +90,11 @@ Códigos: `invalid_credentials` (401), `account_locked` (423, con `details.retry
 | GET / PATCH | `/api/v1/users/{id}` | `usuarios.gestionar` | Consulta / edita datos, rol o contraseña |
 | POST | `/api/v1/users/{id}/activate` · `/deactivate` | `usuarios.gestionar` | Activa / desactiva (devuelve `notices`) |
 | GET | `/api/v1/roles` | `usuarios.gestionar` | Roles asignables y sus permisos |
+| POST | `/api/v1/padron/registro` | `padron.gestionar` | Alta de familia con titular y vivienda `{vivienda \| vivienda_id, familia?, titular, confirm_shared_address?}` |
+| GET | `/api/v1/padron/{viviendas\|familias\|habitantes}?search=&status=&page=` | `padron.gestionar` | Búsqueda de 20 en 20 (`status`: activos, baja, todos) |
+| POST | `/api/v1/padron/{entidad}` | `padron.gestionar` | Alta de una vivienda, familia o habitante |
+| GET / PATCH | `/api/v1/padron/{entidad}/{id}` | `padron.gestionar` | Consulta / edita |
+| POST | `/api/v1/padron/{entidad}/{id}/deactivate` · `/activate` | `padron.gestionar` | Baja lógica `{reason?, confirm_debt?}` (devuelve `notices`) / reactivación |
 | GET | `/api/v1/admin/communities` | superadministrador | Lista comunidades |
 | POST | `/api/v1/admin/communities` | superadministrador | Crea una comunidad y su primer administrador `{name, admin: {name, email, password}}` |
 
@@ -158,7 +163,7 @@ Una sola base PostgreSQL; cada tabla de negocio lleva `community_id`.
   a cada modelo y llena `community_id` al crear. Sin comunidad activa no se ve nada, y no se puede
   crear un registro en otra comunidad ni cambiarlo de comunidad.
 - **Segunda barrera, PostgreSQL:** Row-Level Security en `devices`, `sync_mutations`,
-  `sync_changes` y `audit_logs`, con la comunidad pasada en `app.community_id`. Aunque una
+  `sync_changes`, `audit_logs`, `viviendas`, `familias` y `habitantes`, con la comunidad pasada en `app.community_id`. Aunque una
   consulta se salte Eloquent, no ve ni escribe filas ajenas.
 - Índices únicos por comunidad: el prefijo de folio `E01` existe una vez en cada comunidad.
   Los módulos siguientes harán lo mismo con folio + comunidad y familia + periodo + comunidad.
@@ -186,6 +191,49 @@ Una sola base PostgreSQL; cada tabla de negocio lleva `community_id`.
   módulos recalculen adeudos y cortes. Se anula con `POST /api/v1/movements/{entidad}/{id}/void`
   o, sin conexión, con la operación `void` de la sincronización (`VoidsMovements` en el handler
   y `VoidableMovement` / `MovementVoider` en el escritorio).
+
+## Padrón (M4)
+
+RF3 a RF5, CDU3 a CDU5. Tablas `viviendas` (domicilios), `familias` y `habitantes`, con
+`community_id`, filtro global y RLS; los UUID los genera el equipo.
+
+- **Alta completa (CDU3):** familia + titular (quien responde por la cuota) + vivienda en un paso.
+  El nombre de la familia, si no se escribe, son los apellidos del titular. El teléfono es
+  opcional (si se escribe, de 10 dígitos).
+- **Varias familias por domicilio:** el domicilio se normaliza (sin acentos, signos ni espacios de
+  más). Si ya tiene familias activas, la API responde `409 address_has_family` con sus nombres y,
+  con `confirm_shared_address`, registra la familia en esa misma vivienda. El escritorio avisa
+  mientras se escribe y pide marcar "Sí, es otra familia en el mismo domicilio".
+- **Baja lógica (CDU5):** nada se borra; se guarda fecha y motivo. La baja de una vivienda da de
+  baja a sus familias, y la de una familia a sus integrantes (motivo "Baja de la vivienda" /
+  "Baja de la familia"); al reactivar, vuelven los que se dieron de baja junto. Si el titular se
+  da de baja o cambia de familia, la familia queda sin titular y se avisa.
+- **Adeudo:** antes de dar de baja una familia o vivienda se consulta `App\Padron\Debts`
+  (escritorio: `IDebtLookup`). Con adeudo responde `409 has_debt` con el monto y, con
+  `confirm_debt`, da de baja conservando el adeudo. Por ahora `NoDebts` (nadie debe nada);
+  Cobranza (M7) pondrá la implementación real.
+- **Sincronización:** entidades `viviendas`, `familias` y `habitantes` (gana el servidor). Solo
+  las descarga quien tiene `padron.gestionar`; en M6 el cobrador recibirá sus viviendas asignadas.
+  Las bajas en cascada las repite el servidor y las publica al feed, por eso el escritorio no las
+  encola. Todo queda en la bitácora (tipo "Padrón") en frases sencillas.
+- **Escritorio:** módulo Padrón con pestañas Familias / Habitantes / Viviendas, búsqueda sin
+  acentos de 20 en 20 y filtro Activos / Dados de baja / Todos.
+
+## Diseño acordado para el cobro (M5/M7)
+
+- Para cobrar, el cobrador o administrador **busca por domicilio** y ve las **familias
+  registradas** en él (puede haber varias); elige a qué familia cobra.
+- De esa familia se muestra una **cuadrícula de meses** (una celda por mes con su estado:
+  pagado, pendiente, con multa) y se **seleccionan las celdas** de los meses que va a pagar;
+  el total se calcula con esas celdas y el recibo lista los meses pagados.
+
+## Diseño acordado para ingresos y egresos (M8/M9)
+
+- Las **categorías de ingreso** las crea el administrador de cada comunidad (por ejemplo,
+  "Cuotas de agua", "Baños comunitarios"), no vienen fijas.
+- **Cada categoría es un fondo con saldo propio**: sus ingresos suman a ese fondo.
+- Al registrar un **egreso**, el administrador **elige de qué fondo sale**; el saldo de ese fondo
+  baja y los reportes muestran el saldo por fondo y el total.
 
 ## Sincronización sin conexión
 
@@ -235,7 +283,7 @@ dotnet test Sinagua.sln                       # pruebas
 dotnet publish src/Sinagua.Desktop -c Release -r win-x64 --self-contained -o publish   # SINAGUA.exe
 ```
 
-- Las pantallas de registros (usuarios, comunidades y las que vengan: familias, ingresos,
+- Las pantallas de registros (usuarios, comunidades, padrón y las que vengan: ingresos,
   egresos…) usan el componente `Controls/ListPageLayout`: tabla a todo lo ancho, botón
   flotante **+** abajo a la derecha y panel lateral con el formulario (alta o edición; se cierra
   con Cancelar, X, Esc o clic fuera). Ver `Views/UsersView.axaml` como ejemplo.

@@ -1,0 +1,824 @@
+using System.Globalization;
+using System.Text;
+using Microsoft.EntityFrameworkCore;
+using Sinagua.Core.Auth;
+using Sinagua.Core.Data;
+using Sinagua.Core.Users;
+
+namespace Sinagua.Core.Padron;
+
+public enum PadronStatus
+{
+    Active,
+    Inactive,
+    All,
+}
+
+/// <summary>Estado de sincronización de una fila (igual que en usuarios).</summary>
+public enum RowState
+{
+    Synced,
+    Pending,
+    Rejected,
+}
+
+public record ViviendaRow(LocalVivienda Vivienda, IReadOnlyList<string> Familias, RowState State, string? Message);
+
+public record FamiliaRow(LocalFamilia Familia, string ViviendaLabel, string? HeadName, int Members, RowState State, string? Message);
+
+public record HabitanteRow(LocalHabitante Habitante, string FamiliaName, string ViviendaLabel, bool IsHead, RowState State, string? Message);
+
+public record PadronPage<T>(IReadOnlyList<T> Rows, int Page, int TotalPages, int Total);
+
+/// <summary>Opción para listas desplegables (viviendas, familias, integrantes).</summary>
+public record PadronOption(Guid Id, string Label);
+
+/// <summary>Datos de una persona del padrón; el teléfono es opcional.</summary>
+public record HabitanteForm(string GivenNames, string PaternalSurname, string? MaternalSurname, string? Phone)
+{
+    public string FullName => Registration.FullName(GivenNames, PaternalSurname, MaternalSurname);
+}
+
+/// <summary>
+/// CDU3: alta de una familia con su titular. Si <see cref="ViviendaId"/> es null se usa el domicilio
+/// escrito (y si ya existe, la misma vivienda).
+/// </summary>
+public record FamilyRegistration(Guid? ViviendaId, string Address, string? Neighborhood, string? Reference,
+    string? FamilyName, HabitanteForm Titular, bool ConfirmSharedAddress = false);
+
+public enum ConfirmationKind
+{
+    /// <summary>El domicilio ya tiene familias (CDU3, 4a).</summary>
+    SharedAddress,
+
+    /// <summary>La familia o vivienda tiene adeudo (CDU5, 3b).</summary>
+    Debt,
+}
+
+public record PadronResult(bool Success, string? Error = null, Guid? Id = null, string? Notice = null,
+    ConfirmationKind? Confirmation = null, string? ConfirmationMessage = null)
+{
+    public static PadronResult Fail(string error) => new(false, error);
+
+    public static PadronResult Confirm(ConfirmationKind kind, string message) => new(false, Confirmation: kind, ConfirmationMessage: message);
+
+    public bool NeedsConfirmation => Confirmation is not null;
+}
+
+/// <summary>
+/// Padrón en el escritorio (CDU3 a CDU5): viviendas, familias y habitantes, sin esperar a la red.
+/// Valida igual que el servidor, guarda en SQLite y encola la mutación. Las bajas en cascada
+/// (vivienda → familias → integrantes) se reflejan aquí al momento; el servidor las repite y
+/// publica, así que no se encolan.
+/// </summary>
+public class PadronDirectory(IDbContextFactory<SinaguaDbContext> dbFactory, IDebtLookup debts)
+{
+    public const int PageSize = 20;
+    public const int MaxReasonLength = 190;
+
+    /// <summary>Motivos de las bajas en cascada (los mismos que usa el servidor).</summary>
+    public const string CascadeVivienda = "Baja de la vivienda";
+    public const string CascadeFamilia = "Baja de la familia";
+
+    // ---- Consultas -----------------------------------------------------------------------
+
+    public async Task<PadronPage<FamiliaRow>> ListFamiliasAsync(UserSession session, string? search = null, PadronStatus status = PadronStatus.Active, int page = 1, CancellationToken ct = default)
+    {
+        EnsureAdmin(session);
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
+        var viviendas = await db.Set<LocalVivienda>().AsNoTracking().ToDictionaryAsync(v => v.Id, ct);
+        var habitantes = await db.Set<LocalHabitante>().AsNoTracking().ToListAsync(ct);
+        var byFamilia = habitantes.ToLookup(h => h.FamiliaId);
+        var names = habitantes.ToDictionary(h => h.Id, h => h.Name);
+        var familias = await db.Set<LocalFamilia>().AsNoTracking().ToListAsync(ct);
+
+        var term = SearchKey(search);
+        var filtered = familias
+            .Where(f => Matches(status, f))
+            .Where(f => term.Length == 0
+                || SearchKey(f.Name).Contains(term)
+                || (viviendas.TryGetValue(f.ViviendaId, out var v) && SearchKey(v.Label).Contains(term))
+                || byFamilia[f.Id].Any(h => SearchKey(h.Name).Contains(term)))
+            .OrderBy(f => f.Name, StringComparer.CurrentCultureIgnoreCase)
+            .ToList();
+
+        return await PageAsync(db, LocalFamilia.Entity, filtered, page, f => f.Id, (f, state, message) => new FamiliaRow(
+            f,
+            viviendas.TryGetValue(f.ViviendaId, out var v) ? v.Label : "",
+            f.HeadId is { } head && names.TryGetValue(head, out var headName) ? headName : null,
+            byFamilia[f.Id].Count(h => h.IsActive),
+            state, message), ct);
+    }
+
+    public async Task<PadronPage<HabitanteRow>> ListHabitantesAsync(UserSession session, string? search = null, PadronStatus status = PadronStatus.Active, int page = 1, CancellationToken ct = default)
+    {
+        EnsureAdmin(session);
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
+        var viviendas = await db.Set<LocalVivienda>().AsNoTracking().ToDictionaryAsync(v => v.Id, ct);
+        var familias = await db.Set<LocalFamilia>().AsNoTracking().ToDictionaryAsync(f => f.Id, ct);
+        var habitantes = await db.Set<LocalHabitante>().AsNoTracking().ToListAsync(ct);
+
+        var term = SearchKey(search);
+        var digits = Registration.NormalizePhone(search ?? "");
+        var filtered = habitantes
+            .Where(h => Matches(status, h))
+            .Where(h => term.Length == 0
+                || SearchKey(h.Name).Contains(term)
+                || (digits.Length >= 3 && h.Phone?.Contains(digits) == true)
+                || (familias.TryGetValue(h.FamiliaId, out var f) && SearchKey(f.Name).Contains(term)))
+            .OrderBy(h => h.Name, StringComparer.CurrentCultureIgnoreCase)
+            .ToList();
+
+        return await PageAsync(db, LocalHabitante.Entity, filtered, page, h => h.Id, (h, state, message) =>
+        {
+            familias.TryGetValue(h.FamiliaId, out var f);
+            var label = f is not null && viviendas.TryGetValue(f.ViviendaId, out var v) ? v.Label : "";
+            return new HabitanteRow(h, f?.Name ?? "", label, f?.HeadId == h.Id, state, message);
+        }, ct);
+    }
+
+    public async Task<PadronPage<ViviendaRow>> ListViviendasAsync(UserSession session, string? search = null, PadronStatus status = PadronStatus.Active, int page = 1, CancellationToken ct = default)
+    {
+        EnsureAdmin(session);
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
+        var familias = (await db.Set<LocalFamilia>().AsNoTracking().ToListAsync(ct)).ToLookup(f => f.ViviendaId);
+        var viviendas = await db.Set<LocalVivienda>().AsNoTracking().ToListAsync(ct);
+
+        var term = SearchKey(search);
+        var filtered = viviendas
+            .Where(v => Matches(status, v))
+            .Where(v => term.Length == 0
+                || SearchKey($"{v.Label} {v.Reference}").Contains(term)
+                || familias[v.Id].Any(f => SearchKey(f.Name).Contains(term)))
+            .OrderBy(v => v.Address, StringComparer.CurrentCultureIgnoreCase)
+            .ToList();
+
+        return await PageAsync(db, LocalVivienda.Entity, filtered, page, v => v.Id, (v, state, message) => new ViviendaRow(
+            v,
+            familias[v.Id].Where(f => f.IsActive).Select(f => f.Name).Order(StringComparer.CurrentCultureIgnoreCase).ToList(),
+            state, message), ct);
+    }
+
+    public async Task<IReadOnlyList<PadronOption>> ActiveViviendasAsync(CancellationToken ct = default)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
+        return (await db.Set<LocalVivienda>().AsNoTracking().Where(v => v.IsActive).ToListAsync(ct))
+            .OrderBy(v => v.Address, StringComparer.CurrentCultureIgnoreCase)
+            .Select(v => new PadronOption(v.Id, v.Label))
+            .ToList();
+    }
+
+    public async Task<IReadOnlyList<PadronOption>> ActiveFamiliasAsync(CancellationToken ct = default)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
+        var viviendas = await db.Set<LocalVivienda>().AsNoTracking().ToDictionaryAsync(v => v.Id, ct);
+        return (await db.Set<LocalFamilia>().AsNoTracking().Where(f => f.IsActive).ToListAsync(ct))
+            .OrderBy(f => f.Name, StringComparer.CurrentCultureIgnoreCase)
+            .Select(f => new PadronOption(f.Id, viviendas.TryGetValue(f.ViviendaId, out var v) ? $"{f.Name} · {v.Label}" : f.Name))
+            .ToList();
+    }
+
+    /// <summary>Integrantes activos de una familia (para elegir titular).</summary>
+    public async Task<IReadOnlyList<PadronOption>> MembersAsync(Guid familiaId, CancellationToken ct = default)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
+        return (await db.Set<LocalHabitante>().AsNoTracking().Where(h => h.FamiliaId == familiaId && h.IsActive).ToListAsync(ct))
+            .OrderBy(h => h.Name, StringComparer.CurrentCultureIgnoreCase)
+            .Select(h => new PadronOption(h.Id, h.Name))
+            .ToList();
+    }
+
+    /// <summary>
+    /// Para avisar mientras se escribe: si el domicilio ya existe y tiene familias activas, el aviso
+    /// "En … ya vive: …". Null si es un domicilio nuevo o sin familias.
+    /// </summary>
+    public async Task<string?> SharedAddressWarningAsync(Guid? viviendaId, string address, string? neighborhood, CancellationToken ct = default)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
+        var vivienda = await FindViviendaAsync(db, viviendaId, address, neighborhood, ct);
+        return vivienda is null ? null : await SharedAddressMessageAsync(db, vivienda, ct);
+    }
+
+    // ---- Alta completa (CDU3) ------------------------------------------------------------
+
+    public async Task<PadronResult> RegisterFamilyAsync(UserSession session, FamilyRegistration form, CancellationToken ct = default)
+    {
+        EnsureAdmin(session);
+        var titular = NormalizeHabitante(form.Titular);
+        var familyName = Clean(form.FamilyName);
+        if (familyName is null)
+        {
+            familyName = Clean($"{titular.PaternalSurname} {titular.MaternalSurname}");
+        }
+
+        var error = ValidateHabitante(titular) ?? ValidateFamilyName(familyName);
+        if (error is not null)
+        {
+            return PadronResult.Fail(error);
+        }
+
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
+        var address = Clean(form.Address) ?? "";
+        var neighborhood = Clean(form.Neighborhood);
+        var vivienda = await FindViviendaAsync(db, form.ViviendaId, address, neighborhood, ct);
+        if (form.ViviendaId is not null && vivienda is null)
+        {
+            return PadronResult.Fail("Elija una vivienda activa.");
+        }
+
+        if (vivienda is not null)
+        {
+            if (!form.ConfirmSharedAddress && await SharedAddressMessageAsync(db, vivienda, ct) is { } message)
+            {
+                return PadronResult.Confirm(ConfirmationKind.SharedAddress, message);
+            }
+        }
+        else if (ValidateVivienda(address) is { } addressError)
+        {
+            return PadronResult.Fail(addressError);
+        }
+
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        if (vivienda is null)
+        {
+            vivienda = NewVivienda(address, neighborhood, Clean(form.Reference));
+            db.Record(vivienda, SyncOp.Create);
+        }
+
+        var familia = new LocalFamilia { ViviendaId = vivienda.Id, Name = familyName! };
+        db.Record(familia, SyncOp.Create);
+        var person = NewHabitante(familia.Id, titular);
+        db.Record(person, SyncOp.Create);
+        await db.SaveChangesAsync(ct);
+
+        // El titular se fija cuando ya es integrante, igual que en el servidor.
+        familia.HeadId = person.Id;
+        db.Record(familia, SyncOp.Update);
+        await db.SaveChangesAsync(ct);
+        await tx.CommitAsync(ct);
+
+        return new PadronResult(true, Id: familia.Id);
+    }
+
+    // ---- Viviendas -----------------------------------------------------------------------
+
+    public async Task<PadronResult> CreateViviendaAsync(UserSession session, string address, string? neighborhood, string? reference, CancellationToken ct = default)
+    {
+        EnsureAdmin(session);
+        address = Clean(address) ?? "";
+        if (ValidateVivienda(address) is { } error)
+        {
+            return PadronResult.Fail(error);
+        }
+
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
+        var vivienda = NewVivienda(address, Clean(neighborhood), Clean(reference));
+        db.Record(vivienda, SyncOp.Create);
+        await db.SaveChangesAsync(ct);
+
+        return new PadronResult(true, Id: vivienda.Id);
+    }
+
+    public async Task<PadronResult> UpdateViviendaAsync(UserSession session, Guid id, string address, string? neighborhood, string? reference, CancellationToken ct = default)
+    {
+        EnsureAdmin(session);
+        address = Clean(address) ?? "";
+        if (ValidateVivienda(address) is { } error)
+        {
+            return PadronResult.Fail(error);
+        }
+
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
+        var vivienda = await db.Set<LocalVivienda>().FindAsync([id], ct);
+        if (vivienda is null)
+        {
+            return PadronResult.Fail("Vivienda no encontrada.");
+        }
+
+        vivienda.Address = address;
+        vivienda.Neighborhood = Clean(neighborhood);
+        vivienda.Reference = Clean(reference);
+        vivienda.AddressKey = AddressKey(vivienda.Address, vivienda.Neighborhood);
+        db.Record(vivienda, SyncOp.Update);
+        await db.SaveChangesAsync(ct);
+
+        return new PadronResult(true, Id: id);
+    }
+
+    // ---- Familias ------------------------------------------------------------------------
+
+    public async Task<PadronResult> UpdateFamiliaAsync(UserSession session, Guid id, string name, Guid viviendaId, Guid? headId, CancellationToken ct = default)
+    {
+        EnsureAdmin(session);
+        var clean = Clean(name);
+        if (ValidateFamilyName(clean) is { } error)
+        {
+            return PadronResult.Fail(error);
+        }
+
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
+        var familia = await db.Set<LocalFamilia>().FindAsync([id], ct);
+        if (familia is null)
+        {
+            return PadronResult.Fail("Familia no encontrada.");
+        }
+        if (viviendaId != familia.ViviendaId && await db.Set<LocalVivienda>().FindAsync([viviendaId], ct) is not { IsActive: true })
+        {
+            return PadronResult.Fail("No se puede mover la familia a una vivienda dada de baja.");
+        }
+        if (headId is { } head && headId != familia.HeadId)
+        {
+            var member = await db.Set<LocalHabitante>().FindAsync([head], ct);
+            if (member is null || !member.IsActive || member.FamiliaId != id)
+            {
+                return PadronResult.Fail("El titular debe ser un integrante activo de la familia.");
+            }
+        }
+
+        familia.Name = clean!;
+        familia.ViviendaId = viviendaId;
+        familia.HeadId = headId;
+        db.Record(familia, SyncOp.Update);
+        await db.SaveChangesAsync(ct);
+
+        return new PadronResult(true, Id: id);
+    }
+
+    // ---- Habitantes ----------------------------------------------------------------------
+
+    public async Task<PadronResult> CreateHabitanteAsync(UserSession session, Guid familiaId, HabitanteForm form, CancellationToken ct = default)
+    {
+        EnsureAdmin(session);
+        form = NormalizeHabitante(form);
+        if (ValidateHabitante(form) is { } error)
+        {
+            return PadronResult.Fail(error);
+        }
+
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
+        var familia = await db.Set<LocalFamilia>().FindAsync([familiaId], ct);
+        if (familia is null)
+        {
+            return PadronResult.Fail("Elija la familia del habitante.");
+        }
+        if (!familia.IsActive)
+        {
+            return PadronResult.Fail("La familia está dada de baja; reactívela antes de agregar integrantes.");
+        }
+
+        var habitante = NewHabitante(familiaId, form);
+        db.Record(habitante, SyncOp.Create);
+        await db.SaveChangesAsync(ct);
+
+        return new PadronResult(true, Id: habitante.Id);
+    }
+
+    public async Task<PadronResult> UpdateHabitanteAsync(UserSession session, Guid id, Guid familiaId, HabitanteForm form, CancellationToken ct = default)
+    {
+        EnsureAdmin(session);
+        form = NormalizeHabitante(form);
+        if (ValidateHabitante(form) is { } error)
+        {
+            return PadronResult.Fail(error);
+        }
+
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
+        var habitante = await db.Set<LocalHabitante>().FindAsync([id], ct);
+        if (habitante is null)
+        {
+            return PadronResult.Fail("Habitante no encontrado.");
+        }
+
+        string? notice = null;
+        if (familiaId != habitante.FamiliaId)
+        {
+            if (await db.Set<LocalFamilia>().FindAsync([familiaId], ct) is not { IsActive: true })
+            {
+                return PadronResult.Fail("No se puede pasar a una familia dada de baja.");
+            }
+            notice = await ReleaseHeadAsync(db, habitante);
+            habitante.FamiliaId = familiaId;
+        }
+
+        Apply(habitante, form);
+        db.Record(habitante, SyncOp.Update);
+        await db.SaveChangesAsync(ct);
+
+        return new PadronResult(true, Id: id, Notice: notice);
+    }
+
+    // ---- Baja lógica y reactivación (CDU5) -----------------------------------------------
+
+    /// <summary>
+    /// Da de baja sin borrar. Con adeudo y sin <paramref name="confirmDebt"/> pide confirmación.
+    /// La baja de una vivienda da de baja a sus familias, y la de una familia a sus integrantes.
+    /// </summary>
+    public async Task<PadronResult> DeactivateAsync(UserSession session, string entity, Guid id, string? reason, bool confirmDebt = false, CancellationToken ct = default)
+    {
+        EnsureAdmin(session);
+        reason = Clean(reason);
+        if (reason?.Length > MaxReasonLength)
+        {
+            return PadronResult.Fail($"El motivo es demasiado largo (máximo {MaxReasonLength} caracteres).");
+        }
+
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
+        var record = await FindAsync(db, entity, id, ct);
+        if (record is null)
+        {
+            return PadronResult.Fail("Registro no encontrado.");
+        }
+        if (!record.IsActive)
+        {
+            return PadronResult.Fail(Describe(record, "ya está dada de baja.", "ya está dado de baja."));
+        }
+
+        var owed = record switch
+        {
+            LocalVivienda v => await debts.OwedByViviendaAsync(v.Id, ct),
+            LocalFamilia f => await debts.OwedByFamiliaAsync(f.Id, ct),
+            _ => 0,
+        };
+        var notices = new List<string>();
+        if (owed > 0)
+        {
+            if (!confirmDebt)
+            {
+                return PadronResult.Confirm(ConfirmationKind.Debt,
+                    Describe(record, $"tiene un adeudo de {Money(owed)}. ¿Darla de baja de todos modos?", $"tiene un adeudo de {Money(owed)}."));
+            }
+            notices.Add($"Se dio de baja con un adeudo de {Money(owed)}; el adeudo se conserva.");
+        }
+
+        MarkInactive(record, reason);
+        record.ConfirmDebt = owed > 0 && confirmDebt;
+        db.Record(record, SyncOp.Update);
+
+        var (familias, habitantes) = await CascadeDeactivationAsync(db, record, ct);
+        if (familias > 0)
+        {
+            notices.Add($"También se dieron de baja {familias} familia(s) de esta vivienda.");
+        }
+        if (habitantes > 0)
+        {
+            notices.Add($"También se dieron de baja {habitantes} integrante(s).");
+        }
+        if (record is LocalHabitante habitante && await ReleaseHeadAsync(db, habitante) is { } headNotice)
+        {
+            notices.Add(headNotice);
+        }
+
+        await db.SaveChangesAsync(ct);
+        return new PadronResult(true, Id: id, Notice: notices.Count == 0 ? null : string.Join(" ", notices));
+    }
+
+    public async Task<PadronResult> ActivateAsync(UserSession session, string entity, Guid id, CancellationToken ct = default)
+    {
+        EnsureAdmin(session);
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
+        var record = await FindAsync(db, entity, id, ct);
+        if (record is null)
+        {
+            return PadronResult.Fail("Registro no encontrado.");
+        }
+        if (record.IsActive)
+        {
+            return PadronResult.Fail(Describe(record, "ya está activa.", "ya está activo."));
+        }
+        if (record is LocalFamilia f && await db.Set<LocalVivienda>().FindAsync([f.ViviendaId], ct) is not { IsActive: true })
+        {
+            return PadronResult.Fail("Primero reactive la vivienda de esta familia.");
+        }
+        if (record is LocalHabitante h && await db.Set<LocalFamilia>().FindAsync([h.FamiliaId], ct) is not { IsActive: true })
+        {
+            return PadronResult.Fail("Primero reactive la familia de este habitante.");
+        }
+
+        MarkActive(record);
+        db.Record(record, SyncOp.Update);
+        await CascadeActivationAsync(db, record, ct);
+        await db.SaveChangesAsync(ct);
+
+        return new PadronResult(true, Id: id);
+    }
+
+    /// <summary>
+    /// Quita del equipo un alta que el servidor rechazó (nunca existió en el servidor), junto con
+    /// lo que se registró dentro de ella y tampoco se aceptó.
+    /// </summary>
+    public async Task<PadronResult> DiscardRejectedAsync(UserSession session, string entity, Guid id, CancellationToken ct = default)
+    {
+        EnsureAdmin(session);
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
+        if (!await IsRejectedCreateAsync(db, entity, id, ct))
+        {
+            return PadronResult.Fail("Solo se puede descartar un alta que el servidor no aceptó.");
+        }
+
+        var familiaIds = entity switch
+        {
+            LocalVivienda.Entity => await db.Set<LocalFamilia>().Where(f => f.ViviendaId == id).Select(f => f.Id).ToListAsync(ct),
+            LocalFamilia.Entity => [id],
+            _ => [],
+        };
+        var habitanteIds = await db.Set<LocalHabitante>().Where(h => familiaIds.Contains(h.FamiliaId)).Select(h => h.Id).ToListAsync(ct);
+
+        foreach (var child in familiaIds.Where(f => f != id))
+        {
+            if (!await IsRejectedCreateAsync(db, LocalFamilia.Entity, child, ct))
+            {
+                return PadronResult.Fail("Esta vivienda tiene familias que sí se guardaron en el servidor; no se puede descartar.");
+            }
+        }
+        foreach (var child in habitanteIds)
+        {
+            if (!await IsRejectedCreateAsync(db, LocalHabitante.Entity, child, ct))
+            {
+                return PadronResult.Fail("Tiene integrantes que sí se guardaron en el servidor; no se puede descartar.");
+            }
+        }
+
+        if (entity == LocalHabitante.Entity)
+        {
+            habitanteIds.Add(id);
+        }
+        await db.Set<LocalFamilia>().Where(f => f.HeadId != null && habitanteIds.Contains(f.HeadId.Value))
+            .ExecuteUpdateAsync(u => u.SetProperty(f => f.HeadId, (Guid?)null), ct);
+        await db.Set<LocalHabitante>().Where(h => habitanteIds.Contains(h.Id)).ExecuteDeleteAsync(ct);
+        await db.Set<LocalFamilia>().Where(f => familiaIds.Contains(f.Id)).ExecuteDeleteAsync(ct);
+        await db.Set<LocalVivienda>().Where(v => v.Id == id).ExecuteDeleteAsync(ct);
+
+        return new PadronResult(true);
+    }
+
+    // ---- Reglas compartidas --------------------------------------------------------------
+
+    /// <summary>
+    /// Llave para reconocer el mismo domicilio escrito de otra forma: sin acentos, sin signos y
+    /// sin espacios de más ("C. Hidalgo #10" y "c hidalgo 10" son iguales). Igual que el servidor.
+    /// </summary>
+    public static string AddressKey(string address, string? neighborhood) => SearchKey($"{address} {neighborhood}");
+
+    /// <summary>Texto en minúsculas, sin acentos ni signos, para comparar y buscar.</summary>
+    public static string SearchKey(string? text)
+    {
+        if (string.IsNullOrWhiteSpace(text))
+        {
+            return "";
+        }
+
+        var builder = new StringBuilder(text.Length);
+        foreach (var c in text.ToLowerInvariant().Normalize(NormalizationForm.FormD))
+        {
+            if (CharUnicodeInfo.GetUnicodeCategory(c) == UnicodeCategory.NonSpacingMark)
+            {
+                continue;
+            }
+            builder.Append(c is >= 'a' and <= 'z' or >= '0' and <= '9' ? c : ' ');
+        }
+
+        return string.Join(' ', builder.ToString().Split(' ', StringSplitOptions.RemoveEmptyEntries));
+    }
+
+    public static string Money(long cents) => "$" + (cents / 100m).ToString("N2", CultureInfo.InvariantCulture);
+
+    public static string? ValidateVivienda(string address) => address.Length switch
+    {
+        0 => "El domicilio (calle y número) es obligatorio.",
+        < 3 => "Escriba el domicilio completo.",
+        _ => null,
+    };
+
+    public static string? ValidateFamilyName(string? name) => (name?.Length ?? 0) switch
+    {
+        0 => "El nombre de la familia es obligatorio.",
+        < 2 => "Escriba el nombre de la familia.",
+        _ => null,
+    };
+
+    public static string? ValidateHabitante(HabitanteForm form)
+    {
+        if (form.GivenNames.Length == 0)
+        {
+            return "El nombre es obligatorio.";
+        }
+        if (form.PaternalSurname.Length == 0)
+        {
+            return "El apellido paterno es obligatorio.";
+        }
+        if (form.Phone is { Length: > 0 and not Registration.PhoneDigits })
+        {
+            return "El teléfono debe tener 10 dígitos (o déjelo vacío).";
+        }
+
+        return null;
+    }
+
+    public static HabitanteForm NormalizeHabitante(HabitanteForm form)
+    {
+        var phone = Registration.NormalizePhone(form.Phone ?? "");
+        return new HabitanteForm(
+            Registration.Clean(form.GivenNames),
+            Registration.Clean(form.PaternalSurname),
+            Clean(form.MaternalSurname),
+            phone.Length == 0 ? null : phone);
+    }
+
+    // ---- Apoyo ---------------------------------------------------------------------------
+
+    private static string? Clean(string? value)
+    {
+        var clean = Registration.Clean(value);
+        return clean.Length == 0 ? null : clean;
+    }
+
+    private static bool Matches(PadronStatus status, PadronRecord r) => status switch
+    {
+        PadronStatus.Active => r.IsActive,
+        PadronStatus.Inactive => !r.IsActive,
+        _ => true,
+    };
+
+    private static async Task<PadronPage<TRow>> PageAsync<TRecord, TRow>(SinaguaDbContext db, string entity, List<TRecord> filtered, int page,
+        Func<TRecord, Guid> idOf, Func<TRecord, RowState, string?, TRow> toRow, CancellationToken ct)
+    {
+        var total = filtered.Count;
+        var totalPages = Math.Max(1, (int)Math.Ceiling(total / (double)PageSize));
+        page = Math.Clamp(page, 1, totalPages);
+        var items = filtered.Skip((page - 1) * PageSize).Take(PageSize).ToList();
+
+        var ids = items.Select(idOf).ToList();
+        var latest = (await db.Outbox.AsNoTracking()
+                .Where(o => o.Entity == entity && ids.Contains(o.EntityId))
+                .ToListAsync(ct))
+            .GroupBy(o => o.EntityId)
+            .ToDictionary(g => g.Key, g => g.OrderByDescending(o => o.Sequence).First());
+
+        var rows = items.Select(item =>
+        {
+            if (!latest.TryGetValue(idOf(item), out var m))
+            {
+                return toRow(item, RowState.Synced, null);
+            }
+
+            return m.Status switch
+            {
+                OutboxStatus.Pending => toRow(item, RowState.Pending, "Guardado en este equipo; se enviará cuando haya internet."),
+                OutboxStatus.Rejected => toRow(item, RowState.Rejected, m.RejectionMessage),
+                _ => toRow(item, RowState.Synced, m.ServerNotices),
+            };
+        }).ToList();
+
+        return new PadronPage<TRow>(rows, page, totalPages, total);
+    }
+
+    private static LocalVivienda NewVivienda(string address, string? neighborhood, string? reference) => new()
+    {
+        Address = address,
+        Neighborhood = neighborhood,
+        Reference = reference,
+        AddressKey = AddressKey(address, neighborhood),
+    };
+
+    private static LocalHabitante NewHabitante(Guid familiaId, HabitanteForm form)
+    {
+        var habitante = new LocalHabitante { FamiliaId = familiaId };
+        Apply(habitante, form);
+        return habitante;
+    }
+
+    private static void Apply(LocalHabitante habitante, HabitanteForm form)
+    {
+        habitante.GivenNames = form.GivenNames;
+        habitante.PaternalSurname = form.PaternalSurname;
+        habitante.MaternalSurname = form.MaternalSurname;
+        habitante.Phone = form.Phone;
+        habitante.Name = form.FullName;
+    }
+
+    private static async Task<LocalVivienda?> FindViviendaAsync(SinaguaDbContext db, Guid? viviendaId, string address, string? neighborhood, CancellationToken ct)
+    {
+        if (viviendaId is { } id)
+        {
+            return await db.Set<LocalVivienda>().FirstOrDefaultAsync(v => v.Id == id && v.IsActive, ct);
+        }
+
+        var key = AddressKey(Clean(address) ?? "", Clean(neighborhood));
+        return key.Length == 0 ? null : await db.Set<LocalVivienda>().FirstOrDefaultAsync(v => v.AddressKey == key && v.IsActive, ct);
+    }
+
+    private static async Task<string?> SharedAddressMessageAsync(SinaguaDbContext db, LocalVivienda vivienda, CancellationToken ct)
+    {
+        var names = (await db.Set<LocalFamilia>().Where(f => f.ViviendaId == vivienda.Id && f.IsActive).Select(f => f.Name).ToListAsync(ct))
+            .Order(StringComparer.CurrentCultureIgnoreCase)
+            .ToList();
+
+        return names.Count == 0 ? null : $"En {vivienda.Label} ya vive: {string.Join(", ", names)}. ¿Registrar otra familia en el mismo domicilio?";
+    }
+
+    private static async Task<PadronRecord?> FindAsync(SinaguaDbContext db, string entity, Guid id, CancellationToken ct) => entity switch
+    {
+        LocalVivienda.Entity => await db.Set<LocalVivienda>().FindAsync([id], ct),
+        LocalFamilia.Entity => await db.Set<LocalFamilia>().FindAsync([id], ct),
+        LocalHabitante.Entity => await db.Set<LocalHabitante>().FindAsync([id], ct),
+        _ => null,
+    };
+
+    private static string Describe(PadronRecord record, string feminine, string masculine) => record switch
+    {
+        LocalVivienda v => $"La vivienda {v.Label} {feminine}",
+        LocalFamilia f => $"La familia {f.Name} {feminine}",
+        LocalHabitante h => $"{h.Name} {masculine}",
+        _ => "",
+    };
+
+    private static void MarkInactive(PadronRecord record, string? reason)
+    {
+        record.IsActive = false;
+        record.DeactivatedAt = DateTimeOffset.UtcNow;
+        record.DeactivationReason = reason;
+    }
+
+    private static void MarkActive(PadronRecord record)
+    {
+        record.IsActive = true;
+        record.DeactivatedAt = null;
+        record.DeactivationReason = null;
+    }
+
+    private static async Task<(int Familias, int Habitantes)> CascadeDeactivationAsync(SinaguaDbContext db, PadronRecord record, CancellationToken ct)
+    {
+        var familias = record switch
+        {
+            LocalVivienda v => await db.Set<LocalFamilia>().Where(f => f.ViviendaId == v.Id && f.IsActive).ToListAsync(ct),
+            LocalFamilia f => [f],
+            _ => [],
+        };
+
+        int familiasCount = 0, habitantesCount = 0;
+        foreach (var familia in familias)
+        {
+            if (familia != record)
+            {
+                MarkInactive(familia, CascadeVivienda);
+                familiasCount++;
+            }
+            foreach (var habitante in await db.Set<LocalHabitante>().Where(h => h.FamiliaId == familia.Id && h.IsActive).ToListAsync(ct))
+            {
+                MarkInactive(habitante, CascadeFamilia);
+                habitantesCount++;
+            }
+        }
+
+        return (familiasCount, habitantesCount);
+    }
+
+    private static async Task CascadeActivationAsync(SinaguaDbContext db, PadronRecord record, CancellationToken ct)
+    {
+        var familias = record switch
+        {
+            LocalVivienda v => await db.Set<LocalFamilia>().Where(f => f.ViviendaId == v.Id && !f.IsActive && f.DeactivationReason == CascadeVivienda).ToListAsync(ct),
+            LocalFamilia f => [f],
+            _ => [],
+        };
+
+        foreach (var familia in familias)
+        {
+            if (familia != record)
+            {
+                MarkActive(familia);
+            }
+            foreach (var habitante in await db.Set<LocalHabitante>().Where(h => h.FamiliaId == familia.Id && !h.IsActive && h.DeactivationReason == CascadeFamilia).ToListAsync(ct))
+            {
+                MarkActive(habitante);
+            }
+        }
+    }
+
+    /// <summary>Si el habitante era titular, su familia se queda sin titular (el servidor hace lo mismo).</summary>
+    private static async Task<string?> ReleaseHeadAsync(SinaguaDbContext db, LocalHabitante habitante)
+    {
+        var familia = await db.Set<LocalFamilia>().FindAsync(habitante.FamiliaId);
+        if (familia?.HeadId != habitante.Id)
+        {
+            return null;
+        }
+
+        familia.HeadId = null;
+        return $"La familia {familia.Name} se quedó sin titular; elija uno nuevo.";
+    }
+
+    private static async Task<bool> IsRejectedCreateAsync(SinaguaDbContext db, string entity, Guid id, CancellationToken ct)
+    {
+        var messages = await db.Outbox.Where(o => o.Entity == entity && o.EntityId == id).ToListAsync(ct);
+        return messages.Count > 0 && messages.All(m => m.Status == OutboxStatus.Rejected) && messages.Any(m => m.Op == SyncOp.Create);
+    }
+
+    private static void EnsureAdmin(UserSession session)
+    {
+        if (session.Panel != Panels.Admin)
+        {
+            throw new UnauthorizedAccessException("Solo el administrador gestiona el padrón.");
+        }
+    }
+}

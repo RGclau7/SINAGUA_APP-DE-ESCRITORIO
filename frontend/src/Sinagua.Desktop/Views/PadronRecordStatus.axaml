@@ -1,0 +1,42 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Sinagua.Desktop.ViewModels"
+             x:Class="Sinagua.Desktop.Views.PadronRecordStatus"
+             x:DataType="vm:PadronListViewModel">
+
+    <!-- Al final del formulario: si está de baja, la baja con motivo y los mensajes. -->
+    <StackPanel Spacing="10" Margin="0,4,0,0">
+        <Border Classes="infobox" IsVisible="{Binding SelectedIsInactive}">
+            <Grid ColumnDefinitions="Auto,*">
+                <PathIcon Data="{StaticResource IconBlock}" Width="14" Height="14" VerticalAlignment="Top" Margin="0,2,8,0" />
+                <TextBlock Grid.Column="1" Text="{Binding InactiveLabel}" TextWrapping="Wrap" />
+            </Grid>
+        </Border>
+
+        <Border Classes="card deactivate" IsVisible="{Binding IsDeactivating}" Padding="16">
+            <StackPanel Spacing="8">
+                <TextBlock Text="Dar de baja" FontWeight="SemiBold" />
+                <TextBlock Classes="muted small" Text="{Binding DeactivationHint}" TextWrapping="Wrap" />
+                <TextBlock Classes="label" Text="Motivo (opcional)" Margin="0,4,0,0" />
+                <TextBox Text="{Binding DeactivationReason}" Watermark="Ej. Se mudaron a otra comunidad" MaxLength="190" />
+                <Border Classes="notice" IsVisible="{Binding HasDebtWarning}">
+                    <Grid ColumnDefinitions="Auto,*">
+                        <PathIcon Data="{StaticResource IconWarning}" Width="15" Height="15" VerticalAlignment="Top" Margin="0,2,8,0" />
+                        <TextBlock Grid.Column="1" Text="{Binding DebtWarning}" TextWrapping="Wrap" />
+                    </Grid>
+                </Border>
+                <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right" Margin="0,4,0,0">
+                    <Button Classes="ghost" Content="No, volver" Command="{Binding CancelDeactivateCommand}" />
+                    <Button Classes="danger" Command="{Binding ConfirmDeactivateCommand}">
+                        <TextBlock Text="{Binding ConfirmDeactivateLabel}" FontWeight="SemiBold" />
+                    </Button>
+                </StackPanel>
+            </StackPanel>
+        </Border>
+
+        <Border IsVisible="{Binding HasMessage}" Classes="okbox errorbox">
+            <TextBlock Text="{Binding Message}" TextWrapping="Wrap" />
+        </Border>
+    </StackPanel>
+
+</UserControl>

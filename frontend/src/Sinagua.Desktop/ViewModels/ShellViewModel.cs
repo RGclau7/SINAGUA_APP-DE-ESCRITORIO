@@ -15,7 +15,7 @@ public partial class ShellViewModel : ViewModelBase
     private static readonly ModuleViewModel[] AllModules =
     [
         new("Inicio", "M12", "Resumen de ingresos, egresos y saldo del periodo.", ModuleIcons.Home, Panels.Admin, Panels.Cobrador),
-        new("Padrón", "M4", "Habitantes, familias y viviendas.", ModuleIcons.People, Panels.Admin),
+        new(ModuleViewModel.PadronKey, "M4", "Habitantes, familias y viviendas.", ModuleIcons.People, Panels.Admin),
         new("Cuotas y cargos", "M5", "Periodos, cuotas vigentes y generación de cargos por familia.", ModuleIcons.Calendar, Panels.Admin),
         new("Cobradores", "M6", "Cobradores y asignación de viviendas.", ModuleIcons.Walk, Panels.Admin),
         new("Cobranza", "M7", "Pagos, recibos con folio, adeudos y multas.", ModuleIcons.Cash, Panels.Admin, Panels.Cobrador),

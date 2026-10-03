@@ -1,0 +1,28 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Sinagua.Desktop.ViewModels"
+             xmlns:views="using:Sinagua.Desktop.Views"
+             x:Class="Sinagua.Desktop.Views.PadronToolbar"
+             x:DataType="vm:PadronListViewModel">
+
+    <!-- Pestañas, búsqueda y filtro de estado (común a familias, habitantes y viviendas) -->
+    <Grid ColumnDefinitions="Auto,16,*,10,160,16,Auto">
+        <views:PadronTabs DataContext="{Binding Owner}" VerticalAlignment="Center" />
+        <TextBox Grid.Column="2" Text="{Binding Search}" Watermark="{Binding SearchHint, RelativeSource={RelativeSource AncestorType=views:PadronToolbar}}"
+                 MaxWidth="420" HorizontalAlignment="Stretch">
+            <TextBox.InnerLeftContent>
+                <PathIcon Data="{StaticResource IconSearch}" Width="15" Height="15" Margin="10,0,0,0" />
+            </TextBox.InnerLeftContent>
+        </TextBox>
+        <ComboBox Grid.Column="4" ItemsSource="{x:Static vm:PadronListViewModel.Statuses}" SelectedItem="{Binding StatusFilter}"
+                  HorizontalAlignment="Stretch" ToolTip.Tip="Mostrar">
+            <ComboBox.ItemTemplate>
+                <DataTemplate x:DataType="vm:StatusOption">
+                    <TextBlock Text="{Binding Label}" />
+                </DataTemplate>
+            </ComboBox.ItemTemplate>
+        </ComboBox>
+        <TextBlock Grid.Column="6" Text="{Binding PageLabel}" Classes="muted small" VerticalAlignment="Center" />
+    </Grid>
+
+</UserControl>

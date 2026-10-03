@@ -1,7 +1,8 @@
-# Cómo probar SINAGUA (M0 a M3)
+# Cómo probar SINAGUA (M0 a M4)
 
 Guía paso a paso para revisar lo construido hasta ahora: inicio de sesión, trabajo sin
-internet y gestión de usuarios. Todavía no hay módulos de padrón, cobros ni gastos.
+internet, gestión de usuarios, bitácora y padrón (familias, habitantes y viviendas).
+Todavía no hay cobros ni gastos.
 
 ## Cuentas de prueba
 
@@ -55,6 +56,10 @@ docker compose exec api php artisan migrate:fresh --seed
 ```bash
 docker compose exec api php artisan db:seed --class=DemoSeeder
 ```
+
+   La primera vez también deja **5 familias de ejemplo** en San Isidro (dos de ellas en el mismo
+   domicilio, Calle del Pozo 3). Si ya tenías el servidor de antes, primero agrega las tablas
+   nuevas sin borrar nada: `docker compose exec api php artisan migrate` y luego repite este paso.
 
 1.4. Para **reiniciar las cuentas de prueba** (quitar bloqueos, reactivarlas, restaurar
 contraseñas), repite el paso 1.3.
@@ -239,6 +244,51 @@ Entra como `admin@sanisidro.test` y pulsa **Sincronizar** para descargar lo más
 
 La **anulación de movimientos** (con motivo obligatorio) ya está lista por dentro, pero se
 verá en pantalla cuando existan los primeros movimientos de dinero (cobros, gastos, entregas).
+
+### Padrón (M4)
+
+Entra como `admin@sanisidro.test` y pulsa **Sincronizar**. Ve a **Padrón**: arriba hay tres
+pestañas, **Familias**, **Habitantes** y **Viviendas**.
+
+- [ ] En **Familias** ves las 5 familias de ejemplo con su titular, su domicilio y cuántos
+      integrantes tienen. Busca `perez` (sin acento): aparecen "Pérez Gómez" y "Ramírez Pérez".
+- [ ] Pulsa el **+** y registra una familia nueva: titular Nombre "Rosa", Apellido paterno
+      "Martínez", Apellido materno "Luna" (el teléfono es opcional), y en **Domicilio nuevo**
+      "Calle Morelos 5". Deja vacío el nombre de la familia: se llama "Martínez Luna".
+      **Guardar**: aparece en la tabla con la etiqueta **Pendiente** hasta que se sincroniza.
+- [ ] Registra otra familia y escribe como domicilio `calle del pozo 3` y barrio `centro`
+      (en minúsculas): mientras escribes aparece el aviso "En Calle del Pozo 3, Centro ya vive:
+      Pérez Gómez, Ramírez Pérez. ¿Registrar otra familia en el mismo domicilio?". No deja
+      guardar hasta marcar **Sí, es otra familia en el mismo domicilio**. En **Viviendas** ese
+      domicilio aparece con 3 familias y la etiqueta **Compartida**.
+- [ ] También puedes elegir **Vivienda ya registrada** y escoger el domicilio de la lista.
+- [ ] Haz clic en la familia "Pérez Gómez": puedes cambiar su nombre, su domicilio y su
+      **titular** (lista de integrantes). Pulsa **Agregar integrante**: te lleva a
+      **Habitantes** con la familia ya elegida. Agrega a "Pedro Pérez" sin teléfono.
+      Con un teléfono de menos de 10 dígitos dice "El teléfono debe tener 10 dígitos (o déjelo vacío)."
+- [ ] En **Habitantes** el titular de cada familia tiene la etiqueta **Titular**. Busca por
+      nombre o por los últimos dígitos de un teléfono.
+- [ ] **Baja:** abre una familia y pulsa **Dar de baja**. Aparece un recuadro que explica que
+      también se darán de baja sus integrantes y que nada se borra; escribe un motivo (opcional)
+      y **Confirmar baja**. Desaparece de la lista; con el filtro **Dados de baja** la ves con la
+      fecha y el motivo. Pulsa **Reactivar**: vuelve junto con sus integrantes.
+- [ ] Da de baja una **vivienda** con dos familias: se dan de baja también sus familias e
+      integrantes (lo dice el aviso de arriba). Reactívala y vuelven todos.
+- [ ] Si das de baja al **titular** de una familia, la familia aparece con la etiqueta
+      **Sin titular**; elige otro al editarla.
+- [ ] El aviso de **adeudo** ("La familia … tiene un adeudo de $… ¿Darla de baja de todos
+      modos?") ya está listo, pero se verá cuando existan los cobros (M7); hoy nadie debe nada.
+- [ ] **Sin internet** (`docker compose stop nginx`): registra, edita y da de baja; todo queda
+      **Pendiente** y sube al volver la conexión (`docker compose start nginx` y **Sincronizar**).
+- [ ] En la **Bitácora**, filtra por tipo **Padrón**: "Ana María López registró a la familia
+      Martínez Luna en Calle Morelos 5.", "… dio de baja a la familia …" con su motivo, y los
+      cambios como **Antes → Ahora** (Titular, Domicilio, Teléfono…).
+- [ ] Con `cobrador@sanisidro.test` no aparece **Padrón** en el menú (en M6 verá solo sus
+      viviendas asignadas).
+- [ ] Una comunidad no ve el padrón de la otra: `admin@lacanada.test` (desde otro equipo o
+      borrando los datos locales) no ve ninguna de estas familias.
+
+Capturas de referencia: `docs/capturas/padron-*.png` (claro y oscuro).
 
 ### Cierre por inactividad
 

@@ -88,4 +88,32 @@ class RowLevelSecurityTest extends TestCase
             fn () => DB::table('devices')->where('name', 'hackeado')->count()
         ));
     }
+
+    public function test_padron_tables_are_isolated_too(): void
+    {
+        app(CurrentCommunity::class)->runAsSystem(function () {
+            DB::table('viviendas')->insert([
+                'id' => (string) Str::uuid(),
+                'community_id' => $this->b->id,
+                'address' => 'Calle de la otra comunidad 1',
+                'address_key' => 'calle de la otra comunidad 1',
+                'is_active' => true,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+        });
+
+        $this->useCommunity($this->a);
+        $this->assertSame(0, DB::table('viviendas')->count());
+
+        $this->expectException(QueryException::class);
+        DB::table('viviendas')->insert([
+            'id' => (string) Str::uuid(),
+            'community_id' => $this->b->id,
+            'address' => 'Intruso',
+            'address_key' => 'intruso',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+    }
 }

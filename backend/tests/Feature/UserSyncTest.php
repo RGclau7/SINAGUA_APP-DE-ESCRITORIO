@@ -107,7 +107,7 @@ class UserSyncTest extends TestCase
         Sanctum::actingAs(User::findOrFail($id));
         $cobrador = $this->getJson("/api/v1/sync/pull?device_id={$this->deviceId}")->assertOk();
         $this->assertSame([], $cobrador->json('data.changes'));
-        $this->assertSame('hidden:bitacora,usuarios', $cobrador->json('data.scope'));
+        $this->assertSame('hidden:bitacora,familias,habitantes,usuarios,viviendas', $cobrador->json('data.scope'));
     }
 
     public function test_cobrador_cannot_manage_users_via_sync(): void

@@ -4,6 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Sinagua.Core.Api;
 using Sinagua.Core.Audit;
 using Sinagua.Core.Movements;
+using Sinagua.Core.Padron;
 using Sinagua.Core.Auth;
 using Sinagua.Core.Connectivity;
 using Sinagua.Core.Data;
@@ -32,6 +33,11 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<IChangeApplier, UsersChangeApplier>();
         services.AddSingleton<IChangeApplier, AuditChangeApplier>();
         services.AddSingleton<AuditQuery>();
+        services.AddSingleton<IDebtLookup, NoDebts>();
+        services.AddSingleton<PadronDirectory>();
+        services.AddSingleton<IChangeApplier, ViviendasChangeApplier>();
+        services.AddSingleton<IChangeApplier, FamiliasChangeApplier>();
+        services.AddSingleton<IChangeApplier, HabitantesChangeApplier>();
         services.AddSingleton<MovementVoider>();
 
         return services;

@@ -35,7 +35,7 @@ public class ScreenshotTests
         var auth = new AuthService(db, api, new InMemoryTokenStore(), connectivity, sync);
         var directory = new UserDirectory(db);
         var theme = new ThemeViewModel(PreferencesStore.InMemory());
-        var vm = new MainViewModel(connection, auth, directory, sync, theme, PreferencesStore.InMemory(), api, new AuditQuery(db));
+        var vm = new MainViewModel(connection, auth, directory, sync, theme, PreferencesStore.InMemory(), api, new AuditQuery(db), new Sinagua.Core.Padron.PadronDirectory(db, new Sinagua.Core.Padron.NoDebts()));
         var window = new MainWindow(auth) { DataContext = vm, Width = 1366, Height = 768 };
         window.Show();
 
@@ -70,6 +70,51 @@ public class ScreenshotTests
         Save(window, $"usuarios-formulario-{suffix}");
         users.CloseFormCommand.Execute(null);
         await Task.Delay(300);
+
+        // Padrón: familias, alta con domicilio compartido, baja con adeudo, habitantes y viviendas.
+        var padronDb = new Sinagua.Core.Padron.PadronDirectory(db, new Sinagua.Core.Padron.NoDebts());
+        await PadronTests.SeedAsync(padronDb);
+        shell.SelectedModule = shell.Modules.First(m => m.Title == ModuleViewModel.PadronKey);
+        var padron = Assert.IsType<PadronViewModel>(shell.CurrentContent);
+        await padron.RefreshAsync();
+        Dispatcher.UIThread.RunJobs();
+        Save(window, $"padron-familias-{suffix}");
+
+        await padron.Familias.NewCommand.ExecuteAsync(null);
+        padron.Familias.FormGivenNames = "Rosa";
+        padron.Familias.FormPaternalSurname = "Martínez";
+        padron.Familias.FormMaternalSurname = "Luna";
+        padron.Familias.FormPhone = "4155550142";
+        padron.Familias.FormAddress = "Calle Hidalgo 10";
+        padron.Familias.FormNeighborhood = "Centro";
+        await Task.Delay(300);
+        Save(window, $"padron-registro-{suffix}");
+        padron.Familias.CloseFormCommand.Execute(null);
+        await Task.Delay(300);
+
+        padron.Familias.Selected = padron.Familias.Rows.First(r => r.Name == "Pérez Gómez");
+        await Task.Delay(300);
+        Save(window, $"padron-familia-{suffix}");
+        padron.Familias.StartDeactivateCommand.Execute(null);
+        padron.Familias.DeactivationReason = "Se mudaron a la ciudad";
+        padron.Familias.DebtWarning = "La familia Pérez Gómez tiene un adeudo de $240.00. ¿Darla de baja de todos modos?";
+        await Task.Delay(100);
+        Dispatcher.UIThread.RunJobs();
+        window.GetVisualDescendants().OfType<PadronRecordStatus>().First().FindAncestorOfType<ScrollViewer>()?.ScrollToEnd();
+        Dispatcher.UIThread.RunJobs();
+        Save(window, $"padron-baja-{suffix}");
+        padron.Familias.CloseFormCommand.Execute(null);
+        await Task.Delay(300);
+
+        padron.IsHabitantes = true;
+        await padron.Habitantes.RefreshAsync();
+        Dispatcher.UIThread.RunJobs();
+        Save(window, $"padron-habitantes-{suffix}");
+        padron.IsViviendas = true;
+        await padron.Viviendas.RefreshAsync();
+        Dispatcher.UIThread.RunJobs();
+        Save(window, $"padron-viviendas-{suffix}");
+        padron.IsFamilias = true;
 
         // Bitácora (solo lectura, sin botón +) y su detalle.
         await BitacoraTests.SeedAsync(db, 14);

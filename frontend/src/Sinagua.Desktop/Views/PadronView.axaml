@@ -1,0 +1,10 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Sinagua.Desktop.ViewModels"
+             x:Class="Sinagua.Desktop.Views.PadronView"
+             x:DataType="vm:PadronViewModel">
+
+    <!-- Cada pestaña es una pantalla de registros (tabla + botón "+" + panel lateral). -->
+    <ContentControl Content="{Binding Current}" />
+
+</UserControl>
