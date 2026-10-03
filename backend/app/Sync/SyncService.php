@@ -11,6 +11,9 @@ use Illuminate\Support\Facades\DB;
 
 class SyncService
 {
+    /** UUID que no corresponde a ningún registro (para "ninguno visible"). */
+    private const NO_ID = '00000000-0000-0000-0000-000000000000';
+
     public function __construct(private readonly SyncRegistry $registry) {}
 
     /**
@@ -36,10 +39,19 @@ class SyncService
     public function pull(int $cursor, int $limit, ?User $user = null): array
     {
         $hidden = $user === null ? [] : $this->hiddenEntitiesFor($user);
+        $restricted = $user === null ? [] : $this->restrictedIdsFor($user, $hidden);
 
         $rows = SyncChange::query()
             ->where('id', '>', $cursor)
             ->when($hidden !== [], fn ($q) => $q->whereNotIn('entity', $hidden))
+            ->when($restricted !== [], function ($q) use ($restricted) {
+                $q->where(function ($q) use ($restricted) {
+                    $q->whereNotIn('entity', array_keys($restricted));
+                    foreach ($restricted as $entity => $ids) {
+                        $q->orWhere(fn ($q) => $q->where('entity', $entity)->whereIn('entity_id', $ids === [] ? [self::NO_ID] : $ids));
+                    }
+                });
+            })
             ->orderBy('id')
             ->limit($limit + 1)
             ->get();
@@ -58,8 +70,45 @@ class SyncService
             ])->values()->all(),
             'next_cursor' => $rows->last()?->id ?? $cursor,
             'has_more' => $hasMore,
-            'scope' => $hidden === [] ? 'all' : 'hidden:'.implode(',', $hidden),
+            'scope' => $this->scope($hidden, $restricted),
         ];
+    }
+
+    /**
+     * "all", "hidden:a,b" y, si solo ve parte de algunas entidades, "|restricted:x,y:<huella>".
+     * La huella cambia cuando cambia lo que puede ver (otra vivienda asignada), y entonces el
+     * equipo borra su copia y vuelve a descargar desde el cursor 0.
+     */
+    private function scope(array $hidden, array $restricted): string
+    {
+        $scope = $hidden === [] ? 'all' : 'hidden:'.implode(',', $hidden);
+        if ($restricted === []) {
+            return $scope;
+        }
+
+        ksort($restricted);
+        $fingerprint = substr(hash('sha256', json_encode(array_map(function ($ids) {
+            sort($ids);
+
+            return $ids;
+        }, $restricted))), 0, 12);
+
+        return $scope.'|restricted:'.implode(',', array_keys($restricted)).':'.$fingerprint;
+    }
+
+    /** @return array<string, list<string>> */
+    private function restrictedIdsFor(User $user, array $hidden): array
+    {
+        $restricted = [];
+        foreach ($this->registry->entities() as $entity) {
+            $handler = $this->registry->handlerFor($entity);
+            if (! in_array($entity, $hidden, true) && $handler instanceof RestrictsRecords
+                && ($ids = $handler->visibleIdsFor($user)) !== null) {
+                $restricted[$entity] = array_values($ids);
+            }
+        }
+
+        return $restricted;
     }
 
     /** @return list<string> */

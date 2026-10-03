@@ -109,7 +109,8 @@ class PadronSyncTest extends TestCase
         Sanctum::actingAs($cobrador);
         $pull = $this->getJson("/api/v1/sync/pull?device_id={$this->deviceId}")->assertOk();
         $this->assertSame([], $pull->json('data.changes'));
-        $this->assertSame('hidden:bitacora,cargos,cuotas,familias,habitantes,periodos,usuarios,viviendas', $pull->json('data.scope'));
+        // El cobrador no ve usuarios, bitácora ni cuotas; del padrón, solo sus viviendas asignadas (ninguna aquí).
+        $this->assertStringStartsWith('hidden:bitacora,cuotas,periodos,usuarios|restricted:asignaciones,cargos,familias,habitantes,viviendas:', $pull->json('data.scope'));
 
         $this->push([['entity' => 'viviendas', 'entity_id' => (string) Str::uuid(), 'op' => 'create', 'payload' => ['address' => 'Calle 1']]])
             ->assertJsonPath('data.results.0.status', 'rejected')

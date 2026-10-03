@@ -2,6 +2,7 @@
 
 namespace App\Sync\Handlers;
 
+use App\Cobradores\DbAssignments;
 use App\Cuotas\CuotasPublisher;
 use App\Cuotas\CuotasService;
 use App\Exceptions\ApiException;
@@ -11,6 +12,7 @@ use App\Models\SyncChange;
 use App\Models\User;
 use App\Movements\VoidsMovements;
 use App\Sync\Mutation;
+use App\Sync\RestrictsRecords;
 use App\Sync\RestrictsVisibility;
 use App\Sync\SyncApplied;
 use App\Sync\SyncHandler;
@@ -27,9 +29,9 @@ use Illuminate\Validation\ValidationException;
  *   el que se deriva de la comunidad y el mes (CuotasService::periodoId).
  * - cargos: solo se anulan (op void, {void_reason}); los crea la generación del periodo.
  *
- * Por ahora los descarga solo quien gestiona el padrón y las cuotas.
+ * Cuotas y meses los descarga quien los gestiona; el cobrador solo los cargos de sus viviendas.
  */
-class CuotasSyncHandler implements RestrictsVisibility, SyncHandler
+class CuotasSyncHandler implements RestrictsRecords, RestrictsVisibility, SyncHandler
 {
     use VoidsMovements;
 
@@ -37,6 +39,7 @@ class CuotasSyncHandler implements RestrictsVisibility, SyncHandler
         private readonly string $entity,
         private readonly CuotasService $cuotas,
         private readonly CuotasPublisher $publisher,
+        private readonly DbAssignments $assignments,
     ) {}
 
     public function policy(): SyncPolicy
@@ -46,7 +49,14 @@ class CuotasSyncHandler implements RestrictsVisibility, SyncHandler
 
     public function visibleTo(User $user): bool
     {
-        return $user->can(Permissions::PADRON_GESTIONAR);
+        return $user->can(Permissions::PADRON_GESTIONAR)
+            || ($this->entity === Cargo::ENTITY && $user->can(Permissions::COBROS_REGISTRAR_ASIGNADAS));
+    }
+
+    /** El cobrador recibe los cargos de las familias de sus viviendas (para cobrar en M7). */
+    public function visibleIdsFor(User $user): ?array
+    {
+        return $user->can(Permissions::PADRON_GESTIONAR) ? null : $this->assignments->visibleIds($user, $this->entity);
     }
 
     public function apply(Mutation $mutation): SyncApplied
@@ -60,7 +70,7 @@ class CuotasSyncHandler implements RestrictsVisibility, SyncHandler
         }
 
         $actor = User::find($mutation->userId);
-        if ($actor === null || ! $this->visibleTo($actor)) {
+        if ($actor === null || ! $actor->can(Permissions::PADRON_GESTIONAR)) {
             throw new SyncRejected('forbidden', 'No tiene permiso para gestionar cuotas.');
         }
 

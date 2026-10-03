@@ -2,6 +2,7 @@
 
 namespace App\Sync\Handlers;
 
+use App\Cobradores\DbAssignments;
 use App\Exceptions\ApiException;
 use App\Models\Permissions;
 use App\Models\SyncChange;
@@ -9,6 +10,7 @@ use App\Models\User;
 use App\Padron\PadronPublisher;
 use App\Padron\PadronService;
 use App\Sync\Mutation;
+use App\Sync\RestrictsRecords;
 use App\Sync\RestrictsVisibility;
 use App\Sync\SyncApplied;
 use App\Sync\SyncHandler;
@@ -26,10 +28,9 @@ use Illuminate\Validation\ValidationException;
  * deactivation_reason, confirm_debt (la persona aceptó dar de baja con adeudo) y base_updated_at.
  * Nunca se borra: la baja es is_active = false.
  *
- * Por ahora el padrón lo descarga solo quien lo gestiona; en M6 el cobrador recibirá
- * las viviendas que tenga asignadas.
+ * Lo descarga completo quien gestiona el padrón; el cobrador, solo sus viviendas asignadas.
  */
-class PadronSyncHandler implements RestrictsVisibility, SyncHandler
+class PadronSyncHandler implements RestrictsRecords, RestrictsVisibility, SyncHandler
 {
     private const FIELDS = [
         PadronService::VIVIENDAS => ['address', 'neighborhood', 'reference'],
@@ -41,6 +42,7 @@ class PadronSyncHandler implements RestrictsVisibility, SyncHandler
         private readonly string $entity,
         private readonly PadronService $padron,
         private readonly PadronPublisher $publisher,
+        private readonly DbAssignments $assignments,
     ) {}
 
     public function policy(): SyncPolicy
@@ -50,13 +52,19 @@ class PadronSyncHandler implements RestrictsVisibility, SyncHandler
 
     public function visibleTo(User $user): bool
     {
-        return $user->can(Permissions::PADRON_GESTIONAR);
+        return $user->can(Permissions::PADRON_GESTIONAR) || $user->can(Permissions::PADRON_CONSULTAR_ASIGNADAS);
+    }
+
+    /** El cobrador solo descarga sus viviendas asignadas y lo que cuelga de ellas (M6). */
+    public function visibleIdsFor(User $user): ?array
+    {
+        return $user->can(Permissions::PADRON_GESTIONAR) ? null : $this->assignments->visibleIds($user, $this->entity);
     }
 
     public function apply(Mutation $mutation): SyncApplied
     {
         $actor = User::find($mutation->userId);
-        if ($actor === null || ! $this->visibleTo($actor)) {
+        if ($actor === null || ! $actor->can(Permissions::PADRON_GESTIONAR)) {
             throw new SyncRejected('forbidden', 'No tiene permiso para modificar el padrón.');
         }
 

@@ -4,7 +4,7 @@ namespace App\Providers;
 
 use App\Auth\AccessRules;
 use App\Auth\Assignments;
-use App\Auth\NoAssignments;
+use App\Cobradores\DbAssignments;
 use App\Cuotas\CargoDebts;
 use App\Cuotas\CuotasPublisher;
 use App\Models\Cargo;
@@ -30,8 +30,8 @@ class AppServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->singleton(CurrentCommunity::class);
-        // M6 reemplaza esto por las asignaciones reales de viviendas.
-        $this->app->bind(Assignments::class, NoAssignments::class);
+        // Viviendas asignadas a cada cobrador (M6).
+        $this->app->bind(Assignments::class, DbAssignments::class);
         $this->app->singleton(MovementRegistry::class);
         // Adeudo = cargos sin anular; M7 restará los pagos.
         $this->app->bind(Debts::class, CargoDebts::class);
