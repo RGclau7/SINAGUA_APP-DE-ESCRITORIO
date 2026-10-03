@@ -3,8 +3,11 @@
 namespace App\Providers;
 
 use App\Audit\AuditFeed;
+use App\Cuotas\CuotasService;
+use App\Models\Cargo;
 use App\Padron\PadronService;
 use App\Sync\Handlers\AuditLogSyncHandler;
+use App\Sync\Handlers\CuotasSyncHandler;
 use App\Sync\Handlers\PadronSyncHandler;
 use App\Sync\Handlers\UserSyncHandler;
 use App\Sync\SyncRegistry;
@@ -21,6 +24,9 @@ class SyncServiceProvider extends ServiceProvider
             // Cada módulo registra aquí sus entidades.
             $registry->register(UserChangePublisher::ENTITY, $this->app->make(UserSyncHandler::class));
             $registry->register(AuditFeed::ENTITY, new AuditLogSyncHandler);
+            foreach ([CuotasService::CUOTAS, CuotasService::PERIODOS, Cargo::ENTITY] as $entity) {
+                $registry->register($entity, $this->app->make(CuotasSyncHandler::class, ['entity' => $entity]));
+            }
             foreach (array_keys(PadronService::ENTITIES) as $entity) {
                 $registry->register($entity, $this->app->make(PadronSyncHandler::class, ['entity' => $entity]));
             }

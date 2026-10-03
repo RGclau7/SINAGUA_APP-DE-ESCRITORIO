@@ -3,6 +3,7 @@
 use App\Http\Controllers\Api\V1\Admin\CommunityController;
 use App\Http\Controllers\Api\V1\AuditLogController;
 use App\Http\Controllers\Api\V1\AuthController;
+use App\Http\Controllers\Api\V1\CuotasController;
 use App\Http\Controllers\Api\V1\DeviceController;
 use App\Http\Controllers\Api\V1\HealthController;
 use App\Http\Controllers\Api\V1\MovementController;
@@ -50,6 +51,17 @@ Route::middleware(['auth:sanctum', 'active'])->group(function () {
             Route::patch('/{entity}/{id}', [PadronController::class, 'update'])->where('entity', $entity)->whereUuid('id')->name('update');
             Route::post('/{entity}/{id}/deactivate', [PadronController::class, 'deactivate'])->where('entity', $entity)->whereUuid('id')->name('deactivate');
             Route::post('/{entity}/{id}/activate', [PadronController::class, 'activate'])->where('entity', $entity)->whereUuid('id')->name('activate');
+        });
+
+        // Cuotas y cargos (M5): quien gestiona padrón y cuotas (administrador).
+        Route::middleware('perm:'.Permissions::PADRON_GESTIONAR)->group(function () {
+            Route::get('/cuotas', [CuotasController::class, 'index'])->name('cuotas.index');
+            Route::post('/cuotas', [CuotasController::class, 'store'])->name('cuotas.store');
+            Route::patch('/cuotas/{id}', [CuotasController::class, 'update'])->whereUuid('id')->name('cuotas.update');
+            Route::get('/periodos', [CuotasController::class, 'periodos'])->name('periodos.index');
+            Route::post('/periodos/generar', [CuotasController::class, 'generate'])->name('periodos.generate');
+            Route::get('/periodos/{id}/cargos', [CuotasController::class, 'cargos'])->whereUuid('id')->name('periodos.cargos');
+            Route::get('/familias/{id}/cargos', [CuotasController::class, 'familia'])->whereUuid('id')->name('familias.cargos');
         });
 
         // Usuarios y permisos (M2): solo quien tiene usuarios.gestionar (administrador).

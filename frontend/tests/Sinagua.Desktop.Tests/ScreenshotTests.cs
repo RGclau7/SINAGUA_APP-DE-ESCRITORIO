@@ -35,7 +35,7 @@ public class ScreenshotTests
         var auth = new AuthService(db, api, new InMemoryTokenStore(), connectivity, sync);
         var directory = new UserDirectory(db);
         var theme = new ThemeViewModel(PreferencesStore.InMemory());
-        var vm = new MainViewModel(connection, auth, directory, sync, theme, PreferencesStore.InMemory(), api, new AuditQuery(db), new Sinagua.Core.Padron.PadronDirectory(db, new Sinagua.Core.Padron.NoDebts()));
+        var vm = new MainViewModel(connection, auth, directory, sync, theme, PreferencesStore.InMemory(), api, new AuditQuery(db), new Sinagua.Core.Padron.PadronDirectory(db, new Sinagua.Core.Padron.NoDebts()), new Sinagua.Core.Cuotas.CuotasDirectory(db), new Sinagua.Core.Movements.MovementVoider(db));
         var window = new MainWindow(auth) { DataContext = vm, Width = 1366, Height = 768 };
         window.Show();
 
@@ -115,6 +115,33 @@ public class ScreenshotTests
         Dispatcher.UIThread.RunJobs();
         Save(window, $"padron-viviendas-{suffix}");
         padron.IsFamilias = true;
+
+        // Cuotas y cargos: meses generados, vista previa, detalle con anulación y cuotas.
+        var cuotasDir = new Sinagua.Core.Cuotas.CuotasDirectory(db);
+        await CuotasTests.SeedAsync(cuotasDir, session);
+        shell.SelectedModule = shell.Modules.First(m => m.Title == ModuleViewModel.CuotasKey);
+        var cuotasVm = Assert.IsType<CuotasViewModel>(shell.CurrentContent);
+        await cuotasVm.RefreshAsync();
+        Dispatcher.UIThread.RunJobs();
+        Save(window, $"cuotas-meses-{suffix}");
+        await cuotasVm.Periodos.NewCommand.ExecuteAsync(null);
+        var nextMonth = DateTime.Today.AddMonths(1);
+        cuotasVm.Periodos.FormMonth = CuotasViewModel.MonthOptions[nextMonth.Month - 1];
+        cuotasVm.Periodos.FormYear = nextMonth.Year;
+        await Task.Delay(300);
+        Save(window, $"cuotas-generar-{suffix}");
+        cuotasVm.Periodos.CloseFormCommand.Execute(null);
+        cuotasVm.Periodos.Selected = cuotasVm.Periodos.Rows[0];
+        await Task.Delay(300);
+        cuotasVm.Periodos.SelectedCargo = cuotasVm.Periodos.Cargos.FirstOrDefault();
+        cuotasVm.Periodos.VoidReason = "Familia exenta por acuerdo de asamblea";
+        await Task.Delay(100);
+        Save(window, $"cuotas-cargos-{suffix}");
+        cuotasVm.Periodos.CloseFormCommand.Execute(null);
+        cuotasVm.IsCuotas = true;
+        await Task.Delay(300);
+        Save(window, $"cuotas-lista-{suffix}");
+        cuotasVm.IsPeriodos = true;
 
         // Bitácora (solo lectura, sin botón +) y su detalle.
         await BitacoraTests.SeedAsync(db, 14);

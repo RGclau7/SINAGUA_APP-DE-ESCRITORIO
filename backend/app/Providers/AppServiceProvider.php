@@ -5,14 +5,18 @@ namespace App\Providers;
 use App\Auth\AccessRules;
 use App\Auth\Assignments;
 use App\Auth\NoAssignments;
+use App\Cuotas\CargoDebts;
+use App\Cuotas\CuotasPublisher;
+use App\Models\Cargo;
 use App\Movements\MovementRegistry;
+use App\Movements\MovementVoided;
 use App\Padron\Debts;
-use App\Padron\NoDebts;
 use App\Padron\PadronPublisher;
 use App\Tenancy\CurrentCommunity;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 use Laravel\Sanctum\PersonalAccessToken;
@@ -29,8 +33,9 @@ class AppServiceProvider extends ServiceProvider
         // M6 reemplaza esto por las asignaciones reales de viviendas.
         $this->app->bind(Assignments::class, NoAssignments::class);
         $this->app->singleton(MovementRegistry::class);
-        // M7 reemplaza esto por los adeudos reales (cargos menos pagos).
-        $this->app->bind(Debts::class, NoDebts::class);
+        // Adeudo = cargos sin anular; M7 restará los pagos.
+        $this->app->bind(Debts::class, CargoDebts::class);
+        $this->app->singleton(CuotasPublisher::class);
         $this->app->singleton(PadronPublisher::class);
     }
 
@@ -47,6 +52,14 @@ class AppServiceProvider extends ServiceProvider
         });
 
         AccessRules::register();
+
+        // Cargos: se anulan con /movements/cargos/{id}/void y el cambio baja a los equipos.
+        $this->app->afterResolving(MovementRegistry::class, fn (MovementRegistry $r) => $r->register(Cargo::ENTITY, Cargo::class));
+        Event::listen(MovementVoided::class, function (MovementVoided $event) {
+            if ($event->movement instanceof Cargo) {
+                app(CuotasPublisher::class)->publish($event->movement, 'void');
+            }
+        });
 
         // Columnas de anulación para las tablas de movimientos: $table->voidable();
         Blueprint::macro('voidable', function () {
