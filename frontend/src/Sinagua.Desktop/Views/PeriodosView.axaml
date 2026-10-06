@@ -7,7 +7,7 @@
              x:DataType="vm:PeriodosViewModel">
 
     <c:ListPageLayout IsFormOpen="{Binding IsFormOpen}" FormTitle="{Binding FormTitle}" FormSubtitle="{Binding FormSubtitle}"
-                      AddCommand="{Binding NewCommand}" AddLabel="Generar cargos del mes" CloseCommand="{Binding CloseFormCommand}"
+                      AddCommand="{Binding NewCommand}" AddLabel="Asignar cuota del mes" CloseCommand="{Binding CloseFormCommand}"
                       Notice="{Binding Notice}" FormWidth="480">
 
         <c:ListPageLayout.Toolbar>
@@ -24,7 +24,7 @@
                             BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1">
                         <Grid ColumnDefinitions="*,*,160,230">
                             <TextBlock Classes="label" Text="MES" />
-                            <TextBlock Grid.Column="1" Classes="label" Text="CUOTA" />
+                            <TextBlock Grid.Column="1" Classes="label" Text="CUOTA POR FAMILIA" />
                             <TextBlock Grid.Column="2" Classes="label" Text="POR COBRAR" />
                             <TextBlock Grid.Column="3" Classes="label" Text="ESTADO" />
                         </Grid>
@@ -93,17 +93,25 @@
                             <ComboBox ItemsSource="{x:Static vm:CuotasViewModel.YearOptions}" SelectedItem="{Binding FormYear}" HorizontalAlignment="Stretch" />
                         </StackPanel>
                     </Grid>
+                    <TextBlock Classes="label" Text="Cuota por familia (pesos) *" />
+                    <TextBox Text="{Binding FormAmount}" Watermark="150.00" IsEnabled="{Binding !AmountFixed}" Margin="0,0,0,4">
+                        <TextBox.InnerLeftContent>
+                            <TextBlock Text="$" Classes="muted" VerticalAlignment="Center" Margin="10,0,0,0" />
+                        </TextBox.InnerLeftContent>
+                    </TextBox>
+                    <TextBlock Classes="muted small" TextWrapping="Wrap" Margin="0,0,0,8" IsVisible="{Binding !AmountFixed}"
+                               Text="Viene puesto el monto del mes anterior. Si lo cambia, el nuevo monto aplica desde este mes." />
+                    <TextBlock Classes="muted small" TextWrapping="Wrap" Margin="0,0,0,8" IsVisible="{Binding AmountFixed}"
+                               Text="Este mes ya tiene cuota; aquí solo se agregan las familias que falten." />
                 </StackPanel>
 
                 <!-- Lo que se va a generar -->
                 <Border Classes="listbox" IsVisible="{Binding HasPreview}" Padding="16,12" Margin="0,0,0,8">
-                    <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto,Auto" >
-                        <TextBlock Classes="muted" Text="Cuota vigente" Margin="0,3" />
-                        <TextBlock Grid.Column="1" Text="{Binding PreviewCuota}" FontWeight="SemiBold" Margin="0,3" />
-                        <TextBlock Grid.Row="1" Classes="muted" Text="Familias activas sin cargo de este mes" Margin="0,3" />
-                        <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding PreviewMissing}" FontWeight="SemiBold" Margin="0,3" />
-                        <TextBlock Grid.Row="2" Classes="muted" Text="Total a cargar" Margin="0,3" />
-                        <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding PreviewTotal}" Classes="mono" FontWeight="SemiBold" Margin="0,3" />
+                    <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto">
+                        <TextBlock Classes="muted" Text="Familias que quedarán debiendo este mes" Margin="0,3" />
+                        <TextBlock Grid.Column="1" Text="{Binding PreviewMissing}" FontWeight="SemiBold" Margin="0,3" />
+                        <TextBlock Grid.Row="1" Classes="muted" Text="Total del mes" Margin="0,3" />
+                        <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding PreviewTotal}" Classes="mono" FontWeight="SemiBold" Margin="0,3" />
                     </Grid>
                 </Border>
                 <Border Classes="notice" IsVisible="{Binding PreviewWarning, Converter={x:Static ObjectConverters.IsNotNull}}" Margin="0,0,0,8">
@@ -112,13 +120,6 @@
                         <TextBlock Grid.Column="1" Text="{Binding PreviewWarning}" TextWrapping="Wrap" />
                     </Grid>
                 </Border>
-                <Button Classes="ghost" Command="{Binding AddCuotaCommand}" IsVisible="{Binding IsGenerating}" HorizontalAlignment="Left">
-                    <StackPanel Orientation="Horizontal" Spacing="6">
-                        <PathIcon Data="{StaticResource IconCash}" Width="14" Height="14" />
-                        <TextBlock Text="Registrar o cambiar la cuota" />
-                    </StackPanel>
-                </Button>
-
                 <!-- Cargos de un mes -->
                 <StackPanel Spacing="8" IsVisible="{Binding IsDetail}">
                     <TextBox Text="{Binding CargoSearch}" Watermark="Buscar familia o domicilio">

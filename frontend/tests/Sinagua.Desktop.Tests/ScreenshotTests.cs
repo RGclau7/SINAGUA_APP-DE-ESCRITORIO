@@ -35,7 +35,7 @@ public class ScreenshotTests
         var auth = new AuthService(db, api, new InMemoryTokenStore(), connectivity, sync);
         var directory = new UserDirectory(db);
         var theme = new ThemeViewModel(PreferencesStore.InMemory());
-        var vm = new MainViewModel(connection, auth, directory, sync, theme, PreferencesStore.InMemory(), api, new AuditQuery(db), new Sinagua.Core.Padron.PadronDirectory(db, new Sinagua.Core.Padron.NoDebts()), new Sinagua.Core.Cuotas.CuotasDirectory(db), new Sinagua.Core.Movements.MovementVoider(db));
+        var vm = new MainViewModel(connection, auth, directory, sync, theme, PreferencesStore.InMemory(), api, new AuditQuery(db), new Sinagua.Core.Padron.PadronDirectory(db, new Sinagua.Core.Padron.NoDebts()), new Sinagua.Core.Cuotas.CuotasDirectory(db), new Sinagua.Core.Movements.MovementVoider(db), new Sinagua.Core.Cobradores.AsignacionesDirectory(db));
         var window = new MainWindow(auth) { DataContext = vm, Width = 1366, Height = 768 };
         window.Show();
 
@@ -129,6 +129,7 @@ public class ScreenshotTests
         cuotasVm.Periodos.FormMonth = CuotasViewModel.MonthOptions[nextMonth.Month - 1];
         cuotasVm.Periodos.FormYear = nextMonth.Year;
         await Task.Delay(300);
+        Dispatcher.UIThread.RunJobs();
         Save(window, $"cuotas-generar-{suffix}");
         cuotasVm.Periodos.CloseFormCommand.Execute(null);
         cuotasVm.Periodos.Selected = cuotasVm.Periodos.Rows[0];
@@ -138,10 +139,43 @@ public class ScreenshotTests
         await Task.Delay(100);
         Save(window, $"cuotas-cargos-{suffix}");
         cuotasVm.Periodos.CloseFormCommand.Execute(null);
-        cuotasVm.IsCuotas = true;
+        cuotasVm.IsMultas = true;
+        await cuotasVm.Multas.NewCommand.ExecuteAsync(null);
+        cuotasVm.Multas.FormDescription = "No asistió a la faena del 28 de septiembre";
+        cuotasVm.Multas.FormAmount = "100";
+        cuotasVm.Multas.Familias[0].IsChecked = true;
+        cuotasVm.Multas.Familias[2].IsChecked = true;
+        await Task.Delay(300);
+        Save(window, $"cuotas-multa-{suffix}");
+        await cuotasVm.Multas.SaveCommand.ExecuteAsync(null);
+        await Task.Delay(300);
+        Save(window, $"cuotas-multas-{suffix}");
+        cuotasVm.IsHistorial = true;
         await Task.Delay(300);
         Save(window, $"cuotas-lista-{suffix}");
-        cuotasVm.IsPeriodos = true;
+        cuotasVm.IsMeses = true;
+
+        // Cobradores: lista y panel de asignación.
+        await CobradoresTests.SeedCobradoresAsync(db);
+        var asignaciones = new Sinagua.Core.Cobradores.AsignacionesDirectory(db);
+        var todas = await asignaciones.ViviendasAsync(session);
+        await asignaciones.AssignAsync(session, CobradoresTests.Rosa, [todas[2].Vivienda.Id]);
+        await asignaciones.AssignAsync(session, CobradoresTests.Jose, [todas[0].Vivienda.Id, todas[1].Vivienda.Id]);
+        shell.SelectedModule = shell.Modules.First(m => m.Title == ModuleViewModel.CobradoresKey);
+        var cobradores = Assert.IsType<CobradoresViewModel>(shell.CurrentContent);
+        await cobradores.RefreshAsync();
+        Dispatcher.UIThread.RunJobs();
+        Save(window, $"cobradores-{suffix}");
+        cobradores.Selected = cobradores.Rows.First(r => r.Id == CobradoresTests.Jose);
+        await Task.Delay(400);
+        if (cobradores.Options.Count > 0)
+        {
+            cobradores.Options[0].IsChecked = true;
+        }
+        await Task.Delay(100);
+        Save(window, $"cobradores-asignar-{suffix}");
+        cobradores.CloseFormCommand.Execute(null);
+        await Task.Delay(300);
 
         // Bitácora (solo lectura, sin botón +) y su detalle.
         await BitacoraTests.SeedAsync(db, 14);

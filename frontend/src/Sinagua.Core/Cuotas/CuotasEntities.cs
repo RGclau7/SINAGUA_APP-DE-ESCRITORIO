@@ -48,16 +48,29 @@ public class LocalPeriodo : SyncableEntity
 }
 
 /// <summary>
-/// Lo que una familia debe de la cuota de un mes. Movimiento: no se edita, solo se anula con
-/// motivo. Lo crea la generación del mes (aquí y en el servidor, con el mismo id).
+/// Lo que una familia debe: la cuota de un mes (la crea la generación del mes, aquí y en el
+/// servidor con el mismo id) o una multa con su motivo. Movimiento: no se edita, solo se anula.
 /// </summary>
 public class LocalCargo : VoidableMovement
 {
     public const string Entity = "cargos";
 
+    public const string Cuota = "cuota";
+
+    public const string Multa = "multa";
+
     public override string SyncEntityName => Entity;
 
-    public Guid PeriodoId { get; set; }
+    /// <summary>Mes generado al que pertenece (null en las multas).</summary>
+    public Guid? PeriodoId { get; set; }
+
+    public string Concept { get; set; } = Cuota;
+
+    /// <summary>Motivo de la multa.</summary>
+    public string? Description { get; set; }
+
+    [JsonIgnore]
+    public bool IsMulta => Concept == Multa;
 
     public Guid FamiliaId { get; set; }
 

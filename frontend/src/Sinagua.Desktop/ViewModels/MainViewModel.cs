@@ -3,6 +3,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using Sinagua.Core.Api;
 using Sinagua.Core.Audit;
 using Sinagua.Core.Auth;
+using Sinagua.Core.Cobradores;
 using Sinagua.Core.Cuotas;
 using Sinagua.Core.Movements;
 using Sinagua.Core.Padron;
@@ -25,14 +26,16 @@ public partial class MainViewModel : ViewModelBase
     private readonly PadronDirectory _padron;
     private readonly CuotasDirectory _cuotas;
     private readonly MovementVoider _voider;
+    private readonly AsignacionesDirectory _asignaciones;
 
     [ObservableProperty]
     private ViewModelBase _currentPage;
 
     public MainViewModel(ConnectionStatusViewModel connection, AuthService auth, UserDirectory users, SyncService sync,
         ThemeViewModel theme, PreferencesStore preferences, ISinaguaApi api, AuditQuery audit, PadronDirectory padron,
-        CuotasDirectory cuotas, MovementVoider voider)
+        CuotasDirectory cuotas, MovementVoider voider, AsignacionesDirectory asignaciones)
     {
+        _asignaciones = asignaciones;
         _padron = padron;
         _cuotas = cuotas;
         _voider = voider;
@@ -58,7 +61,9 @@ public partial class MainViewModel : ViewModelBase
             ModuleViewModel.CommunitiesKey => new CommunitiesViewModel(_api),
             ModuleViewModel.AuditKey => new BitacoraViewModel(_audit, s, _sync),
             ModuleViewModel.PadronKey => new PadronViewModel(_padron, s, _connection, _sync),
-            ModuleViewModel.CuotasKey => new CuotasViewModel(_cuotas, _voider, s, _connection, _sync),
+            ModuleViewModel.CuotasKey => new CuotasViewModel(_cuotas, _voider, _padron, s, _connection, _sync),
+            ModuleViewModel.CobradoresKey => new CobradoresViewModel(_asignaciones, s, _connection, _sync),
+            ModuleViewModel.MisViviendasKey => new MisViviendasViewModel(_asignaciones, s, _sync),
             _ => null,
         });
         _ = _connection.SyncNowCommand.ExecuteAsync(null);

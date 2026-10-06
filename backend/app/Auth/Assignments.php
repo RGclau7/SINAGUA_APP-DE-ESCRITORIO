@@ -5,8 +5,7 @@ namespace App\Auth;
 use App\Models\User;
 
 /**
- * Viviendas asignadas a un cobrador. La implementación real llega en M6 (asignaciones con
- * vigencia); mientras tanto ningún cobrador tiene viviendas asignadas.
+ * Viviendas asignadas a un cobrador (implementación: App\Cobradores\DbAssignments).
  */
 interface Assignments
 {

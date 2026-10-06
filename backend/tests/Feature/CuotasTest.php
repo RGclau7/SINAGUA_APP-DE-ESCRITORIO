@@ -6,6 +6,7 @@ use App\Cuotas\CuotasService;
 use App\Models\AuditLog;
 use App\Models\Cargo;
 use App\Models\Community;
+use App\Models\Cuota;
 use App\Models\Device;
 use App\Models\Familia;
 use App\Models\Roles;
@@ -207,5 +208,62 @@ class CuotasTest extends TestCase
         $this->postJson('/api/v1/cuotas', ['amount_cents' => 9000, 'valid_from' => '2026-09'])->assertCreated();
         $this->postJson('/api/v1/periodos/generar', ['year' => 2026, 'month' => 10])->assertOk();
         $this->assertSame(0, Familia::count());
+    }
+
+    public function test_assigning_a_month_with_an_amount_sets_the_cuota_from_that_month(): void
+    {
+        $this->family('Ana', 'Calle 1');
+        // Sin cuota registrada: el monto del mes la crea.
+        $this->postJson('/api/v1/periodos/generar', ['year' => 2026, 'month' => 10, 'amount_cents' => 15000])->assertCreated();
+        $this->assertSame('2026-10-01', Cuota::sole()->valid_from->format('Y-m-d'));
+
+        // Noviembre con otro monto: cuota nueva desde noviembre; diciembre hereda el de noviembre.
+        $this->postJson('/api/v1/periodos/generar', ['year' => 2026, 'month' => 11, 'amount_cents' => 18000])->assertCreated();
+        $this->postJson('/api/v1/periodos/generar', ['year' => 2026, 'month' => 12])->assertCreated();
+        $this->assertSame([15000, 18000, 18000], Cargo::orderBy('month')->pluck('amount_cents')->all());
+
+        // Un mes ya asignado no cambia de monto.
+        $this->postJson('/api/v1/periodos/generar', ['year' => 2026, 'month' => 10, 'amount_cents' => 20000])
+            ->assertStatus(422)->assertJsonPath('error.code', 'month_has_cuota');
+    }
+
+    public function test_multas_are_charges_with_a_reason_for_chosen_families(): void
+    {
+        $ana = $this->family('Ana', 'Calle 1');
+        $beto = $this->family('Beto', 'Calle 2');
+
+        $this->postJson('/api/v1/multas', ['familia_ids' => [$ana, $beto], 'description' => 'No asistió a la faena', 'amount_cents' => 10000, 'year' => 2026, 'month' => 10])
+            ->assertCreated()->assertJsonCount(2, 'data')
+            ->assertJsonPath('data.0.concept', 'multa')
+            ->assertJsonPath('data.0.periodo_id', null);
+        $this->postJson('/api/v1/multas', ['familia_ids' => [$ana], 'description' => '', 'amount_cents' => 10000, 'year' => 2026, 'month' => 10])
+            ->assertStatus(422);
+
+        $this->getJson('/api/v1/multas')->assertJsonPath('meta.total', 2)->assertJsonPath('data.0.description', 'No asistió a la faena');
+        $this->assertSame(2, AuditLog::where('action', 'multa.created')->count());
+
+        // Cuenta como adeudo y se anula como cualquier cargo.
+        $this->postJson("/api/v1/padron/familias/{$ana}/deactivate")->assertStatus(409)->assertJsonPath('error.details.amount_cents', 10000);
+        $multa = Cargo::where('familia_id', $ana)->first();
+        $this->postJson("/api/v1/movements/cargos/{$multa->id}/void", ['reason' => 'Sí asistió, error de lista'])->assertOk();
+
+        // Generar el mes no confunde la multa con la cuota.
+        $this->cuota(15000, '2026-10')->assertCreated();
+        $this->postJson('/api/v1/periodos/generar', ['year' => 2026, 'month' => 10])->assertJsonPath('notices.0.message', 'Se generaron 2 cargo(s) de octubre 2026 por $300.00.');
+    }
+
+    public function test_desktop_creates_multa_offline(): void
+    {
+        $deviceId = (string) Str::uuid();
+        Device::create(['id' => $deviceId, 'name' => 'Caja', 'receipt_prefix' => 'E01']);
+        $ana = $this->family('Ana', 'Calle 1');
+        $id = (string) Str::uuid();
+
+        $this->postJson('/api/v1/sync/push', ['device_id' => $deviceId, 'mutations' => [[
+            'mutation_id' => (string) Str::uuid(), 'entity' => 'cargos', 'entity_id' => $id, 'op' => 'create',
+            'payload' => ['concept' => 'multa', 'familia_id' => $ana, 'description' => 'Tirar agua', 'amount_cents' => 5000, 'year' => 2026, 'month' => 10, 'periodo_id' => null],
+        ]]])->assertJsonPath('data.results.0.status', 'accepted');
+
+        $this->assertSame('Tirar agua', Cargo::findOrFail($id)->description);
     }
 }

@@ -1,0 +1,166 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Sinagua.Desktop.ViewModels"
+             xmlns:views="using:Sinagua.Desktop.Views"
+             xmlns:c="using:Sinagua.Desktop.Controls"
+             x:Class="Sinagua.Desktop.Views.MultasView"
+             x:DataType="vm:MultasViewModel">
+
+    <c:ListPageLayout IsFormOpen="{Binding IsFormOpen}" FormTitle="{Binding FormTitle}" FormSubtitle="{Binding FormSubtitle}"
+                      AddCommand="{Binding NewCommand}" AddLabel="Asignar multa" CloseCommand="{Binding CloseFormCommand}"
+                      Notice="{Binding Notice}" FormWidth="480">
+
+        <c:ListPageLayout.Toolbar>
+            <Grid ColumnDefinitions="Auto,16,*,Auto">
+                <views:CuotasTabs DataContext="{Binding Owner}" />
+                <TextBox Grid.Column="2" Text="{Binding Search}" Watermark="Buscar familia, domicilio o motivo" MaxWidth="380" HorizontalAlignment="Stretch">
+                    <TextBox.InnerLeftContent>
+                        <PathIcon Data="{StaticResource IconSearch}" Width="15" Height="15" Margin="10,0,0,0" />
+                    </TextBox.InnerLeftContent>
+                </TextBox>
+                <TextBlock Grid.Column="3" Text="{Binding PageLabel}" Classes="muted small" VerticalAlignment="Center" Margin="12,0,0,0" />
+            </Grid>
+        </c:ListPageLayout.Toolbar>
+
+        <c:ListPageLayout.Table>
+            <Border Classes="card" Padding="0">
+                <Grid RowDefinitions="Auto,*,Auto">
+                    <Border Background="{DynamicResource SurfaceAlt}" Padding="28,10" CornerRadius="8,8,0,0"
+                            BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1">
+                        <Grid ColumnDefinitions="*,*,150,120,200">
+                            <TextBlock Classes="label" Text="FAMILIA" />
+                            <TextBlock Grid.Column="1" Classes="label" Text="MOTIVO" />
+                            <TextBlock Grid.Column="2" Classes="label" Text="MES" />
+                            <TextBlock Grid.Column="3" Classes="label" Text="MONTO" />
+                            <TextBlock Grid.Column="4" Classes="label" Text="ESTADO" />
+                        </Grid>
+                    </Border>
+
+                    <Panel Grid.Row="1">
+                        <ListBox Classes="rows" ItemsSource="{Binding Rows}" SelectedItem="{Binding Selected}" Margin="8">
+                            <ListBox.ItemTemplate>
+                                <DataTemplate x:DataType="vm:MultaRowViewModel">
+                                    <Grid ColumnDefinitions="*,*,150,120,200">
+                                        <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                                            <TextBlock Text="{Binding FamiliaName}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                            <TextBlock Text="{Binding ViviendaLabel}" Classes="muted small" TextTrimming="CharacterEllipsis" />
+                                        </StackPanel>
+                                        <TextBlock Grid.Column="1" Text="{Binding Description}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,0,12,0" />
+                                        <TextBlock Grid.Column="2" Text="{Binding MonthLabel}" VerticalAlignment="Center" />
+                                        <TextBlock Grid.Column="3" Text="{Binding AmountLabel}" Classes="mono" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                        <WrapPanel Grid.Column="4" VerticalAlignment="Center">
+                                            <Border Classes="pill" Classes.warning="{Binding !IsVoided}" Margin="0,2,6,2" ToolTip.Tip="{Binding VoidReason}">
+                                                <TextBlock Text="{Binding StatusLabel}" />
+                                            </Border>
+                                            <Border Classes="pill warning" IsVisible="{Binding IsPending}" Margin="0,2,6,2" ToolTip.Tip="Guardado en este equipo; se enviará cuando haya internet">
+                                                <TextBlock Text="Pendiente" />
+                                            </Border>
+                                            <Border Classes="pill danger" IsVisible="{Binding IsRejected}" Margin="0,2,6,2" ToolTip.Tip="{Binding Message}">
+                                                <TextBlock Text="No aceptado" />
+                                            </Border>
+                                        </WrapPanel>
+                                    </Grid>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+                        <TextBlock Text="{Binding EmptyMessage}" Classes="muted" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                   IsVisible="{Binding EmptyMessage, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                    </Panel>
+
+                    <Border Grid.Row="2" Padding="16,12,88,12" BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <Button Classes="outline" Content="Anterior" Command="{Binding PreviousPageCommand}" />
+                            <Button Classes="outline" Content="Siguiente" Command="{Binding NextPageCommand}" />
+                        </StackPanel>
+                    </Border>
+                </Grid>
+            </Border>
+        </c:ListPageLayout.Table>
+
+        <c:ListPageLayout.Form>
+            <StackPanel Spacing="6">
+                <!-- Nueva multa -->
+                <StackPanel Spacing="6" IsVisible="{Binding IsNew}">
+                    <TextBlock Classes="label" Text="Motivo *" />
+                    <TextBox Text="{Binding FormDescription}" Watermark="Ej. No asistió a la faena" MaxLength="190" />
+                    <Grid ColumnDefinitions="*,10,*,10,100" Margin="0,4,0,4">
+                        <StackPanel Spacing="6">
+                            <TextBlock Classes="label" Text="Monto (pesos) *" />
+                            <TextBox Text="{Binding FormAmount}" Watermark="100.00">
+                                <TextBox.InnerLeftContent>
+                                    <TextBlock Text="$" Classes="muted" VerticalAlignment="Center" Margin="10,0,0,0" />
+                                </TextBox.InnerLeftContent>
+                            </TextBox>
+                        </StackPanel>
+                        <StackPanel Grid.Column="2" Spacing="6">
+                            <TextBlock Classes="label" Text="Mes *" />
+                            <ComboBox ItemsSource="{x:Static vm:CuotasViewModel.MonthOptions}" SelectedItem="{Binding FormMonth}" HorizontalAlignment="Stretch">
+                                <ComboBox.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:MonthOption">
+                                        <TextBlock Text="{Binding Label}" />
+                                    </DataTemplate>
+                                </ComboBox.ItemTemplate>
+                            </ComboBox>
+                        </StackPanel>
+                        <StackPanel Grid.Column="4" Spacing="6">
+                            <TextBlock Classes="label" Text="Año *" />
+                            <ComboBox ItemsSource="{x:Static vm:CuotasViewModel.YearOptions}" SelectedItem="{Binding FormYear}" HorizontalAlignment="Stretch" />
+                        </StackPanel>
+                    </Grid>
+
+                    <TextBlock Classes="label" Text="FAMILIAS *" Margin="0,6,0,0" />
+                    <TextBox Text="{Binding FamiliaSearch}" Watermark="Buscar familia o domicilio">
+                        <TextBox.InnerLeftContent>
+                            <PathIcon Data="{StaticResource IconSearch}" Width="15" Height="15" Margin="10,0,0,0" />
+                        </TextBox.InnerLeftContent>
+                    </TextBox>
+                    <Border Classes="listbox" Padding="6">
+                        <StackPanel>
+                            <ItemsControl ItemsSource="{Binding Familias}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:FamiliaOptionViewModel">
+                                        <CheckBox IsChecked="{Binding IsChecked}" Content="{Binding Label}" Margin="4,2" />
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <TextBlock Classes="muted small" Text="No hay familias que coincidan." Margin="6,4" IsVisible="{Binding !Familias.Count}" />
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+
+                <!-- Detalle: anular -->
+                <StackPanel Spacing="8" IsVisible="{Binding IsDetail}">
+                    <Border Classes="infobox" IsVisible="{Binding Selected.IsVoided, FallbackValue=False}">
+                        <TextBlock Text="{Binding Selected.VoidReason}" TextWrapping="Wrap" />
+                    </Border>
+                    <Border Classes="card deactivate" Padding="16" IsVisible="{Binding CanVoid}">
+                        <StackPanel Spacing="8">
+                            <TextBlock FontWeight="SemiBold" Text="Anular esta multa" />
+                            <TextBlock Classes="muted small" TextWrapping="Wrap"
+                                       Text="La multa no se borra: queda anulada con su motivo y deja de contar como adeudo." />
+                            <TextBlock Classes="label" Text="Motivo de la anulación *" Margin="0,4,0,0" />
+                            <TextBox Text="{Binding VoidReason}" Watermark="Ej. Sí asistió, error en la lista" MaxLength="190" />
+                            <Button Classes="danger" Command="{Binding VoidCommand}" HorizontalAlignment="Right">
+                                <TextBlock Text="Anular multa" FontWeight="SemiBold" />
+                            </Button>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+
+                <Border IsVisible="{Binding HasMessage}" Classes="okbox errorbox">
+                    <TextBlock Text="{Binding Message}" TextWrapping="Wrap" />
+                </Border>
+            </StackPanel>
+        </c:ListPageLayout.Form>
+
+        <c:ListPageLayout.FormFooter>
+            <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
+                <Button Classes="ghost" Content="Cerrar" Command="{Binding CloseFormCommand}" />
+                <Button Classes="primary" Command="{Binding SaveCommand}" Padding="22,8" IsVisible="{Binding IsNew}">
+                    <TextBlock Text="{Binding SaveLabel}" FontWeight="SemiBold" />
+                </Button>
+            </StackPanel>
+        </c:ListPageLayout.FormFooter>
+    </c:ListPageLayout>
+
+</UserControl>

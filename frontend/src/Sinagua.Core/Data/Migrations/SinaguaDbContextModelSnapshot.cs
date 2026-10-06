@@ -119,6 +119,44 @@ namespace Sinagua.Core.Data.Migrations
                     b.ToTable("Credentials");
                 });
 
+            modelBuilder.Entity("Sinagua.Core.Cobradores.LocalAsignacion", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("CobradorId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("EndsOn")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ServerUpdatedAt")
+                        .HasColumnType("TEXT")
+                        .HasAnnotation("Relational:JsonPropertyName", "base_updated_at");
+
+                    b.Property<string>("StartsOn")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("ViviendaId")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ViviendaId");
+
+                    b.HasIndex("CobradorId", "EndsOn");
+
+                    b.ToTable("Asignaciones");
+                });
+
             modelBuilder.Entity("Sinagua.Core.Cuotas.LocalCargo", b =>
                 {
                     b.Property<Guid>("Id")
@@ -128,7 +166,14 @@ namespace Sinagua.Core.Data.Migrations
                     b.Property<long>("AmountCents")
                         .HasColumnType("INTEGER");
 
+                    b.Property<string>("Concept")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
                     b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Description")
                         .HasColumnType("TEXT");
 
                     b.Property<Guid>("FamiliaId")
@@ -137,7 +182,7 @@ namespace Sinagua.Core.Data.Migrations
                     b.Property<int>("Month")
                         .HasColumnType("INTEGER");
 
-                    b.Property<Guid>("PeriodoId")
+                    b.Property<Guid?>("PeriodoId")
                         .HasColumnType("TEXT");
 
                     b.Property<DateTimeOffset>("UpdatedAt")

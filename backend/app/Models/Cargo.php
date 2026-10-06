@@ -9,14 +9,20 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /**
- * Lo que una familia debe de la cuota de un mes. Es un movimiento: no se edita ni se borra;
- * si se generó por error, se anula con motivo.
+ * Lo que una familia debe: la cuota de un mes o una multa. Es un movimiento: no se edita ni se
+ * borra; si se generó por error, se anula con motivo.
  */
 class Cargo extends Model
 {
     use BelongsToCommunity, HasUuids, Voidable;
 
     public const ENTITY = 'cargos';
+
+    /** La cuota del mes (pertenece a un periodo). */
+    public const CUOTA = 'cuota';
+
+    /** Multa con su motivo, asignada a una familia en un mes. */
+    public const MULTA = 'multa';
 
     protected function casts(): array
     {

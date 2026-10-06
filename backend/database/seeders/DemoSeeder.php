@@ -2,13 +2,16 @@
 
 namespace Database\Seeders;
 
+use App\Cobradores\AsignacionesService;
 use App\Cuotas\CuotasPublisher;
 use App\Cuotas\CuotasService;
+use App\Models\Asignacion;
 use App\Models\Community;
 use App\Models\Cuota;
 use App\Models\Familia;
 use App\Models\Roles;
 use App\Models\User;
+use App\Models\Vivienda;
 use App\Padron\PadronPublisher;
 use App\Padron\PadronService;
 use App\Support\PersonData;
@@ -57,8 +60,8 @@ class DemoSeeder extends Seeder
     }
 
     /**
-     * Algunas familias de ejemplo en San Isidro (solo la primera vez), con dos familias
-     * en el mismo domicilio. Se registran como la administradora para que queden en la bitácora.
+     * Padrón, cuota y asignaciones de ejemplo en San Isidro (solo lo que falte). Se registran como
+     * la administradora para que queden en la bitácora.
      */
     private function padron(Community $community): void
     {
@@ -73,35 +76,49 @@ class DemoSeeder extends Seeder
                 app(CuotasPublisher::class)->publish($cuota, 'create');
             }
 
-            if (Familia::exists()) {
-                return;
+            if (! Familia::exists()) {
+                $this->familias();
             }
 
-            $admin = User::where('email', 'admin@sanisidro.test')->firstOrFail();
-            $padron = app(PadronService::class);
-            $publisher = app(PadronPublisher::class);
-            $familias = [
-                [['Calle del Pozo 3', 'Centro', 'Frente a la capilla'], ['Juana', 'Pérez', 'Gómez', '4155551201'], false],
-                [['Calle del Pozo 3', 'Centro', null], ['Luis', 'Ramírez', 'Pérez', null], true],
-                [['Callejón Real 9', 'Barrio de Abajo', null], ['Margarita', 'Hernández', 'Soto', '4155551202'], false],
-                [['Camino al Salto 21', 'La Loma', 'Casa azul'], ['Ramón', 'Torres', null, '4155551203'], false],
-                [['Calle Hidalgo 10', 'Centro', null], ['Teresa', 'Morales', 'Cruz', null], false],
-            ];
-
-            foreach ($familias as [[$address, $neighborhood, $reference], [$given, $paternal, $maternal, $phone], $shared]) {
-                $result = $padron->register($admin, [
-                    'vivienda' => ['address' => $address, 'neighborhood' => $neighborhood, 'reference' => $reference],
-                    'titular' => ['given_names' => $given, 'paternal_surname' => $paternal, 'maternal_surname' => $maternal, 'phone' => $phone],
-                    'confirm_shared_address' => $shared,
-                ]);
-                if ($result['vivienda_created']) {
-                    $publisher->publish($result['vivienda'], 'create');
+            // El cobrador de prueba cobra las 3 primeras viviendas (por domicilio).
+            if (! Asignacion::exists()) {
+                $admin = User::where('email', 'admin@sanisidro.test')->firstOrFail();
+                $service = app(AsignacionesService::class);
+                $cobrador = $service->cobrador(User::where('email', 'cobrador@sanisidro.test')->value('id'));
+                foreach (Vivienda::where('is_active', true)->orderBy('address')->limit(3)->pluck('id') as $viviendaId) {
+                    $service->publish($service->assign($admin, $cobrador, $viviendaId), 'create');
                 }
-                $publisher->publish($result['familia'], 'create');
-                $publisher->publish($result['titular'], 'create');
             }
         } finally {
             $context->set(null);
+        }
+    }
+
+    /** Las 5 familias de ejemplo, dos de ellas en el mismo domicilio. */
+    private function familias(): void
+    {
+        $admin = User::where('email', 'admin@sanisidro.test')->firstOrFail();
+        $padron = app(PadronService::class);
+        $publisher = app(PadronPublisher::class);
+        $familias = [
+            [['Calle del Pozo 3', 'Centro', 'Frente a la capilla'], ['Juana', 'Pérez', 'Gómez', '4155551201'], false],
+            [['Calle del Pozo 3', 'Centro', null], ['Luis', 'Ramírez', 'Pérez', null], true],
+            [['Callejón Real 9', 'Barrio de Abajo', null], ['Margarita', 'Hernández', 'Soto', '4155551202'], false],
+            [['Camino al Salto 21', 'La Loma', 'Casa azul'], ['Ramón', 'Torres', null, '4155551203'], false],
+            [['Calle Hidalgo 10', 'Centro', null], ['Teresa', 'Morales', 'Cruz', null], false],
+        ];
+
+        foreach ($familias as [[$address, $neighborhood, $reference], [$given, $paternal, $maternal, $phone], $shared]) {
+            $result = $padron->register($admin, [
+                'vivienda' => ['address' => $address, 'neighborhood' => $neighborhood, 'reference' => $reference],
+                'titular' => ['given_names' => $given, 'paternal_surname' => $paternal, 'maternal_surname' => $maternal, 'phone' => $phone],
+                'confirm_shared_address' => $shared,
+            ]);
+            if ($result['vivienda_created']) {
+                $publisher->publish($result['vivienda'], 'create');
+            }
+            $publisher->publish($result['familia'], 'create');
+            $publisher->publish($result['titular'], 'create');
         }
     }
 

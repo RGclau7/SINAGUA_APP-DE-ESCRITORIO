@@ -13,6 +13,9 @@ public record PeriodoRow(LocalPeriodo Periodo, int Cargos, int Voided, long Tota
 
 public record CargoRow(LocalCargo Cargo, string FamiliaName, string ViviendaLabel, RowState State, string? Message);
 
+/// <summary>Monto que se propone al asignar un mes; fijo si el mes ya se asignó.</summary>
+public record MonthAmount(long? Cents, bool Fixed);
+
 /// <summary>Lo que pasará al generar un mes, para confirmarlo antes.</summary>
 public record GenerationPreview(int Year, int Month, LocalCuota? Cuota, int Missing, long TotalCents, bool AlreadyGenerated)
 {
@@ -193,6 +196,157 @@ public class CuotasDirectory(IDbContextFactory<SinaguaDbContext> dbFactory, Time
             Notice: $"Se generaron {missing.Count} cargo(s) de {periodo.Label} por {PadronDirectory.Money(missing.Count * periodo.AmountCents)}.");
     }
 
+    /// <summary>
+    /// "Asignar la cuota del mes": deja el monto como cuota de ese mes (si cambió, registra una
+    /// cuota a partir de ese mes) y genera los cargos de las familias activas que no lo tengan.
+    /// </summary>
+    public async Task<CuotaResult> AssignMonthAsync(UserSession session, int year, int month, string amount, CancellationToken ct = default)
+    {
+        EnsureAdmin(session);
+        if (ValidateMonth(year, month) is { } monthError)
+        {
+            return CuotaResult.Fail(monthError);
+        }
+
+        var cents = ParseMoney(amount);
+        if (string.IsNullOrWhiteSpace(amount))
+        {
+            return CuotaResult.Fail("Escriba el monto de la cuota del mes.");
+        }
+        if (cents is null or <= 0)
+        {
+            return CuotaResult.Fail("Escriba el monto en pesos, por ejemplo 150 o 150.50.");
+        }
+
+        LocalPeriodo? periodo;
+        LocalCuota? current;
+        await using (var db = await dbFactory.CreateDbContextAsync(ct))
+        {
+            periodo = await db.Set<LocalPeriodo>().AsNoTracking().FirstOrDefaultAsync(p => p.Year == year && p.Month == month, ct);
+            current = periodo is null ? await CuotaForAsync(db, year, month, ct) : null;
+            if (periodo is not null && periodo.AmountCents != cents)
+            {
+                return CuotaResult.Fail($"{Months.Capitalized(year, month)} ya se asignó con {PadronDirectory.Money(periodo.AmountCents)} por familia; ese monto ya no cambia.");
+            }
+        }
+
+        if (periodo is null && current?.AmountCents != cents)
+        {
+            // El monto cambia desde este mes.
+            var first = Months.FirstDay(year, month);
+            var change = current?.ValidFrom == first
+                ? await UpdateCuotaAsync(session, current.Id, amount, year, month, current.Note, ct)
+                : await CreateCuotaAsync(session, amount, year, month, null, ct);
+            if (!change.Success)
+            {
+                return change;
+            }
+        }
+
+        return await GenerateAsync(session, year, month, ct);
+    }
+
+    /// <summary>Monto que se propone para el mes: el de la cuota vigente, o el ya asignado.</summary>
+    public async Task<MonthAmount> SuggestedAmountAsync(int year, int month, CancellationToken ct = default)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
+        if (await db.Set<LocalPeriodo>().AsNoTracking().FirstOrDefaultAsync(p => p.Year == year && p.Month == month, ct) is { } periodo)
+        {
+            return new MonthAmount(periodo.AmountCents, true);
+        }
+
+        var cuota = await CuotaForAsync(db, year, month, ct)
+            ?? await db.Set<LocalCuota>().OrderByDescending(c => c.ValidFrom).FirstOrDefaultAsync(ct);
+        return new MonthAmount(cuota?.AmountCents, false);
+    }
+
+    // ---- Multas --------------------------------------------------------------------------
+
+    /// <summary>Asigna una multa (motivo y monto) a cada familia elegida, en un mes.</summary>
+    public async Task<CuotaResult> CreateMultasAsync(UserSession session, IReadOnlyCollection<Guid> familiaIds, string description, string amount, int year, int month, CancellationToken ct = default)
+    {
+        EnsureAdmin(session);
+        description = Clean(description) ?? "";
+        var cents = ParseMoney(amount);
+        if (familiaIds.Count == 0)
+        {
+            return CuotaResult.Fail("Elija al menos una familia.");
+        }
+        if (description.Length < 3)
+        {
+            return CuotaResult.Fail("Escriba el motivo de la multa.");
+        }
+        if (description.Length > 190)
+        {
+            return CuotaResult.Fail("El motivo es demasiado largo (máximo 190 caracteres).");
+        }
+        if (string.IsNullOrWhiteSpace(amount))
+        {
+            return CuotaResult.Fail("El monto de la multa es obligatorio.");
+        }
+        if (cents is null or <= 0 or > MaxCents)
+        {
+            return CuotaResult.Fail("Escriba el monto en pesos, por ejemplo 100 o 100.50.");
+        }
+        if (ValidateMonth(year, month) is { } monthError)
+        {
+            return CuotaResult.Fail(monthError);
+        }
+
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
+        foreach (var familiaId in familiaIds.Distinct())
+        {
+            if (await db.Set<LocalFamilia>().FindAsync([familiaId], ct) is not { IsActive: true })
+            {
+                return CuotaResult.Fail("Una de las familias está dada de baja.");
+            }
+            db.Record(new LocalCargo
+            {
+                FamiliaId = familiaId,
+                Concept = LocalCargo.Multa,
+                Description = description,
+                Year = year,
+                Month = month,
+                AmountCents = cents.Value,
+            }, SyncOp.Create);
+        }
+        await db.SaveChangesAsync(ct);
+
+        var count = familiaIds.Distinct().Count();
+        return new CuotaResult(true, Notice: count == 1
+            ? $"Multa de {PadronDirectory.Money(cents.Value)} asignada."
+            : $"Multa de {PadronDirectory.Money(cents.Value)} asignada a {count} familias.");
+    }
+
+    public async Task<PadronPage<CargoRow>> ListMultasAsync(UserSession session, string? search = null, int page = 1, CancellationToken ct = default)
+    {
+        EnsureAdmin(session);
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
+        var familias = await db.Set<LocalFamilia>().AsNoTracking().ToDictionaryAsync(f => f.Id, ct);
+        var viviendas = await db.Set<LocalVivienda>().AsNoTracking().ToDictionaryAsync(v => v.Id, ct);
+        var term = PadronDirectory.SearchKey(search);
+
+        string NameOf(LocalCargo c) => familias.TryGetValue(c.FamiliaId, out var f) ? f.Name : "(familia sin descargar)";
+        string LabelOf(LocalCargo c) => familias.TryGetValue(c.FamiliaId, out var f) && viviendas.TryGetValue(f.ViviendaId, out var v) ? v.Label : "";
+
+        var multas = (await db.Set<LocalCargo>().AsNoTracking().Where(c => c.Concept == LocalCargo.Multa).ToListAsync(ct))
+            .Where(c => term.Length == 0 || PadronDirectory.SearchKey($"{NameOf(c)} {LabelOf(c)} {c.Description}").Contains(term))
+            .OrderByDescending(c => c.Year).ThenByDescending(c => c.Month).ThenByDescending(c => c.CreatedAt)
+            .ToList();
+
+        var total = multas.Count;
+        var totalPages = Math.Max(1, (int)Math.Ceiling(total / (double)PageSize));
+        page = Math.Clamp(page, 1, totalPages);
+        var items = multas.Skip((page - 1) * PageSize).Take(PageSize).ToList();
+        var states = await StatesAsync(db, LocalCargo.Entity, items.Select(c => c.Id), ct);
+
+        return new PadronPage<CargoRow>(items.Select(c =>
+        {
+            var (state, message) = states.GetValueOrDefault(c.Id, (RowState.Synced, null));
+            return new CargoRow(c, NameOf(c), LabelOf(c), state, message);
+        }).ToList(), page, totalPages, total);
+    }
+
     // ---- Consultas -----------------------------------------------------------------------
 
     public async Task<PadronPage<PeriodoRow>> ListPeriodosAsync(UserSession session, int page = 1, CancellationToken ct = default)
@@ -205,7 +359,7 @@ public class CuotasDirectory(IDbContextFactory<SinaguaDbContext> dbFactory, Time
         page = Math.Clamp(page, 1, totalPages);
         var items = periodos.Skip((page - 1) * PageSize).Take(PageSize).ToList();
         var ids = items.Select(p => p.Id).ToList();
-        var stats = (await db.Set<LocalCargo>().AsNoTracking().Where(c => ids.Contains(c.PeriodoId)).ToListAsync(ct)).ToLookup(c => c.PeriodoId);
+        var stats = (await db.Set<LocalCargo>().AsNoTracking().Where(c => c.PeriodoId != null && ids.Contains(c.PeriodoId.Value)).ToListAsync(ct)).ToLookup(c => c.PeriodoId!.Value);
         var states = await StatesAsync(db, LocalPeriodo.Entity, ids, ct);
 
         var rows = items.Select(p =>

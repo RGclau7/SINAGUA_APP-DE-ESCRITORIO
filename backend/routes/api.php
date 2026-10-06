@@ -3,6 +3,7 @@
 use App\Http\Controllers\Api\V1\Admin\CommunityController;
 use App\Http\Controllers\Api\V1\AuditLogController;
 use App\Http\Controllers\Api\V1\AuthController;
+use App\Http\Controllers\Api\V1\CobradoresController;
 use App\Http\Controllers\Api\V1\CuotasController;
 use App\Http\Controllers\Api\V1\DeviceController;
 use App\Http\Controllers\Api\V1\HealthController;
@@ -62,7 +63,21 @@ Route::middleware(['auth:sanctum', 'active'])->group(function () {
             Route::post('/periodos/generar', [CuotasController::class, 'generate'])->name('periodos.generate');
             Route::get('/periodos/{id}/cargos', [CuotasController::class, 'cargos'])->whereUuid('id')->name('periodos.cargos');
             Route::get('/familias/{id}/cargos', [CuotasController::class, 'familia'])->whereUuid('id')->name('familias.cargos');
+            Route::get('/multas', [CuotasController::class, 'multas'])->name('multas.index');
+            Route::post('/multas', [CuotasController::class, 'storeMulta'])->name('multas.store');
         });
+
+        // Cobradores y asignación de viviendas (M6): quien gestiona usuarios y cobradores.
+        Route::middleware('perm:'.Permissions::USUARIOS_GESTIONAR)->group(function () {
+            Route::get('/cobradores', [CobradoresController::class, 'index'])->name('cobradores.index');
+            Route::get('/asignaciones', [CobradoresController::class, 'asignaciones'])->name('asignaciones.index');
+            Route::post('/asignaciones', [CobradoresController::class, 'store'])->name('asignaciones.store');
+            Route::post('/asignaciones/reasignar', [CobradoresController::class, 'reassign'])->name('asignaciones.reassign');
+            Route::post('/asignaciones/{id}/end', [CobradoresController::class, 'end'])->whereUuid('id')->name('asignaciones.end');
+        });
+        // El cobrador consulta sus viviendas asignadas.
+        Route::get('/mis-viviendas', [CobradoresController::class, 'mine'])
+            ->middleware('perm:'.Permissions::PADRON_CONSULTAR_ASIGNADAS)->name('mis-viviendas');
 
         // Usuarios y permisos (M2): solo quien tiene usuarios.gestionar (administrador).
         Route::middleware('perm:'.Permissions::USUARIOS_GESTIONAR)->group(function () {

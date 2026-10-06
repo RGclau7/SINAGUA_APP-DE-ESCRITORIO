@@ -179,6 +179,7 @@ public sealed class CuotasDirectoryTests : IDisposable
 
     [Theory]
     [InlineData("cuota.created", """{"amount_cents":15000,"valid_from":"2026-11","note":null}""", "Ana registró la cuota de $150.00 al mes a partir de noviembre 2026.")]
+    [InlineData("multa.created", """{"familia":"López Ruiz","description":"No asistió a la faena","amount_cents":10000,"month":"octubre 2026"}""", "Ana asignó una multa de $100.00 a la familia López Ruiz.")]
     [InlineData("periodo.generated", """{"month":"octubre 2026","familias":12,"amount_cents":15000,"total_cents":180000}""", "Ana generó los cargos de octubre 2026 por $1,800.00.")]
     public void Cuota_log_entries_read_as_sentences(string action, string data, string sentence)
     {

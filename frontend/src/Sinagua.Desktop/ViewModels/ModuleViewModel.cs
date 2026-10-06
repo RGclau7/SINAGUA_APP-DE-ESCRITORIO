@@ -16,6 +16,10 @@ public class ModuleViewModel(string title, string milestone, string description,
 
     public const string CuotasKey = "Cuotas y cargos";
 
+    public const string CobradoresKey = "Cobradores";
+
+    public const string MisViviendasKey = "Mis viviendas";
+
     public string Title { get; } = title;
 
     public string Milestone { get; } = milestone;
@@ -33,6 +37,7 @@ public class ModuleViewModel(string title, string milestone, string description,
 /// <summary>Trazos de los íconos del menú (24x24).</summary>
 public static class ModuleIcons
 {
+    public const string House = "M12,3L2,12H5V20H10V14H14V20H19V12H22L12,3Z";
     public const string Home = "M10,20V14H14V20H19V12H22L12,3L2,12H5V20H10Z";
     public const string People = "M16,13C15.7,13 15.4,13 15,13.1C16.2,13.9 17,15 17,16.5V19H23V16.5C23,14.2 18.3,13 16,13M8,13C5.7,13 1,14.2 1,16.5V19H15V16.5C15,14.2 10.3,13 8,13M8,11A3,3 0 0,0 11,8A3,3 0 0,0 8,5A3,3 0 0,0 5,8A3,3 0 0,0 8,11M16,11A3,3 0 0,0 19,8A3,3 0 0,0 16,5A3,3 0 0,0 13,8A3,3 0 0,0 16,11Z";
     public const string Calendar = "M7,2H9V4H15V2H17V4H19A2,2 0 0,1 21,6V20A2,2 0 0,1 19,22H5A2,2 0 0,1 3,20V6A2,2 0 0,1 5,4H7V2M5,9V20H19V9H5M7,11H12V16H7V11Z";

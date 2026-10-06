@@ -1,8 +1,8 @@
-# Cómo probar SINAGUA (M0 a M5)
+# Cómo probar SINAGUA (M0 a M6)
 
 Guía paso a paso para revisar lo construido hasta ahora: inicio de sesión, trabajo sin
 internet, gestión de usuarios, bitácora, padrón (familias, habitantes y viviendas) y cuotas
-con sus cargos mensuales. Todavía no hay cobros ni gastos.
+con sus cargos mensuales, y cobradores con sus viviendas asignadas. Todavía no hay cobros ni gastos.
 
 ## Cuentas de prueba
 
@@ -58,7 +58,8 @@ docker compose exec api php artisan db:seed --class=DemoSeeder
 ```
 
    La primera vez también deja **5 familias de ejemplo** en San Isidro (dos de ellas en el mismo
-   domicilio, Calle del Pozo 3) y una **cuota de $150.00 al mes** desde enero. Si ya tenías el servidor de antes, primero agrega las tablas
+   domicilio, Calle del Pozo 3), una **cuota de $150.00 al mes** desde enero y le asigna a
+   `cobrador@sanisidro.test` 3 viviendas (Calle del Pozo 3, Calle Hidalgo 10 y Callejón Real 9). Si ya tenías el servidor de antes, primero agrega las tablas
    nuevas sin borrar nada: `docker compose exec api php artisan migrate` y luego repite este paso.
 
 1.4. Para **reiniciar las cuentas de prueba** (quitar bloqueos, reactivarlas, restaurar
@@ -135,7 +136,7 @@ Marca cada punto cuando lo hayas comprobado.
 ### Menú según el rol
 
 - [ ] Con `admin@sanisidro.test` ves todos los módulos, incluido **Usuarios y permisos**.
-- [ ] Con `cobrador@sanisidro.test` solo ves **Inicio**, **Cobranza** y **Entregas y cortes**.
+- [ ] Con `cobrador@sanisidro.test` solo ves **Inicio**, **Mis viviendas**, **Cobranza** y **Entregas y cortes**.
 - [ ] Con `superadmin@sinagua.test` solo ves **Comunidades**.
 
 ### Trabajar sin internet
@@ -283,8 +284,8 @@ pestañas, **Familias**, **Habitantes** y **Viviendas**.
 - [ ] En la **Bitácora**, filtra por tipo **Padrón**: "Ana María López registró a la familia
       Martínez Luna en Calle Morelos 5.", "… dio de baja a la familia …" con su motivo, y los
       cambios como **Antes → Ahora** (Titular, Domicilio, Teléfono…).
-- [ ] Con `cobrador@sanisidro.test` no aparece **Padrón** en el menú (en M6 verá solo sus
-      viviendas asignadas).
+- [ ] Con `cobrador@sanisidro.test` no aparece **Padrón** en el menú: ve solo sus viviendas
+      en **Mis viviendas** (M6).
 - [ ] Una comunidad no ve el padrón de la otra: `admin@lacanada.test` (desde otro equipo o
       borrando los datos locales) no ve ninguna de estas familias.
 
@@ -292,36 +293,59 @@ Capturas de referencia: `docs/capturas/padron-*.png` (claro y oscuro).
 
 ### Cuotas y cargos (M5)
 
-Entra como `admin@sanisidro.test`, pulsa **Sincronizar** y ve a **Cuotas y cargos**. Hay dos
-pestañas: **Cargos por mes** y **Cuotas**.
+Entra como `admin@sanisidro.test`, pulsa **Sincronizar** y ve a **Cuotas y cargos**. Hay tres
+pestañas: **Cuotas por mes**, **Multas** e **Historial de montos**.
 
-- [ ] En **Cuotas** está la de ejemplo: **$150.00 al mes**, "Desde enero …", con la etiqueta
-      **Vigente**.
-- [ ] Pulsa **+** y registra una cuota nueva de `180` a partir del mes que viene, con una nota.
-      Aparece como **Programada**: los cargos de este mes siguen con $150.00. Intenta registrar
-      otra en el mismo mes: "Ya hay una cuota que empieza en …". Con `cero` o `mucho` como monto
-      te dice cómo escribirlo.
-- [ ] En **Cargos por mes** pulsa **+**: elige el mes actual y ve la vista previa (cuota vigente,
-      cuántas familias activas no tienen cargo y el total). **Generar cargos**: aparece el mes con
-      sus familias y el total por cobrar.
-- [ ] Vuelve a pulsar **+** con el mismo mes: "Todas las familias activas ya tienen su cargo".
-      Registra una familia nueva en **Padrón**, regresa y abre el mes: ofrece **Generar faltantes**
-      solo para ella. Nunca se duplica un cargo.
-- [ ] Abre un mes: ves cada familia con su domicilio, el monto y "Por pagar". Busca por familia o
-      domicilio. Elige una, escribe un motivo (mínimo 5 letras) y **Anular cargo**: queda
-      **Anulado** con su motivo y deja de contar en el total.
-- [ ] Ahora en **Padrón**, al dar de baja una familia con cargos sin pagar, aparece el aviso
+- [ ] **Cuota del mes:** en **Cuotas por mes** pulsa **+**, elige el mes actual. El monto ya
+      viene puesto ($150, el de ejemplo). Abajo ves cuántas familias quedarán debiendo y el total.
+      Pulsa **Asignar a 5 familias**: aparece el mes con su total por cobrar.
+- [ ] Pulsa **+** con el mes siguiente y cambia el monto a `180`: desde ese mes la cuota es $180
+      (en **Historial de montos** aparece la nueva). Los meses anteriores no cambian.
+- [ ] Vuelve a elegir un mes ya asignado: el monto queda fijo y dice que todas las familias ya
+      tienen su cuota. Registra una familia nueva en **Padrón**, abre el mes y pulsa
+      **Asignar a las familias nuevas**: solo se le asigna a ella. Nunca se duplica.
+- [ ] Abre un mes: ves cada familia con su domicilio, el monto y "Por pagar". Elige una, escribe
+      un motivo (mínimo 5 letras) y **Anular cargo**: queda **Anulado** y deja de contar.
+- [ ] **Multas:** en la pestaña **Multas** pulsa **+**, escribe el motivo ("No asistió a la
+      faena"), el monto (`100`) y el mes; busca y marca una o varias familias y pulsa
+      **Asignar a N familias**. Aparecen en la lista como "Por pagar". Ábrela y **anúlala** con
+      un motivo si fue un error.
+- [ ] En **Padrón**, al dar de baja una familia con cuotas o multas sin pagar, aparece el aviso
       "La familia … tiene un adeudo de $… ¿Darla de baja de todos modos?".
-- [ ] Abre la cuota que ya se usó: solo deja cambiar la nota (el monto y la fecha están
-      bloqueados y explica por qué).
-- [ ] **Sin internet** (`docker compose stop nginx`) también se generan meses y se anulan
-      cargos; quedan **Pendiente** y suben al reconectar. Si otro equipo generó el mismo mes, al
-      sincronizar no se duplica nada.
-- [ ] En la **Bitácora**, tipo **Cuotas y cargos**: "… registró la cuota de $180.00 al mes a
-      partir de …", "… generó los cargos de octubre 2026 por $…" y las anulaciones.
-- [ ] El cobrador no ve este módulo todavía (cobrará en M7).
+- [ ] **Sin internet** también se asignan meses y multas y se anulan; quedan **Pendiente** y
+      suben al reconectar. Si otro equipo asignó el mismo mes, no se duplica nada.
+- [ ] En la **Bitácora**, tipo **Cuotas y cargos**: "… generó los cargos de octubre 2026 por $…",
+      "… asignó una multa de $100.00 a la familia …" y las anulaciones.
 
 Capturas de referencia: `docs/capturas/cuotas-*.png`.
+
+### Cobradores (M6)
+
+Entra como `admin@sanisidro.test`, pulsa **Sincronizar** y ve a **Cobradores**.
+
+- [ ] Ves a "José Martínez Ruiz" con **3 viviendas**. Haz clic: el panel muestra sus viviendas
+      asignadas (con las familias y desde cuándo).
+- [ ] En **Agregar viviendas** marca "Camino al Salto 21" y pulsa **Asignar 1 vivienda(s)**.
+      Ahora tiene 4. Quita una con **Quitar**: deja de ser suya (no se borra: queda en el historial).
+- [ ] Desmarca **Solo viviendas sin cobrador**: cada vivienda dice de quién es ahora ("Ahora: …").
+      Si eliges una de otro cobrador, se le quita a él y pasa a este (una vivienda tiene un solo
+      cobrador a la vez).
+- [ ] Con el botón **+** eliges primero el cobrador y luego las viviendas.
+- [ ] Registra otro cobrador en **Usuarios y permisos**, vuelve y usa **Pasar todas a otro
+      cobrador**: todas las viviendas de José pasan al nuevo.
+- [ ] Desactiva a un cobrador con viviendas en **Usuarios y permisos**: avisa que hay que
+      reasignarlas, y en Cobradores aparece con la etiqueta **Reasignar**.
+- [ ] **El cobrador solo ve lo suyo:** cierra sesión y entra como `cobrador@sanisidro.test`.
+      Pulsa **Sincronizar** y ve a **Mis viviendas**: solo aparecen sus viviendas, con cada
+      familia, su titular, el teléfono y lo que debe ("1 mes(es) · $150.00" si ya se generaron
+      cargos). No ve las demás familias, ni usuarios, ni cuotas, ni bitácora.
+- [ ] Vuelve como administradora, asígnale o quítale una vivienda y sincroniza; al entrar de
+      nuevo como cobrador y sincronizar, su lista cambia.
+- [ ] Sin internet el cobrador sigue viendo sus viviendas con lo último que descargó.
+- [ ] En la **Bitácora**, tipo **Cobradores**: "… asignó Calle 1 a José Martínez Ruiz." (y quién
+      la cobraba antes) y "… quitó … a …".
+
+Capturas de referencia: `docs/capturas/cobradores-*.png`.
 
 ### Cierre por inactividad
 
