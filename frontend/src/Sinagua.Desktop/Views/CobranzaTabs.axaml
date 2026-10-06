@@ -1,0 +1,24 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Sinagua.Desktop.ViewModels"
+             x:Class="Sinagua.Desktop.Views.CobranzaTabs"
+             x:DataType="vm:CobranzaViewModel">
+
+    <Border Classes="segmented tabs">
+        <StackPanel Orientation="Horizontal" Spacing="2">
+            <ToggleButton IsChecked="{Binding IsCobrar}" AutomationProperties.Name="Cobrar">
+                <StackPanel Orientation="Horizontal" Spacing="7">
+                    <PathIcon Data="{StaticResource IconCash}" Width="15" Height="15" />
+                    <TextBlock Text="Cobrar" />
+                </StackPanel>
+            </ToggleButton>
+            <ToggleButton IsChecked="{Binding IsRecibos}" AutomationProperties.Name="Recibos">
+                <StackPanel Orientation="Horizontal" Spacing="7">
+                    <PathIcon Data="{StaticResource IconReceipt}" Width="15" Height="15" />
+                    <TextBlock Text="Recibos" />
+                </StackPanel>
+            </ToggleButton>
+        </StackPanel>
+    </Border>
+
+</UserControl>

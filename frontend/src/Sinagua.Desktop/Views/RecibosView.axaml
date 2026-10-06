@@ -1,0 +1,110 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Sinagua.Desktop.ViewModels"
+             xmlns:views="using:Sinagua.Desktop.Views"
+             xmlns:c="using:Sinagua.Desktop.Controls"
+             x:Class="Sinagua.Desktop.Views.RecibosView"
+             x:DataType="vm:RecibosViewModel">
+
+    <c:ListPageLayout IsFormOpen="{Binding IsFormOpen}" FormTitle="{Binding Selected.Folio, StringFormat='Recibo {0}'}" FormSubtitle="{Binding Selected.Fecha}"
+                      CloseCommand="{Binding CloseFormCommand}" Notice="{Binding Notice}" FormWidth="480">
+
+        <c:ListPageLayout.Toolbar>
+            <Grid ColumnDefinitions="Auto,16,*,Auto">
+                <views:CobranzaTabs DataContext="{Binding Owner}" />
+                <TextBox Grid.Column="2" Text="{Binding Search}" Watermark="Buscar folio, familia o domicilio" MaxWidth="420" HorizontalAlignment="Stretch">
+                    <TextBox.InnerLeftContent>
+                        <PathIcon Data="{StaticResource IconSearch}" Width="15" Height="15" Margin="10,0,0,0" />
+                    </TextBox.InnerLeftContent>
+                </TextBox>
+                <TextBlock Grid.Column="3" Text="{Binding PageLabel}" Classes="muted small" VerticalAlignment="Center" Margin="12,0,0,0" />
+            </Grid>
+        </c:ListPageLayout.Toolbar>
+
+        <c:ListPageLayout.Table>
+            <Border Classes="card" Padding="0">
+                <Grid RowDefinitions="Auto,*,Auto">
+                    <Border Background="{DynamicResource SurfaceAlt}" Padding="28,10" CornerRadius="8,8,0,0"
+                            BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1">
+                        <Grid ColumnDefinitions="140,150,*,*,120,190">
+                            <TextBlock Classes="label" Text="FOLIO" />
+                            <TextBlock Grid.Column="1" Classes="label" Text="FECHA" />
+                            <TextBlock Grid.Column="2" Classes="label" Text="FAMILIA" />
+                            <TextBlock Grid.Column="3" Classes="label" Text="COBRÓ" />
+                            <TextBlock Grid.Column="4" Classes="label" Text="TOTAL" />
+                            <TextBlock Grid.Column="5" Classes="label" Text="ESTADO" />
+                        </Grid>
+                    </Border>
+
+                    <Panel Grid.Row="1">
+                        <ListBox Classes="rows" ItemsSource="{Binding Rows}" SelectedItem="{Binding Selected}" Margin="8">
+                            <ListBox.ItemTemplate>
+                                <DataTemplate x:DataType="vm:ReciboViewModel">
+                                    <Grid ColumnDefinitions="140,150,*,*,120,190">
+                                        <TextBlock Text="{Binding Folio}" Classes="mono" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                        <TextBlock Grid.Column="1" Text="{Binding Fecha}" VerticalAlignment="Center" />
+                                        <StackPanel Grid.Column="2" VerticalAlignment="Center" Margin="0,0,12,0">
+                                            <TextBlock Text="{Binding Familia}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                            <TextBlock Text="{Binding Domicilio}" Classes="muted small" TextTrimming="CharacterEllipsis" />
+                                        </StackPanel>
+                                        <TextBlock Grid.Column="3" Text="{Binding Recibo.Cobrador}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,0,12,0" />
+                                        <TextBlock Grid.Column="4" Text="{Binding Total}" Classes="mono" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                        <WrapPanel Grid.Column="5" VerticalAlignment="Center">
+                                            <Border Classes="pill" IsVisible="{Binding IsVoided}" Margin="0,2,6,2">
+                                                <TextBlock Text="Anulado" />
+                                            </Border>
+                                            <Border Classes="pill success" IsVisible="{Binding !IsVoided}" Margin="0,2,6,2">
+                                                <TextBlock Text="Pagado" />
+                                            </Border>
+                                            <Border Classes="pill warning" IsVisible="{Binding IsPending}" Margin="0,2,6,2" ToolTip.Tip="Guardado en este equipo; se enviará cuando haya internet">
+                                                <TextBlock Text="Pendiente" />
+                                            </Border>
+                                            <Border Classes="pill danger" IsVisible="{Binding IsRejected}" Margin="0,2,6,2" ToolTip.Tip="{Binding Message}">
+                                                <TextBlock Text="No aceptado" />
+                                            </Border>
+                                        </WrapPanel>
+                                    </Grid>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+                        <TextBlock Text="{Binding EmptyMessage}" Classes="muted" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                   IsVisible="{Binding EmptyMessage, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                    </Panel>
+
+                    <Border Grid.Row="2" Padding="16,12" BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <Button Classes="outline" Content="Anterior" Command="{Binding PreviousPageCommand}" />
+                            <Button Classes="outline" Content="Siguiente" Command="{Binding NextPageCommand}" />
+                        </StackPanel>
+                    </Border>
+                </Grid>
+            </Border>
+        </c:ListPageLayout.Table>
+
+        <c:ListPageLayout.Form>
+            <StackPanel Spacing="10">
+                <views:ReciboCard DataContext="{Binding Selected}" />
+                <Border Classes="card deactivate" Padding="16" IsVisible="{Binding CanVoid}">
+                    <StackPanel Spacing="8">
+                        <TextBlock FontWeight="SemiBold" Text="Anular este recibo" />
+                        <TextBlock Classes="muted small" TextWrapping="Wrap"
+                                   Text="El recibo no se borra: queda anulado con su motivo y sus meses y multas vuelven a quedar por pagar." />
+                        <TextBlock Classes="label" Text="Motivo *" Margin="0,4,0,0" />
+                        <TextBox Text="{Binding VoidReason}" Watermark="Ej. Se cobró a la familia equivocada" MaxLength="190" />
+                        <Button Classes="danger" Command="{Binding VoidCommand}" HorizontalAlignment="Right">
+                            <TextBlock Text="Anular recibo" FontWeight="SemiBold" />
+                        </Button>
+                    </StackPanel>
+                </Border>
+                <Border IsVisible="{Binding HasMessage}" Classes="okbox errorbox">
+                    <TextBlock Text="{Binding Message}" TextWrapping="Wrap" />
+                </Border>
+            </StackPanel>
+        </c:ListPageLayout.Form>
+
+        <c:ListPageLayout.FormFooter>
+            <Button Classes="ghost" Content="Cerrar" Command="{Binding CloseFormCommand}" HorizontalAlignment="Right" />
+        </c:ListPageLayout.FormFooter>
+    </c:ListPageLayout>
+
+</UserControl>

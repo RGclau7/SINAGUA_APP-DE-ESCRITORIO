@@ -19,7 +19,7 @@ public partial class ShellViewModel : ViewModelBase
         new(ModuleViewModel.CuotasKey, "M5", "Cuota de cada mes por familia y multas.", ModuleIcons.Calendar, Panels.Admin),
         new(ModuleViewModel.CobradoresKey, "M6", "Cobradores y asignación de viviendas.", ModuleIcons.Walk, Panels.Admin),
         new(ModuleViewModel.MisViviendasKey, "M6", "Viviendas que tiene asignadas para cobrar, con sus familias.", ModuleIcons.House, Panels.Cobrador),
-        new("Cobranza", "M7", "Pagos, recibos con folio, adeudos y multas.", ModuleIcons.Cash, Panels.Admin, Panels.Cobrador),
+        new(ModuleViewModel.CobranzaKey, "M7", "Busque el domicilio, marque los meses y multas que paga la familia y entregue el recibo.", ModuleIcons.Cash, Panels.Admin, Panels.Cobrador),
         new("Baños comunitarios", "M8", "Ingresos por turno o jornada.", ModuleIcons.Drop, Panels.Admin),
         new("Gastos", "M9", "Gastos por categoría con comprobante.", ModuleIcons.Receipt, Panels.Admin),
         new("Entregas y cortes", "M10", "Entregas al encargado y corte por cobrador.", ModuleIcons.Swap, Panels.Admin, Panels.Cobrador),

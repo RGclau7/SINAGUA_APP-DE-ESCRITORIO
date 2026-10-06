@@ -4,6 +4,7 @@ using Sinagua.Core.Api;
 using Sinagua.Core.Audit;
 using Sinagua.Core.Auth;
 using Sinagua.Core.Cobradores;
+using Sinagua.Core.Cobranza;
 using Sinagua.Core.Cuotas;
 using Sinagua.Core.Movements;
 using Sinagua.Core.Padron;
@@ -27,14 +28,16 @@ public partial class MainViewModel : ViewModelBase
     private readonly CuotasDirectory _cuotas;
     private readonly MovementVoider _voider;
     private readonly AsignacionesDirectory _asignaciones;
+    private readonly CobranzaDirectory _cobranza;
 
     [ObservableProperty]
     private ViewModelBase _currentPage;
 
     public MainViewModel(ConnectionStatusViewModel connection, AuthService auth, UserDirectory users, SyncService sync,
         ThemeViewModel theme, PreferencesStore preferences, ISinaguaApi api, AuditQuery audit, PadronDirectory padron,
-        CuotasDirectory cuotas, MovementVoider voider, AsignacionesDirectory asignaciones)
+        CuotasDirectory cuotas, MovementVoider voider, AsignacionesDirectory asignaciones, CobranzaDirectory cobranza)
     {
+        _cobranza = cobranza;
         _asignaciones = asignaciones;
         _padron = padron;
         _cuotas = cuotas;
@@ -64,6 +67,7 @@ public partial class MainViewModel : ViewModelBase
             ModuleViewModel.CuotasKey => new CuotasViewModel(_cuotas, _voider, _padron, s, _connection, _sync),
             ModuleViewModel.CobradoresKey => new CobradoresViewModel(_asignaciones, s, _connection, _sync),
             ModuleViewModel.MisViviendasKey => new MisViviendasViewModel(_asignaciones, s, _sync),
+            ModuleViewModel.CobranzaKey => new CobranzaViewModel(_cobranza, _voider, s, _connection, _sync),
             _ => null,
         });
         _ = _connection.SyncNowCommand.ExecuteAsync(null);

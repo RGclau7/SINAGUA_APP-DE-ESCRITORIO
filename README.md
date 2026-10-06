@@ -4,7 +4,7 @@ Gestor financiero del pozo comunitario: cuotas por familia, cobranza, gastos con
 entregas, cortes, alertas y bitácora. Por ahora solo la **app de escritorio**, que funciona
 **sin internet** y sincroniza con el servidor al reconectarse.
 
-Estado: **M0 Cimientos**, **M1 Autenticación**, **M2 Usuarios y permisos**, **M3 Bitácora y anulación**, **M4 Padrón**, **M5 Cuotas y cargos** y **M6 Cobradores** (todavía sin cobros ni gastos).
+Estado: **M0 Cimientos**, **M1 Autenticación**, **M2 Usuarios y permisos**, **M3 Bitácora y anulación**, **M4 Padrón**, **M5 Cuotas y cargos**, **M6 Cobradores** y **M7 Cobranza** (todavía sin gastos ni entregas).
 
 El sistema atiende **varias comunidades**, cada una con su información independiente
 (ver [Varias comunidades](#varias-comunidades)).
@@ -107,6 +107,10 @@ Códigos: `invalid_credentials` (401), `account_locked` (423, con `details.retry
 | GET / POST | `/api/v1/asignaciones` | `usuarios.gestionar` | Asignaciones (`?cobrador_id=&vivienda_id=&historial=1`) / asignar `{cobrador_id, vivienda_ids: []}` |
 | POST | `/api/v1/asignaciones/{id}/end` · `/asignaciones/reasignar` | `usuarios.gestionar` | Quitar una vivienda / pasar todas `{from_cobrador_id, to_cobrador_id}` |
 | GET | `/api/v1/mis-viviendas` | `padron.consultar_asignadas` | El cobrador consulta sus viviendas, familias y titulares |
+| GET | `/api/v1/cobranza/buscar?search=` | `cobros.registrar` o `_asignadas` | Viviendas con sus familias y lo que deben (el cobrador, solo las suyas) |
+| GET | `/api/v1/cobranza/familias/{id}` | `cobros.registrar` o `_asignadas` | Cuadrícula: cada cuota y multa con su estado y folio |
+| GET / POST | `/api/v1/pagos` | `cobros.registrar` o `_asignadas` | Recibos / cobrar `{familia_id, cargo_ids: []}` (folio `W-000001`) |
+| POST | `/api/v1/movements/pagos/{id}/void` | `movimientos.anular` | Anula un recibo `{reason}`; sus cargos vuelven a quedar por pagar |
 | GET | `/api/v1/admin/communities` | superadministrador | Lista comunidades |
 | POST | `/api/v1/admin/communities` | superadministrador | Crea una comunidad y su primer administrador `{name, admin: {name, email, password}}` |
 
@@ -176,7 +180,7 @@ Una sola base PostgreSQL; cada tabla de negocio lleva `community_id`.
   crear un registro en otra comunidad ni cambiarlo de comunidad.
 - **Segunda barrera, PostgreSQL:** Row-Level Security en `devices`, `sync_mutations`,
   `sync_changes`, `audit_logs`, `viviendas`, `familias`, `habitantes`, `cuotas`, `periodos`,
-  `cargos` y `asignaciones`, con la comunidad pasada en `app.community_id`. Aunque una
+  `cargos`, `asignaciones`, `pagos` y `pago_detalles`, con la comunidad pasada en `app.community_id`. Aunque una
   consulta se salte Eloquent, no ve ni escribe filas ajenas.
 - Índices únicos por comunidad: el prefijo de folio `E01` existe una vez en cada comunidad.
   Los módulos siguientes harán lo mismo con folio + comunidad y familia + periodo + comunidad.
@@ -271,6 +275,23 @@ RF3 a RF5, CDU3 a CDU5. Tablas `viviendas` (domicilios), `familias` y `habitante
 - **Escritorio:** el administrador tiene el módulo Cobradores (lista, y panel para ver, quitar,
   agregar o pasar viviendas); el cobrador tiene **Mis viviendas** (familias, titular, teléfono y
   adeudo; sin conexión con lo último sincronizado).
+
+## Cobranza (M7)
+
+- **Pagos con detalle:** `pagos` (familia, vivienda, quién cobró, folio, total, fecha) y
+  `pago_detalles` (un renglón por cargo). Cada cargo se paga **completo** (`partial_payment` si
+  no) y solo una vez: si dos equipos cobran lo mismo sin conexión, el segundo pago se rechaza
+  (`already_paid`, con el folio del primero). Un cargo anulado ya no se cobra.
+- **Folio:** el del equipo (`E01-000123`, prefijo asignado al registrarlo + consecutivo local),
+  validado en el servidor; desde la web, `W-000001`. Único por comunidad.
+- **Quién cobra:** el administrador cualquier familia; el cobrador solo las de sus viviendas
+  asignadas (`AccessRules::COBRAR_VIVIENDA`). Solo el administrador anula recibos; al anular, sus
+  cuotas y multas vuelven a quedar por pagar.
+- **Adeudo** = cuotas y multas sin anular que no tienen un pago vigente (aviso de baja, Mis
+  viviendas, lista de cobro).
+- **Escritorio:** módulo Cobranza con pestañas Cobrar (buscar domicilio, elegir familia,
+  cuadrícula de meses y multas, total y recibo) y Recibos. Funciona sin conexión; el cobrador
+  descarga los pagos de sus familias. Imprimir el recibo en PDF queda para Reportes (M12).
 
 ## Diseño acordado para el cobro (M5/M7)
 

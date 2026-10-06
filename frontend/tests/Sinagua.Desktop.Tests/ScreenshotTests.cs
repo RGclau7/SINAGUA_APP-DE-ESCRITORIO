@@ -35,7 +35,7 @@ public class ScreenshotTests
         var auth = new AuthService(db, api, new InMemoryTokenStore(), connectivity, sync);
         var directory = new UserDirectory(db);
         var theme = new ThemeViewModel(PreferencesStore.InMemory());
-        var vm = new MainViewModel(connection, auth, directory, sync, theme, PreferencesStore.InMemory(), api, new AuditQuery(db), new Sinagua.Core.Padron.PadronDirectory(db, new Sinagua.Core.Padron.NoDebts()), new Sinagua.Core.Cuotas.CuotasDirectory(db), new Sinagua.Core.Movements.MovementVoider(db), new Sinagua.Core.Cobradores.AsignacionesDirectory(db));
+        var vm = new MainViewModel(connection, auth, directory, sync, theme, PreferencesStore.InMemory(), api, new AuditQuery(db), new Sinagua.Core.Padron.PadronDirectory(db, new Sinagua.Core.Padron.NoDebts()), new Sinagua.Core.Cuotas.CuotasDirectory(db), new Sinagua.Core.Movements.MovementVoider(db), new Sinagua.Core.Cobradores.AsignacionesDirectory(db), new Sinagua.Core.Cobranza.CobranzaDirectory(db, new Sinagua.Core.Data.FolioService(db)));
         var window = new MainWindow(auth) { DataContext = vm, Width = 1366, Height = 768 };
         window.Show();
 
@@ -175,6 +175,32 @@ public class ScreenshotTests
         await Task.Delay(100);
         Save(window, $"cobradores-asignar-{suffix}");
         cobradores.CloseFormCommand.Execute(null);
+        await Task.Delay(300);
+
+        // Cobranza: lista por domicilio, cuadrícula de meses y multas, recibo.
+        shell.SelectedModule = shell.Modules.First(m => m.Title == ModuleViewModel.CobranzaKey);
+        var cobranza = Assert.IsType<CobranzaViewModel>(shell.CurrentContent);
+        var multaTorres = await padronDb.ListFamiliasAsync(session, "torres");
+        await cuotasDir.CreateMultasAsync(session, [multaTorres.Rows[0].Familia.Id], "Tirar agua en la calle", "200", DateTime.Today.Year, DateTime.Today.Month);
+        await cobranza.RefreshAsync();
+        Dispatcher.UIThread.RunJobs();
+        Save(window, $"cobranza-{suffix}");
+        cobranza.Cobrar.Selected = cobranza.Cobrar.Rows.First(r => r.Familia == "Torres");
+        await Task.Delay(400);
+        foreach (var cell in cobranza.Cobrar.Cells.Take(2))
+        {
+            cell.IsChecked = true;
+        }
+        await Task.Delay(100);
+        Save(window, $"cobranza-cuadricula-{suffix}");
+        await cobranza.Cobrar.PayCommand.ExecuteAsync(null);
+        await Task.Delay(300);
+        Save(window, $"cobranza-recibo-{suffix}");
+        cobranza.Cobrar.CloseFormCommand.Execute(null);
+        cobranza.IsRecibos = true;
+        await Task.Delay(300);
+        Save(window, $"cobranza-recibos-{suffix}");
+        cobranza.IsCobrar = true;
         await Task.Delay(300);
 
         // Bitácora (solo lectura, sin botón +) y su detalle.
