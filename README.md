@@ -279,6 +279,8 @@ RF3 a RF5, CDU3 a CDU5. Tablas `viviendas` (domicilios), `familias` y `habitante
 - De esa familia se muestra una **cuadrícula de meses** (una celda por mes con su estado:
   pagado, pendiente, con multa) y se **seleccionan las celdas** de los meses que va a pagar;
   el total se calcula con esas celdas y el recibo lista los meses pagados.
+- **No hay pagos parciales:** cada celda (cuota de un mes o multa) se paga completa, por el
+  monto que tiene asignado. No se puede cobrar menos ni dejar saldo de un mes o de una multa.
 
 ## Diseño acordado para ingresos y egresos (M8/M9)
 
