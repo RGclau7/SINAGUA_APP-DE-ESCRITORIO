@@ -172,6 +172,13 @@ public static class AuditDescriber
                 changes.AddRange(Changes(data is { } cd && cd.TryGetProperty("changes", out var cc) ? cc : data));
                 return new($"{who} corrigió la cuota que aplica desde {MonthOf(Text(data, "valid_from"))}.", AuditKind.Changed, changes, notes);
 
+            case "pago.created":
+                if (data is { ValueKind: JsonValueKind.Object } pd && pd.TryGetProperty("conceptos", out var conceptos) && conceptos.ValueKind == JsonValueKind.Array)
+                {
+                    notes.Add("Pagó: " + string.Join(", ", conceptos.EnumerateArray().Select(c => c.GetString())) + ".");
+                }
+                return new($"{who} cobró {MoneyOf(data, "total_cents")} a la familia {Text(data, "familia") ?? ""} con el folio {Text(data, "folio") ?? ""}.", AuditKind.Created, changes, notes);
+
             case "multa.created":
                 if (Text(data, "description") is { } motivo)
                 {

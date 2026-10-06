@@ -1,0 +1,168 @@
+using System.Text.Json;
+using Microsoft.EntityFrameworkCore;
+using Sinagua.Core.Api;
+using Sinagua.Core.Auth;
+using Sinagua.Core.Cobradores;
+using Sinagua.Core.Cobranza;
+using Sinagua.Core.Cuotas;
+using Sinagua.Core.Data;
+using Sinagua.Core.Movements;
+using Sinagua.Core.Padron;
+using Sinagua.Core.Sync;
+using Sinagua.Core.Users;
+
+namespace Sinagua.Core.Tests;
+
+public sealed class CobranzaDirectoryTests : IDisposable
+{
+    private readonly TestDb _db = new();
+    private readonly CobranzaDirectory _cobranza;
+    private readonly PadronDirectory _padron;
+    private readonly CuotasDirectory _cuotas;
+    private readonly UserSession _admin = new(Guid.NewGuid(), "Ana Admin", "a@x.mx", Panels.Admin, [Panels.Admin], Guid.NewGuid(), "San Isidro", false);
+    private readonly UserSession _cobrador;
+    private Guid _ana;
+    private Guid _beto;
+
+    public CobranzaDirectoryTests()
+    {
+        _cobranza = new CobranzaDirectory(_db, new FolioService(_db));
+        _padron = new PadronDirectory(_db, new CargoDebts(_db));
+        _cuotas = new CuotasDirectory(_db);
+        _cobrador = new UserSession(Guid.NewGuid(), "José Cobrador", "j@x.mx", Panels.Cobrador, [Panels.Cobrador], _admin.CommunityId, "San Isidro", false);
+        using var db = _db.CreateDbContext();
+        db.Users.Add(new LocalUser { Id = _cobrador.UserId, Name = _cobrador.Name, Email = _cobrador.Email, Role = Panels.Cobrador, IsActive = true });
+        db.Settings.Add(new LocalSetting { Key = SettingKeys.ReceiptPrefix, Value = "E01" });
+        db.SaveChanges();
+    }
+
+    public void Dispose() => _db.Dispose();
+
+    private async Task SeedAsync()
+    {
+        _ana = (await _padron.RegisterFamilyAsync(_admin, new FamilyRegistration(null, "Calle 1", null, null, "Familia Ana", new HabitanteForm("Ana", "López", null, "4151112233")))).Id!.Value;
+        _beto = (await _padron.RegisterFamilyAsync(_admin, new FamilyRegistration(null, "Calle 2", null, null, "Familia Beto", new HabitanteForm("Beto", "Ruiz", null, null)))).Id!.Value;
+        var today = DateTime.Today;
+        var previous = today.AddMonths(-1);
+        Assert.True((await _cuotas.AssignMonthAsync(_admin, previous.Year, previous.Month, "150")).Success);
+        Assert.True((await _cuotas.AssignMonthAsync(_admin, today.Year, today.Month, "150")).Success);
+        Assert.True((await _cuotas.CreateMultasAsync(_admin, [_ana], "No asistió a la faena", "100", today.Year, today.Month)).Success);
+    }
+
+    [Fact]
+    public async Task Grid_shows_months_and_multas_and_payment_creates_a_receipt_with_folio()
+    {
+        await SeedAsync();
+        var cells = await _cobranza.CellsAsync(_admin, _ana);
+        Assert.Equal(3, cells.Count);
+        Assert.All(cells, c => Assert.Equal(CellStatus.PorPagar, c.Status));
+        Assert.StartsWith("Multa · ", cells[2].ShortLabel);
+        Assert.StartsWith("Multa: No asistió a la faena (", cells[2].Label);
+
+        var result = await _cobranza.PayAsync(_admin, _ana, [cells[0].Cargo.Id, cells[2].Cargo.Id]);
+        Assert.True(result.Success, result.Error);
+        var recibo = result.Recibo!;
+        Assert.Equal("E01-000001", recibo.Folio);
+        Assert.Equal(25000, recibo.TotalCents);
+        Assert.Equal("Familia Ana", recibo.Familia);
+        Assert.Equal("Ana López", recibo.Titular);
+        Assert.Equal(2, recibo.Lines.Count);
+        Assert.Equal(RowState.Pending, recibo.State);
+
+        cells = await _cobranza.CellsAsync(_admin, _ana);
+        Assert.Equal([CellStatus.Pagado, CellStatus.PorPagar, CellStatus.Pagado], cells.Select(c => c.Status));
+        Assert.Equal("E01-000001", cells[0].Folio);
+
+        // El pago viaja con su detalle y cada cargo completo.
+        await using (var db = _db.CreateDbContext())
+        {
+            var payload = JsonDocument.Parse((await db.Outbox.SingleAsync(o => o.Entity == "pagos")).PayloadJson).RootElement;
+            Assert.Equal("E01-000001", payload.GetProperty("folio").GetString());
+            Assert.Equal(2, payload.GetProperty("lines").GetArrayLength());
+            Assert.Equal(15000, payload.GetProperty("lines")[0].GetProperty("amount_cents").GetInt64());
+            Assert.False(payload.TryGetProperty("lines_json", out _));
+        }
+
+        // No se cobra dos veces.
+        Assert.StartsWith("Cuota de ", (await _cobranza.PayAsync(_admin, _ana, [cells[0].Cargo.Id])).Error);
+        Assert.Equal("Marque al menos un mes o multa para cobrar.", (await _cobranza.PayAsync(_admin, _ana, [])).Error);
+        Assert.Equal("Los cargos elegidos no son de esta familia.", (await _cobranza.PayAsync(_admin, _beto, [cells[1].Cargo.Id])).Error);
+
+        // El adeudo baja.
+        var rows = (await _cobranza.SearchAsync(_admin)).Rows;
+        Assert.Equal(15000, rows.Single(r => r.Familia.Id == _ana).Familia.OwedCents);
+        Assert.Equal(30000, rows.Single(r => r.Familia.Id == _beto).Familia.OwedCents);
+        Assert.Single((await _cobranza.SearchAsync(_admin, "calle 2")).Rows);
+    }
+
+    [Fact]
+    public async Task Cobrador_collects_only_assigned_and_voiding_reopens_cells()
+    {
+        await SeedAsync();
+        await using (var db = _db.CreateDbContext())
+        {
+            var vivienda = (await db.Familias.FindAsync(_ana))!.ViviendaId;
+            db.Asignaciones.Add(new LocalAsignacion { CobradorId = _cobrador.UserId, ViviendaId = vivienda, StartsOn = "2026-10-01" });
+            await db.SaveChangesAsync();
+        }
+
+        Assert.Equal([_ana], (await _cobranza.SearchAsync(_cobrador)).Rows.Select(r => r.Familia.Id));
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => _cobranza.CellsAsync(_cobrador, _beto));
+        var cells = await _cobranza.CellsAsync(_cobrador, _ana);
+        var pay = await _cobranza.PayAsync(_cobrador, _ana, [.. cells.Select(c => c.Cargo.Id)]);
+        Assert.Equal("José Cobrador", pay.Recibo!.Cobrador);
+        Assert.Single((await _cobranza.ListRecibosAsync(_cobrador)).Rows);
+
+        var voided = await new MovementVoider(_db).VoidAsync<LocalPago>(_admin, pay.Recibo.PagoId, "Billete falso");
+        Assert.True(voided.Success, voided.Error);
+        Assert.All(await _cobranza.CellsAsync(_admin, _ana), c => Assert.Equal(CellStatus.PorPagar, c.Status));
+        Assert.True((await _cobranza.ListRecibosAsync(_admin)).Rows.Single().IsVoided);
+    }
+
+    [Fact]
+    public async Task Without_folio_prefix_the_device_cannot_collect()
+    {
+        await SeedAsync();
+        await using (var db = _db.CreateDbContext())
+        {
+            db.Settings.Remove((await db.Settings.FindAsync(SettingKeys.ReceiptPrefix))!);
+            await db.SaveChangesAsync();
+        }
+        var cells = await _cobranza.CellsAsync(_admin, _ana);
+
+        Assert.Equal("Este equipo todavía no tiene folios: conéctese a internet una vez y sincronice.", (await _cobranza.PayAsync(_admin, _ana, [cells[0].Cargo.Id])).Error);
+    }
+
+    [Fact]
+    public async Task Server_payment_marks_cells_paid_and_debt_drops()
+    {
+        await SeedAsync();
+        var cells = await _cobranza.CellsAsync(_admin, _beto);
+        var api = new FakeApi();
+        var sync = new SyncService(_db, api, [new PagosChangeApplier()]);
+        var pago = Guid.NewGuid();
+        api.ServerChanges.Add(new ServerChange(1, "pagos", pago, "create", JsonDocument.Parse($$"""
+            {"id":"{{pago}}","familia_id":"{{_beto}}","vivienda_id":"{{Guid.NewGuid()}}","cobrador_id":"{{_cobrador.UserId}}","cobrador_name":"José Cobrador",
+             "folio":"E02-000007","total_cents":15000,"paid_at":"2026-10-06T10:00:00+00:00","lines":[{"cargo_id":"{{cells[0].Cargo.Id}}","amount_cents":15000}],"voided_at":null}
+            """).RootElement.Clone(), DateTimeOffset.UtcNow));
+        await sync.RunOnceAsync();
+
+        cells = await _cobranza.CellsAsync(_admin, _beto);
+        Assert.Equal(CellStatus.Pagado, cells[0].Status);
+        Assert.Equal("E02-000007", cells[0].Folio);
+        Assert.Equal(15000, await new CargoDebts(_db).OwedByFamiliaAsync(_beto));
+    }
+
+    [Fact]
+    public void Payment_log_reads_as_a_sentence()
+    {
+        var entry = new Audit.AuditEntry
+        {
+            Id = 1, Action = "pago.created", UserName = "José", CreatedAt = "2026-10-06T10:00:00Z", Label = "", Category = "cobranza",
+            DataJson = """{"folio":"E01-000001","familia":"Familia Ana","total_cents":25000,"conceptos":["Cuota de septiembre 2026","Multa: Faena (octubre 2026)"]}""",
+        };
+        var d = Audit.AuditDescriber.Describe(entry);
+        Assert.Equal("José cobró $250.00 a la familia Familia Ana con el folio E01-000001.", d.Sentence);
+        Assert.Contains("Pagó: Cuota de septiembre 2026, Multa: Faena (octubre 2026).", d.Notes);
+    }
+}

@@ -236,7 +236,7 @@ public class AsignacionesDirectory(IDbContextFactory<SinaguaDbContext> dbFactory
 
     /// <summary>
     /// Las viviendas del cobrador con sus familias, titular, teléfono y lo que deben (cargos sin
-    /// anular; M7 restará lo pagado). Funciona sin conexión con lo último sincronizado.
+    /// anular ni pagar). Funciona sin conexión con lo último sincronizado.
     /// </summary>
     public async Task<PadronPage<MiViviendaRow>> MyViviendasAsync(UserSession session, string? search = null, int page = 1, CancellationToken ct = default)
     {
@@ -249,14 +249,14 @@ public class AsignacionesDirectory(IDbContextFactory<SinaguaDbContext> dbFactory
         var mine = await db.Set<LocalAsignacion>().AsNoTracking().Where(a => a.CobradorId == session.UserId && a.EndsOn == null).Select(a => a.ViviendaId).ToListAsync(ct);
         var familias = (await db.Set<LocalFamilia>().AsNoTracking().Where(f => f.IsActive && mine.Contains(f.ViviendaId)).ToListAsync(ct)).ToLookup(f => f.ViviendaId);
         var habitantes = await db.Set<LocalHabitante>().AsNoTracking().ToDictionaryAsync(h => h.Id, ct);
-        var cargos = (await db.Set<LocalCargo>().AsNoTracking().Where(c => c.VoidedAt == null).ToListAsync(ct)).ToLookup(c => c.FamiliaId);
+        var owed = await Cobranza.CobranzaDirectory.OwedByFamiliaAsync(db, ct);
         var term = PadronDirectory.SearchKey(search);
 
         MiFamilia ToFamilia(LocalFamilia f)
         {
             habitantes.TryGetValue(f.HeadId ?? Guid.Empty, out var head);
-            var pending = cargos[f.Id].ToList();
-            return new MiFamilia(f.Name, head?.Name, head?.Phone, pending.Sum(c => c.AmountCents), pending.Count);
+            var (cents, count) = owed.GetValueOrDefault(f.Id);
+            return new MiFamilia(f.Name, head?.Name, head?.Phone, cents, count);
         }
 
         var rows = (await db.Set<LocalVivienda>().AsNoTracking().Where(v => mine.Contains(v.Id)).ToListAsync(ct))

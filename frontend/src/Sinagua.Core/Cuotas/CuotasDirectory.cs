@@ -508,19 +508,20 @@ public class CuotasDirectory(IDbContextFactory<SinaguaDbContext> dbFactory, Time
     }
 }
 
-/// <summary>Adeudo = cargos sin anular guardados en el equipo; M7 restará los pagos.</summary>
+/// <summary>Adeudo = cargos (cuotas y multas) sin anular y sin un pago vigente en el equipo.</summary>
 public class CargoDebts(IDbContextFactory<SinaguaDbContext> dbFactory) : IDebtLookup
 {
     public async Task<long> OwedByFamiliaAsync(Guid familiaId, CancellationToken ct = default)
     {
         await using var db = await dbFactory.CreateDbContextAsync(ct);
-        return await db.Set<LocalCargo>().Where(c => c.FamiliaId == familiaId && c.VoidedAt == null).SumAsync(c => c.AmountCents, ct);
+        return (await Cobranza.CobranzaDirectory.OwedByFamiliaAsync(db, ct)).GetValueOrDefault(familiaId).Cents;
     }
 
     public async Task<long> OwedByViviendaAsync(Guid viviendaId, CancellationToken ct = default)
     {
         await using var db = await dbFactory.CreateDbContextAsync(ct);
         var familias = await db.Set<LocalFamilia>().Where(f => f.ViviendaId == viviendaId).Select(f => f.Id).ToListAsync(ct);
-        return await db.Set<LocalCargo>().Where(c => familias.Contains(c.FamiliaId) && c.VoidedAt == null).SumAsync(c => c.AmountCents, ct);
+        var owed = await Cobranza.CobranzaDirectory.OwedByFamiliaAsync(db, ct);
+        return familias.Sum(f => owed.GetValueOrDefault(f).Cents);
     }
 }

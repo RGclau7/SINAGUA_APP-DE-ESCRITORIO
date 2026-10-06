@@ -88,7 +88,7 @@ public sealed class AuditTests : IDisposable
         var pago = new PagoPrueba { Monto = 150m };
         await using (var db = _db.CreateTestContext())
         {
-            db.Pagos.Add(pago);
+            db.PagosPrueba.Add(pago);
             await db.SaveChangesAsync();
         }
         var voider = new MovementVoider(_db);
@@ -101,7 +101,7 @@ public sealed class AuditTests : IDisposable
         Assert.Equal("Este movimiento ya está anulado.", (await voider.VoidAsync<PagoPrueba>(_admin, pago.Id, "Otra vez")).Error);
 
         await using var check = _db.CreateTestContext();
-        var saved = await check.Pagos.SingleAsync();
+        var saved = await check.PagosPrueba.SingleAsync();
         Assert.True(saved.IsVoided);
         Assert.Equal(150m, saved.Monto);
         var message = await check.Outbox.SingleAsync();
