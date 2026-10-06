@@ -39,11 +39,12 @@ final class AuditLabels
         'cuota.updated' => ['Modificó una cuota', 'cuotas'],
         'periodo.generated' => ['Generó los cargos de un mes', 'cuotas'],
         'multa.created' => ['Asignó una multa', 'cuotas'],
+        'pago.created' => ['Registró un pago', 'cobranza'],
         'asignacion.created' => ['Asignó una vivienda a un cobrador', 'cobradores'],
         'asignacion.ended' => ['Quitó una vivienda a un cobrador', 'cobradores'],
     ];
 
-    public const CATEGORIES = ['acceso', 'usuarios', 'padrón', 'cuotas', 'cobradores', 'equipos', 'comunidad', 'sincronización', 'anulaciones'];
+    public const CATEGORIES = ['acceso', 'usuarios', 'padrón', 'cuotas', 'cobranza', 'cobradores', 'equipos', 'comunidad', 'sincronización', 'anulaciones'];
 
     public static function label(string $action): string
     {

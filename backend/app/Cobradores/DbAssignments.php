@@ -7,6 +7,7 @@ use App\Models\Asignacion;
 use App\Models\Cargo;
 use App\Models\Familia;
 use App\Models\Habitante;
+use App\Models\Pago;
 use App\Models\User;
 
 /**
@@ -32,7 +33,7 @@ class DbAssignments implements Assignments
 
     /**
      * Ids de una entidad que el cobrador puede descargar: sus viviendas, las familias que viven
-     * en ellas, sus integrantes y sus cargos, y sus propias asignaciones.
+     * en ellas, sus integrantes, sus cargos y pagos, y sus propias asignaciones.
      *
      * @return list<string>
      */
@@ -47,6 +48,7 @@ class DbAssignments implements Assignments
             'habitantes' => Habitante::whereIn('familia_id', $familias())->pluck('id')->all(),
             'cargos' => Cargo::whereIn('familia_id', $familias())->pluck('id')->all(),
             'asignaciones' => Asignacion::where('cobrador_id', $cobrador->id)->pluck('id')->all(),
+            'pagos' => Pago::whereIn('familia_id', $familias())->pluck('id')->all(),
             default => [],
         };
     }

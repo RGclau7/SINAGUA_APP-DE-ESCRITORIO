@@ -13,9 +13,11 @@ use Symfony\Component\HttpFoundation\Response;
  */
 class EnsurePermission
 {
-    public function handle(Request $request, Closure $next, string $permission): Response
+    /** Con varios permisos (`perm:a,b`) basta con tener uno. */
+    public function handle(Request $request, Closure $next, string ...$permissions): Response
     {
-        if (! $request->user()?->can($permission)) {
+        $user = $request->user();
+        if ($user === null || ! collect($permissions)->contains(fn (string $p) => $user->can($p))) {
             throw new ApiException('forbidden', 'No tiene permiso para esta acción.', 403);
         }
 
