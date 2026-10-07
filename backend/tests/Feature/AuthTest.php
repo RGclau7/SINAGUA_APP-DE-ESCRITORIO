@@ -193,18 +193,15 @@ class AuthTest extends TestCase
         $this->assertTrue(AuditLog::where('action', 'auth.logout')->exists());
     }
 
-    public function test_cannot_log_in_on_device_of_other_community(): void
+    public function test_account_can_log_in_on_a_device_of_another_community(): void
     {
         $other = Community::factory()->create();
         $deviceId = (string) Str::uuid();
         $this->useCommunity($other);
         Device::create(['id' => $deviceId, 'name' => 'Caja ajena', 'receipt_prefix' => 'E01']);
 
-        $this->login('tesorero@sanisidro.mx', self::PASSWORD, $deviceId)
-            ->assertForbidden()
-            ->assertJsonPath('error.code', 'device_other_community');
-
-        $this->login('tesorero@sanisidro.mx', self::PASSWORD, (string) Str::uuid())->assertOk();
+        // Entra; el equipo se registra de nuevo en su comunidad con otro identificador.
+        $this->login('tesorero@sanisidro.mx', self::PASSWORD, $deviceId)->assertOk();
     }
 
     public function test_superadmin_can_log_in_on_any_community_device(): void
@@ -217,18 +214,6 @@ class AuthTest extends TestCase
         $this->login('root@x.mx', self::PASSWORD, $deviceId)
             ->assertOk()
             ->assertJsonPath('data.user.panel', Roles::SUPERADMIN);
-    }
-
-    public function test_other_community_message_names_the_device_community(): void
-    {
-        $other = Community::factory()->create(['name' => 'La Cañada']);
-        $outsider = User::factory()->forCommunity($other)->create(['email' => 'canada@x.mx', 'password' => self::PASSWORD]);
-        $deviceId = (string) Str::uuid();
-        $this->useCommunity($this->community);
-        Device::create(['id' => $deviceId, 'name' => 'Caja San Isidro', 'receipt_prefix' => 'E01']);
-
-        $this->login($outsider->email, self::PASSWORD, $deviceId)
-            ->assertJsonPath('error.message', 'Este equipo está registrado en la comunidad San Isidro. Para entrar con una cuenta de otra comunidad use otro equipo.');
     }
 
     public function test_panel_follows_role(): void

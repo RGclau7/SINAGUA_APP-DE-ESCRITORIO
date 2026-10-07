@@ -184,9 +184,12 @@ Una sola base PostgreSQL; cada tabla de negocio lleva `community_id`.
   consulta se salte Eloquent, no ve ni escribe filas ajenas.
 - Índices únicos por comunidad: el prefijo de folio `E01` existe una vez en cada comunidad.
   Los módulos siguientes harán lo mismo con folio + comunidad y familia + periodo + comunidad.
-- Usuarios y equipos pertenecen a una comunidad. Un equipo registrado en una comunidad no se
-  puede usar con un usuario de otra (`device_other_community`). La base SQLite del equipo
-  guarda el `community_id` y solo recibe datos de esa comunidad.
+- **Cualquier cuenta entra en cualquier equipo.** Un equipo registrado guarda datos de una sola
+  comunidad (su SQLite lleva el `community_id`). Si entra una cuenta de otra comunidad, el
+  escritorio borra los datos locales y las credenciales guardadas (`LocalData.ResetAsync`), y se
+  registra de nuevo con otro id y otro prefijo de folio; si hay cambios sin enviar, no borra nada
+  y pide enviarlos antes con una cuenta de esa comunidad. El servidor sigue rechazando sincronizar
+  con un equipo de otra comunidad (`device_other_community`).
 - Rol **superadministrador** (sin comunidad): crea comunidades y su primer administrador, y
   no tiene acceso a movimientos. Roles definidos: `superadministrador`, `administrador`,
   `cobrador`, `habitante`, `publico` (la matriz de permisos llega en M2).
