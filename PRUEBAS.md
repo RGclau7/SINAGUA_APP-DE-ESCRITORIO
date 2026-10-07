@@ -360,6 +360,10 @@ familia. Luego ve a **Cobranza**.
       paga completa; no hay forma de cobrar menos.
 - [ ] Pulsa **Cobrar $…**: aparece el **recibo** con su folio (por ejemplo `E01-000001`), fecha,
       familia, domicilio, titular, lo que pagó y el total. **Listo**.
+- [ ] En el recibo pulsa **Guardar PDF**: elige dónde guardarlo ("Recibo E01-000001.pdf"). Ábrelo:
+      trae la comunidad, el folio, la familia, lo pagado, el total con letra y quién cobró.
+      **Imprimir** abre el PDF en Vista Previa (Mac) o en el visor de Windows; ahí Cmd+P / Ctrl+P.
+      Un recibo anulado sale con "ANULADO" y su motivo. Funciona sin internet.
 - [ ] Vuelve a abrir la familia: lo pagado aparece en verde con "Pagado · E01-000001" y ya no se
       puede marcar. **Marcar todo lo pendiente** marca lo que falta. En la lista, su adeudo bajó.
 - [ ] En **Recibos** ves todos los cobros. Abre uno y **anúlalo** con un motivo: queda

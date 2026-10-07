@@ -34,6 +34,7 @@
                 <TextBlock Text="Total pagado" FontWeight="SemiBold" />
                 <TextBlock Grid.Column="1" Text="{Binding Total}" Classes="mono" FontSize="18" FontWeight="Bold" />
             </Grid>
+            <TextBlock Text="{Binding TotalWords}" Classes="muted small" TextWrapping="Wrap" />
             <TextBlock Text="{Binding Cobrador}" Classes="muted small" Margin="0,6,0,0" />
             <Border Classes="infobox" IsVisible="{Binding IsVoided}" Margin="0,8,0,0">
                 <TextBlock Text="{Binding VoidReason}" TextWrapping="Wrap" />
@@ -44,6 +45,23 @@
             <Border Classes="okbox errorbox" IsVisible="{Binding IsRejected}" Margin="0,8,0,0">
                 <TextBlock Text="{Binding Message}" TextWrapping="Wrap" />
             </Border>
+
+            <!-- Recibo en PDF: guardarlo o abrirlo para imprimir -->
+            <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,12,0,0">
+                <Button Classes="outline" Click="OnSavePdf" AutomationProperties.Name="Guardar PDF">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <PathIcon Data="{StaticResource IconReceipt}" Width="14" Height="14" />
+                        <TextBlock Text="Guardar PDF" />
+                    </StackPanel>
+                </Button>
+                <Button Classes="outline" Click="OnPrint" AutomationProperties.Name="Imprimir">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <PathIcon Data="{StaticResource IconPrint}" Width="14" Height="14" />
+                        <TextBlock Text="Imprimir" />
+                    </StackPanel>
+                </Button>
+            </StackPanel>
+            <TextBlock Name="PdfStatus" Classes="muted small" TextWrapping="Wrap" IsVisible="False" />
         </StackPanel>
     </Border>
 

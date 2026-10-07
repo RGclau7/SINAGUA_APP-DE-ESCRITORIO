@@ -291,7 +291,11 @@ RF3 a RF5, CDU3 a CDU5. Tablas `viviendas` (domicilios), `familias` y `habitante
   viviendas, lista de cobro).
 - **Escritorio:** módulo Cobranza con pestañas Cobrar (buscar domicilio, elegir familia,
   cuadrícula de meses y multas, total y recibo) y Recibos. Funciona sin conexión; el cobrador
-  descarga los pagos de sus familias. Imprimir el recibo en PDF queda para Reportes (M12).
+  descarga los pagos de sus familias.
+- **Recibo en PDF** (`Services/ReciboPdf.cs`): media carta con la comunidad, folio, fecha,
+  familia, domicilio, titular, conceptos, total con letra y quién cobró; "ANULADO" si se anuló.
+  Se hace en el equipo con SkiaSharp (el motor que ya usa la app) y la letra Inter, sin internet.
+  Botones **Guardar PDF** e **Imprimir** (abre el visor del sistema). Ejemplo: `docs/capturas/recibo-ejemplo.pdf`.
 
 ## Diseño acordado para el cobro (M5/M7)
 
