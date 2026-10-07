@@ -5,9 +5,11 @@ namespace App\Providers;
 use App\Auth\AccessRules;
 use App\Auth\Assignments;
 use App\Cobradores\DbAssignments;
+use App\Cobranza\CobranzaService;
 use App\Cuotas\CargoDebts;
 use App\Cuotas\CuotasPublisher;
 use App\Models\Cargo;
+use App\Models\Pago;
 use App\Movements\MovementRegistry;
 use App\Movements\MovementVoided;
 use App\Padron\Debts;
@@ -36,6 +38,7 @@ class AppServiceProvider extends ServiceProvider
         // Adeudo = cargos sin anular; M7 restará los pagos.
         $this->app->bind(Debts::class, CargoDebts::class);
         $this->app->singleton(CuotasPublisher::class);
+        $this->app->singleton(CobranzaService::class);
         $this->app->singleton(PadronPublisher::class);
     }
 
@@ -54,11 +57,17 @@ class AppServiceProvider extends ServiceProvider
         AccessRules::register();
 
         // Cargos: se anulan con /movements/cargos/{id}/void y el cambio baja a los equipos.
-        $this->app->afterResolving(MovementRegistry::class, fn (MovementRegistry $r) => $r->register(Cargo::ENTITY, Cargo::class));
+        $this->app->afterResolving(MovementRegistry::class, function (MovementRegistry $r) {
+            $r->register(Cargo::ENTITY, Cargo::class);
+            $r->register(Pago::ENTITY, Pago::class);
+        });
         Event::listen(MovementVoided::class, function (MovementVoided $event) {
-            if ($event->movement instanceof Cargo) {
-                app(CuotasPublisher::class)->publish($event->movement, 'void');
-            }
+            match (true) {
+                $event->movement instanceof Cargo => app(CuotasPublisher::class)->publish($event->movement, 'void'),
+                // Al anular un pago sus cargos vuelven a quedar por pagar (se calcula al consultar).
+                $event->movement instanceof Pago => app(CobranzaService::class)->publish($event->movement, 'void'),
+                default => null,
+            };
         });
 
         // Columnas de anulación para las tablas de movimientos: $table->voidable();

@@ -4,6 +4,7 @@ use App\Http\Controllers\Api\V1\Admin\CommunityController;
 use App\Http\Controllers\Api\V1\AuditLogController;
 use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\CobradoresController;
+use App\Http\Controllers\Api\V1\CobranzaController;
 use App\Http\Controllers\Api\V1\CuotasController;
 use App\Http\Controllers\Api\V1\DeviceController;
 use App\Http\Controllers\Api\V1\HealthController;
@@ -78,6 +79,14 @@ Route::middleware(['auth:sanctum', 'active'])->group(function () {
         // El cobrador consulta sus viviendas asignadas.
         Route::get('/mis-viviendas', [CobradoresController::class, 'mine'])
             ->middleware('perm:'.Permissions::PADRON_CONSULTAR_ASIGNADAS)->name('mis-viviendas');
+
+        // Cobranza (M7): administrador (todas las viviendas) y cobrador (las asignadas).
+        Route::middleware('perm:'.Permissions::COBROS_REGISTRAR.','.Permissions::COBROS_REGISTRAR_ASIGNADAS)->group(function () {
+            Route::get('/cobranza/buscar', [CobranzaController::class, 'buscar'])->name('cobranza.buscar');
+            Route::get('/cobranza/familias/{id}', [CobranzaController::class, 'estado'])->whereUuid('id')->name('cobranza.estado');
+            Route::get('/pagos', [CobranzaController::class, 'index'])->name('pagos.index');
+            Route::post('/pagos', [CobranzaController::class, 'store'])->name('pagos.store');
+        });
 
         // Usuarios y permisos (M2): solo quien tiene usuarios.gestionar (administrador).
         Route::middleware('perm:'.Permissions::USUARIOS_GESTIONAR)->group(function () {

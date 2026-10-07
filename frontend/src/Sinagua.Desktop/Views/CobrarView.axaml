@@ -1,0 +1,133 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Sinagua.Desktop.ViewModels"
+             xmlns:views="using:Sinagua.Desktop.Views"
+             xmlns:c="using:Sinagua.Desktop.Controls"
+             x:Class="Sinagua.Desktop.Views.CobrarView"
+             x:DataType="vm:CobrarViewModel">
+
+    <!-- Sin botón "+": se cobra eligiendo una familia de la lista. -->
+    <c:ListPageLayout IsFormOpen="{Binding IsFormOpen}" FormTitle="{Binding FormTitle}" FormSubtitle="{Binding FormSubtitle}"
+                      CloseCommand="{Binding CloseFormCommand}" Notice="{Binding Notice}" FormWidth="560">
+
+        <c:ListPageLayout.Toolbar>
+            <Grid ColumnDefinitions="Auto,16,*,Auto">
+                <views:CobranzaTabs DataContext="{Binding Owner}" />
+                <TextBox Grid.Column="2" Text="{Binding Search}" Watermark="{Binding SearchHint}" MaxWidth="460" HorizontalAlignment="Stretch">
+                    <TextBox.InnerLeftContent>
+                        <PathIcon Data="{StaticResource IconSearch}" Width="15" Height="15" Margin="10,0,0,0" />
+                    </TextBox.InnerLeftContent>
+                </TextBox>
+                <TextBlock Grid.Column="3" Text="{Binding PageLabel}" Classes="muted small" VerticalAlignment="Center" Margin="12,0,0,0" />
+            </Grid>
+        </c:ListPageLayout.Toolbar>
+
+        <c:ListPageLayout.Table>
+            <Border Classes="card" Padding="0">
+                <Grid RowDefinitions="Auto,*,Auto">
+                    <Border Background="{DynamicResource SurfaceAlt}" Padding="28,10" CornerRadius="8,8,0,0"
+                            BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1">
+                        <Grid ColumnDefinitions="*,*,*,230">
+                            <TextBlock Classes="label" Text="DOMICILIO" />
+                            <TextBlock Grid.Column="1" Classes="label" Text="FAMILIA" />
+                            <TextBlock Grid.Column="2" Classes="label" Text="TITULAR" />
+                            <TextBlock Grid.Column="3" Classes="label" Text="ADEUDO" />
+                        </Grid>
+                    </Border>
+
+                    <Panel Grid.Row="1">
+                        <ListBox Classes="rows" ItemsSource="{Binding Rows}" SelectedItem="{Binding Selected}" Margin="8">
+                            <ListBox.ItemTemplate>
+                                <DataTemplate x:DataType="vm:CobroRowViewModel">
+                                    <Grid ColumnDefinitions="Auto,*,*,*,230">
+                                        <Border Classes="avatar" Margin="0,0,12,0">
+                                            <PathIcon Data="{StaticResource IconHouse}" Width="16" Height="16" />
+                                        </Border>
+                                        <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,12,0">
+                                            <TextBlock Text="{Binding Domicilio}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                            <TextBlock Text="{Binding Referencia}" Classes="muted small" IsVisible="{Binding HasReferencia}" TextTrimming="CharacterEllipsis" />
+                                        </StackPanel>
+                                        <TextBlock Grid.Column="2" Text="{Binding Familia}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,0,12,0" />
+                                        <StackPanel Grid.Column="3" VerticalAlignment="Center" Margin="0,0,12,0">
+                                            <TextBlock Text="{Binding Titular}" TextTrimming="CharacterEllipsis" />
+                                            <TextBlock Text="{Binding Phone}" Classes="muted small mono" />
+                                        </StackPanel>
+                                        <Border Grid.Column="4" Classes="pill" Classes.warning="{Binding HasDebt}" Classes.success="{Binding !HasDebt}" HorizontalAlignment="Left">
+                                            <TextBlock Text="{Binding Adeudo}" />
+                                        </Border>
+                                    </Grid>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+                        <TextBlock Text="{Binding EmptyMessage}" Classes="muted" HorizontalAlignment="Center" VerticalAlignment="Center" TextWrapping="Wrap" MaxWidth="520" TextAlignment="Center"
+                                   IsVisible="{Binding EmptyMessage, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                    </Panel>
+
+                    <Border Grid.Row="2" Padding="16,12" BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <Button Classes="outline" Content="Anterior" Command="{Binding PreviousPageCommand}" />
+                            <Button Classes="outline" Content="Siguiente" Command="{Binding NextPageCommand}" />
+                        </StackPanel>
+                    </Border>
+                </Grid>
+            </Border>
+        </c:ListPageLayout.Table>
+
+        <c:ListPageLayout.Form>
+            <StackPanel Spacing="8">
+                <!-- Cuadrícula: cada celda es un mes o una multa, y se paga completa -->
+                <StackPanel Spacing="8" IsVisible="{Binding IsGrid}">
+                    <Grid ColumnDefinitions="*,Auto">
+                        <TextBlock Classes="muted small" TextWrapping="Wrap" VerticalAlignment="Center"
+                                   Text="Marque los meses y multas que paga. Cada uno se paga completo." />
+                        <Button Grid.Column="1" Classes="ghost" Content="Marcar todo lo pendiente" Command="{Binding ToggleAllCommand}" IsVisible="{Binding HasPending}" />
+                    </Grid>
+                    <ItemsControl ItemsSource="{Binding Cells}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <WrapPanel />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="vm:CellViewModel">
+                                <ToggleButton Classes="cell" Classes.multa="{Binding IsMulta}" Classes.paid="{Binding IsPaid}"
+                                              IsChecked="{Binding IsChecked}" IsEnabled="{Binding CanPay}" ToolTip.Tip="{Binding Detail}">
+                                    <StackPanel Spacing="2">
+                                        <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                        <TextBlock Text="{Binding Amount}" Classes="mono" />
+                                        <TextBlock Text="{Binding Status}" Classes="small status" TextTrimming="CharacterEllipsis" />
+                                    </StackPanel>
+                                </ToggleButton>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <TextBlock Classes="muted" Text="Esta familia no tiene cuotas ni multas." IsVisible="{Binding !Cells.Count}" />
+                    <Border Classes="listbox" Padding="16,12">
+                        <Grid ColumnDefinitions="*,Auto">
+                            <TextBlock Text="Total a cobrar" FontWeight="SemiBold" VerticalAlignment="Center" />
+                            <TextBlock Grid.Column="1" Text="{Binding TotalLabel}" Classes="mono" FontSize="20" FontWeight="Bold" />
+                        </Grid>
+                    </Border>
+                </StackPanel>
+
+                <!-- Recibo recién emitido -->
+                <views:ReciboCard DataContext="{Binding Recibo}" IsVisible="{Binding $parent[UserControl].((vm:CobrarViewModel)DataContext).IsReceipt}" />
+
+                <Border IsVisible="{Binding HasMessage}" Classes="okbox errorbox">
+                    <TextBlock Text="{Binding Message}" TextWrapping="Wrap" />
+                </Border>
+            </StackPanel>
+        </c:ListPageLayout.Form>
+
+        <c:ListPageLayout.FormFooter>
+            <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
+                <Button Classes="ghost" Content="Cerrar" Command="{Binding CloseFormCommand}" IsVisible="{Binding IsGrid}" />
+                <Button Classes="primary" Command="{Binding PayCommand}" Padding="22,8" IsVisible="{Binding IsGrid}">
+                    <TextBlock Text="{Binding PayLabel}" FontWeight="SemiBold" />
+                </Button>
+                <Button Classes="primary" Content="Listo" Command="{Binding CloseFormCommand}" Padding="22,8" IsVisible="{Binding IsReceipt}" />
+            </StackPanel>
+        </c:ListPageLayout.FormFooter>
+    </c:ListPageLayout>
+
+</UserControl>

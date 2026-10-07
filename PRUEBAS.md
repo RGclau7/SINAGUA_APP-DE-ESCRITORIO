@@ -1,8 +1,9 @@
-# Cómo probar SINAGUA (M0 a M6)
+# Cómo probar SINAGUA (M0 a M7)
 
 Guía paso a paso para revisar lo construido hasta ahora: inicio de sesión, trabajo sin
 internet, gestión de usuarios, bitácora, padrón (familias, habitantes y viviendas) y cuotas
-con sus cargos mensuales, y cobradores con sus viviendas asignadas. Todavía no hay cobros ni gastos.
+con sus cargos mensuales, cobradores con sus viviendas asignadas y cobranza con recibo.
+Todavía no hay gastos ni entregas.
 
 ## Cuentas de prueba
 
@@ -346,6 +347,31 @@ Entra como `admin@sanisidro.test`, pulsa **Sincronizar** y ve a **Cobradores**.
       la cobraba antes) y "… quitó … a …".
 
 Capturas de referencia: `docs/capturas/cobradores-*.png`.
+
+### Cobranza (M7)
+
+Antes, en **Cuotas y cargos**, asigna la cuota de este mes y del anterior, y una multa a alguna
+familia. Luego ve a **Cobranza**.
+
+- [ ] En **Cobrar** ves cada familia con su domicilio, titular, teléfono y cuánto debe. Busca el
+      domicilio (por ejemplo `pozo` o `salto`, sin acentos).
+- [ ] Haz clic en una familia: se abre la **cuadrícula** con una celda por mes y por multa
+      (las multas con borde amarillo). Marca los que paga: el total se va sumando. Cada celda se
+      paga completa; no hay forma de cobrar menos.
+- [ ] Pulsa **Cobrar $…**: aparece el **recibo** con su folio (por ejemplo `E01-000001`), fecha,
+      familia, domicilio, titular, lo que pagó y el total. **Listo**.
+- [ ] Vuelve a abrir la familia: lo pagado aparece en verde con "Pagado · E01-000001" y ya no se
+      puede marcar. **Marcar todo lo pendiente** marca lo que falta. En la lista, su adeudo bajó.
+- [ ] En **Recibos** ves todos los cobros. Abre uno y **anúlalo** con un motivo: queda
+      "Anulado" y sus meses vuelven a quedar por pagar.
+- [ ] **Sin internet** (`docker compose stop nginx`) se puede cobrar igual: el recibo sale con el
+      folio del equipo y queda **Pendiente**; al reconectar se envía.
+- [ ] **El cobrador:** entra como `cobrador@sanisidro.test` y sincroniza. En **Cobranza** solo
+      ve las familias de sus viviendas, puede cobrarles y ve sus recibos, pero no anularlos.
+- [ ] En la **Bitácora**, tipo **Cobranza**: "… cobró $… a la familia … con el folio …" y lo
+      que pagó.
+
+Capturas de referencia: `docs/capturas/cobranza-*.png`.
 
 ### Cierre por inactividad
 

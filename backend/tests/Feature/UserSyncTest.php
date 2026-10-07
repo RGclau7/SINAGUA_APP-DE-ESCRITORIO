@@ -108,7 +108,7 @@ class UserSyncTest extends TestCase
         $cobrador = $this->getJson("/api/v1/sync/pull?device_id={$this->deviceId}")->assertOk();
         $this->assertSame([], $cobrador->json('data.changes'));
         // El cobrador no ve usuarios, bitácora ni cuotas; del padrón, solo sus viviendas asignadas (ninguna aquí).
-        $this->assertStringStartsWith('hidden:bitacora,cuotas,periodos,usuarios|restricted:asignaciones,cargos,familias,habitantes,viviendas:', $cobrador->json('data.scope'));
+        $this->assertStringStartsWith('hidden:bitacora,cuotas,periodos,usuarios|restricted:asignaciones,cargos,familias,habitantes,pagos,viviendas:', $cobrador->json('data.scope'));
     }
 
     public function test_cobrador_cannot_manage_users_via_sync(): void

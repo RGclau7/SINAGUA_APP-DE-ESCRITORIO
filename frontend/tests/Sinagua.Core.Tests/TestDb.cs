@@ -26,13 +26,13 @@ public class TestDbContext(DbContextOptions<SinaguaDbContext> options) : Sinagua
 {
     public DbSet<Nota> Notas => Set<Nota>();
 
-    public DbSet<PagoPrueba> Pagos => Set<PagoPrueba>();
+    public DbSet<PagoPrueba> PagosPrueba => Set<PagoPrueba>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
         modelBuilder.Entity<Nota>().HasKey(n => n.Id);
-        modelBuilder.Entity<PagoPrueba>().HasKey(p => p.Id);
+        modelBuilder.Entity<PagoPrueba>().ToTable("PagosPrueba").HasKey(p => p.Id);
     }
 }
 

@@ -6,11 +6,13 @@ use App\Audit\AuditFeed;
 use App\Cuotas\CuotasService;
 use App\Models\Asignacion;
 use App\Models\Cargo;
+use App\Models\Pago;
 use App\Padron\PadronService;
 use App\Sync\Handlers\AsignacionesSyncHandler;
 use App\Sync\Handlers\AuditLogSyncHandler;
 use App\Sync\Handlers\CuotasSyncHandler;
 use App\Sync\Handlers\PadronSyncHandler;
+use App\Sync\Handlers\PagosSyncHandler;
 use App\Sync\Handlers\UserSyncHandler;
 use App\Sync\SyncRegistry;
 use App\Users\UserChangePublisher;
@@ -27,6 +29,7 @@ class SyncServiceProvider extends ServiceProvider
             $registry->register(UserChangePublisher::ENTITY, $this->app->make(UserSyncHandler::class));
             $registry->register(AuditFeed::ENTITY, new AuditLogSyncHandler);
             $registry->register(Asignacion::ENTITY, $this->app->make(AsignacionesSyncHandler::class));
+            $registry->register(Pago::ENTITY, $this->app->make(PagosSyncHandler::class));
             foreach ([CuotasService::CUOTAS, CuotasService::PERIODOS, Cargo::ENTITY] as $entity) {
                 $registry->register($entity, $this->app->make(CuotasSyncHandler::class, ['entity' => $entity]));
             }

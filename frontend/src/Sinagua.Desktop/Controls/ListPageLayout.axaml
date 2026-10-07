@@ -70,7 +70,7 @@
             </Setter>
         </Style>
         <Style Selector="^ /template/ Border#PART_Drawer">
-            <Setter Property="RenderTransform" Value="translateX(520px)" />
+            <Setter Property="RenderTransform" Value="translateX(800px)" />
             <Setter Property="Transitions">
                 <Transitions>
                     <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.2" Easing="CubicEaseOut" />

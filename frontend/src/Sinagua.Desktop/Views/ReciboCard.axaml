@@ -1,0 +1,50 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Sinagua.Desktop.ViewModels"
+             x:Class="Sinagua.Desktop.Views.ReciboCard"
+             x:DataType="vm:ReciboViewModel">
+
+    <!-- Recibo para mostrar o leer a la familia -->
+    <Border Classes="recibo">
+        <StackPanel Spacing="4">
+            <Grid ColumnDefinitions="*,Auto">
+                <StackPanel>
+                    <TextBlock Classes="label" Text="RECIBO" />
+                    <TextBlock Text="{Binding Folio}" Classes="mono" FontSize="22" FontWeight="Bold" />
+                </StackPanel>
+                <TextBlock Grid.Column="1" Text="{Binding Fecha}" Classes="muted" VerticalAlignment="Top" />
+            </Grid>
+            <Border Height="1" Background="{DynamicResource Line}" Margin="0,8" />
+            <TextBlock Text="{Binding Familia}" FontWeight="SemiBold" />
+            <TextBlock Text="{Binding Domicilio}" Classes="muted" TextWrapping="Wrap" />
+            <TextBlock Text="{Binding Titular}" Classes="muted" />
+            <Border Height="1" Background="{DynamicResource Line}" Margin="0,8" />
+            <ItemsControl ItemsSource="{Binding Lines}">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:ReciboLineViewModel">
+                        <Grid ColumnDefinitions="*,Auto" Margin="0,3">
+                            <TextBlock Text="{Binding Concept}" TextWrapping="Wrap" Margin="0,0,12,0" />
+                            <TextBlock Grid.Column="1" Text="{Binding Amount}" Classes="mono" />
+                        </Grid>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <Border Height="1" Background="{DynamicResource Line}" Margin="0,8" />
+            <Grid ColumnDefinitions="*,Auto">
+                <TextBlock Text="Total pagado" FontWeight="SemiBold" />
+                <TextBlock Grid.Column="1" Text="{Binding Total}" Classes="mono" FontSize="18" FontWeight="Bold" />
+            </Grid>
+            <TextBlock Text="{Binding Cobrador}" Classes="muted small" Margin="0,6,0,0" />
+            <Border Classes="infobox" IsVisible="{Binding IsVoided}" Margin="0,8,0,0">
+                <TextBlock Text="{Binding VoidReason}" TextWrapping="Wrap" />
+            </Border>
+            <Border Classes="notice" IsVisible="{Binding IsPending}" Margin="0,8,0,0">
+                <TextBlock Text="Guardado en este equipo; se enviará al servidor cuando haya internet." TextWrapping="Wrap" />
+            </Border>
+            <Border Classes="okbox errorbox" IsVisible="{Binding IsRejected}" Margin="0,8,0,0">
+                <TextBlock Text="{Binding Message}" TextWrapping="Wrap" />
+            </Border>
+        </StackPanel>
+    </Border>
+
+</UserControl>
