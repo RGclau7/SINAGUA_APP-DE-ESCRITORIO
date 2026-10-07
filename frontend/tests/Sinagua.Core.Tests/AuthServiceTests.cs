@@ -233,19 +233,53 @@ public sealed class AuthServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task Users_of_another_community_cannot_log_in_on_this_device()
+    public async Task Account_of_another_community_can_use_this_device_and_old_data_is_erased()
     {
+        var oldCommunity = Guid.NewGuid();
         await using (var db = _db.CreateDbContext())
         {
-            await db.SetSettingAsync(SettingKeys.CommunityId, Guid.NewGuid().ToString());
+            await db.SetSettingAsync(SettingKeys.CommunityId, oldCommunity.ToString());
+            await db.SetSettingAsync(SettingKeys.DeviceId, Guid.NewGuid().ToString());
+            await db.SetSettingAsync(SettingKeys.ReceiptPrefix, "E04");
+            await db.SetSettingAsync(SettingKeys.ReceiptCounter, "37");
+            db.Users.Add(new Sinagua.Core.Users.LocalUser { Name = "Persona de la otra comunidad", Email = "otra@x.mx", Role = "cobrador" });
+            db.Credentials.Add(new LocalCredential { UserId = Guid.NewGuid(), Email = "otra@x.mx", Name = "Otra", Panel = "cobrador", PasswordHash = "x", CommunityId = oldCommunity, CommunityName = "La Cañada" });
+            await db.SaveChangesAsync();
+        }
+
+        var result = await _auth.LoginAsync(Email, Password);
+
+        Assert.True(result.Success, result.Error);
+        await using (var check = _db.CreateDbContext())
+        {
+            Assert.Empty(await check.Users.ToListAsync());
+            Assert.Null(await check.Credentials.SingleOrDefaultAsync(c => c.Email == "otra@x.mx"));
+            Assert.Null(await check.GetSettingAsync(SettingKeys.ReceiptPrefix));
+            Assert.Null(await check.GetSettingAsync(SettingKeys.ReceiptCounter));
+            Assert.Null(await check.GetSettingAsync(SettingKeys.CommunityId));
+        }
+        Assert.NotNull(await CredentialAsync());
+    }
+
+    [Fact]
+    public async Task Pending_changes_of_another_community_are_never_erased()
+    {
+        var oldCommunity = Guid.NewGuid();
+        await using (var db = _db.CreateDbContext())
+        {
+            await db.SetSettingAsync(SettingKeys.CommunityId, oldCommunity.ToString());
+            db.Credentials.Add(new LocalCredential { UserId = Guid.NewGuid(), Email = "otra@x.mx", Name = "Otra", Panel = "cobrador", PasswordHash = "x", CommunityId = oldCommunity, CommunityName = "La Cañada" });
+            db.Record(new Sinagua.Core.Users.LocalUser { Name = "Pendiente", Email = "p@x.mx", Role = "cobrador" }, SyncOp.Create);
             await db.SaveChangesAsync();
         }
 
         var result = await _auth.LoginAsync(Email, Password);
 
         Assert.False(result.Success);
-        Assert.Contains("otra comunidad", result.Error);
-        Assert.Null(await CredentialAsync());
+        Assert.StartsWith("Este equipo tiene 1 cambio(s) de la comunidad La Cañada que todavía no se envían.", result.Error);
+        await using var check = _db.CreateDbContext();
+        Assert.Equal(1, await check.Outbox.CountAsync());
+        Assert.Null(_tokens.Token);
     }
 
     [Fact]

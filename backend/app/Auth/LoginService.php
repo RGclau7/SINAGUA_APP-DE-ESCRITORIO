@@ -115,21 +115,15 @@ class LoginService
         throw RateLimiter::tooManyAttempts($key, $max) ? $this->locked($decay) : $this->invalid();
     }
 
+    /**
+     * Una cuenta entra desde cualquier equipo. Si el equipo era de otra comunidad, la app de
+     * escritorio borra sus datos locales y se registra de nuevo con otro identificador, así que
+     * aquí solo se revisa que un equipo de su propia comunidad no esté desactivado.
+     */
     private function assertDeviceUsable(User $user, string $deviceId): void
     {
         $device = $this->context->runAsSystem(fn () => Device::find($deviceId));
-        if ($device === null) {
-            return; // Se registrará en su primera sincronización.
-        }
-        if ($device->community_id !== $user->community_id) {
-            $name = $this->context->runAsSystem(fn () => $device->community?->name);
-            throw new ApiException(
-                'device_other_community',
-                "Este equipo está registrado en la comunidad {$name}. Para entrar con una cuenta de otra comunidad use otro equipo.",
-                403,
-            );
-        }
-        if (! $device->is_active) {
+        if ($device !== null && $device->community_id === $user->community_id && ! $device->is_active) {
             throw new ApiException('device_inactive', 'El equipo fue desactivado por el administrador.', 403);
         }
     }

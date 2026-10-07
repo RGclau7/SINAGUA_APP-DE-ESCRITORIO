@@ -16,11 +16,12 @@ Todas usan la contraseña **`prueba12345`**.
 | `admin@lacanada.test` | Administrador | La Cañada (prueba) |
 | `superadmin@sinagua.test` | Superadministrador | (ninguna) |
 
-**Importante:** cada equipo queda ligado a la comunidad de la primera cuenta que inicia sesión en él.
-En tu Mac ya es **San Isidro**, así que ahí entran `admin@sanisidro.test`, `cobrador@sanisidro.test`
-y el superadministrador; `admin@lacanada.test` se rechaza a propósito ("Este equipo está
-registrado en la comunidad San Isidro…"). Para probar La Cañada usa otro equipo o borra los datos
-locales de la app (ver "Utilidades").
+**Cualquier cuenta entra en cualquier equipo** con su correo y contraseña correctos. El equipo
+guarda los datos de una sola comunidad: si entras con una cuenta de otra comunidad (por ejemplo
+`admin@lacanada.test` en tu Mac, que tenía San Isidro), la app borra los datos de la comunidad
+anterior y descarga los de la nueva; nunca se mezclan. Si el equipo tiene cambios **sin enviar**
+de la comunidad anterior, no los borra: te pide entrar primero con una cuenta de esa comunidad,
+con internet, para enviarlos.
 
 Son solo para pruebas en tu computadora. Si una cuenta se bloquea o la desactivas, vuelve a
 dejarlas como al inicio con el paso 1.4.
@@ -152,7 +153,8 @@ docker compose stop nginx
 - [ ] Con la app abierta, en unos segundos el indicador cambia a **Sin conexión** (gris).
 - [ ] Cierra sesión y vuelve a entrar con `admin@sanisidro.test`: entra igual, porque ya había
       iniciado sesión antes en este equipo.
-- [ ] Intenta entrar con `admin@lacanada.test`: no puede, porque nunca entró en este equipo.
+- [ ] Sin internet, intenta entrar con una cuenta que nunca entró en este equipo: no puede (la
+      primera vez se necesita internet).
 
 Para volver a tener "internet": `docker compose start nginx`.
 
@@ -287,8 +289,7 @@ pestañas, **Familias**, **Habitantes** y **Viviendas**.
       cambios como **Antes → Ahora** (Titular, Domicilio, Teléfono…).
 - [ ] Con `cobrador@sanisidro.test` no aparece **Padrón** en el menú: ve solo sus viviendas
       en **Mis viviendas** (M6).
-- [ ] Una comunidad no ve el padrón de la otra: `admin@lacanada.test` (desde otro equipo o
-      borrando los datos locales) no ve ninguna de estas familias.
+- [ ] Una comunidad no ve el padrón de la otra: `admin@lacanada.test` no ve ninguna de estas familias.
 
 Capturas de referencia: `docs/capturas/padron-*.png` (claro y oscuro).
 
@@ -386,10 +387,14 @@ Capturas de referencia: `docs/capturas/cobranza-*.png`.
 
 - [ ] Como `admin@sanisidro.test`, en **Usuarios y permisos** solo aparecen personas de
       San Isidro; nunca `admin@lacanada.test`.
-- [ ] En este mismo equipo (que ya quedó registrado en San Isidro), intenta entrar con
-      `admin@lacanada.test` con el servidor encendido: "Este equipo pertenece a otra comunidad."
-- [ ] Para ver La Cañada desde la Mac, borra los datos locales de la app (ver abajo), abre la
-      app y entra con `admin@lacanada.test`: solo verás a la gente de La Cañada.
+- [ ] Cierra sesión y, con el servidor encendido, entra con `admin@lacanada.test` en este mismo
+      equipo: entra, y tras sincronizar solo ves la gente, familias y cobros de La Cañada; nada
+      de San Isidro (ni en la bitácora).
+- [ ] Vuelve a entrar con `admin@sanisidro.test`: el equipo regresa a San Isidro y descarga sus
+      datos de nuevo.
+- [ ] Sin internet, haz un cambio (por ejemplo, registra una familia), cierra sesión y, ya con
+      internet, entra con `admin@lacanada.test`: no deja, porque hay "1 cambio(s) de la comunidad
+      San Isidro que todavía no se envían". Entra con `admin@sanisidro.test`, sincroniza y luego sí.
 
 ---
 

@@ -202,11 +202,25 @@ public sealed class AuthService : IDisposable
 
         await using (var db = await _dbFactory.CreateDbContextAsync(ct))
         {
+            // Cualquier cuenta entra en cualquier equipo. Si el equipo tenía datos de otra
+            // comunidad, se borran (para no mezclarlas) y el equipo se registra de nuevo, salvo que
+            // queden cambios sin enviar: esos no se pierden.
             var deviceCommunity = await db.GetSettingAsync(SettingKeys.CommunityId, ct);
             if (deviceCommunity is not null && user.Community is not null && user.Community.Id.ToString() != deviceCommunity)
             {
-                await LogoutServerQuietlyAsync();
-                return LoginResult.Fail("Este equipo pertenece a otra comunidad.");
+                var pending = await LocalData.PendingAsync(db, ct);
+                if (pending > 0)
+                {
+                    await LogoutServerQuietlyAsync();
+                    var previous = (await db.Credentials.AsNoTracking().ToListAsync(ct))
+                        .FirstOrDefault(c => c.CommunityId?.ToString() == deviceCommunity)?.CommunityName;
+                    return LoginResult.Fail(
+                        $"Este equipo tiene {pending} cambio(s) de la comunidad {previous ?? "anterior"} que todavía no se envían. "
+                        + "Entre con una cuenta de esa comunidad, con internet, para enviarlos; después podrá usar este equipo con otra comunidad.");
+                }
+
+                await LocalData.ResetAsync(db, ct);
+                _logger.LogInformation("El equipo pasó a otra comunidad; se borraron los datos locales de la anterior");
             }
         }
 
@@ -238,6 +252,13 @@ public sealed class AuthService : IDisposable
             await db.SaveChangesAsync(ct);
 
             return LoginResult.Fail(credential.LockedUntil is null ? "Correo o contraseña incorrectos." : LockedMessage(Options.Lockout));
+        }
+
+        // Los datos del equipo son de una sola comunidad (defensa; al cambiar de comunidad se borran las credenciales).
+        var deviceCommunity = await db.GetSettingAsync(SettingKeys.CommunityId, ct);
+        if (deviceCommunity is not null && credential.CommunityId is { } own && own.ToString() != deviceCommunity)
+        {
+            return LoginResult.Fail("Sin conexión. Este equipo tiene datos de otra comunidad; conéctese a internet para entrar con esta cuenta.");
         }
 
         credential.FailedAttempts = 0;
