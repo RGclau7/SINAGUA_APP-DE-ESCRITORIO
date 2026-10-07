@@ -71,9 +71,14 @@ public partial class CobranzaViewModel : ViewModelBase
 }
 
 /// <summary>Un recibo para mostrar (después de cobrar o desde la lista).</summary>
-public class ReciboViewModel(Recibo recibo)
+public class ReciboViewModel(Recibo recibo, string? community = null)
 {
     public Recibo Recibo { get; } = recibo;
+
+    /// <summary>Nombre de la comunidad para el encabezado del PDF.</summary>
+    public string? Community { get; } = community;
+
+    public string TotalWords => $"({NumberWords.Pesos(recibo.TotalCents)})";
 
     public string Folio => recibo.Folio;
 
@@ -348,7 +353,7 @@ public partial class CobrarViewModel : ViewModelBase
         }
 
         Message = null;
-        Recibo = new ReciboViewModel(result.Recibo!);
+        Recibo = new ReciboViewModel(result.Recibo!, _session.CommunityName);
         Notice = _connection.IsOnline
             ? $"Cobro registrado con el folio {Recibo.Folio}."
             : $"Cobro registrado con el folio {Recibo.Folio}. Se enviará cuando haya internet.";
@@ -476,7 +481,7 @@ public partial class RecibosViewModel : ViewModelBase
         Rows.Clear();
         foreach (var recibo in page.Rows)
         {
-            Rows.Add(new ReciboViewModel(recibo));
+            Rows.Add(new ReciboViewModel(recibo, _session.CommunityName));
         }
         Selected = IsFormOpen && selectedId is not null ? Rows.FirstOrDefault(r => r.Recibo.PagoId == selectedId) : null;
         _refreshing = false;
