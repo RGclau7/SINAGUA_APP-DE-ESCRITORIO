@@ -117,11 +117,10 @@ public class AsignacionesDirectory(IDbContextFactory<SinaguaDbContext> dbFactory
             .GroupBy(a => a.ViviendaId).ToDictionary(g => g.Key, g => g.First().CobradorId);
         var names = await db.Users.AsNoTracking().ToDictionaryAsync(u => u.Id, u => u.Name, ct);
         var familias = (await db.Set<LocalFamilia>().AsNoTracking().Where(f => f.IsActive).ToListAsync(ct)).ToLookup(f => f.ViviendaId);
-        var term = PadronDirectory.SearchKey(search);
 
         return (await db.Set<LocalVivienda>().AsNoTracking().Where(v => v.IsActive).ToListAsync(ct))
             .Where(v => !onlyWithoutCobrador || !current.ContainsKey(v.Id))
-            .Where(v => term.Length == 0 || PadronDirectory.SearchKey($"{v.Label} {v.Reference} {string.Join(' ', familias[v.Id].Select(f => f.Name))}").Contains(term))
+            .Where(v => PadronDirectory.SearchMatches(search, $"{v.Label} {v.Reference} {string.Join(' ', familias[v.Id].Select(f => f.Name))}"))
             .OrderBy(v => v.Address, StringComparer.CurrentCultureIgnoreCase)
             .Select(v =>
             {
@@ -250,7 +249,6 @@ public class AsignacionesDirectory(IDbContextFactory<SinaguaDbContext> dbFactory
         var familias = (await db.Set<LocalFamilia>().AsNoTracking().Where(f => f.IsActive && mine.Contains(f.ViviendaId)).ToListAsync(ct)).ToLookup(f => f.ViviendaId);
         var habitantes = await db.Set<LocalHabitante>().AsNoTracking().ToDictionaryAsync(h => h.Id, ct);
         var owed = await Cobranza.CobranzaDirectory.OwedByFamiliaAsync(db, ct);
-        var term = PadronDirectory.SearchKey(search);
 
         MiFamilia ToFamilia(LocalFamilia f)
         {
@@ -261,7 +259,7 @@ public class AsignacionesDirectory(IDbContextFactory<SinaguaDbContext> dbFactory
 
         var rows = (await db.Set<LocalVivienda>().AsNoTracking().Where(v => mine.Contains(v.Id)).ToListAsync(ct))
             .Select(v => new MiViviendaRow(v, familias[v.Id].OrderBy(f => f.Name).Select(ToFamilia).ToList()))
-            .Where(r => term.Length == 0 || PadronDirectory.SearchKey($"{r.Vivienda.Label} {r.Vivienda.Reference} {string.Join(' ', r.Familias.Select(f => $"{f.Name} {f.HeadName}"))}").Contains(term))
+            .Where(r => PadronDirectory.SearchMatches(search, $"{r.Vivienda.Label} {r.Vivienda.Reference} {string.Join(' ', r.Familias.Select(f => $"{f.Name} {f.HeadName}"))}"))
             .OrderBy(r => r.Vivienda.Address, StringComparer.CurrentCultureIgnoreCase)
             .ToList();
 

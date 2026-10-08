@@ -144,12 +144,21 @@ public class CobroRowViewModel(CobroRow row)
 
     public bool HasDebt => row.Familia.OwedCents > 0;
 
-    public string Adeudo => row.Familia.PendingCount switch
+    public string Adeudo => HasDebt ? $"Debe {PadronDirectory.Money(row.Familia.OwedCents)}" : "Al corriente";
+
+    /// <summary>"2 periodos y 1 multa · desde Oct 2026".</summary>
+    public string Detalle
     {
-        0 => "Al corriente",
-        1 => $"Debe {PadronDirectory.Money(row.Familia.OwedCents)} · 1 pendiente",
-        var n => $"Debe {PadronDirectory.Money(row.Familia.OwedCents)} · {n} pendientes",
-    };
+        get
+        {
+            var f = row.Familia;
+            var periodos = f.PendingCount - f.Multas;
+            var partes = new List<string>();
+            if (periodos > 0) partes.Add(periodos == 1 ? "1 periodo" : $"{periodos} periodos");
+            if (f.Multas > 0) partes.Add(f.Multas == 1 ? "1 multa" : $"{f.Multas} multas");
+            return HasDebt ? $"{string.Join(" y ", partes)} · desde {f.Desde}" : "";
+        }
+    }
 }
 
 /// <summary>Una celda de la cuadrícula: un mes o una multa. Se marca entera (sin pagos parciales).</summary>
@@ -208,6 +217,14 @@ public partial class CobrarViewModel : ViewModelBase
 
     [ObservableProperty]
     private string? _emptyMessage;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsTodos), nameof(IsDeben), nameof(IsAlCorriente))]
+    private CobroFiltro _filtro;
+
+    /// <summary>"3 de 5 titulares deben · $900.00 por cobrar".</summary>
+    [ObservableProperty]
+    private string _resumen = "";
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(FormTitle), nameof(FormSubtitle))]
@@ -272,7 +289,45 @@ public partial class CobrarViewModel : ViewModelBase
 
     public string SearchHint => "Buscar el nombre del titular o el domicilio";
 
+    public bool IsTodos
+    {
+        get => Filtro == CobroFiltro.Todos;
+        set => SetFiltro(value, CobroFiltro.Todos);
+    }
+
+    public bool IsDeben
+    {
+        get => Filtro == CobroFiltro.Deben;
+        set => SetFiltro(value, CobroFiltro.Deben);
+    }
+
+    public bool IsAlCorriente
+    {
+        get => Filtro == CobroFiltro.AlCorriente;
+        set => SetFiltro(value, CobroFiltro.AlCorriente);
+    }
+
+    private void SetFiltro(bool on, CobroFiltro filtro)
+    {
+        if (on)
+        {
+            Filtro = filtro;
+            return;
+        }
+
+        // Un botón del filtro no se apaga solo: siempre queda uno marcado.
+        OnPropertyChanged(nameof(IsTodos));
+        OnPropertyChanged(nameof(IsDeben));
+        OnPropertyChanged(nameof(IsAlCorriente));
+    }
+
     partial void OnSearchChanged(string value)
+    {
+        Page = 1;
+        _ = RefreshAsync();
+    }
+
+    partial void OnFiltroChanged(CobroFiltro value)
     {
         Page = 1;
         _ = RefreshAsync();
@@ -293,7 +348,7 @@ public partial class CobrarViewModel : ViewModelBase
 
     public async Task RefreshAsync()
     {
-        var page = await _cobranza.SearchAsync(_session, Search, Page);
+        var page = await _cobranza.SearchAsync(_session, Search, Page, Filtro);
         var selectedId = Selected?.Row.Familia.Id;
         _refreshing = true;
         Rows.Clear();
@@ -306,6 +361,8 @@ public partial class CobrarViewModel : ViewModelBase
         Page = page.Page;
         TotalPages = page.TotalPages;
         PageLabel = $"Página {page.Page} de {page.TotalPages} · {page.Total} titulares";
+        var r = await _cobranza.ResumenAsync(_session);
+        Resumen = r.ConAdeudo == 0 ? "Todos están al corriente" : $"{r.ConAdeudo} de {r.Titulares} deben · {PadronDirectory.Money(r.PorCobrarCents)} por cobrar";
         if (_ajustes is not null)
         {
             var a = await _ajustes.GetAsync();
@@ -313,6 +370,8 @@ public partial class CobrarViewModel : ViewModelBase
         }
         EmptyMessage = page.Total > 0 ? null
             : !string.IsNullOrWhiteSpace(Search) ? "No hay titulares que coincidan con la búsqueda."
+            : Filtro == CobroFiltro.Deben ? "Nadie debe. Todos los titulares están al corriente."
+            : Filtro == CobroFiltro.AlCorriente ? "Ningún titular está al corriente todavía."
             : "Todavía no hay titulares. Pulse Sincronizar para descargarlos.";
     }
 
@@ -348,7 +407,7 @@ public partial class CobrarViewModel : ViewModelBase
         }
     }
 
-    /// <summary>Abre la cuadrícula de un titular (desde Deudores o Inicio).</summary>
+    /// <summary>Abre la cuadrícula de un titular (desde Inicio).</summary>
     public async Task OpenFamiliaAsync(Guid familiaId)
     {
         if (await _cobranza.RowAsync(_session, familiaId) is { } row)

@@ -120,14 +120,8 @@
                     </StackPanel>
                     <StackPanel Spacing="5" IsVisible="{Binding UsesExistingVivienda}">
                         <TextBlock Classes="label" Text="Vivienda *" />
-                        <ComboBox ItemsSource="{Binding Viviendas}" SelectedItem="{Binding FormVivienda}" HorizontalAlignment="Stretch"
-                                  PlaceholderText="Elija el domicilio" Margin="0,0,0,8">
-                            <ComboBox.ItemTemplate>
-                                <DataTemplate x:DataType="padron:PadronOption">
-                                    <TextBlock Text="{Binding Label}" />
-                                </DataTemplate>
-                            </ComboBox.ItemTemplate>
-                        </ComboBox>
+                        <c:SearchPicker ItemsSource="{Binding Viviendas}" SelectedItem="{Binding FormVivienda}" HorizontalAlignment="Stretch"
+                                        Watermark="Escriba calle, número o barrio" Margin="0,0,0,8" />
                     </StackPanel>
 
                     <!-- Varias familias por domicilio: se avisa y se pide confirmar (CDU3, 4a) -->
@@ -165,13 +159,8 @@
                     </TextBox>
 
                     <TextBlock Classes="label" Text="Domicilio *" />
-                    <ComboBox ItemsSource="{Binding Viviendas}" SelectedItem="{Binding FormVivienda}" HorizontalAlignment="Stretch" Margin="0,0,0,8">
-                        <ComboBox.ItemTemplate>
-                            <DataTemplate x:DataType="padron:PadronOption">
-                                <TextBlock Text="{Binding Label}" />
-                            </DataTemplate>
-                        </ComboBox.ItemTemplate>
-                    </ComboBox>
+                    <c:SearchPicker ItemsSource="{Binding Viviendas}" SelectedItem="{Binding FormVivienda}" HorizontalAlignment="Stretch"
+                                    Watermark="Escriba calle, número o barrio" Margin="0,0,0,8" />
 
                     <TextBlock Classes="label" Text="Titular (responde por la cuota)" />
                     <ComboBox ItemsSource="{Binding Members}" SelectedItem="{Binding FormHead}" HorizontalAlignment="Stretch"

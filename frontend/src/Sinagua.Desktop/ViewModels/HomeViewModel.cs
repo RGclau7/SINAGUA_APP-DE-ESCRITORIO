@@ -12,7 +12,7 @@ using Sinagua.Core.Sync;
 namespace Sinagua.Desktop.ViewModels;
 
 /// <summary>
-/// Inicio: lo más usado en botones grandes (Cobrar, Deudores, Registrar titular, Cómo se cobra),
+/// Inicio: lo más usado en botones grandes (Cobrar, Deudores —Cobranza filtrada—, Registrar titular, Cómo se cobra),
 /// si hoy es día de cobro y unos números del día.
 /// </summary>
 public partial class HomeViewModel : ViewModelBase
@@ -74,10 +74,10 @@ public partial class HomeViewModel : ViewModelBase
     }
 
     [RelayCommand]
-    private void Cobrar() => _navigate(ModuleViewModel.CobranzaKey, null);
+    private void Cobrar() => _navigate(ModuleViewModel.CobranzaKey, "todos");
 
     [RelayCommand]
-    private void VerDeudores() => _navigate(ModuleViewModel.DeudoresKey, null);
+    private void VerDeudores() => _navigate(ModuleViewModel.CobranzaKey, "deben");
 
     [RelayCommand]
     private void RegistrarTitular() => _navigate(ModuleViewModel.PadronKey, "nuevo");

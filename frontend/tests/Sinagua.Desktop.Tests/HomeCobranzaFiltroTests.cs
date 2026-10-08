@@ -10,7 +10,7 @@ using Sinagua.Desktop.ViewModels;
 
 namespace Sinagua.Desktop.Tests;
 
-public class HomeDeudoresTests
+public class HomeCobranzaFiltroTests
 {
     private static readonly UserSession Admin = new(Guid.NewGuid(), "Ana López", "a@x.mx", Panels.Admin, [Panels.Admin], Guid.NewGuid(), "San Isidro", false);
 
@@ -38,30 +38,36 @@ public class HomeDeudoresTests
         home.CobrarCommand.Execute(null);
         home.VerDeudoresCommand.Execute(null);
         home.RegistrarTitularCommand.Execute(null);
-        Assert.Equal([(ModuleViewModel.CobranzaKey, null), (ModuleViewModel.DeudoresKey, null), (ModuleViewModel.PadronKey, "nuevo")], navigated);
+        Assert.Equal([(ModuleViewModel.CobranzaKey, "todos"), (ModuleViewModel.CobranzaKey, "deben"), (ModuleViewModel.PadronKey, "nuevo")], navigated);
     }
 
     [AvaloniaFact]
-    public async Task Deudores_lists_who_owes_most_first_and_opens_cobro()
+    public async Task Cobranza_filter_shows_who_owes_most_first()
     {
         using var db = new TestDb();
         await CobranzaTests.SeedAsync(db, Admin);
-        var opened = new List<Guid>();
-        var vm = new DeudoresViewModel(new CobranzaDirectory(db, new FolioService(db)), Admin, new SyncService(db, new FakeApi { Offline = true }, []), opened.Add);
-        await vm.RefreshAsync();
+        var cobrar = CobranzaTests.Create(db, Admin).Vm.Cobrar;
 
-        Assert.Equal(5, vm.Rows.Count);
-        var first = vm.Rows[0];
+        cobrar.IsDeben = true;
+        await cobrar.RefreshAsync();
+        Assert.Equal(5, cobrar.Rows.Count);
+        var first = cobrar.Rows[0];
         Assert.Equal("Ramón Torres", first.Titular);
-        Assert.Equal("2 periodos y 1 multa", first.Detalle);
-        Assert.StartsWith("Debe desde ", first.Desde);
-        Assert.Equal("5 de 5 titulares deben · $1,600.00 por cobrar", vm.Resumen);
+        Assert.StartsWith("2 periodos y 1 multa · desde ", first.Detalle);
+        Assert.Equal("5 de 5 deben · $1,600.00 por cobrar", cobrar.Resumen);
 
-        vm.CobrarCommand.Execute(first);
-        Assert.Equal([first.Row.FamiliaId], opened);
+        cobrar.IsAlCorriente = true;
+        await cobrar.RefreshAsync();
+        Assert.Empty(cobrar.Rows);
+        Assert.Equal("Ningún titular está al corriente todavía.", cobrar.EmptyMessage);
 
-        vm.Search = "nadie";
-        await vm.RefreshAsync();
-        Assert.Equal("No hay deudores que coincidan con la búsqueda.", vm.EmptyMessage);
+        // Desmarcar el filtro activo no lo apaga: siempre hay uno elegido.
+        cobrar.IsAlCorriente = false;
+        Assert.True(cobrar.IsAlCorriente);
+
+        cobrar.IsTodos = true;
+        cobrar.Search = "RAMON torres";
+        await cobrar.RefreshAsync();
+        Assert.Single(cobrar.Rows);
     }
 }

@@ -131,6 +131,19 @@ public sealed class PadronDirectoryTests : IDisposable
         Assert.Equal(0, (await _padron.ListHabitantesAsync(_admin, "nadie")).Total);
     }
 
+    [Theory]
+    [InlineData("jose lopez", true)]
+    [InlineData("LÓPEZ JOSÉ", true)]
+    [InlineData("jos lop", true)]
+    [InlineData("hidalgo 1", true)]
+    [InlineData("hidalgo 2", false)]
+    [InlineData("ruiz maria", false)]
+    [InlineData("", true)]
+    public void Search_ignores_case_accents_and_word_order(string search, bool found)
+    {
+        Assert.Equal(found, PadronDirectory.SearchMatches(search, "José López Ruiz · Calle Hidalgo 12"));
+    }
+
     [Fact]
     public async Task Members_can_be_added_moved_and_made_titular()
     {

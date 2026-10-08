@@ -11,15 +11,28 @@
                       CloseCommand="{Binding CloseFormCommand}" Notice="{Binding Notice}" FormWidth="560">
 
         <c:ListPageLayout.Toolbar>
-            <Grid ColumnDefinitions="Auto,16,*,Auto">
-                <views:CobranzaTabs DataContext="{Binding Owner}" />
-                <TextBox Grid.Column="2" Text="{Binding Search}" Watermark="{Binding SearchHint}" MaxWidth="460" HorizontalAlignment="Stretch">
-                    <TextBox.InnerLeftContent>
-                        <PathIcon Data="{StaticResource IconSearch}" Width="15" Height="15" Margin="10,0,0,0" />
-                    </TextBox.InnerLeftContent>
-                </TextBox>
-                <TextBlock Grid.Column="3" Text="{Binding PageLabel}" Classes="muted small" VerticalAlignment="Center" Margin="12,0,0,0" />
-            </Grid>
+            <StackPanel Spacing="12">
+                <Grid ColumnDefinitions="Auto,16,*,Auto">
+                    <views:CobranzaTabs DataContext="{Binding Owner}" />
+                    <TextBox Grid.Column="2" Text="{Binding Search}" Watermark="{Binding SearchHint}" MaxWidth="460" HorizontalAlignment="Stretch">
+                        <TextBox.InnerLeftContent>
+                            <PathIcon Data="{StaticResource IconSearch}" Width="15" Height="15" Margin="10,0,0,0" />
+                        </TextBox.InnerLeftContent>
+                    </TextBox>
+                    <TextBlock Grid.Column="3" Text="{Binding PageLabel}" Classes="muted small" VerticalAlignment="Center" Margin="12,0,0,0" />
+                </Grid>
+                <!-- Un solo lugar para cobrar y ver quién debe: el filtro cambia la lista. -->
+                <StackPanel Orientation="Horizontal" Spacing="14">
+                    <Border Classes="segmented">
+                        <StackPanel Orientation="Horizontal" Spacing="2">
+                            <ToggleButton Content="Todos" IsChecked="{Binding IsTodos}" />
+                            <ToggleButton Content="Deben" IsChecked="{Binding IsDeben}" />
+                            <ToggleButton Content="Al corriente" IsChecked="{Binding IsAlCorriente}" />
+                        </StackPanel>
+                    </Border>
+                    <TextBlock Text="{Binding Resumen}" FontWeight="SemiBold" VerticalAlignment="Center" />
+                </StackPanel>
+            </StackPanel>
         </c:ListPageLayout.Toolbar>
 
         <c:ListPageLayout.Table>
@@ -50,9 +63,12 @@
                                             <TextBlock Text="{Binding Domicilio}" TextTrimming="CharacterEllipsis" />
                                             <TextBlock Text="{Binding Referencia}" Classes="muted small" IsVisible="{Binding HasReferencia}" TextTrimming="CharacterEllipsis" />
                                         </StackPanel>
-                                        <Border Grid.Column="3" Classes="pill" Classes.warning="{Binding HasDebt}" Classes.success="{Binding !HasDebt}" HorizontalAlignment="Left">
-                                            <TextBlock Text="{Binding Adeudo}" />
-                                        </Border>
+                                        <StackPanel Grid.Column="3" VerticalAlignment="Center" Spacing="3">
+                                            <Border Classes="pill" Classes.warning="{Binding HasDebt}" Classes.success="{Binding !HasDebt}" HorizontalAlignment="Left">
+                                                <TextBlock Text="{Binding Adeudo}" />
+                                            </Border>
+                                            <TextBlock Text="{Binding Detalle}" Classes="muted small" IsVisible="{Binding HasDebt}" TextTrimming="CharacterEllipsis" />
+                                        </StackPanel>
                                     </Grid>
                                 </DataTemplate>
                             </ListBox.ItemTemplate>

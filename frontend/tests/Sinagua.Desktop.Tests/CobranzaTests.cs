@@ -43,7 +43,7 @@ public class CobranzaTests
         Assert.True((await cuotas.CreateMultasAsync(admin, [torres], "No asistió a la faena", "100", today.Year, today.Month)).Success);
     }
 
-    private static (CobranzaViewModel Vm, CobranzaDirectory Dir) Create(TestDb db, UserSession session)
+    internal static (CobranzaViewModel Vm, CobranzaDirectory Dir) Create(TestDb db, UserSession session)
     {
         var api = new FakeApi { Offline = true };
         var connectivity = new ConnectivityMonitor(api);
@@ -65,7 +65,8 @@ public class CobranzaTests
         vm.Cobrar.Search = "camino al salto";
         await Wait(() => vm.Cobrar.Rows.Count == 1);
         var torres = vm.Cobrar.Rows[0];
-        Assert.Equal("Debe $400.00 · 3 pendientes", torres.Adeudo);
+        Assert.Equal("Debe $400.00", torres.Adeudo);
+        Assert.StartsWith("2 periodos y 1 multa · desde ", torres.Detalle);
 
         vm.Cobrar.Selected = torres;
         // Dos meses, la multa y 3 meses que se pueden adelantar.
@@ -85,7 +86,7 @@ public class CobranzaTests
         Assert.Equal("Recibo E01-000001", vm.Cobrar.FormTitle);
         Assert.Equal("$250.00", vm.Cobrar.Recibo!.Total);
         Assert.Equal(2, vm.Cobrar.Recibo.Lines.Count);
-        Assert.Equal("Debe $150.00 · 1 pendiente", vm.Cobrar.Rows[0].Adeudo);
+        Assert.Equal("Debe $150.00", vm.Cobrar.Rows[0].Adeudo);
 
         // Al volver a abrirla, lo pagado aparece con su folio y no se puede marcar.
         vm.Cobrar.CloseFormCommand.Execute(null);
@@ -105,7 +106,7 @@ public class CobranzaTests
         await vm.Recibos.VoidCommand.ExecuteAsync(null);
         Assert.StartsWith("Se anuló el recibo E01-000001", vm.Recibos.Notice);
         Assert.True(vm.Recibos.Rows[0].IsVoided);
-        Assert.Equal("Debe $400.00 · 3 pendientes", vm.Cobrar.Rows[0].Adeudo);
+        Assert.Equal("Debe $400.00", vm.Cobrar.Rows[0].Adeudo);
     }
 
     [AvaloniaFact]

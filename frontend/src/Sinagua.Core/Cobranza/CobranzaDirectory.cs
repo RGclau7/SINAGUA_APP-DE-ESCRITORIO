@@ -77,7 +77,16 @@ public enum CellStatus
 /// <summary>Una celda de la cuadrícula: la cuota de un mes o una multa. IsAdvance: mes futuro que aún no se carga.</summary>
 public record CargoCell(LocalCargo Cargo, string Label, string ShortLabel, CellStatus Status, string? Folio, bool IsAdvance = false);
 
-public record FamiliaCobro(Guid Id, string Name, string? HeadName, string? HeadPhone, long OwedCents, int PendingCount);
+/// <summary>Un titular para cobrar: cuánto debe, cuántas cosas pendientes (de ellas, multas) y desde qué periodo.</summary>
+public record FamiliaCobro(Guid Id, string Name, string? HeadName, string? HeadPhone, long OwedCents, int PendingCount, int Multas = 0, string? Desde = null);
+
+/// <summary>Filtro de la lista de cobro: todos, solo los que deben (el que más debe primero) o los que están al corriente.</summary>
+public enum CobroFiltro
+{
+    Todos,
+    Deben,
+    AlCorriente,
+}
 
 public record ViviendaCobro(LocalVivienda Vivienda, IReadOnlyList<FamiliaCobro> Familias);
 
@@ -85,9 +94,6 @@ public record ViviendaCobro(LocalVivienda Vivienda, IReadOnlyList<FamiliaCobro> 
 public record CobroRow(LocalVivienda Vivienda, FamiliaCobro Familia);
 
 public record ReciboLine(string Concept, long AmountCents);
-
-/// <summary>Un titular con adeudo: cuánto debe, cuántos periodos y multas, y desde cuándo.</summary>
-public record DeudorRow(Guid FamiliaId, string Titular, string? Phone, string Domicilio, long OwedCents, int Periodos, int Multas, string Desde);
 
 /// <summary>Números para la pantalla de Inicio.</summary>
 public record CobranzaResumen(int Titulares, int ConAdeudo, long PorCobrarCents, int RecibosHoy, long CobradoHoyCents);
@@ -113,7 +119,8 @@ public class CobranzaDirectory(IDbContextFactory<SinaguaDbContext> dbFactory, Fo
     private readonly TimeProvider _time = time ?? TimeProvider.System;
 
     /// <summary>Familias con su domicilio (todas para el administrador; las de sus viviendas para el cobrador).</summary>
-    public async Task<PadronPage<CobroRow>> SearchAsync(UserSession session, string? search = null, int page = 1, CancellationToken ct = default)
+    public async Task<PadronPage<CobroRow>> SearchAsync(UserSession session, string? search = null, int page = 1, CobroFiltro filtro = CobroFiltro.Todos,
+        CancellationToken ct = default)
     {
         EnsureCanCollect(session);
         await using var db = await dbFactory.CreateDbContextAsync(ct);
@@ -122,20 +129,25 @@ public class CobranzaDirectory(IDbContextFactory<SinaguaDbContext> dbFactory, Fo
             .Where(v => allowed is null || allowed.Contains(v.Id))
             .ToDictionary(v => v.Id);
         var habitantes = await db.Habitantes.AsNoTracking().ToDictionaryAsync(h => h.Id, ct);
-        var owed = await OwedByFamiliaAsync(db, ct);
-        var term = PadronDirectory.SearchKey(search);
+        var pendientes = await PendientesAsync(db, ct);
 
-        var rows = (await db.Familias.AsNoTracking().Where(f => f.IsActive).ToListAsync(ct))
+        var filtered = (await db.Familias.AsNoTracking().Where(f => f.IsActive).ToListAsync(ct))
             .Where(f => viviendas.ContainsKey(f.ViviendaId))
             .Select(f =>
             {
                 habitantes.TryGetValue(f.HeadId ?? Guid.Empty, out var head);
-                var (cents, count) = owed.GetValueOrDefault(f.Id);
-                return new CobroRow(viviendas[f.ViviendaId], new FamiliaCobro(f.Id, f.Name, head?.Name, head?.Phone, cents, count));
+                return new CobroRow(viviendas[f.ViviendaId], Cobro(f, head, pendientes[f.Id]));
             })
-            .Where(r => term.Length == 0 || PadronDirectory.SearchKey($"{r.Vivienda.Label} {r.Vivienda.Reference} {r.Familia.Name} {r.Familia.HeadName}").Contains(term))
-            .OrderBy(r => r.Vivienda.Address, StringComparer.CurrentCultureIgnoreCase)
-            .ThenBy(r => r.Familia.Name, StringComparer.CurrentCultureIgnoreCase)
+            .Where(r => PadronDirectory.SearchMatches(search, $"{r.Vivienda.Label} {r.Vivienda.Reference} {r.Familia.Name} {r.Familia.HeadName}"))
+            .Where(r => filtro switch
+            {
+                CobroFiltro.Deben => r.Familia.OwedCents > 0,
+                CobroFiltro.AlCorriente => r.Familia.OwedCents == 0,
+                _ => true,
+            });
+        var rows = (filtro == CobroFiltro.Deben
+                ? filtered.OrderByDescending(r => r.Familia.OwedCents).ThenBy(r => r.Familia.HeadName ?? r.Familia.Name, StringComparer.CurrentCultureIgnoreCase)
+                : filtered.OrderBy(r => r.Vivienda.Address, StringComparer.CurrentCultureIgnoreCase).ThenBy(r => r.Familia.Name, StringComparer.CurrentCultureIgnoreCase))
             .ToList();
 
         var total = rows.Count;
@@ -144,7 +156,7 @@ public class CobranzaDirectory(IDbContextFactory<SinaguaDbContext> dbFactory, Fo
         return new PadronPage<CobroRow>(rows.Skip((page - 1) * PageSize).Take(PageSize).ToList(), page, totalPages, total);
     }
 
-    /// <summary>La fila de cobro de un titular (para abrir su cuadrícula desde Deudores o Inicio).</summary>
+    /// <summary>La fila de cobro de un titular (para abrir su cuadrícula desde Inicio).</summary>
     public async Task<CobroRow?> RowAsync(UserSession session, Guid familiaId, CancellationToken ct = default)
     {
         EnsureCanCollect(session);
@@ -157,8 +169,23 @@ public class CobranzaDirectory(IDbContextFactory<SinaguaDbContext> dbFactory, Fo
         }
 
         var head = familia.HeadId is { } h ? await db.Habitantes.AsNoTracking().FirstOrDefaultAsync(x => x.Id == h, ct) : null;
-        var (cents, count) = (await OwedByFamiliaAsync(db, ct)).GetValueOrDefault(familiaId);
-        return new CobroRow(vivienda, new FamiliaCobro(familia.Id, familia.Name, head?.Name, head?.Phone, cents, count));
+        return new CobroRow(vivienda, Cobro(familia, head, (await PendientesAsync(db, ct))[familiaId]));
+    }
+
+    private static FamiliaCobro Cobro(LocalFamilia f, LocalHabitante? head, IEnumerable<LocalCargo> pendientes)
+    {
+        var cargos = pendientes.OrderBy(c => c.Year).ThenBy(c => c.Month).ToList();
+        var desde = cargos.Count == 0 ? null : Comunidad.Calendario.Label(cargos[0].Year, cargos[0].Month, cargos[0].Meses);
+        return new FamiliaCobro(f.Id, f.Name, head?.Name, head?.Phone, cargos.Sum(c => c.AmountCents), cargos.Count, cargos.Count(c => c.IsMulta), desde);
+    }
+
+    /// <summary>Cargos sin anular y sin pago, por familia.</summary>
+    private static async Task<ILookup<Guid, LocalCargo>> PendientesAsync(SinaguaDbContext db, CancellationToken ct)
+    {
+        var paid = await PaidFoliosAsync(db, ct);
+        return (await db.Cargos.AsNoTracking().Where(c => c.VoidedAt == null).ToListAsync(ct))
+            .Where(c => !paid.ContainsKey(c.Id))
+            .ToLookup(c => c.FamiliaId);
     }
 
     /// <summary>La cuadrícula de la familia: cada cuota y multa con su estado.</summary>
@@ -314,40 +341,6 @@ public class CobranzaDirectory(IDbContextFactory<SinaguaDbContext> dbFactory, Fo
         return new PayResult(true, Recibo: await ReceiptAsync(session, pago.Id, ct));
     }
 
-    /// <summary>Deudores: titulares con algo pendiente, del que más debe al que menos.</summary>
-    public async Task<PadronPage<DeudorRow>> DeudoresAsync(UserSession session, string? search = null, int page = 1, CancellationToken ct = default)
-    {
-        EnsureCanCollect(session);
-        await using var db = await dbFactory.CreateDbContextAsync(ct);
-        var paid = await PaidFoliosAsync(db, ct);
-        var pendientes = (await db.Cargos.AsNoTracking().Where(c => c.VoidedAt == null).ToListAsync(ct))
-            .Where(c => !paid.ContainsKey(c.Id))
-            .ToLookup(c => c.FamiliaId);
-        var viviendas = await db.Viviendas.AsNoTracking().ToDictionaryAsync(v => v.Id, ct);
-        var habitantes = await db.Habitantes.AsNoTracking().ToDictionaryAsync(h => h.Id, ct);
-        var term = PadronDirectory.SearchKey(search);
-
-        var rows = (await db.Familias.AsNoTracking().Where(f => f.IsActive).ToListAsync(ct))
-            .Where(f => pendientes[f.Id].Any())
-            .Select(f =>
-            {
-                var cargos = pendientes[f.Id].OrderBy(c => c.Year).ThenBy(c => c.Month).ToList();
-                habitantes.TryGetValue(f.HeadId ?? Guid.Empty, out var head);
-                var first = cargos[0];
-                return new DeudorRow(f.Id, head?.Name ?? f.Name, head?.Phone, viviendas.TryGetValue(f.ViviendaId, out var v) ? v.Label : "",
-                    cargos.Sum(c => c.AmountCents), cargos.Count(c => !c.IsMulta), cargos.Count(c => c.IsMulta),
-                    Comunidad.Calendario.Label(first.Year, first.Month, first.Meses));
-            })
-            .Where(r => term.Length == 0 || PadronDirectory.SearchKey($"{r.Titular} {r.Domicilio}").Contains(term))
-            .OrderByDescending(r => r.OwedCents).ThenBy(r => r.Titular, StringComparer.CurrentCultureIgnoreCase)
-            .ToList();
-
-        var total = rows.Count;
-        var totalPages = Math.Max(1, (int)Math.Ceiling(total / (double)PageSize));
-        page = Math.Clamp(page, 1, totalPages);
-        return new PadronPage<DeudorRow>(rows.Skip((page - 1) * PageSize).Take(PageSize).ToList(), page, totalPages, total);
-    }
-
     public async Task<CobranzaResumen> ResumenAsync(UserSession session, CancellationToken ct = default)
     {
         EnsureCanCollect(session);
@@ -379,8 +372,7 @@ public class CobranzaDirectory(IDbContextFactory<SinaguaDbContext> dbFactory, Fo
             .Where(p => session.Panel == Panels.Admin || p.CobradorId == session.UserId)
             .ToListAsync(ct);
         var recibos = (await ReceiptsAsync(db, pagos, ct))
-            .Where(r => PadronDirectory.SearchKey(search).Length == 0
-                || PadronDirectory.SearchKey($"{r.Folio} {r.Familia} {r.Domicilio} {r.Titular}").Contains(PadronDirectory.SearchKey(search)))
+            .Where(r => PadronDirectory.SearchMatches(search, $"{r.Folio} {r.Familia} {r.Domicilio} {r.Titular}"))
             .OrderByDescending(r => r.PaidAt)
             .ToList();
 

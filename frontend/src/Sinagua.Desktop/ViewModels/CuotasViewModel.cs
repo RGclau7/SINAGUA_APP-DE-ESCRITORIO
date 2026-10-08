@@ -866,8 +866,7 @@ public partial class MultasViewModel : CuotasPageViewModel
             option.PropertyChanged -= OnFamiliaChanged;
         }
         Familias.Clear();
-        var term = PadronDirectory.SearchKey(FamiliaSearch);
-        foreach (var f in _allFamilias.Where(f => term.Length == 0 || PadronDirectory.SearchKey(f.Label).Contains(term)))
+        foreach (var f in _allFamilias.Where(f => PadronDirectory.SearchMatches(FamiliaSearch, f.Label)))
         {
             var vm = new FamiliaOptionViewModel(f) { IsChecked = _checked.Contains(f.Id) };
             vm.PropertyChanged += OnFamiliaChanged;

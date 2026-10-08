@@ -332,13 +332,12 @@ public class CuotasDirectory(IDbContextFactory<SinaguaDbContext> dbFactory, Time
         await using var db = await dbFactory.CreateDbContextAsync(ct);
         var familias = await db.Set<LocalFamilia>().AsNoTracking().ToDictionaryAsync(f => f.Id, ct);
         var viviendas = await db.Set<LocalVivienda>().AsNoTracking().ToDictionaryAsync(v => v.Id, ct);
-        var term = PadronDirectory.SearchKey(search);
 
         string NameOf(LocalCargo c) => familias.TryGetValue(c.FamiliaId, out var f) ? f.Name : "(familia sin descargar)";
         string LabelOf(LocalCargo c) => familias.TryGetValue(c.FamiliaId, out var f) && viviendas.TryGetValue(f.ViviendaId, out var v) ? v.Label : "";
 
         var multas = (await db.Set<LocalCargo>().AsNoTracking().Where(c => c.Concept == LocalCargo.Multa).ToListAsync(ct))
-            .Where(c => term.Length == 0 || PadronDirectory.SearchKey($"{NameOf(c)} {LabelOf(c)} {c.Description}").Contains(term))
+            .Where(c => PadronDirectory.SearchMatches(search, $"{NameOf(c)} {LabelOf(c)} {c.Description}"))
             .OrderByDescending(c => c.Year).ThenByDescending(c => c.Month).ThenByDescending(c => c.CreatedAt)
             .ToList();
 
@@ -386,13 +385,12 @@ public class CuotasDirectory(IDbContextFactory<SinaguaDbContext> dbFactory, Time
         await using var db = await dbFactory.CreateDbContextAsync(ct);
         var familias = await db.Set<LocalFamilia>().AsNoTracking().ToDictionaryAsync(f => f.Id, ct);
         var viviendas = await db.Set<LocalVivienda>().AsNoTracking().ToDictionaryAsync(v => v.Id, ct);
-        var term = PadronDirectory.SearchKey(search);
 
         string NameOf(LocalCargo c) => familias.TryGetValue(c.FamiliaId, out var f) ? f.Name : "(familia sin descargar)";
         string LabelOf(LocalCargo c) => familias.TryGetValue(c.FamiliaId, out var f) && viviendas.TryGetValue(f.ViviendaId, out var v) ? v.Label : "";
 
         var cargos = (await db.Set<LocalCargo>().AsNoTracking().Where(c => c.PeriodoId == periodoId).ToListAsync(ct))
-            .Where(c => term.Length == 0 || PadronDirectory.SearchKey($"{NameOf(c)} {LabelOf(c)}").Contains(term))
+            .Where(c => PadronDirectory.SearchMatches(search, $"{NameOf(c)} {LabelOf(c)}"))
             .OrderBy(NameOf, StringComparer.CurrentCultureIgnoreCase)
             .ToList();
 

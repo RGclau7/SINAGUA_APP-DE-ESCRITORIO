@@ -70,20 +70,17 @@ public partial class MainViewModel : ViewModelBase
                 padron.IsFamilias = true;
                 await padron.Familias.NewCommand.ExecuteAsync(null);
             }
-        });
-        void Cobrar(Guid familiaId) => _ = shell?.NavigateAsync(ModuleViewModel.CobranzaKey, async page =>
-        {
-            if (page is CobranzaViewModel cobranza)
+            else if (page is CobranzaViewModel cobranza && action is "deben" or "todos")
             {
+                // "Deudores" en Inicio es la misma Cobranza con el filtro "Deben".
                 cobranza.IsCobrar = true;
-                await cobranza.Cobrar.OpenFamiliaAsync(familiaId);
+                cobranza.Cobrar.Filtro = action == "deben" ? CobroFiltro.Deben : CobroFiltro.Todos;
             }
         });
 
         shell = new ShellViewModel(session, _connection, _auth, _theme, _preferences, (module, s) => module switch
         {
             ModuleViewModel.HomeKey => new HomeViewModel(_cobranza, _ajustes, s, _sync, Go),
-            ModuleViewModel.DeudoresKey => new DeudoresViewModel(_cobranza, s, _sync, Cobrar),
             ModuleViewModel.UsersKey => new UsersViewModel(_users, s, _connection, _sync),
             ModuleViewModel.CommunitiesKey => new CommunitiesViewModel(_api),
             ModuleViewModel.AuditKey => new BitacoraViewModel(_audit, s, _sync),

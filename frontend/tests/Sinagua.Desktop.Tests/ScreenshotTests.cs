@@ -185,12 +185,12 @@ public class ScreenshotTests
         cobranza.IsCobrar = true;
         await Task.Delay(300);
 
-        // Deudores e Inicio.
-        shell.SelectedModule = shell.Modules.First(m => m.Title == ModuleViewModel.DeudoresKey);
-        var deudores = Assert.IsType<DeudoresViewModel>(shell.CurrentContent);
-        await deudores.RefreshAsync();
+        // Cobranza con el filtro "Deben" (lo que antes era Deudores) e Inicio.
+        cobranza.Cobrar.IsDeben = true;
+        await cobranza.Cobrar.RefreshAsync();
         Dispatcher.UIThread.RunJobs();
-        Save(window, $"deudores-{suffix}");
+        Save(window, $"cobranza-deben-{suffix}");
+        cobranza.Cobrar.IsTodos = true;
         shell.SelectedModule = shell.Modules.First(m => m.Title == ModuleViewModel.HomeKey);
         var home = Assert.IsType<HomeViewModel>(shell.CurrentContent);
         await home.RefreshAsync();

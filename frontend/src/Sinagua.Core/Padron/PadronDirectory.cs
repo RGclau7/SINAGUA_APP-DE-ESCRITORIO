@@ -31,7 +31,11 @@ public record HabitanteRow(LocalHabitante Habitante, string FamiliaName, string 
 public record PadronPage<T>(IReadOnlyList<T> Rows, int Page, int TotalPages, int Total);
 
 /// <summary>Opción para listas desplegables (viviendas, familias, integrantes).</summary>
-public record PadronOption(Guid Id, string Label);
+public record PadronOption(Guid Id, string Label)
+{
+    /// <summary>Lo que se escribe y se busca en las listas con búsqueda.</summary>
+    public override string ToString() => Label;
+}
 
 /// <summary>Datos de una persona del padrón; el teléfono es opcional.</summary>
 public record HabitanteForm(string GivenNames, string PaternalSurname, string? MaternalSurname, string? Phone)
@@ -92,13 +96,10 @@ public class PadronDirectory(IDbContextFactory<SinaguaDbContext> dbFactory, IDeb
         var names = habitantes.ToDictionary(h => h.Id, h => h.Name);
         var familias = await db.Set<LocalFamilia>().AsNoTracking().ToListAsync(ct);
 
-        var term = SearchKey(search);
         var filtered = familias
             .Where(f => Matches(status, f))
-            .Where(f => term.Length == 0
-                || SearchKey(f.Name).Contains(term)
-                || (viviendas.TryGetValue(f.ViviendaId, out var v) && SearchKey(v.Label).Contains(term))
-                || byFamilia[f.Id].Any(h => SearchKey(h.Name).Contains(term)))
+            .Where(f => SearchMatches(search,
+                $"{f.Name} {(viviendas.TryGetValue(f.ViviendaId, out var v) ? $"{v.Label} {v.Reference}" : "")} {string.Join(' ', byFamilia[f.Id].Select(h => h.Name))}"))
             .OrderBy(f => f.Name, StringComparer.CurrentCultureIgnoreCase)
             .ToList();
 
@@ -118,14 +119,11 @@ public class PadronDirectory(IDbContextFactory<SinaguaDbContext> dbFactory, IDeb
         var familias = await db.Set<LocalFamilia>().AsNoTracking().ToDictionaryAsync(f => f.Id, ct);
         var habitantes = await db.Set<LocalHabitante>().AsNoTracking().ToListAsync(ct);
 
-        var term = SearchKey(search);
         var digits = Registration.NormalizePhone(search ?? "");
         var filtered = habitantes
             .Where(h => Matches(status, h))
-            .Where(h => term.Length == 0
-                || SearchKey(h.Name).Contains(term)
-                || (digits.Length >= 3 && h.Phone?.Contains(digits) == true)
-                || (familias.TryGetValue(h.FamiliaId, out var f) && SearchKey(f.Name).Contains(term)))
+            .Where(h => SearchMatches(search, $"{h.Name} {(familias.TryGetValue(h.FamiliaId, out var f) ? f.Name : "")}")
+                || (digits.Length >= 3 && h.Phone?.Contains(digits) == true))
             .OrderBy(h => h.Name, StringComparer.CurrentCultureIgnoreCase)
             .ToList();
 
@@ -144,12 +142,9 @@ public class PadronDirectory(IDbContextFactory<SinaguaDbContext> dbFactory, IDeb
         var familias = (await db.Set<LocalFamilia>().AsNoTracking().ToListAsync(ct)).ToLookup(f => f.ViviendaId);
         var viviendas = await db.Set<LocalVivienda>().AsNoTracking().ToListAsync(ct);
 
-        var term = SearchKey(search);
         var filtered = viviendas
             .Where(v => Matches(status, v))
-            .Where(v => term.Length == 0
-                || SearchKey($"{v.Label} {v.Reference}").Contains(term)
-                || familias[v.Id].Any(f => SearchKey(f.Name).Contains(term)))
+            .Where(v => SearchMatches(search, $"{v.Label} {v.Reference} {string.Join(' ', familias[v.Id].Select(f => f.Name))}"))
             .OrderBy(v => v.Address, StringComparer.CurrentCultureIgnoreCase)
             .ToList();
 
@@ -581,6 +576,23 @@ public class PadronDirectory(IDbContextFactory<SinaguaDbContext> dbFactory, IDeb
         }
 
         return string.Join(' ', builder.ToString().Split(' ', StringSplitOptions.RemoveEmptyEntries));
+    }
+
+    /// <summary>
+    /// ¿Cada palabra buscada es el inicio de alguna palabra del texto? Sin importar mayúsculas,
+    /// acentos ni el orden: "lopez jose" y "jos lop" encuentran a "José López Ruiz"; "juarez 1"
+    /// encuentra "Juárez 1" y "Juárez 12", no "Juárez 21".
+    /// </summary>
+    public static bool SearchMatches(string? search, string? text)
+    {
+        var words = SearchKey(search).Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        if (words.Length == 0)
+        {
+            return true;
+        }
+
+        var key = SearchKey(text).Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        return words.All(w => key.Any(k => k.StartsWith(w, StringComparison.Ordinal)));
     }
 
     public static string Money(long cents) => "$" + (cents / 100m).ToString("N2", CultureInfo.InvariantCulture);
