@@ -212,8 +212,16 @@ public class EntregasDirectory(IDbContextFactory<SinaguaDbContext> dbFactory, Ti
         }).ToList();
     }
 
-    private static Task<Dictionary<Guid, string>> NamesAsync(SinaguaDbContext db, CancellationToken ct)
-        => db.Users.AsNoTracking().ToDictionaryAsync(u => u.Id, u => u.Name, ct);
+    /// <summary>Nombres de las personas: usuarios del equipo y, si no están, el nombre que trae cada cobro.</summary>
+    internal static async Task<Dictionary<Guid, string>> NamesAsync(SinaguaDbContext db, CancellationToken ct)
+    {
+        var names = await db.Users.AsNoTracking().ToDictionaryAsync(u => u.Id, u => u.Name, ct);
+        foreach (var p in await db.Set<LocalPago>().AsNoTracking().Where(p => p.CobradorName != null).ToListAsync(ct))
+        {
+            names.TryAdd(p.CobradorId, p.CobradorName!);
+        }
+        return names;
+    }
 
     private static string NameOf(Dictionary<Guid, string> names, Guid id, string? fallback)
         => names.GetValueOrDefault(id) ?? fallback ?? "(persona sin descargar)";

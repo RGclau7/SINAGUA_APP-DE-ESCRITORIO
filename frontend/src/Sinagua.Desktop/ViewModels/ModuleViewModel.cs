@@ -24,6 +24,10 @@ public class ModuleViewModel(string title, string milestone, string description,
 
     public const string EntregasKey = "Entregas y cortes";
 
+    public const string AlertasKey = "Alertas";
+
+    public const string ReportesKey = "Reportes";
+
     public const string CobranzaKey = "Cobranza";
 
     public string Title { get; } = title;

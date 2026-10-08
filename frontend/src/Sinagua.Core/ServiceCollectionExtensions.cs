@@ -64,6 +64,7 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<IAfterSyncStep, ComprobanteUploader>();
         services.AddSingleton<EntregasDirectory>();
         services.AddSingleton<IChangeApplier, EntregasChangeApplier>();
+        services.AddSingleton<Alertas.AlertasDirectory>();
         services.AddSingleton<MovementVoider>();
 
         return services;

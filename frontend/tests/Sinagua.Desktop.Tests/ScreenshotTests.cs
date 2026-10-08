@@ -35,7 +35,7 @@ public class ScreenshotTests
         var auth = new AuthService(db, api, new InMemoryTokenStore(), connectivity, sync);
         var directory = new UserDirectory(db);
         var theme = new ThemeViewModel(PreferencesStore.InMemory());
-        var vm = new MainViewModel(connection, auth, directory, sync, theme, PreferencesStore.InMemory(), api, new AuditQuery(db), new Sinagua.Core.Padron.PadronDirectory(db, new Sinagua.Core.Padron.NoDebts()), new Sinagua.Core.Cuotas.CuotasDirectory(db), new Sinagua.Core.Movements.MovementVoider(db), new Sinagua.Core.Cobranza.CobranzaDirectory(db, new Sinagua.Core.Data.FolioService(db)), new Sinagua.Core.Comunidad.AjustesDirectory(db), new Sinagua.Core.Ingresos.IngresosDirectory(db), GastosTests.Directory(db), new Sinagua.Core.Entregas.EntregasDirectory(db));
+        var vm = new MainViewModel(connection, auth, directory, sync, theme, PreferencesStore.InMemory(), api, new AuditQuery(db), new Sinagua.Core.Padron.PadronDirectory(db, new Sinagua.Core.Padron.NoDebts()), new Sinagua.Core.Cuotas.CuotasDirectory(db), new Sinagua.Core.Movements.MovementVoider(db), new Sinagua.Core.Cobranza.CobranzaDirectory(db, new Sinagua.Core.Data.FolioService(db)), new Sinagua.Core.Comunidad.AjustesDirectory(db), new Sinagua.Core.Ingresos.IngresosDirectory(db), GastosTests.Directory(db), new Sinagua.Core.Entregas.EntregasDirectory(db), new Sinagua.Core.Alertas.AlertasDirectory(db));
         var window = new MainWindow(auth) { DataContext = vm, Width = 1366, Height = 768 };
         window.Show();
 
@@ -234,6 +234,13 @@ public class ScreenshotTests
         await Task.Delay(300);
         Save(window, $"entregas-corte-{suffix}");
         entregas.CloseFormCommand.Execute(null);
+
+        // Alertas: lo que hay que revisar (aquí, gastos sin comprobante).
+        shell.SelectedModule = shell.Modules.First(m => m.Title == ModuleViewModel.AlertasKey);
+        var alertas = Assert.IsType<AlertasViewModel>(shell.CurrentContent);
+        await alertas.RefreshAsync();
+        Dispatcher.UIThread.RunJobs();
+        Save(window, $"alertas-{suffix}");
 
         // Bitácora (solo lectura, sin botón +) y su detalle.
         await BitacoraTests.SeedAsync(db, 14);

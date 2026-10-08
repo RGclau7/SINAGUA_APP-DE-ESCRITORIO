@@ -21,7 +21,7 @@ public partial class ShellViewModel : ViewModelBase
         new(ModuleViewModel.IngresosKey, "M8", "Dinero que entra además de las cuotas (baños, salón…), cada categoría con su saldo.", ModuleIcons.Drop, Panels.Admin),
         new(ModuleViewModel.GastosKey, "M9", "Lo que se gasta, de qué fondo sale y su comprobante.", ModuleIcons.Receipt, Panels.Admin),
         new(ModuleViewModel.EntregasKey, "M10", "Lo que cada quien cobró y entrega al encargado; el corte se imprime.", ModuleIcons.Swap, Panels.Admin, Panels.Cobrador),
-        new("Alertas", "M11", "Diferencias de conciliación y comprobantes faltantes.", ModuleIcons.Bell, Panels.Admin),
+        new(ModuleViewModel.AlertasKey, "M11", "Lo que hay que revisar: diferencias en entregas, comprobantes faltantes…", ModuleIcons.Bell, Panels.Admin),
         new("Reportes", "M12", "Reportes por periodo, cobrador y rubro en PDF.", ModuleIcons.Chart, Panels.Admin),
         new(ModuleViewModel.AuditKey, "M3", "Quién hizo qué y cuándo; anulaciones con motivo.", ModuleIcons.History, Panels.Admin),
         new(ModuleViewModel.UsersKey, "M2", "Cuentas, roles y permisos.", ModuleIcons.Shield, Panels.Admin),

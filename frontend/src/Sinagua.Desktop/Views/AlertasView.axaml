@@ -1,0 +1,46 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Sinagua.Desktop.ViewModels"
+             xmlns:c="using:Sinagua.Desktop.Controls"
+             x:Class="Sinagua.Desktop.Views.AlertasView"
+             x:DataType="vm:AlertasViewModel">
+
+    <!-- Solo consulta: cada alerta lleva a la pantalla donde se atiende. -->
+    <c:ListPageLayout>
+        <c:ListPageLayout.Toolbar>
+            <TextBlock Text="{Binding Resumen}" FontWeight="SemiBold" />
+        </c:ListPageLayout.Toolbar>
+
+        <c:ListPageLayout.Table>
+            <Panel>
+                <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+                    <ItemsControl ItemsSource="{Binding Rows}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="vm:AlertaViewModel">
+                                <Border Classes="card alerta" Classes.grave="{Binding IsGrave}" Padding="18,14" Margin="0,0,0,10">
+                                    <Grid ColumnDefinitions="Auto,*,Auto">
+                                        <PathIcon Data="{StaticResource IconWarning}" Width="18" Height="18" VerticalAlignment="Top" Margin="0,2,14,0" />
+                                        <StackPanel Grid.Column="1" Spacing="3">
+                                            <TextBlock Text="{Binding Titulo}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                                            <TextBlock Text="{Binding Detalle}" Classes="muted" TextWrapping="Wrap" />
+                                            <TextBlock Text="{Binding Fecha}" Classes="muted small" />
+                                        </StackPanel>
+                                        <Button Grid.Column="2" Classes="outline" Content="{Binding GoLabel}" VerticalAlignment="Center" Margin="12,0,0,0"
+                                                IsVisible="{Binding CanGo}"
+                                                Command="{Binding $parent[UserControl].((vm:AlertasViewModel)DataContext).GoCommand}" CommandParameter="{Binding}" />
+                                    </Grid>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </ScrollViewer>
+                <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="10"
+                            IsVisible="{Binding EmptyMessage, Converter={x:Static ObjectConverters.IsNotNull}}">
+                    <PathIcon Data="{StaticResource IconCheck}" Width="32" Height="32" Foreground="{DynamicResource SuccessDot}" />
+                    <TextBlock Text="{Binding EmptyMessage}" Classes="muted" />
+                </StackPanel>
+            </Panel>
+        </c:ListPageLayout.Table>
+    </c:ListPageLayout>
+
+</UserControl>
