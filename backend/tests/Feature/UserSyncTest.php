@@ -106,9 +106,10 @@ class UserSyncTest extends TestCase
 
         Sanctum::actingAs(User::findOrFail($id));
         $cobrador = $this->getJson("/api/v1/sync/pull?device_id={$this->deviceId}")->assertOk();
-        $this->assertSame([], $cobrador->json('data.changes'));
-        // El cobrador no ve usuarios, bitácora ni cuotas; del padrón, solo sus viviendas asignadas (ninguna aquí).
-        $this->assertStringStartsWith('hidden:bitacora,cuotas,periodos,usuarios|restricted:asignaciones,cargos,familias,habitantes,pagos,viviendas:', $cobrador->json('data.scope'));
+        // Solo los ajustes de cobro (con los nombres de los cobradores para el recibo); ningún usuario.
+        $this->assertSame(['ajustes'], collect($cobrador->json('data.changes'))->pluck('entity')->unique()->values()->all());
+        // El cobrador no ve usuarios, bitácora ni cuotas; sí todo el padrón, cargos y pagos (cobra a todos).
+        $this->assertStringStartsWith('hidden:bitacora,cuotas,periodos,usuarios|restricted:asignaciones:', $cobrador->json('data.scope'));
     }
 
     public function test_cobrador_cannot_manage_users_via_sync(): void

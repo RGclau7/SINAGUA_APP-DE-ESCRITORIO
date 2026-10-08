@@ -134,7 +134,7 @@ class CuotasService
      *
      * @return array{periodo: Periodo, created: int, total_cents: int}
      */
-    public function generate(User $actor, int $year, int $month): array
+    public function generate(?User $actor, int $year, int $month): array
     {
         $communityId = $this->communityId();
         $this->validateMonth($year, $month);
@@ -153,7 +153,11 @@ class CuotasService
             $charged = Cargo::where('periodo_id', $periodo->id)->where('concept', Cargo::CUOTA)->pluck('familia_id')->all();
             $familias = Familia::where('is_active', true)->whereNotIn('id', $charged)->orderBy('name')->get();
 
+            $total = 0;
             foreach ($familias as $familia) {
+                // Cada titular paga su cuota: la especial si la tiene, si no la del mes.
+                $amount = $familia->cuota_especial_cents ?? $periodo->amount_cents;
+                $total += $amount;
                 $cargo = new Cargo;
                 $cargo->id = self::cargoId($periodo->id, $familia->id);
                 $cargo->forceFill([
@@ -162,16 +166,15 @@ class CuotasService
                     'year' => $year,
                     'month' => $month,
                     'concept' => Cargo::CUOTA,
-                    'amount_cents' => $periodo->amount_cents,
+                    'amount_cents' => $amount,
                 ]);
                 $cargo->save();
                 $this->publisher->publish($cargo, 'create');
             }
 
-            $total = $familias->count() * $periodo->amount_cents;
             if ($familias->isNotEmpty()) {
                 AuditLog::record('periodo.generated', [
-                    'user_id' => $actor->id,
+                    'user_id' => $actor?->id,
                     'entity' => self::PERIODOS,
                     'entity_id' => $periodo->id,
                     'data' => [

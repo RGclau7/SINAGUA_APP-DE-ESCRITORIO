@@ -52,13 +52,14 @@ class CuotasSyncHandler implements RestrictsRecords, RestrictsVisibility, SyncHa
     public function visibleTo(User $user): bool
     {
         return $user->can(Permissions::PADRON_GESTIONAR)
-            || ($this->entity === Cargo::ENTITY && $user->can(Permissions::COBROS_REGISTRAR_ASIGNADAS));
+            || ($this->entity === Cargo::ENTITY && ($user->can(Permissions::COBROS_REGISTRAR) || $user->can(Permissions::COBROS_REGISTRAR_ASIGNADAS)));
     }
 
     /** El cobrador recibe los cargos de las familias de sus viviendas (para cobrar en M7). */
     public function visibleIdsFor(User $user): ?array
     {
-        return $user->can(Permissions::PADRON_GESTIONAR) ? null : $this->assignments->visibleIds($user, $this->entity);
+        return $user->can(Permissions::PADRON_GESTIONAR) || $user->can(Permissions::COBROS_REGISTRAR)
+            ? null : $this->assignments->visibleIds($user, $this->entity);
     }
 
     public function apply(Mutation $mutation): SyncApplied

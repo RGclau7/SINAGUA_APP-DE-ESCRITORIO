@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Api\V1\Admin\CommunityController;
+use App\Http\Controllers\Api\V1\AjustesController;
 use App\Http\Controllers\Api\V1\AuditLogController;
 use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\CobradoresController;
@@ -54,6 +55,10 @@ Route::middleware(['auth:sanctum', 'active'])->group(function () {
             Route::post('/{entity}/{id}/deactivate', [PadronController::class, 'deactivate'])->where('entity', $entity)->whereUuid('id')->name('deactivate');
             Route::post('/{entity}/{id}/activate', [PadronController::class, 'activate'])->where('entity', $entity)->whereUuid('id')->name('activate');
         });
+
+        // Ajustes de cobro: los ve toda la comunidad; los cambia el administrador.
+        Route::get('/ajustes', [AjustesController::class, 'show'])->name('ajustes.show');
+        Route::patch('/ajustes', [AjustesController::class, 'update'])->middleware('perm:'.Permissions::PADRON_GESTIONAR)->name('ajustes.update');
 
         // Cuotas y cargos (M5): quien gestiona padrón y cuotas (administrador).
         Route::middleware('perm:'.Permissions::PADRON_GESTIONAR)->group(function () {

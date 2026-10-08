@@ -93,7 +93,7 @@ class PadronSyncTest extends TestCase
         $this->assertSame(1, AuditLog::where('action', 'familia.created')->where('entity_id', $ids['familia'])->count());
     }
 
-    public function test_padron_feed_is_only_for_who_manages_it(): void
+    public function test_padron_feed_reaches_admin_and_cobradores_but_only_admin_writes(): void
     {
         $ids = $this->registerOffline();
 
@@ -108,9 +108,9 @@ class PadronSyncTest extends TestCase
         $cobrador = User::factory()->forCommunity($this->community)->create()->assignRole(Roles::COBRADOR);
         Sanctum::actingAs($cobrador);
         $pull = $this->getJson("/api/v1/sync/pull?device_id={$this->deviceId}")->assertOk();
-        $this->assertSame([], $pull->json('data.changes'));
-        // El cobrador no ve usuarios, bitácora ni cuotas; del padrón, solo sus viviendas asignadas (ninguna aquí).
-        $this->assertStringStartsWith('hidden:bitacora,cuotas,periodos,usuarios|restricted:asignaciones,cargos,familias,habitantes,pagos,viviendas:', $pull->json('data.scope'));
+        $this->assertContains('familias', collect($pull->json('data.changes'))->pluck('entity')->all());
+        // El cobrador no ve usuarios, bitácora ni cuotas; sí todo el padrón, cargos y pagos (cobra a todos).
+        $this->assertStringStartsWith('hidden:bitacora,cuotas,periodos,usuarios|restricted:asignaciones:', $pull->json('data.scope'));
 
         $this->push([['entity' => 'viviendas', 'entity_id' => (string) Str::uuid(), 'op' => 'create', 'payload' => ['address' => 'Calle 1']]])
             ->assertJsonPath('data.results.0.status', 'rejected')

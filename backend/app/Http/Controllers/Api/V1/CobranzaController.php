@@ -4,6 +4,8 @@ namespace App\Http\Controllers\Api\V1;
 
 use App\Cobradores\DbAssignments;
 use App\Cobranza\CobranzaService;
+use App\Cobranza\CobroAutomatico;
+use App\Cuotas\CuotasService;
 use App\Exceptions\ApiException;
 use App\Http\Controllers\Controller;
 use App\Models\Familia;
@@ -25,12 +27,22 @@ class CobranzaController extends Controller
     public function __construct(
         private readonly CobranzaService $cobranza,
         private readonly DbAssignments $assignments,
+        private readonly CobroAutomatico $cobroAutomatico,
     ) {}
+
+    /** Antes de mostrar adeudos: cuota del mes y multas vencidas al día. */
+    private function upToDate(Request $request): void
+    {
+        if (($community = $request->user()->community) !== null) {
+            $this->cobroAutomatico->runIfDue($community);
+        }
+    }
 
     /** Viviendas (todas para el administrador; las asignadas para el cobrador) con lo que deben. */
     public function buscar(Request $request): JsonResponse
     {
         $search = $request->validate(['search' => ['nullable', 'string', 'max:100']])['search'] ?? null;
+        $this->upToDate($request);
         $user = $request->user();
         $like = $search !== null ? '%'.addcslashes($search, '%_\\').'%' : null;
 
@@ -59,6 +71,8 @@ class CobranzaController extends Controller
     /** Cuadrícula de la familia: cada cuota y multa con su estado. */
     public function estado(Request $request, string $id): JsonResponse
     {
+        $this->upToDate($request);
+
         return ApiResponse::ok($this->cobranza->estado($this->familiaFor($request, $id)));
     }
 
@@ -67,10 +81,16 @@ class CobranzaController extends Controller
     {
         $data = $request->validate([
             'familia_id' => ['required', 'uuid'],
-            'cargo_ids' => ['required', 'array', 'min:1', 'max:200'],
+            'cargo_ids' => ['present', 'array', 'max:200'],
             'cargo_ids.*' => ['uuid', 'distinct'],
+            'advance' => ['nullable', 'array', 'max:24'],
+            'advance.*.year' => ['required', 'integer'],
+            'advance.*.month' => ['required', 'integer'],
         ]);
-        $pago = $this->cobranza->pay($request->user(), $data['familia_id'], $data['cargo_ids']);
+        $advance = $data['advance'] ?? [];
+        $cargoIds = [...$data['cargo_ids'], ...array_map(fn ($m) => CuotasService::cargoId(
+            CuotasService::periodoId($request->user()->community_id, (int) $m['year'], (int) $m['month']), $data['familia_id']), $advance)];
+        $pago = $this->cobranza->pay($request->user(), $data['familia_id'], $cargoIds, advance: $advance);
         $this->cobranza->publish($pago, 'create');
 
         return ApiResponse::ok(CobranzaService::present($pago->fresh()), 201);
@@ -82,7 +102,7 @@ class CobranzaController extends Controller
         $user = $request->user();
         $page = Pago::query()
             ->with(['familia', 'vivienda'])
-            ->when(! $user->can(Permissions::COBROS_REGISTRAR), fn ($q) => $q->where('cobrador_id', $user->id))
+            ->when(! $user->can(Permissions::MOVIMIENTOS_ANULAR), fn ($q) => $q->where('cobrador_id', $user->id))
             ->when($request->query('familia_id'), fn ($q, $id) => $q->where('familia_id', $id))
             ->orderByDesc('paid_at')
             ->paginate(self::PER_PAGE);

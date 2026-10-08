@@ -40,6 +40,7 @@ final class AuditLabels
         'periodo.generated' => ['Generó los cargos de un mes', 'cuotas'],
         'multa.created' => ['Asignó una multa', 'cuotas'],
         'pago.created' => ['Registró un pago', 'cobranza'],
+        'ajustes.updated' => ['Cambió los ajustes de cobro', 'cuotas'],
         'asignacion.created' => ['Asignó una vivienda a un cobrador', 'cobradores'],
         'asignacion.ended' => ['Quitó una vivienda a un cobrador', 'cobradores'],
     ];

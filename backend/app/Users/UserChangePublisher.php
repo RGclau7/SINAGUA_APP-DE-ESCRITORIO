@@ -2,8 +2,11 @@
 
 namespace App\Users;
 
+use App\Comunidad\AjustesService;
+use App\Models\Community;
 use App\Models\SyncChange;
 use App\Models\User;
+use App\Tenancy\CurrentCommunity;
 
 /**
  * Publica en el feed de sincronización los cambios de usuarios hechos fuera de /sync/push
@@ -23,5 +26,11 @@ class UserChangePublisher
             'payload' => UserService::present($user->fresh()),
             'created_at' => now(),
         ])->save();
+
+        // Los recibos llevan los nombres de los cobradores: se avisa a los equipos.
+        if ($user->community_id !== null) {
+            $community = app(CurrentCommunity::class)->runAsSystem(fn () => Community::find($user->community_id));
+            app(AjustesService::class)->publish($community);
+        }
     }
 }

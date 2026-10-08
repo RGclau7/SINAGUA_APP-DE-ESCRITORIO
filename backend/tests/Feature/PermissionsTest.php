@@ -62,18 +62,18 @@ class PermissionsTest extends TestCase
             Permissions::MOVIMIENTOS_ANULAR, Permissions::BITACORA_CONSULTAR, Permissions::PADRON_GESTIONAR] as $permission) {
             $this->assertFalse($this->cobrador->can($permission), "El cobrador no debe tener {$permission}");
         }
-        $this->assertTrue($this->cobrador->can(Permissions::COBROS_REGISTRAR_ASIGNADAS));
+        // La gente va con el cobrador a pagar: cobra a cualquier titular.
+        $this->assertTrue($this->cobrador->can(Permissions::COBROS_REGISTRAR));
 
         $this->assertSame([], $this->habitante->getAllPermissions()->pluck('name')->all());
     }
 
-    public function test_cobrador_only_sees_and_charges_assigned_viviendas(): void
+    public function test_cobrador_sees_and_charges_every_vivienda(): void
     {
         $asCobrador = Gate::forUser($this->cobrador);
         $this->assertTrue($asCobrador->allows(AccessRules::VER_VIVIENDA, 'vivienda-asignada'));
-        $this->assertTrue($asCobrador->allows(AccessRules::COBRAR_VIVIENDA, 'vivienda-asignada'));
-        $this->assertFalse($asCobrador->allows(AccessRules::VER_VIVIENDA, 'otra-vivienda'));
-        $this->assertFalse($asCobrador->allows(AccessRules::COBRAR_VIVIENDA, 'otra-vivienda'));
+        $this->assertTrue($asCobrador->allows(AccessRules::COBRAR_VIVIENDA, 'otra-vivienda'));
+        $this->assertTrue($asCobrador->allows(AccessRules::VER_VIVIENDA, 'otra-vivienda'));
 
         $asAdmin = Gate::forUser($this->admin);
         $this->assertTrue($asAdmin->allows(AccessRules::COBRAR_VIVIENDA, 'otra-vivienda'));

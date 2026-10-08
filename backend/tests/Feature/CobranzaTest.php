@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Cobranza\CobroAutomatico;
 use App\Models\AuditLog;
 use App\Models\Cargo;
 use App\Models\Community;
@@ -124,7 +125,7 @@ class CobranzaTest extends TestCase
             ->assertJsonPath('data.results.0.message', 'Cuota de octubre 2026 se paga completo: $150.00.');
     }
 
-    public function test_cobrador_collects_only_his_viviendas_offline(): void
+    public function test_cobrador_collects_any_titular_offline(): void
     {
         Sanctum::actingAs($this->cobrador);
         $anaCargos = $this->cargos($this->ana['familia']);
@@ -140,19 +141,19 @@ class CobranzaTest extends TestCase
         $this->assertSame($this->cobrador->id, $pago->cobrador_id);
         $this->assertSame(40000, $pago->total_cents);
 
-        // Folio repetido, de otro equipo, o vivienda no asignada: rechazados.
+        // Folio repetido o de otro equipo: rechazados. A cualquier titular sí le cobra.
         $push($this->ana['familia'], [], 'E01-000001')->assertJsonPath('data.results.0.status', 'rejected');
-        $push($this->beto['familia'], $this->cargos($this->beto['familia']), 'E01-000002')->assertJsonPath('data.results.0.code', 'forbidden');
         $push($this->ana['familia'], $anaCargos, 'E09-000001')->assertJsonPath('data.results.0.code', 'invalid_folio');
+        $push($this->beto['familia'], $this->cargos($this->beto['familia']), 'E01-000002')->assertJsonPath('data.results.0.status', 'accepted');
 
         // Otro equipo cobró lo mismo sin conexión: se rechaza para no cobrar dos veces.
         $push($this->ana['familia'], [$anaCargos[0]], 'E01-000003')->assertJsonPath('data.results.0.code', 'already_paid');
 
-        // El cobrador descarga sus pagos; no los de otras familias.
+        // El cobrador descarga los pagos de todos y ve a todos los titulares.
         $pull = collect($this->getJson("/api/v1/sync/pull?device_id={$this->deviceId}")->json('data.changes'));
-        $this->assertSame([$id], $pull->where('entity', 'pagos')->pluck('entity_id')->unique()->values()->all());
-        $this->getJson('/api/v1/cobranza/buscar')->assertJsonPath('meta.total', 1);
-        $this->getJson("/api/v1/cobranza/familias/{$this->beto['familia']}")->assertForbidden();
+        $this->assertCount(2, $pull->where('entity', 'pagos')->pluck('entity_id')->unique());
+        $this->getJson('/api/v1/cobranza/buscar')->assertJsonPath('meta.total', 2);
+        $this->getJson("/api/v1/cobranza/familias/{$this->beto['familia']}")->assertOk();
 
         // Solo el administrador anula; los cargos vuelven a quedar por pagar.
         $this->postJson("/api/v1/movements/pagos/{$id}/void", ['reason' => 'Billete falso'])->assertForbidden();
@@ -160,5 +161,60 @@ class CobranzaTest extends TestCase
         $this->postJson("/api/v1/movements/pagos/{$id}/void", ['reason' => 'Billete falso'])->assertOk();
         $this->assertSame(['por_pagar', 'por_pagar', 'por_pagar'], array_column($this->getJson("/api/v1/cobranza/familias/{$this->ana['familia']}")->json('data'), 'status'));
         $this->assertSame('void', SyncChange::where('entity', 'pagos')->latest('id')->value('op'));
+    }
+
+    public function test_overdue_months_get_the_community_fine_automatically(): void
+    {
+        $this->patchJson('/api/v1/ajustes', ['multa_cents' => 5000, 'multa_dia_limite' => 10])->assertOk()
+            ->assertJsonPath('data.multa_label', '$50.00');
+
+        // Septiembre vence el 10 de octubre: hoy (15 de octubre) ya tiene multa; octubre todavía no.
+        app(CobroAutomatico::class)->run($this->community->fresh());
+        $multas = Cargo::where('familia_id', $this->beto['familia'])->where('concept', 'multa')->get();
+        $this->assertCount(1, $multas);
+        $this->assertSame(5000, $multas[0]->amount_cents);
+        $this->assertSame('No pagó septiembre 2026 a tiempo', $multas[0]->description);
+
+        // No se repite, y un mes pagado a tiempo no lleva multa.
+        app(CobroAutomatico::class)->run($this->community->fresh());
+        $this->assertCount(1, Cargo::where('familia_id', $this->beto['familia'])->where('concept', 'multa')->get());
+
+        // Mes con mes se va sumando.
+        $this->travelTo('2026-11-11 08:00:00');
+        app(CobroAutomatico::class)->run($this->community->fresh());
+        $this->assertCount(2, Cargo::where('familia_id', $this->beto['familia'])->where('concept', 'multa')->get());
+        // Noviembre se generó solo.
+        $this->assertTrue(Cargo::where('familia_id', $this->beto['familia'])->where('month', 11)->where('concept', 'cuota')->exists());
+    }
+
+    public function test_special_cuota_and_paying_months_ahead_up_to_the_limit(): void
+    {
+        $this->patchJson("/api/v1/padron/familias/{$this->beto['familia']}", ['cuota_especial_cents' => 30000])->assertOk();
+        $this->patchJson('/api/v1/ajustes', ['meses_adelanto' => 2])->assertOk();
+
+        // Noviembre y diciembre por adelantado, con la cuota especial.
+        $pago = $this->postJson('/api/v1/pagos', ['familia_id' => $this->beto['familia'], 'cargo_ids' => [],
+            'advance' => [['year' => 2026, 'month' => 11], ['year' => 2026, 'month' => 12]]])
+            ->assertCreated()->assertJsonPath('data.total_cents', 60000);
+        $this->assertCount(2, $pago->json('data.lines'));
+
+        $this->postJson('/api/v1/pagos', ['familia_id' => $this->beto['familia'], 'cargo_ids' => [], 'advance' => [['year' => 2027, 'month' => 1]]])
+            ->assertStatus(422)->assertJsonPath('error.code', 'too_far_ahead')
+            ->assertJsonPath('error.message', 'Solo se pueden pagar 2 meses por adelantado.');
+
+        // Al llegar noviembre no se duplica: ya estaba pagado.
+        $this->travelTo('2026-11-02 08:00:00');
+        app(CobroAutomatico::class)->run($this->community->fresh());
+        $this->assertSame(1, Cargo::where('familia_id', $this->beto['familia'])->where('month', 11)->where('concept', 'cuota')->count());
+        $this->assertSame('pagado', collect($this->getJson("/api/v1/cobranza/familias/{$this->beto['familia']}")->json('data'))
+            ->firstWhere('month', 11)['status']);
+    }
+
+    public function test_receipt_keeps_the_names_of_the_cobradores_of_that_moment(): void
+    {
+        [$sep] = $this->cargos($this->beto['familia']);
+        $pago = $this->postJson('/api/v1/pagos', ['familia_id' => $this->beto['familia'], 'cargo_ids' => [$sep]])->assertCreated();
+        $this->assertSame('José Cobrador', $pago->json('data.cobradores'));
+        $this->getJson('/api/v1/ajustes')->assertJsonPath('data.cobradores', ['José Cobrador']);
     }
 }

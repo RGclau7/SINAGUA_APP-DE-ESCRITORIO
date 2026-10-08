@@ -19,7 +19,8 @@ use App\Sync\SyncRejected;
 
 /**
  * Pagos hechos en el escritorio, quizá sin conexión (M7). Solo se crean o se anulan.
- * create {familia_id, folio, paid_at, lines: [{cargo_id, amount_cents}]}: el folio es el del
+ * create {familia_id, folio, paid_at, lines: [{cargo_id, amount_cents}], advance: [{year, month}],
+ * cobradores}: los meses de "advance" se pagan por adelantado (su cargo se crea aquí). El folio es el del
  * equipo (E01-000123) y cada cargo se paga completo; si otro equipo ya cobró alguno de esos
  * cargos, el pago se rechaza (already_paid).
  * El administrador los descarga todos; el cobrador, los de las familias de sus viviendas.
@@ -74,6 +75,8 @@ class PagosSyncHandler implements RestrictsRecords, RestrictsVisibility, SyncHan
                 $mutation->entityId,
                 $lines->mapWithKeys(fn ($l) => [(string) ($l['cargo_id'] ?? '') => (int) ($l['amount_cents'] ?? 0)])->all(),
                 $mutation->payload['paid_at'] ?? null,
+                array_values(array_filter((array) ($mutation->payload['advance'] ?? []), 'is_array')),
+                isset($mutation->payload['cobradores']) ? mb_substr((string) $mutation->payload['cobradores'], 0, 500) : null,
             );
         } catch (ApiException $e) {
             throw new SyncRejected($e->errorCode, $e->getMessage());
