@@ -30,6 +30,7 @@ class Cargo extends Model
             'year' => 'integer',
             'month' => 'integer',
             'amount_cents' => 'integer',
+            'meses' => 'integer',
             'voided_at' => 'datetime',
         ];
     }

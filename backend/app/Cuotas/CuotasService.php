@@ -2,9 +2,11 @@
 
 namespace App\Cuotas;
 
+use App\Comunidad\Calendario;
 use App\Exceptions\ApiException;
 use App\Models\AuditLog;
 use App\Models\Cargo;
+use App\Models\Community;
 use App\Models\Cuota;
 use App\Models\Familia;
 use App\Models\Periodo;
@@ -141,12 +143,17 @@ class CuotasService
 
         return DB::transaction(function () use ($actor, $communityId, $year, $month) {
             $periodo = Periodo::where('year', $year)->where('month', $month)->first();
+            $meses = (int) ($this->context->runAsSystem(fn () => Community::whereKey($communityId)->value('periodicidad_meses')) ?? 1);
+            if ($periodo === null && ! Calendario::esInicio($month, $meses)) {
+                throw new ApiException('not_period_start', 'Se cobra cada '.$meses.' meses: elija el primer mes del periodo ('
+                    .Periodo::monthLabel($year, Calendario::inicio($month, $meses)).').', 422);
+            }
             if ($periodo === null) {
                 $cuota = Cuota::forMonth($year, $month)
                     ?? throw new ApiException('no_cuota', 'No hay una cuota vigente para '.Periodo::monthLabel($year, $month).'. Registre primero la cuota.', 422);
                 $periodo = new Periodo;
                 $periodo->id = self::periodoId($communityId, $year, $month);
-                $periodo->forceFill(['year' => $year, 'month' => $month, 'cuota_id' => $cuota->id, 'amount_cents' => $cuota->amount_cents]);
+                $periodo->forceFill(['year' => $year, 'month' => $month, 'meses' => $meses, 'cuota_id' => $cuota->id, 'amount_cents' => $cuota->amount_cents]);
                 $periodo->save();
             }
 
@@ -166,6 +173,7 @@ class CuotasService
                     'year' => $year,
                     'month' => $month,
                     'concept' => Cargo::CUOTA,
+                    'meses' => $periodo->meses ?? 1,
                     'amount_cents' => $amount,
                 ]);
                 $cargo->save();
@@ -298,6 +306,7 @@ class CuotasService
                 'id' => $record->id,
                 'year' => $record->year,
                 'month' => $record->month,
+                'meses' => (int) ($record->meses ?? 1),
                 'cuota_id' => $record->cuota_id,
                 'amount_cents' => $record->amount_cents,
                 // Para que el equipo quite los cargos que calculó sin conexión y el servidor no hizo.
@@ -313,6 +322,7 @@ class CuotasService
                 'description' => $record->description,
                 'year' => $record->year,
                 'month' => $record->month,
+                'meses' => (int) ($record->meses ?? 1),
                 'amount_cents' => $record->amount_cents,
                 'voided_at' => $record->voided_at?->toIso8601String(),
                 'voided_by' => $record->voided_by,

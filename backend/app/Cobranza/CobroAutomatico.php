@@ -2,6 +2,7 @@
 
 namespace App\Cobranza;
 
+use App\Comunidad\Calendario;
 use App\Cuotas\CuotasPublisher;
 use App\Cuotas\CuotasService;
 use App\Models\Cargo;
@@ -16,8 +17,8 @@ use Ramsey\Uuid\Uuid;
 /**
  * Lo que pasa solo cada mes, sin que nadie pulse un botón:
  * - la cuota del mes en curso se carga a cada titular activo (si hay cuota vigente);
- * - a cada mes no pagado después del día límite se le suma la multa fija de la comunidad,
- *   una por mes atrasado.
+ * - a cada periodo no pagado después de su último día de pago se le suma la multa fija de la
+ *   comunidad, una por periodo atrasado.
  * Corre al sincronizar y al cobrar (a lo más una vez por hora y comunidad) y con el comando
  * diario `sinagua:cobro-automatico`. Los ids son fijos (UUID v5): nunca se duplica nada.
  */
@@ -40,9 +41,10 @@ class CobroAutomatico
     {
         $now = CarbonImmutable::now();
 
-        // Cuota del mes en curso.
-        if (Cuota::forMonth($now->year, $now->month) !== null) {
-            $this->cuotas->generate(null, $now->year, $now->month);
+        // Cuota del periodo en curso (cada mes, o cada N meses si así cobra la comunidad).
+        $start = Calendario::inicio($now->month, (int) $community->periodicidad_meses);
+        if (Cuota::forMonth($now->year, $start) !== null) {
+            $this->cuotas->generate(null, $now->year, $start);
         }
 
         // Multas por meses no pagados a tiempo.
@@ -55,7 +57,7 @@ class CobroAutomatico
             ->where('concept', Cargo::CUOTA)
             ->whereNotIn('id', Cargo::query()->select('origen_cargo_id')->whereNotNull('origen_cargo_id'))
             ->get()
-            ->filter(fn (Cargo $c) => $now->greaterThan(self::deadline($c->year, $c->month, (int) $community->multa_dia_limite)));
+            ->filter(fn (Cargo $c) => $now->greaterThan(Calendario::limite($community, $c->year, $c->month)));
 
         foreach ($vencidas as $cargo) {
             DB::transaction(function () use ($cargo, $multa) {
@@ -68,7 +70,7 @@ class CobroAutomatico
                 $nueva->forceFill([
                     'familia_id' => $cargo->familia_id,
                     'concept' => Cargo::MULTA,
-                    'description' => 'No pagó '.Periodo::monthLabel($cargo->year, $cargo->month).' a tiempo',
+                    'description' => 'No pagó '.Calendario::label($cargo->year, $cargo->month, (int) $cargo->meses).' a tiempo',
                     'origen_cargo_id' => $cargo->id,
                     'year' => $cargo->year,
                     'month' => $cargo->month,
@@ -77,14 +79,6 @@ class CobroAutomatico
                 $this->publisher->publish($nueva, 'create');
             });
         }
-    }
-
-    /** Último momento para pagar un mes: el día límite del mes siguiente, a las 23:59. */
-    public static function deadline(int $year, int $month, int $day): CarbonImmutable
-    {
-        $next = CarbonImmutable::create($year, $month, 1)->addMonth();
-
-        return $next->setDay(min($day, $next->daysInMonth))->endOfDay();
     }
 
     public static function multaId(string $cargoId): string

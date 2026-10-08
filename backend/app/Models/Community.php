@@ -20,7 +20,13 @@ class Community extends Model
 
     protected function casts(): array
     {
-        return ['is_active' => 'boolean'];
+        return [
+            'is_active' => 'boolean',
+            'cobro_fuera_de_dias' => 'boolean',
+            'periodicidad_meses' => 'integer',
+            'multa_cents' => 'integer',
+            'meses_adelanto' => 'integer',
+        ];
     }
 
     public function users(): HasMany

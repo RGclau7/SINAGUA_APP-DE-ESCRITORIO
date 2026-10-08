@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Comunidad\Calendario;
 use App\Tenancy\BelongsToCommunity;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
@@ -36,7 +37,7 @@ class Periodo extends Model
 
     public function label(): string
     {
-        return self::monthLabel($this->year, $this->month);
+        return Calendario::label($this->year, $this->month, (int) ($this->meses ?? 1));
     }
 
     /** "octubre 2026" */

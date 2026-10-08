@@ -2,15 +2,19 @@
 
 namespace App\Comunidad;
 
+use App\Cuotas\CuotasPublisher;
+use App\Cuotas\CuotasService;
 use App\Exceptions\ApiException;
 use App\Models\AuditLog;
 use App\Models\Community;
 use App\Models\Cuota;
+use App\Models\Periodo;
 use App\Models\Roles;
 use App\Models\SyncChange;
 use App\Models\User;
 use App\Padron\PadronService;
 use App\Tenancy\CurrentCommunity;
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Validator;
 
 /**
@@ -22,7 +26,7 @@ class AjustesService
 {
     public const ENTITY = 'ajustes';
 
-    public const FIELDS = ['multa_cents', 'multa_dia_limite', 'meses_adelanto'];
+    public const FIELDS = ['cuota_cents', 'periodicidad_meses', 'dias_pago', 'cobro_fuera_de_dias', 'multa_cents', 'meses_adelanto'];
 
     /** Equipo cuya mutación provocó el cambio (lo fija la sincronización). */
     public ?string $originDeviceId = null;
@@ -36,29 +40,69 @@ class AjustesService
         return $this->context->runAsSystem(fn () => Community::findOrFail($id));
     }
 
+    /**
+     * "Cómo se cobra": cuánto paga cada titular, cada cuántos meses, qué días se recibe el pago,
+     * si se puede cobrar fuera de esos días, la multa y cuántos periodos se pueden adelantar.
+     */
     public function update(User $actor, array $data): Community
     {
         $community = $this->current();
         $data = Validator::make(array_intersect_key($data, array_flip(self::FIELDS)), [
+            'cuota_cents' => ['sometimes', 'nullable', 'integer', 'min:1', 'max:10000000'],
+            'periodicidad_meses' => ['sometimes', 'integer', 'in:'.implode(',', Calendario::PERIODICIDADES)],
+            'dias_pago' => ['sometimes', 'array', 'min:1', 'max:31'],
+            'dias_pago.*' => ['integer', 'min:1', 'max:31'],
+            'cobro_fuera_de_dias' => ['sometimes', 'boolean'],
             'multa_cents' => ['sometimes', 'integer', 'min:0', 'max:10000000'],
-            'multa_dia_limite' => ['sometimes', 'integer', 'min:1', 'max:28'],
-            'meses_adelanto' => ['sometimes', 'integer', 'min:0', 'max:24'],
+            'meses_adelanto' => ['sometimes', 'integer', 'min:0', 'max:12'],
         ], [
-            'multa_dia_limite.max' => 'El día límite debe estar entre 1 y 28.',
-            'multa_dia_limite.min' => 'El día límite debe estar entre 1 y 28.',
-            'meses_adelanto.max' => 'Se pueden pagar como máximo 24 meses por adelantado.',
+            'cuota_cents.min' => 'La cuota debe ser mayor a cero.',
+            'periodicidad_meses.in' => 'Elija cada cuántos meses se cobra: 1, 2, 3, 4, 6 o 12.',
+            'dias_pago.min' => 'Marque al menos un día de pago.',
+            'meses_adelanto.max' => 'Se pueden adelantar como máximo 12 periodos.',
         ])->validate();
 
         $changes = [];
+        if (isset($data['dias_pago'])) {
+            $days = array_values(array_unique(array_map('intval', $data['dias_pago'])));
+            sort($days);
+            $data['dias_pago'] = implode(',', $days);
+        }
+        $cuota = $data['cuota_cents'] ?? null;
+        unset($data['cuota_cents']);
+
         foreach ($data as $field => $value) {
-            if ((int) $community->{$field} !== (int) $value) {
-                $changes[$field] = ['from' => (int) $community->{$field}, 'to' => (int) $value];
-                $community->{$field} = (int) $value;
+            $before = $community->{$field};
+            $same = is_bool($value) ? (bool) $before === $value : (string) $before === (string) $value;
+            if (! $same) {
+                $changes[$field] = ['from' => $before, 'to' => $value];
+                $community->{$field} = $value;
             }
         }
 
         if ($changes !== []) {
             $this->context->runAsSystem(fn () => $community->save());
+        }
+
+        // La cuota: si cambia, aplica desde el periodo en curso; si ese periodo ya se cobró,
+        // desde el siguiente (lo ya cargado no cambia).
+        if ($cuota !== null && self::cuotaActual($community) !== (int) $cuota) {
+            $meses = max(1, (int) $community->periodicidad_meses);
+            $target = CarbonImmutable::create((int) now()->format('Y'), Calendario::inicio((int) now()->format('n'), $meses), 1);
+            if (Periodo::where('year', $target->year)->where('month', $target->month)->exists()) {
+                $target = $target->addMonths($meses);
+            }
+
+            $cuotas = app(CuotasService::class);
+            $existing = Cuota::whereDate('valid_from', $target->format('Y-m-d'))->first();
+            $model = $existing !== null
+                ? $cuotas->updateCuota($actor, $existing, ['amount_cents' => (int) $cuota])
+                : $cuotas->createCuota($actor, ['amount_cents' => (int) $cuota, 'valid_from' => $target->format('Y-m-d')]);
+            app(CuotasPublisher::class)->publish($model, 'update');
+            $changes['cuota_cents'] = ['from' => self::cuotaActual($community), 'to' => (int) $cuota, 'desde' => $target->format('Y-m')];
+        }
+
+        if ($changes !== []) {
             AuditLog::record('ajustes.updated', [
                 'user_id' => $actor->id,
                 'entity' => self::ENTITY,
@@ -90,8 +134,11 @@ class AjustesService
         return [
             'id' => $community->id,
             'name' => $community->name,
+            'cuota_cents' => self::cuotaActual($community),
+            'periodicidad_meses' => (int) $community->periodicidad_meses,
+            'dias_pago' => Calendario::dias($community),
+            'cobro_fuera_de_dias' => (bool) $community->cobro_fuera_de_dias,
             'multa_cents' => (int) $community->multa_cents,
-            'multa_dia_limite' => (int) $community->multa_dia_limite,
             'meses_adelanto' => (int) $community->meses_adelanto,
             'cobradores' => self::cobradores($community->id),
             // Montos de la cuota con su fecha, para calcular en el equipo los meses por adelantado.
@@ -100,6 +147,17 @@ class AjustesService
             'multa_label' => (int) $community->multa_cents > 0 ? PadronService::money((int) $community->multa_cents) : null,
             'updated_at' => $community->updated_at?->toIso8601String(),
         ];
+    }
+
+    /** Cuota del periodo en curso, o null si todavía no hay. */
+    public static function cuotaActual(Community $community): ?int
+    {
+        $now = now();
+        $start = Calendario::inicio((int) $now->format('n'), (int) $community->periodicidad_meses);
+
+        return Cuota::withoutGlobalScopes()->where('community_id', $community->id)
+            ->whereDate('valid_from', '<=', sprintf('%04d-%02d-01', (int) $now->format('Y'), $start))
+            ->orderByDesc('valid_from')->value('amount_cents');
     }
 
     /** Nombres de los cobradores activos (para el recibo). */

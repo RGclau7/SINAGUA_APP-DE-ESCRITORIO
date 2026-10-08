@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Cobranza\CobranzaService;
 use App\Cobranza\CobroAutomatico;
 use App\Models\AuditLog;
 use App\Models\Cargo;
@@ -163,34 +164,58 @@ class CobranzaTest extends TestCase
         $this->assertSame('void', SyncChange::where('entity', 'pagos')->latest('id')->value('op'));
     }
 
-    public function test_overdue_months_get_the_community_fine_automatically(): void
+    public function test_unpaid_periods_get_the_community_fine_after_the_last_pay_day(): void
     {
-        $this->patchJson('/api/v1/ajustes', ['multa_cents' => 5000, 'multa_dia_limite' => 10])->assertOk()
-            ->assertJsonPath('data.multa_label', '$50.00');
+        $this->patchJson('/api/v1/ajustes', ['multa_cents' => 5000, 'dias_pago' => [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]])->assertOk()
+            ->assertJsonPath('data.multa_label', '$50.00')
+            ->assertJsonPath('data.dias_pago.19', 20);
 
-        // Septiembre vence el 10 de octubre: hoy (15 de octubre) ya tiene multa; octubre todavía no.
+        // Hoy 15 de octubre: septiembre ya venció (se pagaba hasta el 20 de septiembre); octubre todavía no.
         app(CobroAutomatico::class)->run($this->community->fresh());
         $multas = Cargo::where('familia_id', $this->beto['familia'])->where('concept', 'multa')->get();
         $this->assertCount(1, $multas);
         $this->assertSame(5000, $multas[0]->amount_cents);
         $this->assertSame('No pagó septiembre 2026 a tiempo', $multas[0]->description);
 
-        // No se repite, y un mes pagado a tiempo no lleva multa.
+        // No se repite.
         app(CobroAutomatico::class)->run($this->community->fresh());
         $this->assertCount(1, Cargo::where('familia_id', $this->beto['familia'])->where('concept', 'multa')->get());
 
-        // Mes con mes se va sumando.
-        $this->travelTo('2026-11-11 08:00:00');
+        // Periodo con periodo se va sumando; noviembre se generó solo.
+        $this->travelTo('2026-11-21 08:00:00');
         app(CobroAutomatico::class)->run($this->community->fresh());
-        $this->assertCount(2, Cargo::where('familia_id', $this->beto['familia'])->where('concept', 'multa')->get());
-        // Noviembre se generó solo.
+        $this->assertCount(3, Cargo::where('familia_id', $this->beto['familia'])->where('concept', 'multa')->get());
         $this->assertTrue(Cargo::where('familia_id', $this->beto['familia'])->where('month', 11)->where('concept', 'cuota')->exists());
+    }
+
+    public function test_bimonthly_collection_and_pay_days_rule(): void
+    {
+        // Septiembre–octubre ya se cobró: la cuota nueva aplica desde noviembre.
+        $this->patchJson('/api/v1/ajustes', ['periodicidad_meses' => 2, 'cuota_cents' => 28000, 'dias_pago' => [5, 20], 'cobro_fuera_de_dias' => false])->assertOk()
+            ->assertJsonPath('data.cuota_cents', 15000);
+
+        // Noviembre–diciembre es un solo periodo.
+        $this->travelTo('2026-11-05 09:00:00');
+        app(CobroAutomatico::class)->run($this->community->fresh());
+        $nov = Cargo::where('familia_id', $this->ana['familia'])->where('month', 11)->firstOrFail();
+        $this->assertSame(2, $nov->meses);
+        $this->assertSame(28000, $nov->amount_cents);
+        $this->assertSame('Cuota de noviembre–diciembre 2026', CobranzaService::concept($nov));
+
+        // El 5 es día de cobro; el 6 no, y la comunidad no cobra fuera de sus días.
+        $this->postJson('/api/v1/pagos', ['familia_id' => $this->ana['familia'], 'cargo_ids' => [$nov->id]])->assertCreated();
+        $this->travelTo('2026-11-06 09:00:00');
+        [$sep] = $this->cargos($this->beto['familia']);
+        $this->postJson('/api/v1/pagos', ['familia_id' => $this->beto['familia'], 'cargo_ids' => [$sep]])
+            ->assertStatus(422)->assertJsonPath('error.code', 'not_pay_day')
+            ->assertJsonPath('error.message', 'Hoy no es día de cobro. Se cobra los días 5 y 20 de cada mes.');
     }
 
     public function test_special_cuota_and_paying_months_ahead_up_to_the_limit(): void
     {
         $this->patchJson("/api/v1/padron/familias/{$this->beto['familia']}", ['cuota_especial_cents' => 30000])->assertOk();
         $this->patchJson('/api/v1/ajustes', ['meses_adelanto' => 2])->assertOk();
+        // Se cobra cada mes: 2 periodos por adelantado = noviembre y diciembre.
 
         // Noviembre y diciembre por adelantado, con la cuota especial.
         $pago = $this->postJson('/api/v1/pagos', ['familia_id' => $this->beto['familia'], 'cargo_ids' => [],
@@ -200,7 +225,7 @@ class CobranzaTest extends TestCase
 
         $this->postJson('/api/v1/pagos', ['familia_id' => $this->beto['familia'], 'cargo_ids' => [], 'advance' => [['year' => 2027, 'month' => 1]]])
             ->assertStatus(422)->assertJsonPath('error.code', 'too_far_ahead')
-            ->assertJsonPath('error.message', 'Solo se pueden pagar 2 meses por adelantado.');
+            ->assertJsonPath('error.message', 'Solo se pueden pagar 2 periodo(s) por adelantado.');
 
         // Al llegar noviembre no se duplica: ya estaba pagado.
         $this->travelTo('2026-11-02 08:00:00');

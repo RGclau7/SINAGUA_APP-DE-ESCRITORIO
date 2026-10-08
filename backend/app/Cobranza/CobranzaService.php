@@ -4,6 +4,7 @@ namespace App\Cobranza;
 
 use App\Auth\AccessRules;
 use App\Comunidad\AjustesService;
+use App\Comunidad\Calendario;
 use App\Cuotas\CuotasPublisher;
 use App\Cuotas\CuotasService;
 use App\Exceptions\ApiException;
@@ -78,6 +79,12 @@ class CobranzaService
 
         return DB::transaction(function () use ($actor, $familia, $cargoIds, $folio, $deviceId, $id, $amounts, $paidAt, $advance, $cobradores) {
             $folio = $folio === null ? $this->nextWebFolio() : $this->validateFolio($folio, $deviceId);
+            // Si la comunidad solo cobra en sus días de pago, fuera de ellos no se recibe.
+            $community = $this->context->runAsSystem(fn () => Community::find($familia->community_id));
+            $when = $paidAt !== null ? now()->parse($paidAt) : now();
+            if (! $community->cobro_fuera_de_dias && ! Calendario::esDiaDePago($community, $when)) {
+                throw new ApiException('not_pay_day', 'Hoy no es día de cobro. Se cobra '.Calendario::describeDias(Calendario::dias($community)).' de cada mes.', 422);
+            }
             // Meses por adelantado: su cargo se crea al pagarlos (con el mismo id que en el equipo).
             foreach ($advance as $month) {
                 $this->ensureAdvanceCargo($familia, (int) ($month['year'] ?? 0), (int) ($month['month'] ?? 0));
@@ -139,19 +146,21 @@ class CobranzaService
     }
 
     /**
-     * Crea (si no existe) el cargo de un mes futuro para pagarlo por adelantado, respetando el
-     * máximo de meses de la comunidad. Usa la cuota especial del titular o la cuota de ese mes.
+     * Crea (si no existe) el cargo de un periodo futuro para pagarlo por adelantado, respetando el
+     * máximo de periodos de la comunidad. Usa la cuota especial del titular o la cuota de ese periodo.
      */
     private function ensureAdvanceCargo(Familia $familia, int $year, int $month): void
     {
         $community = $this->context->runAsSystem(fn () => Community::find($familia->community_id));
+        $meses = max(1, (int) $community->periodicidad_meses);
         $now = now();
-        $ahead = ($year - (int) $now->format('Y')) * 12 + ($month - (int) $now->format('n'));
-        if ($month < 1 || $month > 12 || $ahead < 0) {
-            throw new ApiException('validation_error', 'Mes por adelantado no válido.', 422);
+        $currentStart = Calendario::inicio((int) $now->format('n'), $meses);
+        $ahead = ($year - (int) $now->format('Y')) * 12 + ($month - $currentStart);
+        if ($month < 1 || $month > 12 || $ahead < 0 || ! Calendario::esInicio($month, $meses)) {
+            throw new ApiException('validation_error', 'Periodo por adelantado no válido.', 422);
         }
-        if ($ahead > (int) $community->meses_adelanto) {
-            throw new ApiException('too_far_ahead', "Solo se pueden pagar {$community->meses_adelanto} meses por adelantado.", 422);
+        if (intdiv($ahead, $meses) > (int) $community->meses_adelanto) {
+            throw new ApiException('too_far_ahead', "Solo se pueden pagar {$community->meses_adelanto} periodo(s) por adelantado.", 422);
         }
 
         $periodoId = CuotasService::periodoId($familia->community_id, $year, $month);
@@ -166,7 +175,7 @@ class CobranzaService
                 ?? throw new ApiException('no_cuota', 'No hay una cuota para '.Periodo::monthLabel($year, $month).'.', 422);
             $periodo = new Periodo;
             $periodo->id = $periodoId;
-            $periodo->forceFill(['year' => $year, 'month' => $month, 'cuota_id' => $cuota->id, 'amount_cents' => $cuota->amount_cents])->save();
+            $periodo->forceFill(['year' => $year, 'month' => $month, 'meses' => $meses, 'cuota_id' => $cuota->id, 'amount_cents' => $cuota->amount_cents])->save();
         }
 
         $cargo = new Cargo;
@@ -177,6 +186,7 @@ class CobranzaService
             'concept' => Cargo::CUOTA,
             'year' => $year,
             'month' => $month,
+            'meses' => $periodo->meses ?? $meses,
             'amount_cents' => $familia->cuota_especial_cents ?? $periodo->amount_cents,
         ])->save();
         app(CuotasPublisher::class)->publish($cargo, 'create');
@@ -238,7 +248,7 @@ class CobranzaService
     /** "Cuota de octubre 2026" o "Multa: No asistió a la faena (octubre 2026)". */
     public static function concept(Cargo $cargo): string
     {
-        $month = Periodo::monthLabel($cargo->year, $cargo->month);
+        $month = Calendario::label($cargo->year, $cargo->month, (int) ($cargo->meses ?? 1));
 
         return $cargo->concept === Cargo::MULTA ? "Multa: {$cargo->description} ({$month})" : "Cuota de {$month}";
     }
