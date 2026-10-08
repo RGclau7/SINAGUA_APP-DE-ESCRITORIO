@@ -8,6 +8,7 @@ use App\Cuotas\CuotasService;
 use App\Models\Asignacion;
 use App\Models\Cargo;
 use App\Models\CategoriaIngreso;
+use App\Models\Entrega;
 use App\Models\Gasto;
 use App\Models\Ingreso;
 use App\Models\Pago;
@@ -16,6 +17,7 @@ use App\Sync\Handlers\AjustesSyncHandler;
 use App\Sync\Handlers\AsignacionesSyncHandler;
 use App\Sync\Handlers\AuditLogSyncHandler;
 use App\Sync\Handlers\CuotasSyncHandler;
+use App\Sync\Handlers\EntregasSyncHandler;
 use App\Sync\Handlers\GastosSyncHandler;
 use App\Sync\Handlers\IngresosSyncHandler;
 use App\Sync\Handlers\PadronSyncHandler;
@@ -42,6 +44,7 @@ class SyncServiceProvider extends ServiceProvider
                 $registry->register($entity, $this->app->make(CuotasSyncHandler::class, ['entity' => $entity]));
             }
             $registry->register(Gasto::ENTITY, $this->app->make(GastosSyncHandler::class));
+            $registry->register(Entrega::ENTITY, $this->app->make(EntregasSyncHandler::class));
             foreach ([CategoriaIngreso::ENTITY, Ingreso::ENTITY] as $entity) {
                 $registry->register($entity, $this->app->make(IngresosSyncHandler::class, ['entity' => $entity]));
             }

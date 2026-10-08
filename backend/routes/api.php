@@ -8,6 +8,7 @@ use App\Http\Controllers\Api\V1\CobradoresController;
 use App\Http\Controllers\Api\V1\CobranzaController;
 use App\Http\Controllers\Api\V1\CuotasController;
 use App\Http\Controllers\Api\V1\DeviceController;
+use App\Http\Controllers\Api\V1\EntregasController;
 use App\Http\Controllers\Api\V1\GastosController;
 use App\Http\Controllers\Api\V1\HealthController;
 use App\Http\Controllers\Api\V1\IngresosController;
@@ -110,6 +111,14 @@ Route::middleware(['auth:sanctum', 'active'])->group(function () {
             Route::post('/gastos/{id}/comprobante', [GastosController::class, 'uploadComprobante'])->whereUuid('id')->name('gastos.comprobante.store');
             Route::get('/gastos/{id}/comprobante', [GastosController::class, 'downloadComprobante'])->whereUuid('id')->name('gastos.comprobante.show');
         });
+
+        // Entregas y cortes (M10): cada quien ve su corte; quien confirma dinero, todos.
+        Route::middleware('perm:'.Permissions::DINERO_CONFIRMAR.','.Permissions::CORTES_GENERAR_PROPIO)->group(function () {
+            Route::get('/cortes', [EntregasController::class, 'cortes'])->name('cortes.index');
+            Route::get('/cortes/{cobradorId}', [EntregasController::class, 'corte'])->whereUuid('cobradorId')->name('cortes.show');
+            Route::get('/entregas', [EntregasController::class, 'index'])->name('entregas.index');
+        });
+        Route::post('/entregas', [EntregasController::class, 'store'])->middleware('perm:'.Permissions::DINERO_CONFIRMAR)->name('entregas.store');
 
         // Usuarios y permisos (M2): solo quien tiene usuarios.gestionar (administrador).
         Route::middleware('perm:'.Permissions::USUARIOS_GESTIONAR)->group(function () {
