@@ -33,6 +33,7 @@ public partial class MainViewModel : ViewModelBase
     private readonly Sinagua.Core.Gastos.GastosDirectory? _gastos;
     private readonly Sinagua.Core.Entregas.EntregasDirectory? _entregas;
     private readonly Sinagua.Core.Alertas.AlertasDirectory? _alertas;
+    private readonly Sinagua.Core.Reportes.ReportesDirectory? _reportes;
 
     [ObservableProperty]
     private ViewModelBase _currentPage;
@@ -42,8 +43,10 @@ public partial class MainViewModel : ViewModelBase
         CuotasDirectory cuotas, MovementVoider voider, CobranzaDirectory cobranza,
         Sinagua.Core.Comunidad.AjustesDirectory? ajustes = null, Sinagua.Core.Ingresos.IngresosDirectory? ingresos = null,
         Sinagua.Core.Gastos.GastosDirectory? gastos = null, Sinagua.Core.Entregas.EntregasDirectory? entregas = null,
-        Sinagua.Core.Alertas.AlertasDirectory? alertas = null)
+        Sinagua.Core.Alertas.AlertasDirectory? alertas = null,
+        Sinagua.Core.Reportes.ReportesDirectory? reportes = null)
     {
+        _reportes = reportes;
         _alertas = alertas;
         _entregas = entregas;
         _gastos = gastos;
@@ -88,6 +91,7 @@ public partial class MainViewModel : ViewModelBase
         shell = new ShellViewModel(session, _connection, _auth, _theme, _preferences, (module, s) => module switch
         {
             ModuleViewModel.HomeKey => new HomeViewModel(_cobranza, _ajustes, s, _sync, Go, _alertas),
+            ModuleViewModel.ReportesKey when _reportes is not null => new ReportesViewModel(_reportes, s, _sync),
             ModuleViewModel.AlertasKey when _alertas is not null => new AlertasViewModel(_alertas, s, _sync, key => Go(key, null)),
             ModuleViewModel.UsersKey => new UsersViewModel(_users, s, _connection, _sync),
             ModuleViewModel.CommunitiesKey => new CommunitiesViewModel(_api),

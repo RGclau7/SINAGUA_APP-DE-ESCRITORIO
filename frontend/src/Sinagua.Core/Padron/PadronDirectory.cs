@@ -595,7 +595,7 @@ public class PadronDirectory(IDbContextFactory<SinaguaDbContext> dbFactory, IDeb
         return words.All(w => key.Any(k => k.StartsWith(w, StringComparison.Ordinal)));
     }
 
-    public static string Money(long cents) => "$" + (cents / 100m).ToString("N2", CultureInfo.InvariantCulture);
+    public static string Money(long cents) => (cents < 0 ? "-$" : "$") + (Math.Abs(cents) / 100m).ToString("N2", CultureInfo.InvariantCulture);
 
     public static string? ValidateVivienda(string address) => address.Length switch
     {

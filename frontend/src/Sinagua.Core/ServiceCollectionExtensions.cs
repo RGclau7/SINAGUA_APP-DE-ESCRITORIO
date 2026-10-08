@@ -65,6 +65,7 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<EntregasDirectory>();
         services.AddSingleton<IChangeApplier, EntregasChangeApplier>();
         services.AddSingleton<Alertas.AlertasDirectory>();
+        services.AddSingleton<Reportes.ReportesDirectory>();
         services.AddSingleton<MovementVoider>();
 
         return services;
