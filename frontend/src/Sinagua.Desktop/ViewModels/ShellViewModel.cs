@@ -19,7 +19,7 @@ public partial class ShellViewModel : ViewModelBase
         new(ModuleViewModel.CuotasKey, "M5", "Cómo se cobra (cuota, días de pago y multa), multas e historial.", ModuleIcons.Calendar, Panels.Admin),
         new(ModuleViewModel.CobranzaKey, "M7", "Busque al titular, vea quién debe, marque lo que paga y entregue el recibo.", ModuleIcons.Cash, Panels.Admin, Panels.Cobrador),
         new(ModuleViewModel.IngresosKey, "M8", "Dinero que entra además de las cuotas (baños, salón…), cada categoría con su saldo.", ModuleIcons.Drop, Panels.Admin),
-        new("Gastos", "M9", "Gastos por categoría con comprobante.", ModuleIcons.Receipt, Panels.Admin),
+        new(ModuleViewModel.GastosKey, "M9", "Lo que se gasta, de qué fondo sale y su comprobante.", ModuleIcons.Receipt, Panels.Admin),
         new("Entregas y cortes", "M10", "Entregas al encargado y corte por cobrador.", ModuleIcons.Swap, Panels.Admin, Panels.Cobrador),
         new("Alertas", "M11", "Diferencias de conciliación y comprobantes faltantes.", ModuleIcons.Bell, Panels.Admin),
         new("Reportes", "M12", "Reportes por periodo, cobrador y rubro en PDF.", ModuleIcons.Chart, Panels.Admin),

@@ -12,6 +12,7 @@ using Sinagua.Core.Comunidad;
 using Sinagua.Core.Connectivity;
 using Sinagua.Core.Cuotas;
 using Sinagua.Core.Data;
+using Sinagua.Core.Gastos;
 using Sinagua.Core.Ingresos;
 using Sinagua.Core.Sync;
 using Sinagua.Core.Users;
@@ -56,6 +57,10 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<IngresosDirectory>();
         services.AddSingleton<IChangeApplier, CategoriasIngresoChangeApplier>();
         services.AddSingleton<IChangeApplier, IngresosChangeApplier>();
+        services.AddSingleton(new ComprobanteStore(Path.Combine(Path.GetDirectoryName(Path.GetFullPath(databasePath)) ?? ".", "comprobantes")));
+        services.AddSingleton<GastosDirectory>();
+        services.AddSingleton<IChangeApplier, GastosChangeApplier>();
+        services.AddSingleton<IAfterSyncStep, ComprobanteUploader>();
         services.AddSingleton<MovementVoider>();
 
         return services;

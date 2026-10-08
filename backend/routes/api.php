@@ -8,6 +8,7 @@ use App\Http\Controllers\Api\V1\CobradoresController;
 use App\Http\Controllers\Api\V1\CobranzaController;
 use App\Http\Controllers\Api\V1\CuotasController;
 use App\Http\Controllers\Api\V1\DeviceController;
+use App\Http\Controllers\Api\V1\GastosController;
 use App\Http\Controllers\Api\V1\HealthController;
 use App\Http\Controllers\Api\V1\IngresosController;
 use App\Http\Controllers\Api\V1\MovementController;
@@ -94,13 +95,20 @@ Route::middleware(['auth:sanctum', 'active'])->group(function () {
             Route::post('/pagos', [CobranzaController::class, 'store'])->name('pagos.store');
         });
 
-        // Ingresos extras (M8): categorías (fondos) y lo que entra a cada una.
+        // Ingresos extras (M8) y gastos (M9): categorías (fondos), lo que entra y lo que sale.
         Route::middleware('perm:'.Permissions::INGRESOS_GASTOS_REGISTRAR)->group(function () {
             Route::get('/ingresos/categorias', [IngresosController::class, 'categorias'])->name('ingresos.categorias.index');
             Route::post('/ingresos/categorias', [IngresosController::class, 'storeCategoria'])->name('ingresos.categorias.store');
             Route::patch('/ingresos/categorias/{id}', [IngresosController::class, 'updateCategoria'])->whereUuid('id')->name('ingresos.categorias.update');
             Route::get('/ingresos', [IngresosController::class, 'index'])->name('ingresos.index');
             Route::post('/ingresos', [IngresosController::class, 'store'])->name('ingresos.store');
+
+            // Gastos (M9): cada uno sale de un fondo; el comprobante se sube aparte.
+            Route::get('/fondos', [GastosController::class, 'fondos'])->name('fondos.index');
+            Route::get('/gastos', [GastosController::class, 'index'])->name('gastos.index');
+            Route::post('/gastos', [GastosController::class, 'store'])->name('gastos.store');
+            Route::post('/gastos/{id}/comprobante', [GastosController::class, 'uploadComprobante'])->whereUuid('id')->name('gastos.comprobante.store');
+            Route::get('/gastos/{id}/comprobante', [GastosController::class, 'downloadComprobante'])->whereUuid('id')->name('gastos.comprobante.show');
         });
 
         // Usuarios y permisos (M2): solo quien tiene usuarios.gestionar (administrador).

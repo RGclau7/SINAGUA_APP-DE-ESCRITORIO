@@ -652,6 +652,35 @@
             <Setter Property="Background" Value="{DynamicResource AccentSoft}" />
         </Style>
 
+        <!-- Saldo en negativo -->
+        <Style Selector="TextBlock.negative">
+            <Setter Property="Foreground" Value="{DynamicResource DangerText}" />
+        </Style>
+
+        <!-- Tarjetas de fondos (Ingresos extras y Gastos): clic = ver solo los suyos -->
+        <Style Selector="ListBox.fondos">
+            <Setter Property="Background" Value="Transparent" />
+        </Style>
+        <Style Selector="ListBox.fondos ListBoxItem">
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="Margin" Value="0,0,10,10" />
+        </Style>
+        <Style Selector="ListBox.fondos ListBoxItem /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource Surface}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource Line}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="10" />
+        </Style>
+        <Style Selector="ListBox.fondos ListBoxItem:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource SurfaceAlt}" />
+        </Style>
+        <Style Selector="ListBox.fondos ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource AccentSoft}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource Accent}" />
+            <Setter Property="BorderThickness" Value="2" />
+        </Style>
+
+
         <!-- Indicador de conexión -->
         <Style Selector="Ellipse.status">
             <Setter Property="Width" Value="8" />

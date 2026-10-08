@@ -35,7 +35,7 @@ public class ScreenshotTests
         var auth = new AuthService(db, api, new InMemoryTokenStore(), connectivity, sync);
         var directory = new UserDirectory(db);
         var theme = new ThemeViewModel(PreferencesStore.InMemory());
-        var vm = new MainViewModel(connection, auth, directory, sync, theme, PreferencesStore.InMemory(), api, new AuditQuery(db), new Sinagua.Core.Padron.PadronDirectory(db, new Sinagua.Core.Padron.NoDebts()), new Sinagua.Core.Cuotas.CuotasDirectory(db), new Sinagua.Core.Movements.MovementVoider(db), new Sinagua.Core.Cobradores.AsignacionesDirectory(db), new Sinagua.Core.Cobranza.CobranzaDirectory(db, new Sinagua.Core.Data.FolioService(db)), new Sinagua.Core.Comunidad.AjustesDirectory(db), new Sinagua.Core.Ingresos.IngresosDirectory(db));
+        var vm = new MainViewModel(connection, auth, directory, sync, theme, PreferencesStore.InMemory(), api, new AuditQuery(db), new Sinagua.Core.Padron.PadronDirectory(db, new Sinagua.Core.Padron.NoDebts()), new Sinagua.Core.Cuotas.CuotasDirectory(db), new Sinagua.Core.Movements.MovementVoider(db), new Sinagua.Core.Cobradores.AsignacionesDirectory(db), new Sinagua.Core.Cobranza.CobranzaDirectory(db, new Sinagua.Core.Data.FolioService(db)), new Sinagua.Core.Comunidad.AjustesDirectory(db), new Sinagua.Core.Ingresos.IngresosDirectory(db), GastosTests.Directory(db));
         var window = new MainWindow(auth) { DataContext = vm, Width = 1366, Height = 768 };
         window.Show();
 
@@ -209,6 +209,20 @@ public class ScreenshotTests
         await Task.Delay(300);
         Save(window, $"ingresos-registrar-{suffix}");
         ingresos.CloseFormCommand.Execute(null);
+
+        // Gastos: fondos con su saldo y el registro de un gasto.
+        await GastosTests.SeedAsync(db, session);
+        shell.SelectedModule = shell.Modules.First(m => m.Title == ModuleViewModel.GastosKey);
+        var gastos = Assert.IsType<GastosViewModel>(shell.CurrentContent);
+        await gastos.RefreshAsync();
+        Dispatcher.UIThread.RunJobs();
+        Save(window, $"gastos-{suffix}");
+        gastos.NewGastoCommand.Execute(null);
+        gastos.FormConcepto = "Cloro para el tanque";
+        gastos.FormAmount = "80";
+        await Task.Delay(300);
+        Save(window, $"gastos-registrar-{suffix}");
+        gastos.CloseFormCommand.Execute(null);
 
         // Bitácora (solo lectura, sin botón +) y su detalle.
         await BitacoraTests.SeedAsync(db, 14);

@@ -36,6 +36,60 @@ public class SinaguaApiClient(HttpClient http, ITokenStore tokens) : ISinaguaApi
     public Task<CommunitySummary> CreateCommunityAsync(CreateCommunityRequest request, CancellationToken ct = default)
         => SendAsync<CommunitySummary>(HttpMethod.Post, "admin/communities", request, ct);
 
+    public async Task UploadComprobanteAsync(Guid gastoId, Guid deviceId, string filePath, CancellationToken ct = default)
+    {
+        await using var stream = File.OpenRead(filePath);
+        using var file = new StreamContent(stream);
+        var type = Gastos.ComprobanteStore.Types.GetValueOrDefault(Path.GetExtension(filePath).ToLowerInvariant(), "application/octet-stream");
+        file.Headers.ContentType = new MediaTypeHeaderValue(type);
+        using var form = new MultipartFormDataContent { { file, "archivo", Path.GetFileName(filePath) } };
+        using var request = new HttpRequestMessage(HttpMethod.Post, $"gastos/{gastoId}/comprobante") { Content = form };
+        request.Headers.Add("X-Device-Id", deviceId.ToString());
+        await SendRawAsync(request, ct);
+    }
+
+    public async Task<ComprobanteFile> DownloadComprobanteAsync(Guid gastoId, CancellationToken ct = default)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Get, $"gastos/{gastoId}/comprobante");
+        using var response = await SendRawAsync(request, ct);
+        var ext = response.Content.Headers.ContentType?.MediaType switch
+        {
+            "application/pdf" => "pdf",
+            "image/png" => "png",
+            _ => "jpg",
+        };
+        return new ComprobanteFile(await response.Content.ReadAsByteArrayAsync(ct), ext);
+    }
+
+    /// <summary>Petición sin cuerpo JSON (archivos); lanza ApiException si el servidor la rechaza.</summary>
+    private async Task<HttpResponseMessage> SendRawAsync(HttpRequestMessage request, CancellationToken ct)
+    {
+        request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
+        if (HasSession)
+        {
+            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", tokens.Token);
+        }
+
+        var response = await http.SendAsync(request, ct);
+        if (response.IsSuccessStatusCode)
+        {
+            return response;
+        }
+
+        ApiErrorEnvelope? error = null;
+        try
+        {
+            error = await response.Content.ReadFromJsonAsync<ApiErrorEnvelope>(JsonDefaults.Options, ct);
+        }
+        catch (System.Text.Json.JsonException)
+        {
+            // Respuesta que no viene de la API.
+        }
+        response.Dispose();
+        throw new ApiException(response.StatusCode, error?.Error.Code ?? "http_error",
+            error?.Error.Message ?? "No se pudo completar la operación en el servidor. Intenta de nuevo en unos minutos.");
+    }
+
     private static Dictionary<string, string[]>? FieldErrors(JsonElement? details)
     {
         if (details is not { ValueKind: JsonValueKind.Object } obj)

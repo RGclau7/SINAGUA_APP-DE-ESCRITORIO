@@ -16,4 +16,7 @@ return [
         'token_lifetime_hours' => (int) env('AUTH_TOKEN_LIFETIME_HOURS', 12),
     ],
 
+    // Disco donde se guardan las fotos y PDF de los comprobantes de gasto (MinIO en desarrollo).
+    'comprobantes_disk' => env('SINAGUA_COMPROBANTES_DISK', 's3'),
+
 ];

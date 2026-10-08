@@ -26,7 +26,8 @@ trait Voidable
     public static function bootVoidable(): void
     {
         static::updating(function (Model $model) {
-            $changed = array_diff(array_keys($model->getDirty()), self::VOID_FIELDS);
+            $allowed = [...self::VOID_FIELDS, ...(method_exists($model, 'mutableFields') ? $model->mutableFields() : [])];
+            $changed = array_diff(array_keys($model->getDirty()), $allowed);
             if ($changed !== []) {
                 throw new LogicException('Un movimiento no se modifica; solo puede anularse con motivo.');
             }

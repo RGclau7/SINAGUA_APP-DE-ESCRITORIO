@@ -158,6 +158,22 @@ public class FakeApi : ISinaguaApi
         }
     }
 
+    /// <summary>Comprobantes subidos: gasto → nombre del archivo.</summary>
+    public Dictionary<Guid, string> Comprobantes { get; } = [];
+
+    public Task UploadComprobanteAsync(Guid gastoId, Guid deviceId, string filePath, CancellationToken ct = default)
+    {
+        ThrowIfOffline();
+        Comprobantes[gastoId] = Path.GetFileName(filePath);
+        return Task.CompletedTask;
+    }
+
+    public Task<ComprobanteFile> DownloadComprobanteAsync(Guid gastoId, CancellationToken ct = default)
+    {
+        ThrowIfOffline();
+        return Task.FromResult(new ComprobanteFile("%PDF-1.4"u8.ToArray(), "pdf"));
+    }
+
     private void ThrowIfOffline()
     {
         if (Offline)

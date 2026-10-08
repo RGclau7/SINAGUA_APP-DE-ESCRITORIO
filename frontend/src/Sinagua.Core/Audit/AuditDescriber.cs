@@ -207,6 +207,16 @@ public static class AuditDescriber
                 }
                 return new($"{who} registró un ingreso de {MoneyOf(data, "amount_cents")} en {Text(data, "categoria") ?? "una categoría"}.", AuditKind.Created, changes, notes);
 
+            case "gasto.created":
+                if (Text(data, "spent_on") is { } dia)
+                {
+                    notes.Add($"Fecha del gasto: {dia}.");
+                }
+                return new($"{who} registró un gasto de {MoneyOf(data, "amount_cents")} por «{Text(data, "concepto") ?? ""}», del fondo {Text(data, "fondo") ?? ""}.", AuditKind.Created, changes, notes);
+
+            case "gasto.comprobante":
+                return new($"{who} adjuntó el comprobante del gasto «{Text(data, "concepto") ?? ""}».", AuditKind.Changed, changes, notes);
+
             case "asignacion.created":
                 if (Text(data, "previous_cobrador") is { } previous)
                 {

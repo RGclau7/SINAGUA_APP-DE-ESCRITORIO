@@ -9,8 +9,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
  * Categoría de ingreso extra (Baños comunitarios, Renta del salón…). Es un fondo: su saldo es
- * la suma de sus ingresos vigentes (M9 restará los gastos que salgan de él). No se borra; se
- * desactiva para que ya no se use.
+ * lo que ha entrado menos los gastos que salieron de él. No se borra; se desactiva para que ya
+ * no se use.
  */
 class CategoriaIngreso extends Model
 {
@@ -30,9 +30,15 @@ class CategoriaIngreso extends Model
         return $this->hasMany(Ingreso::class, 'categoria_id');
     }
 
-    /** Lo que hay en el fondo: ingresos sin anular. */
+    public function gastos(): HasMany
+    {
+        return $this->hasMany(Gasto::class, 'fondo_id');
+    }
+
+    /** Lo que hay en el fondo: ingresos menos gastos, sin contar los anulados. */
     public function saldoCents(): int
     {
-        return (int) $this->ingresos()->whereNull('voided_at')->sum('amount_cents');
+        return (int) $this->ingresos()->whereNull('voided_at')->sum('amount_cents')
+            - (int) $this->gastos()->whereNull('voided_at')->sum('amount_cents');
     }
 }

@@ -32,6 +32,7 @@ public partial class MainViewModel : ViewModelBase
     private readonly CobranzaDirectory _cobranza;
     private readonly Sinagua.Core.Comunidad.AjustesDirectory? _ajustes;
     private readonly Sinagua.Core.Ingresos.IngresosDirectory? _ingresos;
+    private readonly Sinagua.Core.Gastos.GastosDirectory? _gastos;
 
     [ObservableProperty]
     private ViewModelBase _currentPage;
@@ -39,8 +40,10 @@ public partial class MainViewModel : ViewModelBase
     public MainViewModel(ConnectionStatusViewModel connection, AuthService auth, UserDirectory users, SyncService sync,
         ThemeViewModel theme, PreferencesStore preferences, ISinaguaApi api, AuditQuery audit, PadronDirectory padron,
         CuotasDirectory cuotas, MovementVoider voider, AsignacionesDirectory asignaciones, CobranzaDirectory cobranza,
-        Sinagua.Core.Comunidad.AjustesDirectory? ajustes = null, Sinagua.Core.Ingresos.IngresosDirectory? ingresos = null)
+        Sinagua.Core.Comunidad.AjustesDirectory? ajustes = null, Sinagua.Core.Ingresos.IngresosDirectory? ingresos = null,
+        Sinagua.Core.Gastos.GastosDirectory? gastos = null)
     {
+        _gastos = gastos;
         _ajustes = ajustes;
         _ingresos = ingresos;
         _cobranza = cobranza;
@@ -92,6 +95,7 @@ public partial class MainViewModel : ViewModelBase
             ModuleViewModel.MisViviendasKey => new MisViviendasViewModel(_asignaciones, s, _sync),
             ModuleViewModel.CobranzaKey => new CobranzaViewModel(_cobranza, _voider, s, _connection, _sync, _ajustes),
             ModuleViewModel.IngresosKey when _ingresos is not null => new IngresosViewModel(_ingresos, _voider, s, _connection, _sync),
+            ModuleViewModel.GastosKey when _gastos is not null => new GastosViewModel(_gastos, _voider, s, _connection, _sync, _api),
             _ => null,
         });
         CurrentPage = shell;

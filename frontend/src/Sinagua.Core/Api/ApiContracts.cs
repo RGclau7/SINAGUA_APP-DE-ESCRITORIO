@@ -74,3 +74,6 @@ public record PushResponse(IReadOnlyList<PushResult> Results, DateTimeOffset Ser
 public record ServerChange(long Cursor, string Entity, Guid EntityId, string Op, JsonElement? Payload, DateTimeOffset ChangedAt);
 
 public record PullResponse(IReadOnlyList<ServerChange> Changes, long NextCursor, bool HasMore, DateTimeOffset ServerTime, string? Scope = null);
+
+/// <summary>Comprobante descargado: contenido y extensión (jpg, png o pdf).</summary>
+public record ComprobanteFile(byte[] Content, string Extension);

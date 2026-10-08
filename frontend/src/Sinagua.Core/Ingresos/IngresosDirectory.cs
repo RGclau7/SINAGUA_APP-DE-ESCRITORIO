@@ -51,7 +51,7 @@ public class LocalIngreso : VoidableMovement
     public Guid RecordedBy { get; set; }
 }
 
-/// <summary>Una categoría con lo que hay en su fondo.</summary>
+/// <summary>Una categoría con lo que hay en su fondo (lo que entró menos los gastos que salieron de él).</summary>
 public record CategoriaRow(LocalCategoriaIngreso Categoria, long SaldoCents, int Ingresos, RowState State, string? Message);
 
 public record IngresoRow(LocalIngreso Ingreso, string Categoria, string? RecordedByName, RowState State, string? Message);
@@ -85,14 +85,16 @@ public class IngresosDirectory(IDbContextFactory<SinaguaDbContext> dbFactory, Ti
         EnsureAdmin(session);
         await using var db = await dbFactory.CreateDbContextAsync(ct);
         var ingresos = (await db.Set<LocalIngreso>().AsNoTracking().Where(i => i.VoidedAt == null).ToListAsync(ct)).ToLookup(i => i.CategoriaId);
-        var states = await StatesAsync(db, LocalCategoriaIngreso.Entity, ct);
+        var gastos = (await db.Set<Gastos.LocalGasto>().AsNoTracking().Where(g => g.VoidedAt == null && g.FondoId != null).ToListAsync(ct))
+            .GroupBy(g => g.FondoId!.Value).ToDictionary(g => g.Key, g => g.Sum(x => x.AmountCents));
+        var states = await RowStates.ForAsync(db, LocalCategoriaIngreso.Entity, ct);
 
         return (await db.Set<LocalCategoriaIngreso>().AsNoTracking().ToListAsync(ct))
             .OrderByDescending(c => c.IsActive).ThenBy(c => c.Name, StringComparer.CurrentCultureIgnoreCase)
             .Select(c =>
             {
                 var (state, message) = states.GetValueOrDefault(c.Id, (RowState.Synced, null));
-                return new CategoriaRow(c, ingresos[c.Id].Sum(i => i.AmountCents), ingresos[c.Id].Count(), state, message);
+                return new CategoriaRow(c, ingresos[c.Id].Sum(i => i.AmountCents) - gastos.GetValueOrDefault(c.Id), ingresos[c.Id].Count(), state, message);
             })
             .ToList();
     }
@@ -149,7 +151,7 @@ public class IngresosDirectory(IDbContextFactory<SinaguaDbContext> dbFactory, Ti
         await using var db = await dbFactory.CreateDbContextAsync(ct);
         var categorias = await db.Set<LocalCategoriaIngreso>().AsNoTracking().ToDictionaryAsync(c => c.Id, c => c.Name, ct);
         var users = await db.Users.AsNoTracking().ToDictionaryAsync(u => u.Id, u => u.Name, ct);
-        var states = await StatesAsync(db, LocalIngreso.Entity, ct);
+        var states = await RowStates.ForAsync(db, LocalIngreso.Entity, ct);
 
         var rows = (await db.Set<LocalIngreso>().AsNoTracking().ToListAsync(ct))
             .Where(i => categoriaId is null || i.CategoriaId == categoriaId)
@@ -257,17 +259,6 @@ public class IngresosDirectory(IDbContextFactory<SinaguaDbContext> dbFactory, Ti
     }
 
     private static string? NullIfEmpty(string? text) => Registration.Clean(text) is { Length: > 0 } t ? t : null;
-
-    /// <summary>Estado de envío de cada registro: guardado solo aquí, rechazado o ya en el servidor.</summary>
-    private static async Task<Dictionary<Guid, (RowState, string?)>> StatesAsync(SinaguaDbContext db, string entity, CancellationToken ct)
-        => (await db.Outbox.AsNoTracking().Where(o => o.Entity == entity).ToListAsync(ct))
-            .GroupBy(o => o.EntityId)
-            .ToDictionary(g => g.Key, g => g.OrderByDescending(o => o.Sequence).First() switch
-            {
-                { Status: OutboxStatus.Pending } => (RowState.Pending, "Guardado en este equipo; se enviará cuando haya internet."),
-                { Status: OutboxStatus.Rejected } m => (RowState.Rejected, m.RejectionMessage),
-                _ => (RowState.Synced, (string?)null),
-            });
 
     private static void EnsureAdmin(UserSession session)
     {
