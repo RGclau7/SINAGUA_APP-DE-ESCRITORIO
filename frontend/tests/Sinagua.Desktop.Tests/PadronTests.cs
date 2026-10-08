@@ -65,11 +65,11 @@ public class PadronTests
         var (vm, _) = Create(db);
         var familias = vm.Familias;
         await vm.RefreshAsync();
-        Assert.Equal("Todavía no hay familias registradas. Pulse el botón + para agregar.", familias.EmptyMessage);
+        Assert.Equal("Todavía no hay titulares registrados. Pulse el botón + para agregar.", familias.EmptyMessage);
 
         await familias.NewCommand.ExecuteAsync(null);
         Assert.True(familias.IsFormOpen);
-        Assert.Equal("Registrar familia", familias.FormTitle);
+        Assert.Equal("Registrar titular", familias.FormTitle);
         familias.FormGivenNames = "José";
         familias.FormPaternalSurname = "López";
         familias.FormMaternalSurname = "Ruiz";
@@ -78,7 +78,7 @@ public class PadronTests
         await familias.SaveCommand.ExecuteAsync(null);
 
         Assert.False(familias.IsFormOpen);
-        Assert.StartsWith("Familia registrada.", familias.Notice);
+        Assert.StartsWith("Titular registrado.", familias.Notice);
         var row = Assert.Single(familias.Rows);
         Assert.Equal("López Ruiz", row.Name);
         Assert.Equal("Titular: José López Ruiz", row.HeadLabel);
@@ -102,11 +102,11 @@ public class PadronTests
         familias.FormAddress = "calle hidalgo 10";
         familias.FormNeighborhood = "centro";
         await WaitAsync(() => familias.HasSharedWarning);
-        Assert.Equal("En Calle Hidalgo 10, Centro ya vive: Morales Cruz. ¿Registrar otra familia en el mismo domicilio?", familias.SharedWarning);
+        Assert.Equal("En Calle Hidalgo 10, Centro ya hay titular: Morales Cruz. ¿Registrar otro titular en la misma casa?", familias.SharedWarning);
 
         await familias.SaveCommand.ExecuteAsync(null);
         Assert.True(familias.IsFormOpen);
-        Assert.Equal("Marque la casilla para confirmar que es otra familia en el mismo domicilio.", familias.Message);
+        Assert.Equal("Marque la casilla para confirmar que es otro titular en la misma casa.", familias.Message);
 
         familias.ConfirmShared = true;
         await familias.SaveCommand.ExecuteAsync(null);
@@ -142,7 +142,7 @@ public class PadronTests
 
         await familias.ConfirmDeactivateCommand.ExecuteAsync(null);
         Assert.False(familias.IsFormOpen);
-        Assert.Contains("Familia dada de baja.", familias.Notice);
+        Assert.Contains("Titular dado de baja.", familias.Notice);
         Assert.Contains("se conserva", familias.Notice);
         Assert.Contains("3 integrante(s)", familias.Notice);
         Assert.Empty(familias.Rows);

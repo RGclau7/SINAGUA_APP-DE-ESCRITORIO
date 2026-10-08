@@ -8,11 +8,11 @@
              x:DataType="vm:FamiliasViewModel">
 
     <c:ListPageLayout IsFormOpen="{Binding IsFormOpen}" FormTitle="{Binding FormTitle}" FormSubtitle="{Binding FormSubtitle}"
-                      AddCommand="{Binding NewCommand}" AddLabel="Registrar familia" CloseCommand="{Binding CloseFormCommand}"
+                      AddCommand="{Binding NewCommand}" AddLabel="Registrar titular" CloseCommand="{Binding CloseFormCommand}"
                       Notice="{Binding Notice}" FormWidth="460">
 
         <c:ListPageLayout.Toolbar>
-            <views:PadronToolbar SearchHint="Buscar por familia, integrante o domicilio" />
+            <views:PadronToolbar SearchHint="Buscar por titular, integrante o domicilio" />
         </c:ListPageLayout.Toolbar>
 
         <c:ListPageLayout.Table>
@@ -21,7 +21,7 @@
                     <Border Background="{DynamicResource SurfaceAlt}" Padding="28,10" CornerRadius="8,8,0,0"
                             BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1">
                         <Grid ColumnDefinitions="*,*,120,250">
-                            <TextBlock Classes="label" Text="FAMILIA" />
+                            <TextBlock Classes="label" Text="TITULAR" />
                             <TextBlock Grid.Column="1" Classes="label" Text="DOMICILIO" />
                             <TextBlock Grid.Column="2" Classes="label" Text="INTEGRANTES" />
                             <TextBlock Grid.Column="3" Classes="label" Text="ESTADO" />
@@ -37,14 +37,17 @@
                                             <TextBlock Text="{Binding Initials}" />
                                         </Border>
                                         <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,12,0">
-                                            <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
-                                            <TextBlock Text="{Binding HeadLabel}" Classes="muted small" TextTrimming="CharacterEllipsis" />
+                                            <TextBlock Text="{Binding Titular}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                            <TextBlock Text="{Binding CuotaLabel}" Classes="muted small" TextTrimming="CharacterEllipsis" />
                                         </StackPanel>
                                         <TextBlock Grid.Column="2" Text="{Binding ViviendaLabel}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,0,12,0" />
                                         <TextBlock Grid.Column="3" Text="{Binding MembersLabel}" Classes="muted" VerticalAlignment="Center" />
                                         <WrapPanel Grid.Column="4" VerticalAlignment="Center">
                                             <Border Classes="pill" Classes.success="{Binding IsActive}" Margin="0,2,6,2">
                                                 <TextBlock Text="{Binding ActiveLabel}" />
+                                            </Border>
+                                            <Border Classes="pill accent" IsVisible="{Binding HasCuotaEspecial}" Margin="0,2,6,2" ToolTip.Tip="{Binding CuotaLabel}">
+                                                <TextBlock Text="Cuota especial" />
                                             </Border>
                                             <Border Classes="pill warning" IsVisible="{Binding HasNoHead}" Margin="0,2,6,2" ToolTip.Tip="Elija un titular: quien responde por la cuota">
                                                 <TextBlock Text="Sin titular" />
@@ -78,7 +81,7 @@
             <StackPanel Spacing="5">
                 <!-- Alta: titular y domicilio -->
                 <StackPanel Spacing="5" IsVisible="{Binding IsNew}">
-                    <TextBlock Classes="h2" Text="Titular" FontSize="14" Margin="0,0,0,4" />
+                    <TextBlock Classes="h2" Text="Titular (quien paga el agua)" FontSize="14" Margin="0,0,0,4" />
                     <TextBlock Classes="label" Text="Nombre(s) *" />
                     <TextBox Text="{Binding FormGivenNames}" Margin="0,0,0,8" />
                     <Grid ColumnDefinitions="*,10,*" Margin="0,0,0,8">
@@ -117,14 +120,8 @@
                     </StackPanel>
                     <StackPanel Spacing="5" IsVisible="{Binding UsesExistingVivienda}">
                         <TextBlock Classes="label" Text="Vivienda *" />
-                        <ComboBox ItemsSource="{Binding Viviendas}" SelectedItem="{Binding FormVivienda}" HorizontalAlignment="Stretch"
-                                  PlaceholderText="Elija el domicilio" Margin="0,0,0,8">
-                            <ComboBox.ItemTemplate>
-                                <DataTemplate x:DataType="padron:PadronOption">
-                                    <TextBlock Text="{Binding Label}" />
-                                </DataTemplate>
-                            </ComboBox.ItemTemplate>
-                        </ComboBox>
+                        <c:SearchPicker ItemsSource="{Binding Viviendas}" SelectedItem="{Binding FormVivienda}" HorizontalAlignment="Stretch"
+                                        Watermark="Escriba calle, número o barrio" Margin="0,0,0,8" />
                     </StackPanel>
 
                     <!-- Varias familias por domicilio: se avisa y se pide confirmar (CDU3, 4a) -->
@@ -134,11 +131,18 @@
                                 <PathIcon Data="{StaticResource IconWarning}" Width="15" Height="15" VerticalAlignment="Top" Margin="0,2,8,0" />
                                 <TextBlock Grid.Column="1" Text="{Binding SharedWarning}" TextWrapping="Wrap" />
                             </Grid>
-                            <CheckBox IsChecked="{Binding ConfirmShared}" Content="Sí, es otra familia en el mismo domicilio" />
+                            <CheckBox IsChecked="{Binding ConfirmShared}" Content="Sí, es otro titular en la misma casa" />
                         </StackPanel>
                     </Border>
 
-                    <TextBlock Classes="label" Text="Nombre de la familia" />
+                    <TextBlock Classes="label" Text="Cuota especial (pesos, opcional)" />
+                    <TextBox Text="{Binding FormCuotaEspecial}" Watermark="Vacío = paga la cuota normal" Margin="0,0,0,8">
+                        <TextBox.InnerLeftContent>
+                            <TextBlock Text="$" Classes="muted" VerticalAlignment="Center" Margin="10,0,0,0" />
+                        </TextBox.InnerLeftContent>
+                    </TextBox>
+
+                    <TextBlock Classes="label" Text="Nombre de la familia (opcional)" />
                     <TextBox Text="{Binding FormFamilyName}" Watermark="{Binding FamilyNameHint}" Margin="0,0,0,8" />
                 </StackPanel>
 
@@ -147,14 +151,16 @@
                     <TextBlock Classes="label" Text="Nombre de la familia *" />
                     <TextBox Text="{Binding FormFamilyName}" Margin="0,0,0,8" />
 
+                    <TextBlock Classes="label" Text="Cuota especial (pesos, opcional)" />
+                    <TextBox Text="{Binding FormCuotaEspecial}" Watermark="Vacío = paga la cuota normal" Margin="0,0,0,8">
+                        <TextBox.InnerLeftContent>
+                            <TextBlock Text="$" Classes="muted" VerticalAlignment="Center" Margin="10,0,0,0" />
+                        </TextBox.InnerLeftContent>
+                    </TextBox>
+
                     <TextBlock Classes="label" Text="Domicilio *" />
-                    <ComboBox ItemsSource="{Binding Viviendas}" SelectedItem="{Binding FormVivienda}" HorizontalAlignment="Stretch" Margin="0,0,0,8">
-                        <ComboBox.ItemTemplate>
-                            <DataTemplate x:DataType="padron:PadronOption">
-                                <TextBlock Text="{Binding Label}" />
-                            </DataTemplate>
-                        </ComboBox.ItemTemplate>
-                    </ComboBox>
+                    <c:SearchPicker ItemsSource="{Binding Viviendas}" SelectedItem="{Binding FormVivienda}" HorizontalAlignment="Stretch"
+                                    Watermark="Escriba calle, número o barrio" Margin="0,0,0,8" />
 
                     <TextBlock Classes="label" Text="Titular (responde por la cuota)" />
                     <ComboBox ItemsSource="{Binding Members}" SelectedItem="{Binding FormHead}" HorizontalAlignment="Stretch"

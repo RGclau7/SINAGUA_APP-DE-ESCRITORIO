@@ -40,11 +40,14 @@ public class LocalPeriodo : SyncableEntity
 
     public long AmountCents { get; set; }
 
+    /// <summary>Meses que cubre (1 si se cobra cada mes).</summary>
+    public int Meses { get; set; } = 1;
+
     [JsonPropertyName("base_updated_at")]
     public string? ServerUpdatedAt { get; set; }
 
     [JsonIgnore]
-    public string Label => Months.Label(Year, Month);
+    public string Label => Comunidad.Calendario.Label(Year, Month, Meses);
 }
 
 /// <summary>
@@ -79,6 +82,9 @@ public class LocalCargo : VoidableMovement
     public int Month { get; set; }
 
     public long AmountCents { get; set; }
+
+    /// <summary>Meses que cubre la cuota (1 si se cobra cada mes).</summary>
+    public int Meses { get; set; } = 1;
 }
 
 public static class Months

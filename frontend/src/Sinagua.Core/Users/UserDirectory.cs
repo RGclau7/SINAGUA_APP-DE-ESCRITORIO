@@ -39,18 +39,17 @@ public class UserDirectory(IDbContextFactory<SinaguaDbContext> dbFactory)
         EnsureAdmin(session);
         await using var db = await dbFactory.CreateDbContextAsync(ct);
 
-        var query = db.Set<LocalUser>().AsQueryable();
-        if (!string.IsNullOrWhiteSpace(search))
-        {
-            var term = search.Trim().ToLower();
-            query = query.Where(u => u.Name.ToLower().Contains(term) || u.Email.ToLower().Contains(term));
-        }
+        // Se filtra en memoria para no depender de mayúsculas ni acentos (SQLite no los ignora).
+        var found = (await db.Set<LocalUser>().AsNoTracking().ToListAsync(ct))
+            .Where(u => Padron.PadronDirectory.SearchMatches(search, $"{u.Name} {u.Email}"))
+            .OrderBy(u => u.Name, StringComparer.CurrentCultureIgnoreCase)
+            .ToList();
 
-        var total = await query.CountAsync(ct);
+        var total = found.Count;
         var totalPages = Math.Max(1, (int)Math.Ceiling(total / (double)PageSize));
         page = Math.Clamp(page, 1, totalPages);
 
-        var users = await query.OrderBy(u => u.Name).Skip((page - 1) * PageSize).Take(PageSize).ToListAsync(ct);
+        var users = found.Skip((page - 1) * PageSize).Take(PageSize).ToList();
         var ids = users.Select(u => u.Id).ToList();
         var latest = (await db.Outbox
                 .Where(o => o.Entity == LocalUser.Entity && ids.Contains(o.EntityId))

@@ -14,13 +14,11 @@ public partial class ShellViewModel : ViewModelBase
 {
     private static readonly ModuleViewModel[] AllModules =
     [
-        new("Inicio", "M12", "Resumen de ingresos, egresos y saldo del periodo.", ModuleIcons.Home, Panels.Admin, Panels.Cobrador),
-        new(ModuleViewModel.PadronKey, "M4", "Habitantes, familias y viviendas.", ModuleIcons.People, Panels.Admin),
-        new(ModuleViewModel.CuotasKey, "M5", "Cuota de cada mes por familia y multas.", ModuleIcons.Calendar, Panels.Admin),
-        new(ModuleViewModel.CobradoresKey, "M6", "Cobradores y asignación de viviendas.", ModuleIcons.Walk, Panels.Admin),
-        new(ModuleViewModel.MisViviendasKey, "M6", "Viviendas que tiene asignadas para cobrar, con sus familias.", ModuleIcons.House, Panels.Cobrador),
-        new(ModuleViewModel.CobranzaKey, "M7", "Busque el domicilio, marque los meses y multas que paga la familia y entregue el recibo.", ModuleIcons.Cash, Panels.Admin, Panels.Cobrador),
-        new("Baños comunitarios", "M8", "Ingresos por turno o jornada.", ModuleIcons.Drop, Panels.Admin),
+        new(ModuleViewModel.HomeKey, "M7", "Lo más usado: cobrar, deudores y registrar titulares.", ModuleIcons.Home, Panels.Admin, Panels.Cobrador),
+        new(ModuleViewModel.PadronKey, "M4", "Titulares (quienes pagan el agua), sus casas e integrantes.", ModuleIcons.People, Panels.Admin),
+        new(ModuleViewModel.CuotasKey, "M5", "Cómo se cobra (cuota, días de pago y multa), multas e historial.", ModuleIcons.Calendar, Panels.Admin),
+        new(ModuleViewModel.CobranzaKey, "M7", "Busque al titular, vea quién debe, marque lo que paga y entregue el recibo.", ModuleIcons.Cash, Panels.Admin, Panels.Cobrador),
+        new(ModuleViewModel.IngresosKey, "M8", "Dinero que entra además de las cuotas (baños, salón…), cada categoría con su saldo.", ModuleIcons.Drop, Panels.Admin),
         new("Gastos", "M9", "Gastos por categoría con comprobante.", ModuleIcons.Receipt, Panels.Admin),
         new("Entregas y cortes", "M10", "Entregas al encargado y corte por cobrador.", ModuleIcons.Swap, Panels.Admin, Panels.Cobrador),
         new("Alertas", "M11", "Diferencias de conciliación y comprobantes faltantes.", ModuleIcons.Bell, Panels.Admin),
@@ -129,4 +127,19 @@ public partial class ShellViewModel : ViewModelBase
 
     [RelayCommand]
     private Task LogoutAsync() => _auth.LogoutAsync();
+
+    /// <summary>Lleva a otro módulo (desde los botones de Inicio) y, si se pide, hace algo ahí.</summary>
+    public async Task NavigateAsync(string key, Func<ViewModelBase, Task>? then = null)
+    {
+        if (Modules.FirstOrDefault(m => m.Title == key) is not { } module)
+        {
+            return;
+        }
+
+        SelectedModule = module;
+        if (then is not null)
+        {
+            await then(CurrentContent);
+        }
+    }
 }

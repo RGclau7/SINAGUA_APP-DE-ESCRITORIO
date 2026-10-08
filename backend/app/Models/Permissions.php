@@ -48,9 +48,10 @@ final class Permissions
             self::MOVIMIENTOS_ANULAR,
             self::BITACORA_CONSULTAR,
         ],
+        // La gente va con el cobrador a pagar: puede consultar y cobrar a cualquier titular.
         Roles::COBRADOR => [
             self::PADRON_CONSULTAR_ASIGNADAS,
-            self::COBROS_REGISTRAR_ASIGNADAS,
+            self::COBROS_REGISTRAR,
             self::CORTES_GENERAR_PROPIO,
         ],
         // Sin acceso al escritorio; sus clientes llegan con móvil y web.

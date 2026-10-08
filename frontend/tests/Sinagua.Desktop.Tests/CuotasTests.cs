@@ -53,7 +53,7 @@ public class CuotasTests
         var (vm, _, padron) = Create(db);
         await PadronTests.SeedAsync(padron);
         await vm.RefreshAsync();
-        Assert.Equal("Todavía no se asigna ninguna cuota. Pulse el botón + para asignar la del mes.", vm.Periodos.EmptyMessage);
+        Assert.Equal("Todavía no hay periodos. Se generan solos según \"Cómo se cobra\".", vm.Periodos.EmptyMessage);
 
         // Sin cuota previa el monto viene vacío; al escribirlo se ve el total.
         await vm.Periodos.NewCommand.ExecuteAsync(null);
@@ -198,6 +198,10 @@ public class CuotasTests
         window.Show();
         Dispatcher.UIThread.RunJobs();
 
+        // Lo primero es "Cómo se cobra".
+        Assert.NotNull(window.GetVisualDescendants().OfType<AjustesView>().FirstOrDefault());
+        vm.IsMeses = true;
+        Dispatcher.UIThread.RunJobs();
         Assert.NotNull(window.GetVisualDescendants().OfType<PeriodosView>().FirstOrDefault());
         vm.IsMultas = true;
         Dispatcher.UIThread.RunJobs();
@@ -215,5 +219,40 @@ public class CuotasTests
             Dispatcher.UIThread.RunJobs();
         }
         Assert.True(condition());
+    }
+
+    [AvaloniaFact]
+    public async Task How_to_collect_is_answered_with_simple_questions()
+    {
+        using var db = new TestDb();
+        await using (var ctx = db.CreateDbContext())
+        {
+            ctx.Ajustes.Add(new Sinagua.Core.Comunidad.LocalAjustes { Id = Admin.CommunityId!.Value, CuotaCents = 15000, MultaCents = 5000 });
+            await ctx.SaveChangesAsync();
+        }
+        var api = new FakeApi { Offline = true };
+        var connectivity = new ConnectivityMonitor(api);
+        var sync = new SyncService(db, api, []);
+        var connection = new ConnectionStatusViewModel(connectivity, sync, new SyncScheduler(sync, connectivity));
+        var vm = new CuotasViewModel(new CuotasDirectory(db), new MovementVoider(db), new PadronDirectory(db, new NoDebts()), Admin, connection, sync,
+            new Sinagua.Core.Comunidad.AjustesDirectory(db));
+        await vm.RefreshAsync();
+
+        Assert.True(vm.IsAjustes);
+        var a = vm.Ajustes;
+        Assert.Equal("150", a.FormCuota);
+        Assert.Equal(10, a.Days.Count(d => d.IsChecked));
+        a.FormPeriodicidad = Sinagua.Desktop.ViewModels.AjustesViewModel.Periodicidades.Single(p => p.Meses == 2);
+        a.NoDaysCommand.Execute(null);
+        a.Days[4].IsChecked = true;   // 5
+        a.Days[19].IsChecked = true;  // 20
+        a.FueraNo = true;
+        Assert.Equal("Se cobra cada 2 meses $150.00, los días 5 y 20 de cada mes. Fuera de esos días no se cobra. Si no paga a tiempo, multa de $50.00. Se pueden adelantar hasta 3 periodo(s).", a.Preview);
+
+        await a.SaveCommand.ExecuteAsync(null);
+        Assert.StartsWith("Listo: así se cobrará en la comunidad.", a.Notice);
+        var saved = await new Sinagua.Core.Comunidad.AjustesDirectory(db).GetAsync();
+        Assert.Equal([5, 20], saved.DiasPago);
+        Assert.False(saved.CobroFueraDeDias);
     }
 }

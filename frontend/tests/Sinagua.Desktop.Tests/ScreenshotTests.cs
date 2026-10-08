@@ -35,7 +35,7 @@ public class ScreenshotTests
         var auth = new AuthService(db, api, new InMemoryTokenStore(), connectivity, sync);
         var directory = new UserDirectory(db);
         var theme = new ThemeViewModel(PreferencesStore.InMemory());
-        var vm = new MainViewModel(connection, auth, directory, sync, theme, PreferencesStore.InMemory(), api, new AuditQuery(db), new Sinagua.Core.Padron.PadronDirectory(db, new Sinagua.Core.Padron.NoDebts()), new Sinagua.Core.Cuotas.CuotasDirectory(db), new Sinagua.Core.Movements.MovementVoider(db), new Sinagua.Core.Cobradores.AsignacionesDirectory(db), new Sinagua.Core.Cobranza.CobranzaDirectory(db, new Sinagua.Core.Data.FolioService(db)));
+        var vm = new MainViewModel(connection, auth, directory, sync, theme, PreferencesStore.InMemory(), api, new AuditQuery(db), new Sinagua.Core.Padron.PadronDirectory(db, new Sinagua.Core.Padron.NoDebts()), new Sinagua.Core.Cuotas.CuotasDirectory(db), new Sinagua.Core.Movements.MovementVoider(db), new Sinagua.Core.Cobradores.AsignacionesDirectory(db), new Sinagua.Core.Cobranza.CobranzaDirectory(db, new Sinagua.Core.Data.FolioService(db)), new Sinagua.Core.Comunidad.AjustesDirectory(db), new Sinagua.Core.Ingresos.IngresosDirectory(db));
         var window = new MainWindow(auth) { DataContext = vm, Width = 1366, Height = 768 };
         window.Show();
 
@@ -123,6 +123,9 @@ public class ScreenshotTests
         var cuotasVm = Assert.IsType<CuotasViewModel>(shell.CurrentContent);
         await cuotasVm.RefreshAsync();
         Dispatcher.UIThread.RunJobs();
+        Save(window, $"cuotas-como-se-cobra-{suffix}");
+        cuotasVm.IsMeses = true;
+        Dispatcher.UIThread.RunJobs();
         Save(window, $"cuotas-meses-{suffix}");
         await cuotasVm.Periodos.NewCommand.ExecuteAsync(null);
         var nextMonth = DateTime.Today.AddMonths(1);
@@ -153,29 +156,8 @@ public class ScreenshotTests
         cuotasVm.IsHistorial = true;
         await Task.Delay(300);
         Save(window, $"cuotas-lista-{suffix}");
-        cuotasVm.IsMeses = true;
 
-        // Cobradores: lista y panel de asignación.
-        await CobradoresTests.SeedCobradoresAsync(db);
-        var asignaciones = new Sinagua.Core.Cobradores.AsignacionesDirectory(db);
-        var todas = await asignaciones.ViviendasAsync(session);
-        await asignaciones.AssignAsync(session, CobradoresTests.Rosa, [todas[2].Vivienda.Id]);
-        await asignaciones.AssignAsync(session, CobradoresTests.Jose, [todas[0].Vivienda.Id, todas[1].Vivienda.Id]);
-        shell.SelectedModule = shell.Modules.First(m => m.Title == ModuleViewModel.CobradoresKey);
-        var cobradores = Assert.IsType<CobradoresViewModel>(shell.CurrentContent);
-        await cobradores.RefreshAsync();
-        Dispatcher.UIThread.RunJobs();
-        Save(window, $"cobradores-{suffix}");
-        cobradores.Selected = cobradores.Rows.First(r => r.Id == CobradoresTests.Jose);
-        await Task.Delay(400);
-        if (cobradores.Options.Count > 0)
-        {
-            cobradores.Options[0].IsChecked = true;
-        }
-        await Task.Delay(100);
-        Save(window, $"cobradores-asignar-{suffix}");
-        cobradores.CloseFormCommand.Execute(null);
-        await Task.Delay(300);
+        cuotasVm.IsMeses = true;
 
         // Cobranza: lista por domicilio, cuadrícula de meses y multas, recibo.
         shell.SelectedModule = shell.Modules.First(m => m.Title == ModuleViewModel.CobranzaKey);
@@ -202,6 +184,31 @@ public class ScreenshotTests
         Save(window, $"cobranza-recibos-{suffix}");
         cobranza.IsCobrar = true;
         await Task.Delay(300);
+
+        // Cobranza con el filtro "Deben" (lo que antes era Deudores) e Inicio.
+        cobranza.Cobrar.IsDeben = true;
+        await cobranza.Cobrar.RefreshAsync();
+        Dispatcher.UIThread.RunJobs();
+        Save(window, $"cobranza-deben-{suffix}");
+        cobranza.Cobrar.IsTodos = true;
+        shell.SelectedModule = shell.Modules.First(m => m.Title == ModuleViewModel.HomeKey);
+        var home = Assert.IsType<HomeViewModel>(shell.CurrentContent);
+        await home.RefreshAsync();
+        Dispatcher.UIThread.RunJobs();
+        Save(window, $"inicio-{suffix}");
+
+        // Ingresos extras: categorías con su saldo y el registro de un ingreso.
+        await IngresosTests.SeedAsync(db, session);
+        shell.SelectedModule = shell.Modules.First(m => m.Title == ModuleViewModel.IngresosKey);
+        var ingresos = Assert.IsType<IngresosViewModel>(shell.CurrentContent);
+        await ingresos.RefreshAsync();
+        Dispatcher.UIThread.RunJobs();
+        Save(window, $"ingresos-{suffix}");
+        ingresos.NewIngresoCommand.Execute(null);
+        ingresos.FormAmount = "150";
+        await Task.Delay(300);
+        Save(window, $"ingresos-registrar-{suffix}");
+        ingresos.CloseFormCommand.Execute(null);
 
         // Bitácora (solo lectura, sin botón +) y su detalle.
         await BitacoraTests.SeedAsync(db, 14);

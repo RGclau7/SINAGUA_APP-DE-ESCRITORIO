@@ -3,6 +3,7 @@
 namespace App\Sync\Handlers;
 
 use App\Cobradores\DbAssignments;
+use App\Comunidad\AjustesService;
 use App\Cuotas\CuotasPublisher;
 use App\Cuotas\CuotasService;
 use App\Exceptions\ApiException;
@@ -52,13 +53,14 @@ class CuotasSyncHandler implements RestrictsRecords, RestrictsVisibility, SyncHa
     public function visibleTo(User $user): bool
     {
         return $user->can(Permissions::PADRON_GESTIONAR)
-            || ($this->entity === Cargo::ENTITY && $user->can(Permissions::COBROS_REGISTRAR_ASIGNADAS));
+            || ($this->entity === Cargo::ENTITY && ($user->can(Permissions::COBROS_REGISTRAR) || $user->can(Permissions::COBROS_REGISTRAR_ASIGNADAS)));
     }
 
     /** El cobrador recibe los cargos de las familias de sus viviendas (para cobrar en M7). */
     public function visibleIdsFor(User $user): ?array
     {
-        return $user->can(Permissions::PADRON_GESTIONAR) ? null : $this->assignments->visibleIds($user, $this->entity);
+        return $user->can(Permissions::PADRON_GESTIONAR) || $user->can(Permissions::COBROS_REGISTRAR)
+            ? null : $this->assignments->visibleIds($user, $this->entity);
     }
 
     public function apply(Mutation $mutation): SyncApplied
@@ -111,6 +113,15 @@ class CuotasSyncHandler implements RestrictsRecords, RestrictsVisibility, SyncHa
     }
 
     private function applyCuota(User $actor, Mutation $m): SyncApplied
+    {
+        $applied = $this->applyCuotaChange($actor, $m);
+        // Los equipos de los cobradores calculan los adelantos con los montos de la cuota.
+        app(AjustesService::class)->publish();
+
+        return $applied;
+    }
+
+    private function applyCuotaChange(User $actor, Mutation $m): SyncApplied
     {
         $fields = array_intersect_key($m->payload, array_flip(['amount_cents', 'valid_from', 'note']));
 

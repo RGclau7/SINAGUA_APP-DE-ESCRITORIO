@@ -149,6 +149,7 @@ class PadronService
         $vivienda = $this->activeParent(self::VIVIENDAS, $data['vivienda_id'], 'La vivienda está dada de baja; reactívela antes de registrar familias.');
 
         $familia = new Familia(['name' => $data['name']]);
+        $familia->cuota_especial_cents = $data['cuota_especial_cents'] ?? null;
         if ($id !== null) {
             $familia->id = $id;
         }
@@ -168,7 +169,7 @@ class PadronService
     public function updateFamilia(User $actor, Familia $familia, array $data): Familia
     {
         $data = $this->validateFamilia($data, false);
-        $changes = $this->fill($familia, $data, ['name']);
+        $changes = $this->fill($familia, $data, ['name', 'cuota_especial_cents']);
 
         if (array_key_exists('vivienda_id', $data) && $data['vivienda_id'] !== $familia->vivienda_id) {
             $to = $this->activeParent(self::VIVIENDAS, $data['vivienda_id'], 'No se puede mover la familia a una vivienda dada de baja.');
@@ -341,6 +342,7 @@ class PadronService
                 'vivienda_id' => $record->vivienda_id,
                 'name' => $record->name,
                 'head_id' => $record->head_id,
+                'cuota_especial_cents' => $record->cuota_especial_cents,
             ],
             $record instanceof Habitante => [
                 ...$common,
@@ -385,7 +387,9 @@ class PadronService
             'name' => [$req, 'string', 'min:2', 'max:120'],
             'vivienda_id' => [$req, 'uuid'],
             'head_id' => ['sometimes', 'nullable', 'uuid'],
+            'cuota_especial_cents' => ['sometimes', 'nullable', 'integer', 'min:1', 'max:10000000'],
         ], [
+            'cuota_especial_cents.min' => 'La cuota especial debe ser mayor a cero (o déjela vacía).',
             'name.required' => 'El nombre de la familia es obligatorio.',
             'name.min' => 'Escriba el nombre de la familia.',
             'vivienda_id.required' => 'Elija la vivienda de la familia.',

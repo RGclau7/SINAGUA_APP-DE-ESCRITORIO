@@ -8,7 +8,9 @@ use App\Cobradores\DbAssignments;
 use App\Cobranza\CobranzaService;
 use App\Cuotas\CargoDebts;
 use App\Cuotas\CuotasPublisher;
+use App\Ingresos\IngresosService;
 use App\Models\Cargo;
+use App\Models\Ingreso;
 use App\Models\Pago;
 use App\Movements\MovementRegistry;
 use App\Movements\MovementVoided;
@@ -60,12 +62,15 @@ class AppServiceProvider extends ServiceProvider
         $this->app->afterResolving(MovementRegistry::class, function (MovementRegistry $r) {
             $r->register(Cargo::ENTITY, Cargo::class);
             $r->register(Pago::ENTITY, Pago::class);
+            $r->register(Ingreso::ENTITY, Ingreso::class);
         });
         Event::listen(MovementVoided::class, function (MovementVoided $event) {
             match (true) {
                 $event->movement instanceof Cargo => app(CuotasPublisher::class)->publish($event->movement, 'void'),
                 // Al anular un pago sus cargos vuelven a quedar por pagar (se calcula al consultar).
                 $event->movement instanceof Pago => app(CobranzaService::class)->publish($event->movement, 'void'),
+                // Al anular un ingreso baja el saldo de su categoría.
+                $event->movement instanceof Ingreso => app(IngresosService::class)->publish($event->movement, 'void'),
                 default => null,
             };
         });

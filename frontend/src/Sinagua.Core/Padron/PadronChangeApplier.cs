@@ -70,6 +70,7 @@ public class FamiliasChangeApplier : PadronChangeApplier<LocalFamilia>
         record.ViviendaId = Id(payload, "vivienda_id") ?? record.ViviendaId;
         record.Name = Text(payload, "name") ?? "";
         record.HeadId = Id(payload, "head_id");
+        record.CuotaEspecialCents = payload.TryGetProperty("cuota_especial_cents", out var c) && c.ValueKind == JsonValueKind.Number ? c.GetInt64() : null;
     }
 }
 

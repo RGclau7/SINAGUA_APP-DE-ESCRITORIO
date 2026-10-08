@@ -28,13 +28,13 @@ use Illuminate\Validation\ValidationException;
  * deactivation_reason, confirm_debt (la persona aceptó dar de baja con adeudo) y base_updated_at.
  * Nunca se borra: la baja es is_active = false.
  *
- * Lo descarga completo quien gestiona el padrón; el cobrador, solo sus viviendas asignadas.
+ * Lo descarga completo quien gestiona el padrón o cobra a todos (administrador y cobradores).
  */
 class PadronSyncHandler implements RestrictsRecords, RestrictsVisibility, SyncHandler
 {
     private const FIELDS = [
         PadronService::VIVIENDAS => ['address', 'neighborhood', 'reference'],
-        PadronService::FAMILIAS => ['vivienda_id', 'name', 'head_id'],
+        PadronService::FAMILIAS => ['vivienda_id', 'name', 'head_id', 'cuota_especial_cents'],
         PadronService::HABITANTES => ['familia_id', 'given_names', 'paternal_surname', 'maternal_surname', 'phone'],
     ];
 
@@ -58,7 +58,8 @@ class PadronSyncHandler implements RestrictsRecords, RestrictsVisibility, SyncHa
     /** El cobrador solo descarga sus viviendas asignadas y lo que cuelga de ellas (M6). */
     public function visibleIdsFor(User $user): ?array
     {
-        return $user->can(Permissions::PADRON_GESTIONAR) ? null : $this->assignments->visibleIds($user, $this->entity);
+        return $user->can(Permissions::PADRON_GESTIONAR) || $user->can(Permissions::COBROS_REGISTRAR)
+            ? null : $this->assignments->visibleIds($user, $this->entity);
     }
 
     public function apply(Mutation $mutation): SyncApplied

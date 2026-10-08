@@ -2,6 +2,7 @@
 
 namespace App\Sync\Handlers;
 
+use App\Comunidad\AjustesService;
 use App\Exceptions\ApiException;
 use App\Models\Permissions;
 use App\Models\SyncChange;
@@ -47,11 +48,15 @@ class UserSyncHandler implements RestrictsVisibility, SyncHandler
         }
 
         try {
-            return match ($mutation->op) {
+            $applied = match ($mutation->op) {
                 Mutation::OP_CREATE => $this->create($actor, $mutation),
                 Mutation::OP_UPDATE => $this->update($actor, $mutation),
                 default => throw new SyncRejected('not_supported', 'Los usuarios no se eliminan; desactívelos.'),
             };
+            // Los recibos llevan los nombres de los cobradores vigentes.
+            app(AjustesService::class)->publish();
+
+            return $applied;
         } catch (ValidationException $e) {
             throw new SyncRejected('validation_error', collect($e->errors())->flatten()->implode(' '));
         } catch (ApiException $e) {

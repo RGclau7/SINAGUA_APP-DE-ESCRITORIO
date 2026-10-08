@@ -11,15 +11,28 @@
                       CloseCommand="{Binding CloseFormCommand}" Notice="{Binding Notice}" FormWidth="560">
 
         <c:ListPageLayout.Toolbar>
-            <Grid ColumnDefinitions="Auto,16,*,Auto">
-                <views:CobranzaTabs DataContext="{Binding Owner}" />
-                <TextBox Grid.Column="2" Text="{Binding Search}" Watermark="{Binding SearchHint}" MaxWidth="460" HorizontalAlignment="Stretch">
-                    <TextBox.InnerLeftContent>
-                        <PathIcon Data="{StaticResource IconSearch}" Width="15" Height="15" Margin="10,0,0,0" />
-                    </TextBox.InnerLeftContent>
-                </TextBox>
-                <TextBlock Grid.Column="3" Text="{Binding PageLabel}" Classes="muted small" VerticalAlignment="Center" Margin="12,0,0,0" />
-            </Grid>
+            <StackPanel Spacing="12">
+                <Grid ColumnDefinitions="Auto,16,*,Auto">
+                    <views:CobranzaTabs DataContext="{Binding Owner}" />
+                    <TextBox Grid.Column="2" Text="{Binding Search}" Watermark="{Binding SearchHint}" MaxWidth="460" HorizontalAlignment="Stretch">
+                        <TextBox.InnerLeftContent>
+                            <PathIcon Data="{StaticResource IconSearch}" Width="15" Height="15" Margin="10,0,0,0" />
+                        </TextBox.InnerLeftContent>
+                    </TextBox>
+                    <TextBlock Grid.Column="3" Text="{Binding PageLabel}" Classes="muted small" VerticalAlignment="Center" Margin="12,0,0,0" />
+                </Grid>
+                <!-- Un solo lugar para cobrar y ver quién debe: el filtro cambia la lista. -->
+                <StackPanel Orientation="Horizontal" Spacing="14">
+                    <Border Classes="segmented">
+                        <StackPanel Orientation="Horizontal" Spacing="2">
+                            <ToggleButton Content="Todos" IsChecked="{Binding IsTodos}" />
+                            <ToggleButton Content="Deben" IsChecked="{Binding IsDeben}" />
+                            <ToggleButton Content="Al corriente" IsChecked="{Binding IsAlCorriente}" />
+                        </StackPanel>
+                    </Border>
+                    <TextBlock Text="{Binding Resumen}" FontWeight="SemiBold" VerticalAlignment="Center" />
+                </StackPanel>
+            </StackPanel>
         </c:ListPageLayout.Toolbar>
 
         <c:ListPageLayout.Table>
@@ -27,11 +40,10 @@
                 <Grid RowDefinitions="Auto,*,Auto">
                     <Border Background="{DynamicResource SurfaceAlt}" Padding="28,10" CornerRadius="8,8,0,0"
                             BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1">
-                        <Grid ColumnDefinitions="*,*,*,230">
-                            <TextBlock Classes="label" Text="DOMICILIO" />
-                            <TextBlock Grid.Column="1" Classes="label" Text="FAMILIA" />
-                            <TextBlock Grid.Column="2" Classes="label" Text="TITULAR" />
-                            <TextBlock Grid.Column="3" Classes="label" Text="ADEUDO" />
+                        <Grid ColumnDefinitions="*,*,250">
+                            <TextBlock Classes="label" Text="TITULAR" />
+                            <TextBlock Grid.Column="1" Classes="label" Text="DOMICILIO" />
+                            <TextBlock Grid.Column="2" Classes="label" Text="ADEUDO" />
                         </Grid>
                     </Border>
 
@@ -39,22 +51,24 @@
                         <ListBox Classes="rows" ItemsSource="{Binding Rows}" SelectedItem="{Binding Selected}" Margin="8">
                             <ListBox.ItemTemplate>
                                 <DataTemplate x:DataType="vm:CobroRowViewModel">
-                                    <Grid ColumnDefinitions="Auto,*,*,*,230">
+                                    <Grid ColumnDefinitions="Auto,*,*,250">
                                         <Border Classes="avatar" Margin="0,0,12,0">
-                                            <PathIcon Data="{StaticResource IconHouse}" Width="16" Height="16" />
+                                            <TextBlock Text="{Binding Initials}" />
                                         </Border>
                                         <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,12,0">
-                                            <TextBlock Text="{Binding Domicilio}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
-                                            <TextBlock Text="{Binding Referencia}" Classes="muted small" IsVisible="{Binding HasReferencia}" TextTrimming="CharacterEllipsis" />
-                                        </StackPanel>
-                                        <TextBlock Grid.Column="2" Text="{Binding Familia}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,0,12,0" />
-                                        <StackPanel Grid.Column="3" VerticalAlignment="Center" Margin="0,0,12,0">
-                                            <TextBlock Text="{Binding Titular}" TextTrimming="CharacterEllipsis" />
+                                            <TextBlock Text="{Binding Titular}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
                                             <TextBlock Text="{Binding Phone}" Classes="muted small mono" />
                                         </StackPanel>
-                                        <Border Grid.Column="4" Classes="pill" Classes.warning="{Binding HasDebt}" Classes.success="{Binding !HasDebt}" HorizontalAlignment="Left">
-                                            <TextBlock Text="{Binding Adeudo}" />
-                                        </Border>
+                                        <StackPanel Grid.Column="2" VerticalAlignment="Center" Margin="0,0,12,0">
+                                            <TextBlock Text="{Binding Domicilio}" TextTrimming="CharacterEllipsis" />
+                                            <TextBlock Text="{Binding Referencia}" Classes="muted small" IsVisible="{Binding HasReferencia}" TextTrimming="CharacterEllipsis" />
+                                        </StackPanel>
+                                        <StackPanel Grid.Column="3" VerticalAlignment="Center" Spacing="3">
+                                            <Border Classes="pill" Classes.warning="{Binding HasDebt}" Classes.success="{Binding !HasDebt}" HorizontalAlignment="Left">
+                                                <TextBlock Text="{Binding Adeudo}" />
+                                            </Border>
+                                            <TextBlock Text="{Binding Detalle}" Classes="muted small" IsVisible="{Binding HasDebt}" TextTrimming="CharacterEllipsis" />
+                                        </StackPanel>
                                     </Grid>
                                 </DataTemplate>
                             </ListBox.ItemTemplate>
@@ -79,7 +93,7 @@
                 <StackPanel Spacing="8" IsVisible="{Binding IsGrid}">
                     <Grid ColumnDefinitions="*,Auto">
                         <TextBlock Classes="muted small" TextWrapping="Wrap" VerticalAlignment="Center"
-                                   Text="Marque los meses y multas que paga. Cada uno se paga completo." />
+                                   Text="Marque los meses y multas que paga, también meses por adelantado. Cada uno se paga completo." />
                         <Button Grid.Column="1" Classes="ghost" Content="Marcar todo lo pendiente" Command="{Binding ToggleAllCommand}" IsVisible="{Binding HasPending}" />
                     </Grid>
                     <ItemsControl ItemsSource="{Binding Cells}">
@@ -90,7 +104,7 @@
                         </ItemsControl.ItemsPanel>
                         <ItemsControl.ItemTemplate>
                             <DataTemplate x:DataType="vm:CellViewModel">
-                                <ToggleButton Classes="cell" Classes.multa="{Binding IsMulta}" Classes.paid="{Binding IsPaid}"
+                                <ToggleButton Classes="cell" Classes.multa="{Binding IsMulta}" Classes.paid="{Binding IsPaid}" Classes.advance="{Binding IsAdvance}"
                                               IsChecked="{Binding IsChecked}" IsEnabled="{Binding CanPay}" ToolTip.Tip="{Binding Detail}">
                                     <StackPanel Spacing="2">
                                         <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
@@ -101,7 +115,8 @@
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
-                    <TextBlock Classes="muted" Text="Esta familia no tiene cuotas ni multas." IsVisible="{Binding !Cells.Count}" />
+                    <TextBlock Classes="muted" Text="Este titular no tiene cuotas ni multas." IsVisible="{Binding !Cells.Count}" />
+                    <TextBlock Classes="muted small" TextWrapping="Wrap" Text="{Binding AjustesNote}" IsVisible="{Binding AjustesNote, Converter={x:Static ObjectConverters.IsNotNull}}" />
                     <Border Classes="listbox" Padding="16,12">
                         <Grid ColumnDefinitions="*,Auto">
                             <TextBlock Text="Total a cobrar" FontWeight="SemiBold" VerticalAlignment="Center" />

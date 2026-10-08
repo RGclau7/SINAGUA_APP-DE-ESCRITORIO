@@ -3,9 +3,12 @@
 namespace Database\Seeders;
 
 use App\Cobradores\AsignacionesService;
+use App\Comunidad\AjustesService;
 use App\Cuotas\CuotasPublisher;
 use App\Cuotas\CuotasService;
+use App\Ingresos\IngresosService;
 use App\Models\Asignacion;
+use App\Models\CategoriaIngreso;
 use App\Models\Community;
 use App\Models\Cuota;
 use App\Models\Familia;
@@ -44,6 +47,10 @@ class DemoSeeder extends Seeder
                 'state' => 'Guanajuato', 'municipality' => 'San Miguel de Allende',
                 'locality' => 'San Isidro, camino al pozo s/n', 'contact_phone' => '4151234567',
             ]);
+            // Ajustes de cobro de ejemplo: multa de $50 por mes no pagado antes del día 10 del mes siguiente.
+            if ((int) $sanIsidro->multa_cents === 0) {
+                $sanIsidro->forceFill(['multa_cents' => 5000, 'multa_dia_limite' => 10, 'meses_adelanto' => 3])->save();
+            }
             $this->user('admin@sanisidro.test', ['Ana María', 'López', 'Hernández', '4151112233', 'Calle del Pozo 12, San Isidro'], Roles::ADMIN, $sanIsidro);
             $this->user('cobrador@sanisidro.test', ['José', 'Martínez', 'Ruiz', '4152223344', 'Callejón Real 4, San Isidro'], Roles::COBRADOR, $sanIsidro);
 
@@ -89,6 +96,21 @@ class DemoSeeder extends Seeder
                     $service->publish($service->assign($admin, $cobrador, $viviendaId), 'create');
                 }
             }
+            // Ingresos extras de ejemplo: los baños comunitarios, con dos domingos cobrados.
+            if (! CategoriaIngreso::exists()) {
+                $admin = User::where('email', 'admin@sanisidro.test')->firstOrFail();
+                $ingresos = app(IngresosService::class);
+                $banos = $ingresos->createCategoria($admin, ['name' => 'Baños comunitarios', 'description' => 'Lo que se cobra por usar los baños']);
+                $ingresos->publish($banos, 'create');
+                foreach ([[14, 18500, 'Domingo de tianguis'], [7, 12000, null]] as [$days, $cents, $note]) {
+                    $ingreso = $ingresos->createIngreso($admin, [
+                        'categoria_id' => $banos->id, 'amount_cents' => $cents,
+                        'received_on' => now()->subDays($days)->toDateString(), 'note' => $note,
+                    ]);
+                    $ingresos->publish($ingreso, 'create');
+                }
+            }
+            app(AjustesService::class)->publish($community->fresh());
         } finally {
             $context->set(null);
         }

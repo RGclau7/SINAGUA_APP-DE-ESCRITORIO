@@ -15,9 +15,8 @@
                 <TextBlock Grid.Column="1" Text="{Binding Fecha}" Classes="muted" VerticalAlignment="Top" />
             </Grid>
             <Border Height="1" Background="{DynamicResource Line}" Margin="0,8" />
-            <TextBlock Text="{Binding Familia}" FontWeight="SemiBold" />
+            <TextBlock Text="{Binding Pagador}" FontWeight="SemiBold" />
             <TextBlock Text="{Binding Domicilio}" Classes="muted" TextWrapping="Wrap" />
-            <TextBlock Text="{Binding Titular}" Classes="muted" />
             <Border Height="1" Background="{DynamicResource Line}" Margin="0,8" />
             <ItemsControl ItemsSource="{Binding Lines}">
                 <ItemsControl.ItemTemplate>
@@ -35,7 +34,7 @@
                 <TextBlock Grid.Column="1" Text="{Binding Total}" Classes="mono" FontSize="18" FontWeight="Bold" />
             </Grid>
             <TextBlock Text="{Binding TotalWords}" Classes="muted small" TextWrapping="Wrap" />
-            <TextBlock Text="{Binding Cobrador}" Classes="muted small" Margin="0,6,0,0" />
+            <TextBlock Text="{Binding Cobradores}" Classes="muted small" Margin="0,6,0,0" TextWrapping="Wrap" IsVisible="{Binding HasCobradores}" />
             <Border Classes="infobox" IsVisible="{Binding IsVoided}" Margin="0,8,0,0">
                 <TextBlock Text="{Binding VoidReason}" TextWrapping="Wrap" />
             </Border>

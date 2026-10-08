@@ -15,7 +15,14 @@ public class FamiliaRowViewModel(FamiliaRow row) : PadronRowViewModel(row.Famili
 
     public string Name => Familia.Name;
 
-    public string Initials => Initial.Of(Familia.Name);
+    /// <summary>Quien paga el agua (como aparece en la hoja de cobro).</summary>
+    public string Titular => row.HeadName ?? Familia.Name;
+
+    public string Initials => Initial.Of(Titular);
+
+    public string CuotaLabel => Familia.CuotaEspecialCents is { } c ? $"Cuota especial {PadronDirectory.Money(c)}" : "Cuota normal";
+
+    public bool HasCuotaEspecial => Familia.CuotaEspecialCents is not null;
 
     public string HeadLabel => row.HeadName is { } head ? $"Titular: {head}" : "Sin titular";
 
@@ -69,6 +76,10 @@ public partial class FamiliasViewModel : PadronListViewModel
     [ObservableProperty]
     private string _formPhone = "";
 
+    /// <summary>Cuota mensual de este titular si paga más que la normal (vacío = normal).</summary>
+    [ObservableProperty]
+    private string _formCuotaEspecial = "";
+
     /// <summary>"En … ya vive: …": el domicilio ya tiene familias.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasSharedWarning))]
@@ -102,10 +113,10 @@ public partial class FamiliasViewModel : PadronListViewModel
 
     public bool HasSharedWarning => SharedWarning is not null;
 
-    public string FormTitle => Selected is null ? "Registrar familia" : $"Familia {Selected.Name}";
+    public string FormTitle => Selected is null ? "Registrar titular" : $"Titular {Selected.Titular}";
 
     public string FormSubtitle => Selected is null
-        ? "Registre la familia con su titular (quien responde por la cuota) y su domicilio. Los campos con * son obligatorios."
+        ? "Registre a quien paga el agua y su casa. Una casa puede tener varios titulares. Los campos con * son obligatorios."
         : Selected.ViviendaLabel;
 
     /// <summary>Sugerencia del nombre: los apellidos del titular.</summary>
@@ -165,6 +176,7 @@ public partial class FamiliasViewModel : PadronListViewModel
     {
         await LoadViviendasAsync(includeId: row.Familia.ViviendaId, label: row.ViviendaLabel);
         FormFamilyName = row.Familia.Name;
+        FormCuotaEspecial = row.Familia.CuotaEspecialCents is { } c ? (c / 100m).ToString("0.##", System.Globalization.CultureInfo.InvariantCulture) : "";
         FormVivienda = Viviendas.FirstOrDefault(v => v.Id == row.Familia.ViviendaId);
 
         Members.Clear();
@@ -201,7 +213,7 @@ public partial class FamiliasViewModel : PadronListViewModel
         {
             Rows.Add(new FamiliaRowViewModel(row));
         }
-        SetPage(result, "familias", "registradas");
+        SetPage(result, "titulares", "registrados");
 
         if (selectedId is not null && IsFormOpen && Rows.FirstOrDefault(r => r.Familia.Id == selectedId) is { } again)
         {
@@ -239,6 +251,7 @@ public partial class FamiliasViewModel : PadronListViewModel
         FormPaternalSurname = "";
         FormMaternalSurname = "";
         FormPhone = "";
+        FormCuotaEspecial = "";
         FormHead = null;
         SharedWarning = null;
         ConfirmShared = false;
@@ -265,16 +278,16 @@ public partial class FamiliasViewModel : PadronListViewModel
                 UsesNewAddress ? null : FormVivienda!.Id,
                 FormAddress, FormNeighborhood, FormReference, FormFamilyName,
                 new HabitanteForm(FormGivenNames, FormPaternalSurname, FormMaternalSurname, FormPhone),
-                ConfirmShared);
+                ConfirmShared, FormCuotaEspecial);
             var result = await Padron.RegisterFamilyAsync(Session, form);
             if (result.Confirmation == ConfirmationKind.SharedAddress)
             {
                 SharedWarning = result.ConfirmationMessage;
-                Message = "Marque la casilla para confirmar que es otra familia en el mismo domicilio.";
+                Message = "Marque la casilla para confirmar que es otro titular en la misma casa.";
                 return;
             }
 
-            await AfterChangeAsync(result, "Familia registrada.");
+            await AfterChangeAsync(result, "Titular registrado.");
             return;
         }
 
@@ -284,7 +297,7 @@ public partial class FamiliasViewModel : PadronListViewModel
             return;
         }
 
-        var updated = await Padron.UpdateFamiliaAsync(Session, Selected.Familia.Id, FormFamilyName, FormVivienda.Id, FormHead?.Id);
+        var updated = await Padron.UpdateFamiliaAsync(Session, Selected.Familia.Id, FormFamilyName, FormVivienda.Id, FormHead?.Id, FormCuotaEspecial);
         await AfterChangeAsync(updated, "Cambios guardados.");
     }
 
@@ -299,7 +312,7 @@ public partial class FamiliasViewModel : PadronListViewModel
         }
     }
 
-    protected override string DeactivatedText() => "Familia dada de baja.";
+    protected override string DeactivatedText() => "Titular dado de baja.";
 
-    protected override string ActivatedText() => "Familia reactivada.";
+    protected override string ActivatedText() => "Titular reactivado.";
 }

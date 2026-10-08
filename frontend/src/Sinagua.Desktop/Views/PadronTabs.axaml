@@ -7,10 +7,10 @@
     <!-- Selector de pestañas del padrón -->
     <Border Classes="segmented tabs">
         <StackPanel Orientation="Horizontal" Spacing="2">
-            <ToggleButton IsChecked="{Binding IsFamilias}" AutomationProperties.Name="Familias">
+            <ToggleButton IsChecked="{Binding IsFamilias}" AutomationProperties.Name="Titulares">
                 <StackPanel Orientation="Horizontal" Spacing="7">
                     <PathIcon Data="{StaticResource IconFamily}" Width="15" Height="15" />
-                    <TextBlock Text="Familias" />
+                    <TextBlock Text="Titulares" />
                 </StackPanel>
             </ToggleButton>
             <ToggleButton IsChecked="{Binding IsHabitantes}" AutomationProperties.Name="Habitantes">

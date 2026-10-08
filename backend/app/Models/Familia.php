@@ -25,6 +25,7 @@ class Familia extends Model
         return [
             'is_active' => 'boolean',
             'deactivated_at' => 'datetime',
+            'cuota_especial_cents' => 'integer',
         ];
     }
 

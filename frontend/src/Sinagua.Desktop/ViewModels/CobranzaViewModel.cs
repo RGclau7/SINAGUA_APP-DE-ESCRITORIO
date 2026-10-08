@@ -27,9 +27,10 @@ public partial class CobranzaViewModel : ViewModelBase
     [NotifyPropertyChangedFor(nameof(Current), nameof(IsCobrar), nameof(IsRecibos))]
     private bool _showRecibos;
 
-    public CobranzaViewModel(CobranzaDirectory cobranza, MovementVoider voider, UserSession session, ConnectionStatusViewModel connection, SyncService sync)
+    public CobranzaViewModel(CobranzaDirectory cobranza, MovementVoider voider, UserSession session, ConnectionStatusViewModel connection, SyncService sync,
+        Sinagua.Core.Comunidad.AjustesDirectory? ajustes = null)
     {
-        Cobrar = new CobrarViewModel(this, cobranza, session, connection);
+        Cobrar = new CobrarViewModel(this, cobranza, session, connection, ajustes);
         Recibos = new RecibosViewModel(this, cobranza, voider, session, connection);
         sync.Completed += (_, _) => Dispatcher.UIThread.Post(() => _ = RefreshAsync());
         _ = RefreshAsync();
@@ -86,6 +87,12 @@ public class ReciboViewModel(Recibo recibo, string? community = null)
 
     public string Familia => recibo.Familia;
 
+    /// <summary>Quien pagó (el titular), o el nombre de la familia si no tiene titular.</summary>
+    public string Pagador => recibo.Titular ?? recibo.Familia;
+
+    public string? Cobradores => recibo.Cobradores is { Length: > 0 } c ? $"Cobradores: {c}" : null;
+
+    public bool HasCobradores => recibo.Cobradores is { Length: > 0 };
     public string Domicilio => recibo.Domicilio;
 
     public string Titular => recibo.Titular is { } t ? $"Titular: {t}" : "Sin titular";
@@ -128,18 +135,30 @@ public class CobroRowViewModel(CobroRow row)
 
     public string Familia => row.Familia.Name;
 
-    public string Titular => row.Familia.HeadName ?? "Sin titular";
+    /// <summary>Quien paga el agua; si la familia no tiene titular, su nombre.</summary>
+    public string Titular => row.Familia.HeadName ?? row.Familia.Name;
+
+    public string Initials => Initial.Of(Titular);
 
     public string Phone => CobranzaViewModel.Phone(row.Familia.HeadPhone);
 
     public bool HasDebt => row.Familia.OwedCents > 0;
 
-    public string Adeudo => row.Familia.PendingCount switch
+    public string Adeudo => HasDebt ? $"Debe {PadronDirectory.Money(row.Familia.OwedCents)}" : "Al corriente";
+
+    /// <summary>"2 periodos y 1 multa · desde Oct 2026".</summary>
+    public string Detalle
     {
-        0 => "Al corriente",
-        1 => $"Debe {PadronDirectory.Money(row.Familia.OwedCents)} · 1 pendiente",
-        var n => $"Debe {PadronDirectory.Money(row.Familia.OwedCents)} · {n} pendientes",
-    };
+        get
+        {
+            var f = row.Familia;
+            var periodos = f.PendingCount - f.Multas;
+            var partes = new List<string>();
+            if (periodos > 0) partes.Add(periodos == 1 ? "1 periodo" : $"{periodos} periodos");
+            if (f.Multas > 0) partes.Add(f.Multas == 1 ? "1 multa" : $"{f.Multas} multas");
+            return HasDebt ? $"{string.Join(" y ", partes)} · desde {f.Desde}" : "";
+        }
+    }
 }
 
 /// <summary>Una celda de la cuadrícula: un mes o una multa. Se marca entera (sin pagos parciales).</summary>
@@ -164,7 +183,10 @@ public partial class CellViewModel(CargoCell cell) : ObservableObject
 
     public bool IsPaid => cell.Status == CellStatus.Pagado;
 
-    public string Status => cell.Status switch
+    /// <summary>Mes que todavía no vence: se paga por adelantado.</summary>
+    public bool IsAdvance => cell.IsAdvance;
+
+    public string Status => cell.IsAdvance ? "Adelantar" : cell.Status switch
     {
         CellStatus.Pagado => $"Pagado · {cell.Folio}",
         CellStatus.Anulado => "Anulado",
@@ -197,6 +219,14 @@ public partial class CobrarViewModel : ViewModelBase
     private string? _emptyMessage;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsTodos), nameof(IsDeben), nameof(IsAlCorriente))]
+    private CobroFiltro _filtro;
+
+    /// <summary>"3 de 5 titulares deben · $900.00 por cobrar".</summary>
+    [ObservableProperty]
+    private string _resumen = "";
+
+    [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(FormTitle), nameof(FormSubtitle))]
     private CobroRowViewModel? _selected;
 
@@ -219,8 +249,16 @@ public partial class CobrarViewModel : ViewModelBase
     [NotifyPropertyChangedFor(nameof(IsReceipt), nameof(IsGrid), nameof(FormTitle), nameof(FormSubtitle))]
     private ReciboViewModel? _recibo;
 
-    public CobrarViewModel(CobranzaViewModel owner, CobranzaDirectory cobranza, UserSession session, ConnectionStatusViewModel connection)
+    private readonly Sinagua.Core.Comunidad.AjustesDirectory? _ajustes;
+
+    /// <summary>"Multa de $50 por cada mes no pagado… Se pueden pagar hasta 3 meses por adelantado."</summary>
+    [ObservableProperty]
+    private string? _ajustesNote;
+
+    public CobrarViewModel(CobranzaViewModel owner, CobranzaDirectory cobranza, UserSession session, ConnectionStatusViewModel connection,
+        Sinagua.Core.Comunidad.AjustesDirectory? ajustes = null)
     {
+        _ajustes = ajustes;
         Owner = owner;
         _cobranza = cobranza;
         _session = session;
@@ -241,17 +279,55 @@ public partial class CobrarViewModel : ViewModelBase
 
     public bool HasPending => Cells.Any(c => c.CanPay);
 
-    public string FormTitle => Recibo is not null ? $"Recibo {Recibo.Folio}" : Selected is null ? "Cobrar" : $"Cobrar a {Selected.Familia}";
+    public string FormTitle => Recibo is not null ? $"Recibo {Recibo.Folio}" : Selected is null ? "Cobrar" : $"Cobrar a {Selected.Titular}";
 
-    public string FormSubtitle => Recibo is not null ? "Entregue el recibo a la familia." : Selected is null ? "" : $"{Selected.Domicilio} · {Selected.Titular}";
+    public string FormSubtitle => Recibo is not null ? "Entregue el recibo al titular." : Selected is null ? "" : Selected.Domicilio;
 
     public string TotalLabel => PadronDirectory.Money(SelectedCents);
 
     public string PayLabel => SelectedCents == 0 ? "Marque lo que paga" : $"Cobrar {PadronDirectory.Money(SelectedCents)}";
 
-    public string SearchHint => _session.Panel == Panels.Admin ? "Buscar domicilio, familia o titular" : "Buscar en mis viviendas";
+    public string SearchHint => "Buscar el nombre del titular o el domicilio";
+
+    public bool IsTodos
+    {
+        get => Filtro == CobroFiltro.Todos;
+        set => SetFiltro(value, CobroFiltro.Todos);
+    }
+
+    public bool IsDeben
+    {
+        get => Filtro == CobroFiltro.Deben;
+        set => SetFiltro(value, CobroFiltro.Deben);
+    }
+
+    public bool IsAlCorriente
+    {
+        get => Filtro == CobroFiltro.AlCorriente;
+        set => SetFiltro(value, CobroFiltro.AlCorriente);
+    }
+
+    private void SetFiltro(bool on, CobroFiltro filtro)
+    {
+        if (on)
+        {
+            Filtro = filtro;
+            return;
+        }
+
+        // Un botón del filtro no se apaga solo: siempre queda uno marcado.
+        OnPropertyChanged(nameof(IsTodos));
+        OnPropertyChanged(nameof(IsDeben));
+        OnPropertyChanged(nameof(IsAlCorriente));
+    }
 
     partial void OnSearchChanged(string value)
+    {
+        Page = 1;
+        _ = RefreshAsync();
+    }
+
+    partial void OnFiltroChanged(CobroFiltro value)
     {
         Page = 1;
         _ = RefreshAsync();
@@ -272,7 +348,7 @@ public partial class CobrarViewModel : ViewModelBase
 
     public async Task RefreshAsync()
     {
-        var page = await _cobranza.SearchAsync(_session, Search, Page);
+        var page = await _cobranza.SearchAsync(_session, Search, Page, Filtro);
         var selectedId = Selected?.Row.Familia.Id;
         _refreshing = true;
         Rows.Clear();
@@ -284,11 +360,19 @@ public partial class CobrarViewModel : ViewModelBase
         _refreshing = false;
         Page = page.Page;
         TotalPages = page.TotalPages;
-        PageLabel = $"Página {page.Page} de {page.TotalPages} · {page.Total} familias";
+        PageLabel = $"Página {page.Page} de {page.TotalPages} · {page.Total} titulares";
+        var r = await _cobranza.ResumenAsync(_session);
+        Resumen = r.ConAdeudo == 0 ? "Todos están al corriente" : $"{r.ConAdeudo} de {r.Titulares} deben · {PadronDirectory.Money(r.PorCobrarCents)} por cobrar";
+        if (_ajustes is not null)
+        {
+            var a = await _ajustes.GetAsync();
+            AjustesNote = $"{Sinagua.Core.Comunidad.AjustesDirectory.Today(a, DateTime.Today).Text} {Sinagua.Core.Comunidad.AjustesDirectory.Describe(a)}";
+        }
         EmptyMessage = page.Total > 0 ? null
-            : !string.IsNullOrWhiteSpace(Search) ? "No hay familias que coincidan con la búsqueda."
-            : _session.Panel == Panels.Admin ? "Todavía no hay familias en el padrón."
-            : "No tiene viviendas asignadas. Pida al administrador que se las asigne y sincronice.";
+            : !string.IsNullOrWhiteSpace(Search) ? "No hay titulares que coincidan con la búsqueda."
+            : Filtro == CobroFiltro.Deben ? "Nadie debe. Todos los titulares están al corriente."
+            : Filtro == CobroFiltro.AlCorriente ? "Ningún titular está al corriente todavía."
+            : "Todavía no hay titulares. Pulse Sincronizar para descargarlos.";
     }
 
     private async Task LoadCellsAsync()
@@ -323,11 +407,21 @@ public partial class CobrarViewModel : ViewModelBase
         }
     }
 
+    /// <summary>Abre la cuadrícula de un titular (desde Inicio).</summary>
+    public async Task OpenFamiliaAsync(Guid familiaId)
+    {
+        if (await _cobranza.RowAsync(_session, familiaId) is { } row)
+        {
+            Selected = new CobroRowViewModel(row);
+        }
+    }
+
     /// <summary>Marca todo lo pendiente (o lo desmarca si ya estaba todo marcado).</summary>
     [RelayCommand]
     private void ToggleAll()
     {
-        var pending = Cells.Where(c => c.CanPay).ToList();
+        // Lo vencido y el mes actual; los meses por adelantado se marcan uno por uno.
+        var pending = Cells.Where(c => c.CanPay && !c.IsAdvance).ToList();
         var mark = pending.Any(c => !c.IsChecked);
         foreach (var cell in pending)
         {

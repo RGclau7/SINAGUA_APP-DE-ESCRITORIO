@@ -7,7 +7,7 @@
              x:DataType="vm:PeriodosViewModel">
 
     <c:ListPageLayout IsFormOpen="{Binding IsFormOpen}" FormTitle="{Binding FormTitle}" FormSubtitle="{Binding FormSubtitle}"
-                      AddCommand="{Binding NewCommand}" AddLabel="Asignar cuota del mes" CloseCommand="{Binding CloseFormCommand}"
+                      CloseCommand="{Binding CloseFormCommand}"
                       Notice="{Binding Notice}" FormWidth="480">
 
         <c:ListPageLayout.Toolbar>

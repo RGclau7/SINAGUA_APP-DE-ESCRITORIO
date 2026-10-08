@@ -31,7 +31,11 @@ public record HabitanteRow(LocalHabitante Habitante, string FamiliaName, string 
 public record PadronPage<T>(IReadOnlyList<T> Rows, int Page, int TotalPages, int Total);
 
 /// <summary>Opción para listas desplegables (viviendas, familias, integrantes).</summary>
-public record PadronOption(Guid Id, string Label);
+public record PadronOption(Guid Id, string Label)
+{
+    /// <summary>Lo que se escribe y se busca en las listas con búsqueda.</summary>
+    public override string ToString() => Label;
+}
 
 /// <summary>Datos de una persona del padrón; el teléfono es opcional.</summary>
 public record HabitanteForm(string GivenNames, string PaternalSurname, string? MaternalSurname, string? Phone)
@@ -44,7 +48,7 @@ public record HabitanteForm(string GivenNames, string PaternalSurname, string? M
 /// escrito (y si ya existe, la misma vivienda).
 /// </summary>
 public record FamilyRegistration(Guid? ViviendaId, string Address, string? Neighborhood, string? Reference,
-    string? FamilyName, HabitanteForm Titular, bool ConfirmSharedAddress = false);
+    string? FamilyName, HabitanteForm Titular, bool ConfirmSharedAddress = false, string? CuotaEspecial = null);
 
 public enum ConfirmationKind
 {
@@ -92,13 +96,10 @@ public class PadronDirectory(IDbContextFactory<SinaguaDbContext> dbFactory, IDeb
         var names = habitantes.ToDictionary(h => h.Id, h => h.Name);
         var familias = await db.Set<LocalFamilia>().AsNoTracking().ToListAsync(ct);
 
-        var term = SearchKey(search);
         var filtered = familias
             .Where(f => Matches(status, f))
-            .Where(f => term.Length == 0
-                || SearchKey(f.Name).Contains(term)
-                || (viviendas.TryGetValue(f.ViviendaId, out var v) && SearchKey(v.Label).Contains(term))
-                || byFamilia[f.Id].Any(h => SearchKey(h.Name).Contains(term)))
+            .Where(f => SearchMatches(search,
+                $"{f.Name} {(viviendas.TryGetValue(f.ViviendaId, out var v) ? $"{v.Label} {v.Reference}" : "")} {string.Join(' ', byFamilia[f.Id].Select(h => h.Name))}"))
             .OrderBy(f => f.Name, StringComparer.CurrentCultureIgnoreCase)
             .ToList();
 
@@ -118,14 +119,11 @@ public class PadronDirectory(IDbContextFactory<SinaguaDbContext> dbFactory, IDeb
         var familias = await db.Set<LocalFamilia>().AsNoTracking().ToDictionaryAsync(f => f.Id, ct);
         var habitantes = await db.Set<LocalHabitante>().AsNoTracking().ToListAsync(ct);
 
-        var term = SearchKey(search);
         var digits = Registration.NormalizePhone(search ?? "");
         var filtered = habitantes
             .Where(h => Matches(status, h))
-            .Where(h => term.Length == 0
-                || SearchKey(h.Name).Contains(term)
-                || (digits.Length >= 3 && h.Phone?.Contains(digits) == true)
-                || (familias.TryGetValue(h.FamiliaId, out var f) && SearchKey(f.Name).Contains(term)))
+            .Where(h => SearchMatches(search, $"{h.Name} {(familias.TryGetValue(h.FamiliaId, out var f) ? f.Name : "")}")
+                || (digits.Length >= 3 && h.Phone?.Contains(digits) == true))
             .OrderBy(h => h.Name, StringComparer.CurrentCultureIgnoreCase)
             .ToList();
 
@@ -144,12 +142,9 @@ public class PadronDirectory(IDbContextFactory<SinaguaDbContext> dbFactory, IDeb
         var familias = (await db.Set<LocalFamilia>().AsNoTracking().ToListAsync(ct)).ToLookup(f => f.ViviendaId);
         var viviendas = await db.Set<LocalVivienda>().AsNoTracking().ToListAsync(ct);
 
-        var term = SearchKey(search);
         var filtered = viviendas
             .Where(v => Matches(status, v))
-            .Where(v => term.Length == 0
-                || SearchKey($"{v.Label} {v.Reference}").Contains(term)
-                || familias[v.Id].Any(f => SearchKey(f.Name).Contains(term)))
+            .Where(v => SearchMatches(search, $"{v.Label} {v.Reference} {string.Join(' ', familias[v.Id].Select(f => f.Name))}"))
             .OrderBy(v => v.Address, StringComparer.CurrentCultureIgnoreCase)
             .ToList();
 
@@ -205,13 +200,10 @@ public class PadronDirectory(IDbContextFactory<SinaguaDbContext> dbFactory, IDeb
     {
         EnsureAdmin(session);
         var titular = NormalizeHabitante(form.Titular);
-        var familyName = Clean(form.FamilyName);
-        if (familyName is null)
-        {
-            familyName = Clean($"{titular.PaternalSurname} {titular.MaternalSurname}");
-        }
+        var familyName = Clean(form.FamilyName) ?? Clean($"{titular.PaternalSurname} {titular.MaternalSurname}");
 
-        var error = ValidateHabitante(titular) ?? ValidateFamilyName(familyName);
+        var especialError = ValidateCuotaEspecial(form.CuotaEspecial, out var especial);
+        var error = ValidateHabitante(titular) ?? ValidateFamilyName(familyName) ?? especialError;
         if (error is not null)
         {
             return PadronResult.Fail(error);
@@ -245,7 +237,7 @@ public class PadronDirectory(IDbContextFactory<SinaguaDbContext> dbFactory, IDeb
             db.Record(vivienda, SyncOp.Create);
         }
 
-        var familia = new LocalFamilia { ViviendaId = vivienda.Id, Name = familyName! };
+        var familia = new LocalFamilia { ViviendaId = vivienda.Id, Name = familyName!, CuotaEspecialCents = especial };
         db.Record(familia, SyncOp.Create);
         var person = NewHabitante(familia.Id, titular);
         db.Record(person, SyncOp.Create);
@@ -307,11 +299,13 @@ public class PadronDirectory(IDbContextFactory<SinaguaDbContext> dbFactory, IDeb
 
     // ---- Familias ------------------------------------------------------------------------
 
-    public async Task<PadronResult> UpdateFamiliaAsync(UserSession session, Guid id, string name, Guid viviendaId, Guid? headId, CancellationToken ct = default)
+    /// <param name="cuotaEspecial">null deja la que tenga; "" la quita; "300" la fija.</param>
+    public async Task<PadronResult> UpdateFamiliaAsync(UserSession session, Guid id, string name, Guid viviendaId, Guid? headId, string? cuotaEspecial = null, CancellationToken ct = default)
     {
         EnsureAdmin(session);
         var clean = Clean(name);
-        if (ValidateFamilyName(clean) is { } error)
+        var especialError = ValidateCuotaEspecial(cuotaEspecial, out var especial);
+        if ((ValidateFamilyName(clean) ?? especialError) is { } error)
         {
             return PadronResult.Fail(error);
         }
@@ -338,6 +332,10 @@ public class PadronDirectory(IDbContextFactory<SinaguaDbContext> dbFactory, IDeb
         familia.Name = clean!;
         familia.ViviendaId = viviendaId;
         familia.HeadId = headId;
+        if (cuotaEspecial is not null)
+        {
+            familia.CuotaEspecialCents = especial;
+        }
         db.Record(familia, SyncOp.Update);
         await db.SaveChangesAsync(ct);
 
@@ -580,6 +578,23 @@ public class PadronDirectory(IDbContextFactory<SinaguaDbContext> dbFactory, IDeb
         return string.Join(' ', builder.ToString().Split(' ', StringSplitOptions.RemoveEmptyEntries));
     }
 
+    /// <summary>
+    /// ¿Cada palabra buscada es el inicio de alguna palabra del texto? Sin importar mayúsculas,
+    /// acentos ni el orden: "lopez jose" y "jos lop" encuentran a "José López Ruiz"; "juarez 1"
+    /// encuentra "Juárez 1" y "Juárez 12", no "Juárez 21".
+    /// </summary>
+    public static bool SearchMatches(string? search, string? text)
+    {
+        var words = SearchKey(search).Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        if (words.Length == 0)
+        {
+            return true;
+        }
+
+        var key = SearchKey(text).Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        return words.All(w => key.Any(k => k.StartsWith(w, StringComparison.Ordinal)));
+    }
+
     public static string Money(long cents) => "$" + (cents / 100m).ToString("N2", CultureInfo.InvariantCulture);
 
     public static string? ValidateVivienda(string address) => address.Length switch
@@ -595,6 +610,19 @@ public class PadronDirectory(IDbContextFactory<SinaguaDbContext> dbFactory, IDeb
         < 2 => "Escriba el nombre de la familia.",
         _ => null,
     };
+
+    /// <summary>Cuota especial opcional en pesos; vacía = paga la normal.</summary>
+    public static string? ValidateCuotaEspecial(string? text, out long? cents)
+    {
+        cents = null;
+        if (string.IsNullOrWhiteSpace(text))
+        {
+            return null;
+        }
+
+        cents = Cuotas.CuotasDirectory.ParseMoney(text);
+        return cents is null or <= 0 ? "Escriba la cuota especial en pesos (por ejemplo 300) o déjela vacía." : null;
+    }
 
     public static string? ValidateHabitante(HabitanteForm form)
     {
@@ -713,7 +741,7 @@ public class PadronDirectory(IDbContextFactory<SinaguaDbContext> dbFactory, IDeb
             .Order(StringComparer.CurrentCultureIgnoreCase)
             .ToList();
 
-        return names.Count == 0 ? null : $"En {vivienda.Label} ya vive: {string.Join(", ", names)}. ¿Registrar otra familia en el mismo domicilio?";
+        return names.Count == 0 ? null : $"En {vivienda.Label} ya hay titular: {string.Join(", ", names)}. ¿Registrar otro titular en la misma casa?";
     }
 
     private static async Task<PadronRecord?> FindAsync(SinaguaDbContext db, string entity, Guid id, CancellationToken ct) => entity switch

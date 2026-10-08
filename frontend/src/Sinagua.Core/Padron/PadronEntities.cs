@@ -63,6 +63,9 @@ public class LocalFamilia : PadronRecord
 
     /// <summary>Titular: el integrante que responde por la cuota.</summary>
     public Guid? HeadId { get; set; }
+
+    /// <summary>Cuota mensual de este titular si es distinta de la normal (casas que pagan más).</summary>
+    public long? CuotaEspecialCents { get; set; }
 }
 
 /// <summary>Persona de la comunidad, integrante de una familia. El teléfono es opcional.</summary>

@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Api\V1\Admin\CommunityController;
+use App\Http\Controllers\Api\V1\AjustesController;
 use App\Http\Controllers\Api\V1\AuditLogController;
 use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\CobradoresController;
@@ -8,6 +9,7 @@ use App\Http\Controllers\Api\V1\CobranzaController;
 use App\Http\Controllers\Api\V1\CuotasController;
 use App\Http\Controllers\Api\V1\DeviceController;
 use App\Http\Controllers\Api\V1\HealthController;
+use App\Http\Controllers\Api\V1\IngresosController;
 use App\Http\Controllers\Api\V1\MovementController;
 use App\Http\Controllers\Api\V1\PadronController;
 use App\Http\Controllers\Api\V1\RoleController;
@@ -55,6 +57,10 @@ Route::middleware(['auth:sanctum', 'active'])->group(function () {
             Route::post('/{entity}/{id}/activate', [PadronController::class, 'activate'])->where('entity', $entity)->whereUuid('id')->name('activate');
         });
 
+        // Ajustes de cobro: los ve toda la comunidad; los cambia el administrador.
+        Route::get('/ajustes', [AjustesController::class, 'show'])->name('ajustes.show');
+        Route::patch('/ajustes', [AjustesController::class, 'update'])->middleware('perm:'.Permissions::PADRON_GESTIONAR)->name('ajustes.update');
+
         // Cuotas y cargos (M5): quien gestiona padrón y cuotas (administrador).
         Route::middleware('perm:'.Permissions::PADRON_GESTIONAR)->group(function () {
             Route::get('/cuotas', [CuotasController::class, 'index'])->name('cuotas.index');
@@ -86,6 +92,15 @@ Route::middleware(['auth:sanctum', 'active'])->group(function () {
             Route::get('/cobranza/familias/{id}', [CobranzaController::class, 'estado'])->whereUuid('id')->name('cobranza.estado');
             Route::get('/pagos', [CobranzaController::class, 'index'])->name('pagos.index');
             Route::post('/pagos', [CobranzaController::class, 'store'])->name('pagos.store');
+        });
+
+        // Ingresos extras (M8): categorías (fondos) y lo que entra a cada una.
+        Route::middleware('perm:'.Permissions::INGRESOS_GASTOS_REGISTRAR)->group(function () {
+            Route::get('/ingresos/categorias', [IngresosController::class, 'categorias'])->name('ingresos.categorias.index');
+            Route::post('/ingresos/categorias', [IngresosController::class, 'storeCategoria'])->name('ingresos.categorias.store');
+            Route::patch('/ingresos/categorias/{id}', [IngresosController::class, 'updateCategoria'])->whereUuid('id')->name('ingresos.categorias.update');
+            Route::get('/ingresos', [IngresosController::class, 'index'])->name('ingresos.index');
+            Route::post('/ingresos', [IngresosController::class, 'store'])->name('ingresos.store');
         });
 
         // Usuarios y permisos (M2): solo quien tiene usuarios.gestionar (administrador).

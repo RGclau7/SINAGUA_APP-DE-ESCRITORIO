@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\V1;
 
+use App\Cobranza\CobroAutomatico;
 use App\Exceptions\ApiException;
 use App\Http\Controllers\Controller;
 use App\Models\Device;
@@ -21,6 +22,7 @@ class SyncController extends Controller
     public function __construct(
         private readonly SyncService $sync,
         private readonly CurrentCommunity $context,
+        private readonly CobroAutomatico $cobroAutomatico,
     ) {}
 
     /**
@@ -75,6 +77,11 @@ class SyncController extends Controller
 
         $device = $this->activeDevice($data['device_id']);
         $device->forceFill(['last_seen_at' => now()])->save();
+
+        // Cuota del mes y multas vencidas, para que el equipo las reciba en esta misma descarga.
+        if (($community = $request->user()->community) !== null) {
+            $this->cobroAutomatico->runIfDue($community);
+        }
 
         return ApiResponse::ok([
             ...$this->sync->pull((int) ($data['cursor'] ?? 0), (int) ($data['limit'] ?? self::MAX_BATCH), $request->user()),

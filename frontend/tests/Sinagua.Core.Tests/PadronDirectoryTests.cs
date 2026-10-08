@@ -82,7 +82,7 @@ public sealed class PadronDirectoryTests : IDisposable
         var again = await _padron.RegisterFamilyAsync(_admin, Family(" calle  HIDALGO #10 ", "barrio alto", "Rosa", "Martínez", null, null));
         Assert.False(again.Success);
         Assert.Equal(ConfirmationKind.SharedAddress, again.Confirmation);
-        Assert.Equal("En Calle Hidalgo 10, Barrio Alto ya vive: López Ruiz. ¿Registrar otra familia en el mismo domicilio?", again.ConfirmationMessage);
+        Assert.Equal("En Calle Hidalgo 10, Barrio Alto ya hay titular: López Ruiz. ¿Registrar otro titular en la misma casa?", again.ConfirmationMessage);
         Assert.Equal(again.ConfirmationMessage, await _padron.SharedAddressWarningAsync(null, "Calle Hidalgo 10", "Barrio Alto"));
 
         var confirmed = await _padron.RegisterFamilyAsync(_admin, Family(" calle  HIDALGO #10 ", "barrio alto", "Rosa", "Martínez", null, null, confirm: true));
@@ -129,6 +129,19 @@ public sealed class PadronDirectoryTests : IDisposable
         Assert.Single((await _padron.ListFamiliasAsync(_admin, "callejon")).Rows);
         Assert.Equal(5, (await _padron.ListViviendasAsync(_admin, "juarez 2")).Total);
         Assert.Equal(0, (await _padron.ListHabitantesAsync(_admin, "nadie")).Total);
+    }
+
+    [Theory]
+    [InlineData("jose lopez", true)]
+    [InlineData("LÓPEZ JOSÉ", true)]
+    [InlineData("jos lop", true)]
+    [InlineData("hidalgo 1", true)]
+    [InlineData("hidalgo 2", false)]
+    [InlineData("ruiz maria", false)]
+    [InlineData("", true)]
+    public void Search_ignores_case_accents_and_word_order(string search, bool found)
+    {
+        Assert.Equal(found, PadronDirectory.SearchMatches(search, "José López Ruiz · Calle Hidalgo 12"));
     }
 
     [Fact]

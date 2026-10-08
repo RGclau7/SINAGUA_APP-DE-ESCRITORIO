@@ -300,6 +300,39 @@ RF3 a RF5, CDU3 a CDU5. Tablas `viviendas` (domicilios), `familias` y `habitante
   Se hace en el equipo con SkiaSharp (el motor que ya usa la app) y la letra Inter, sin internet.
   Botones **Guardar PDF** e **Imprimir** (abre el visor del sistema). Ejemplo: `docs/capturas/recibo-ejemplo.pdf`.
 
+## Cobro como lo hace la comunidad
+
+- **Titular** = quien paga el agua (en el código, la familia y su `head_id`). Una casa puede tener
+  varios titulares; cada uno paga su cuota. Las pantallas dicen "titular".
+- **Cómo se cobra** (`communities`: cuota vía `cuotas`, `periodicidad_meses` 1/2/3/4/6/12,
+  `dias_pago`, `cobro_fuera_de_dias`, `multa_cents`, `meses_adelanto` en periodos), entidad
+  `ajustes` en la sincronización (la descargan todos sus usuarios, con los nombres de los
+  cobradores y los montos de la cuota). Se contesta en Cuotas y multas → Cómo se cobra, o
+  `PATCH /api/v1/ajustes`. Un periodo empieza en enero cada N meses y se paga en los días de pago
+  de su primer mes; pasado el último, lleva multa (`App\Comunidad\Calendario`).
+- **Automático** (`App\Cobranza\CobroAutomatico`): la cuota del mes se carga sola a cada titular
+  activo, y a cada periodo no pagado después de su último día de pago se le suma la multa
+  fija (una por periodo, id UUID v5 `multa:{cargo}`). Corre al sincronizar y al cobrar (máximo una vez
+  por hora y comunidad) y con `php artisan sinagua:cobro-automatico` (programado diario a las
+  00:30 si corre el planificador de Laravel).
+- **Cuota especial** por titular (`familias.cuota_especial_cents`): si la tiene, se le carga en
+  lugar de la normal.
+- **Adelantos:** en la cuadrícula aparecen el periodo actual (si aún no se cargó) y hasta
+  `meses_adelanto` periodos futuros; al cobrarlos, el equipo y el servidor crean su cargo con el
+  mismo id. Más allá del límite: `too_far_ahead`.
+- **Cobradores:** la gente va con ellos a pagar, así que consultan y cobran a todos los titulares
+  (permiso `cobros.registrar`). La asignación de viviendas (M6) sigue en el servidor pero ya no se
+  usa en el escritorio. El recibo guarda los nombres de los cobradores de ese momento
+  (`pagos.cobradores`) y lleva una línea de firma para quien reciba.
+
+- **Escritorio:** Inicio con botones grandes (Cobrar, Deudores, Registrar titular, Cómo se
+  cobra), si hoy es día de cobro y los números del día. **Cobranza** es una sola pantalla con el
+  filtro **Todos / Deben / Al corriente**: "Deben" ordena del que más debe al que menos y dice
+  cuántos periodos y multas y desde cuándo (el botón Deudores de Inicio abre ese filtro).
+- **Búsquedas:** en todas las listas se busca sin importar mayúsculas, acentos ni el orden de las
+  palabras ("lopez jose" encuentra a "José López"; `PadronDirectory.SearchMatches`). El domicilio
+  o la familia se eligen escribiendo (`Controls/SearchPicker`).
+
 ## Diseño acordado para el cobro (M5/M7)
 
 - Para cobrar, el cobrador o administrador **busca por domicilio** y ve las **familias
@@ -310,10 +343,24 @@ RF3 a RF5, CDU3 a CDU5. Tablas `viviendas` (domicilios), `familias` y `habitante
 - **No hay pagos parciales:** cada celda (cuota de un mes o multa) se paga completa, por el
   monto que tiene asignado. No se puede cobrar menos ni dejar saldo de un mes o de una multa.
 
+## Ingresos extras (M8)
+
+- Dinero que entra a la comunidad además de las cuotas del agua. El administrador crea las
+  **categorías** que quiera (`categorias_ingreso`: Baños comunitarios, Renta del salón…); no
+  vienen fijas, no se borran y se pueden dejar de usar (`is_active`).
+- Cada **ingreso** (`ingresos`: categoría, monto, fecha, nota, quién lo registró) es un
+  movimiento: no se edita ni se borra; si está mal se anula con motivo
+  (`POST /movements/ingresos/{id}/void` o la mutación `void`) y deja de contar.
+- Sincronización: `categorias_ingreso` (gana el servidor) e `ingresos` (solo se anexan); solo los
+  descarga quien tiene `ingresos_gastos.registrar` (administrador). REST: `GET/POST
+  /ingresos/categorias` (con `saldo_cents`), `PATCH /ingresos/categorias/{id}`, `GET/POST /ingresos`.
+- Escritorio, módulo **Ingresos extras**: arriba una tarjeta por categoría con su saldo (clic =
+  ver solo esa), **Nueva categoría** y el lápiz para editarla; el **+** registra un ingreso.
+
 ## Diseño acordado para ingresos y egresos (M8/M9)
 
 - Las **categorías de ingreso** las crea el administrador de cada comunidad (por ejemplo,
-  "Cuotas de agua", "Baños comunitarios"), no vienen fijas.
+  "Baños comunitarios"), no vienen fijas.
 - **Cada categoría es un fondo con saldo propio**: sus ingresos suman a ese fondo.
 - Al registrar un **egreso**, el administrador **elige de qué fondo sale**; el saldo de ese fondo
   baja y los reportes muestran el saldo por fondo y el total.

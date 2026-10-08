@@ -188,9 +188,12 @@ class CuotasTest extends TestCase
             ->assertJsonPath('data.results.0.status', 'accepted');
         $this->assertSame('Familia exenta por acuerdo', Cargo::find($cargoId)->void_reason);
 
-        // El cobrador no las descarga.
+        // El cobrador descarga los cargos (para cobrar), pero no las cuotas ni los meses.
         Sanctum::actingAs(User::factory()->forCommunity($this->community)->create()->assignRole(Roles::COBRADOR));
-        $this->assertSame([], $this->getJson("/api/v1/sync/pull?device_id={$deviceId}")->json('data.changes'));
+        $entities = collect($this->getJson("/api/v1/sync/pull?device_id={$deviceId}")->json('data.changes'))->pluck('entity')->unique();
+        $this->assertContains('cargos', $entities);
+        $this->assertNotContains('cuotas', $entities);
+        $this->assertNotContains('periodos', $entities);
     }
 
     public function test_other_community_cannot_see_cuotas_or_cargos(): void

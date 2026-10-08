@@ -53,7 +53,8 @@ public sealed class CobranzaDirectoryTests : IDisposable
     public async Task Grid_shows_months_and_multas_and_payment_creates_a_receipt_with_folio()
     {
         await SeedAsync();
-        var cells = await _cobranza.CellsAsync(_admin, _ana);
+        // Los meses por adelantado aparecen aparte (IsAdvance); aquí se revisa lo ya cargado.
+        var cells = (await _cobranza.CellsAsync(_admin, _ana)).Where(c => !c.IsAdvance).ToList();
         Assert.Equal(3, cells.Count);
         Assert.All(cells, c => Assert.Equal(CellStatus.PorPagar, c.Status));
         Assert.StartsWith("Multa · ", cells[2].ShortLabel);
@@ -69,7 +70,7 @@ public sealed class CobranzaDirectoryTests : IDisposable
         Assert.Equal(2, recibo.Lines.Count);
         Assert.Equal(RowState.Pending, recibo.State);
 
-        cells = await _cobranza.CellsAsync(_admin, _ana);
+        cells = (await _cobranza.CellsAsync(_admin, _ana)).Where(c => !c.IsAdvance).ToList();
         Assert.Equal([CellStatus.Pagado, CellStatus.PorPagar, CellStatus.Pagado], cells.Select(c => c.Status));
         Assert.Equal("E01-000001", cells[0].Folio);
 
@@ -96,7 +97,7 @@ public sealed class CobranzaDirectoryTests : IDisposable
     }
 
     [Fact]
-    public async Task Cobrador_collects_only_assigned_and_voiding_reopens_cells()
+    public async Task Cobrador_collects_anyone_and_voiding_reopens_cells()
     {
         await SeedAsync();
         await using (var db = _db.CreateDbContext())
@@ -106,16 +107,17 @@ public sealed class CobranzaDirectoryTests : IDisposable
             await db.SaveChangesAsync();
         }
 
-        Assert.Equal([_ana], (await _cobranza.SearchAsync(_cobrador)).Rows.Select(r => r.Familia.Id));
-        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => _cobranza.CellsAsync(_cobrador, _beto));
-        var cells = await _cobranza.CellsAsync(_cobrador, _ana);
+        // El cobrador ve a todos los titulares (la gente va con él a pagar).
+        Assert.Equal(2, (await _cobranza.SearchAsync(_cobrador)).Total);
+        Assert.NotEmpty(await _cobranza.CellsAsync(_cobrador, _beto));
+        var cells = (await _cobranza.CellsAsync(_cobrador, _ana)).Where(c => !c.IsAdvance).ToList();
         var pay = await _cobranza.PayAsync(_cobrador, _ana, [.. cells.Select(c => c.Cargo.Id)]);
         Assert.Equal("José Cobrador", pay.Recibo!.Cobrador);
         Assert.Single((await _cobranza.ListRecibosAsync(_cobrador)).Rows);
 
         var voided = await new MovementVoider(_db).VoidAsync<LocalPago>(_admin, pay.Recibo.PagoId, "Billete falso");
         Assert.True(voided.Success, voided.Error);
-        Assert.All(await _cobranza.CellsAsync(_admin, _ana), c => Assert.Equal(CellStatus.PorPagar, c.Status));
+        Assert.All((await _cobranza.CellsAsync(_admin, _ana)).Where(c => !c.IsAdvance), c => Assert.Equal(CellStatus.PorPagar, c.Status));
         Assert.True((await _cobranza.ListRecibosAsync(_admin)).Rows.Single().IsVoided);
     }
 

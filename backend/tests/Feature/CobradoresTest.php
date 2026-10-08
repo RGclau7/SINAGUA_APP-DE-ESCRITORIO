@@ -110,40 +110,26 @@ class CobradoresTest extends TestCase
         $this->assign($other, [$a['vivienda']])->assertStatus(422);
     }
 
-    public function test_cobrador_downloads_only_assigned_viviendas_and_what_hangs_from_them(): void
+    public function test_cobrador_downloads_every_titular_to_collect_but_not_users_or_cuotas(): void
     {
         $this->postJson('/api/v1/cuotas', ['amount_cents' => 15000, 'valid_from' => now()->format('Y-m')])->assertCreated();
-        $mine = $this->family('Ana', 'Calle 1');
-        $other = $this->family('Beto', 'Calle 2');
+        $ana = $this->family('Ana', 'Calle 1');
+        $beto = $this->family('Beto', 'Calle 2');
         $this->postJson('/api/v1/periodos/generar', ['year' => (int) now()->format('Y'), 'month' => (int) now()->format('n')])->assertCreated();
 
-        $before = $this->pullAs($this->jose);
-        $this->assertSame([], $before['changes']);
-
-        $this->assign($this->jose, [$mine['vivienda']])->assertCreated();
-        $after = $this->pullAs($this->jose);
-        $this->assertNotSame($before['scope'], $after['scope'], 'Al cambiar sus viviendas cambia el alcance y el equipo descarga de nuevo.');
-
-        $ids = collect($after['changes'])->groupBy('entity')->map(fn ($c) => $c->pluck('entity_id')->unique()->values()->all());
-        $this->assertSame([$mine['vivienda']], $ids['viviendas']);
-        $this->assertSame([$mine['familia']], $ids['familias']);
-        $this->assertSame([$mine['titular']], $ids['habitantes']);
-        $this->assertCount(1, $ids['cargos']);
-        $this->assertCount(1, $ids['asignaciones']);
+        // La gente va con el cobrador a pagar: descarga a todos los titulares y sus cargos.
+        $pull = $this->pullAs($this->jose);
+        $ids = collect($pull['changes'])->groupBy('entity')->map(fn ($c) => $c->pluck('entity_id')->unique()->values()->all());
+        $this->assertEqualsCanonicalizing([$ana['familia'], $beto['familia']], $ids['familias']);
+        $this->assertCount(2, $ids['cargos']);
         $this->assertArrayNotHasKey('cuotas', $ids->all());
         $this->assertArrayNotHasKey('usuarios', $ids->all());
-        $this->assertNotContains($other['familia'], $ids['familias']);
+        $this->assertArrayNotHasKey('bitacora', $ids->all());
 
-        // El administrador sigue viendo todo.
-        $admin = collect($this->pullAs($this->admin)['changes']);
-        $this->assertContains($other['familia'], $admin->where('entity', 'familias')->pluck('entity_id')->all());
-
-        // El cobrador consulta sus viviendas, pero no modifica el padrón.
+        // Consulta, pero no modifica el padrón ni las asignaciones.
         Sanctum::actingAs($this->jose);
-        $this->getJson('/api/v1/mis-viviendas')->assertOk()->assertJsonCount(1, 'data')
-            ->assertJsonPath('data.0.familias.0.head_phone', '4151112233');
         $this->postJson('/api/v1/sync/push', ['device_id' => $this->deviceId, 'mutations' => [[
-            'mutation_id' => (string) Str::uuid(), 'entity' => 'viviendas', 'entity_id' => $mine['vivienda'], 'op' => 'update',
+            'mutation_id' => (string) Str::uuid(), 'entity' => 'viviendas', 'entity_id' => $ana['vivienda'], 'op' => 'update',
             'payload' => ['address' => 'Cambiada'],
         ]]])->assertJsonPath('data.results.0.code', 'forbidden');
         $this->getJson('/api/v1/padron/familias')->assertForbidden();
