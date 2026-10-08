@@ -1,3 +1,4 @@
+using System.ComponentModel.DataAnnotations.Schema;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Microsoft.EntityFrameworkCore;
@@ -24,10 +25,30 @@ public class LocalAjustes : SyncableEntity
     [JsonIgnore]
     public string CommunityName { get; set; } = "";
 
+    /// <summary>Cuota del periodo en curso (cada titular, salvo los de cuota especial).</summary>
+    public long? CuotaCents { get; set; }
+
+    /// <summary>Cada cuántos meses se cobra: 1, 2, 3, 4, 6 o 12.</summary>
+    public int PeriodicidadMeses { get; set; } = 1;
+
+    /// <summary>Días del mes en que se recibe el pago, "[1,2,…,10]".</summary>
+    [JsonIgnore]
+    public string DiasPagoJson { get; set; } = "[1,2,3,4,5,6,7,8,9,10]";
+
+    [NotMapped]
+    [JsonPropertyName("dias_pago")]
+    public List<int> DiasPago
+    {
+        get => JsonSerializer.Deserialize<List<int>>(DiasPagoJson) ?? [];
+        set => DiasPagoJson = JsonSerializer.Serialize(value.Distinct().Order().ToList());
+    }
+
+    /// <summary>Si se puede cobrar fuera de los días de pago.</summary>
+    public bool CobroFueraDeDias { get; set; } = true;
+
     public long MultaCents { get; set; }
 
-    public int MultaDiaLimite { get; set; } = 10;
-
+    /// <summary>Cuántos periodos se pueden pagar por adelantado.</summary>
     public int MesesAdelanto { get; set; } = 3;
 
     [JsonIgnore]
@@ -64,24 +85,38 @@ public class AjustesDirectory(IDbContextFactory<SinaguaDbContext> dbFactory)
         return await db.Set<LocalAjustes>().AsNoTracking().FirstOrDefaultAsync(ct) ?? new LocalAjustes();
     }
 
-    public async Task<AjustesResult> UpdateAsync(UserSession session, string multa, int diaLimite, int mesesAdelanto, CancellationToken ct = default)
+    /// <summary>
+    /// "Cómo se cobra": cuánto paga cada titular, cada cuántos meses, qué días se recibe el pago,
+    /// si se puede cobrar fuera de esos días, la multa y cuántos periodos se pueden adelantar.
+    /// </summary>
+    public async Task<AjustesResult> UpdateAsync(UserSession session, string cuota, int periodicidad, IReadOnlyCollection<int> dias,
+        bool fueraDeDias, string multa, int adelanto, CancellationToken ct = default)
     {
         if (session.Panel != Panels.Admin)
         {
-            return AjustesResult.Fail("Solo el administrador cambia los ajustes de cobro.");
+            return AjustesResult.Fail("Solo el administrador cambia cómo se cobra.");
         }
-        var cents = string.IsNullOrWhiteSpace(multa) ? 0 : CuotasDirectory.ParseMoney(multa);
-        if (cents is null or < 0)
+        var cuotaCents = CuotasDirectory.ParseMoney(cuota);
+        if (string.IsNullOrWhiteSpace(cuota) || cuotaCents is null or <= 0)
+        {
+            return AjustesResult.Fail("Escriba cuánto paga cada titular, por ejemplo 150.");
+        }
+        if (!Calendario.Periodicidades.Contains(periodicidad))
+        {
+            return AjustesResult.Fail("Elija cada cuántos meses se cobra.");
+        }
+        if (dias.Count == 0 || dias.Any(d => d is < 1 or > 31))
+        {
+            return AjustesResult.Fail("Marque al menos un día en que se recibe el pago.");
+        }
+        var multaCents = string.IsNullOrWhiteSpace(multa) ? 0 : CuotasDirectory.ParseMoney(multa);
+        if (multaCents is null or < 0)
         {
             return AjustesResult.Fail("Escriba la multa en pesos, por ejemplo 50 (o 0 si no hay multa).");
         }
-        if (diaLimite is < 1 or > 28)
+        if (adelanto is < 0 or > 12)
         {
-            return AjustesResult.Fail("El día límite debe estar entre 1 y 28.");
-        }
-        if (mesesAdelanto is < 0 or > 24)
-        {
-            return AjustesResult.Fail("Se pueden pagar entre 0 y 24 meses por adelantado.");
+            return AjustesResult.Fail("Se pueden adelantar entre 0 y 12 periodos.");
         }
 
         await using var db = await dbFactory.CreateDbContextAsync(ct);
@@ -90,16 +125,19 @@ public class AjustesDirectory(IDbContextFactory<SinaguaDbContext> dbFactory)
         {
             if (session.CommunityId is not { } community)
             {
-                return AjustesResult.Fail("Sincronice una vez con internet antes de cambiar los ajustes.");
+                return AjustesResult.Fail("Sincronice una vez con internet antes de cambiar cómo se cobra.");
             }
             ajustes = new LocalAjustes { Id = community };
             db.Add(ajustes);
             await db.SaveChangesAsync(ct);
         }
 
-        ajustes.MultaCents = cents.Value;
-        ajustes.MultaDiaLimite = diaLimite;
-        ajustes.MesesAdelanto = mesesAdelanto;
+        ajustes.CuotaCents = cuotaCents;
+        ajustes.PeriodicidadMeses = periodicidad;
+        ajustes.DiasPago = [.. dias];
+        ajustes.CobroFueraDeDias = fueraDeDias;
+        ajustes.MultaCents = multaCents.Value;
+        ajustes.MesesAdelanto = adelanto;
         db.Record(ajustes, SyncOp.Update);
         await db.SaveChangesAsync(ct);
         return new AjustesResult(true);
@@ -112,14 +150,89 @@ public class AjustesDirectory(IDbContextFactory<SinaguaDbContext> dbFactory)
         return ajustes.Cuotas.LastOrDefault(c => string.CompareOrdinal(c.ValidFrom, first) <= 0) is { ValidFrom: not null } c ? c.AmountCents : null;
     }
 
-    /// <summary>"Multa de $50.00 por mes no pagado antes del día 10 del mes siguiente."</summary>
+    /// <summary>Resumen en palabras: "Se cobra cada mes $150.00, del 1 al 10. Multa de $50.00…".</summary>
     public static string Describe(LocalAjustes a)
     {
-        var multa = a.MultaCents > 0
-            ? $"Multa de {PadronDirectory.Money(a.MultaCents)} por cada mes no pagado antes del día {a.MultaDiaLimite} del mes siguiente."
-            : "Sin multa por atraso.";
-        var adelanto = a.MesesAdelanto == 0 ? "No se pagan meses por adelantado." : $"Se pueden pagar hasta {a.MesesAdelanto} meses por adelantado.";
-        return $"{multa} {adelanto}";
+        var cada = a.PeriodicidadMeses switch
+        {
+            1 => "cada mes",
+            12 => "cada año",
+            var n => $"cada {n} meses",
+        };
+        var cuota = a.CuotaCents is { } c ? $" {PadronDirectory.Money(c)}" : "";
+        var dias = Calendario.DescribeDias(a.DiasPago);
+        var multa = a.MultaCents > 0 ? $"Si no paga a tiempo, multa de {PadronDirectory.Money(a.MultaCents)}." : "Sin multa por atraso.";
+        var fuera = a.CobroFueraDeDias ? "" : " Fuera de esos días no se cobra.";
+        var adelanto = a.MesesAdelanto == 0 ? "No se paga por adelantado." : $"Se pueden adelantar hasta {a.MesesAdelanto} periodo(s).";
+        return $"Se cobra {cada}{cuota}, {dias} de cada mes.{fuera} {multa} {adelanto}";
+    }
+
+    /// <summary>"Hoy es día de cobro" / "Hoy no es día de cobro (se cobra del 1 al 10)".</summary>
+    public static (bool IsPayDay, string Text) Today(LocalAjustes a, DateTime today)
+        => Calendario.EsDiaDePago(a.DiasPago, today)
+            ? (true, "Hoy es día de cobro.")
+            : (false, $"Hoy no es día de cobro (se cobra {Calendario.DescribeDias(a.DiasPago)} de cada mes)."
+                + (a.CobroFueraDeDias ? "" : " No se pueden recibir pagos hoy."));
+}
+
+/// <summary>Cuándo se cobra (igual que App\Comunidad\Calendario en el servidor).</summary>
+public static class Calendario
+{
+    public static readonly int[] Periodicidades = [1, 2, 3, 4, 6, 12];
+
+    public static int Inicio(int month, int meses) => month - ((month - 1) % Math.Max(1, meses));
+
+    public static bool EsInicio(int month, int meses) => Inicio(month, meses) == month;
+
+    /// <summary>"octubre 2026" o "octubre–noviembre 2026".</summary>
+    public static string Label(int year, int month, int meses = 1)
+    {
+        if (meses <= 1)
+        {
+            return Months.Label(year, month);
+        }
+
+        var end = new DateTime(year, month, 1).AddMonths(meses - 1);
+        return $"{Months.Name(month)}–{Months.Label(end.Year, end.Month)}";
+    }
+
+    /// <summary>"Oct 2026" o "Oct–Nov 2026".</summary>
+    public static string Short(int year, int month, int meses = 1)
+    {
+        static string Abbr(int m) => char.ToUpperInvariant(Months.Name(m)[0]) + Months.Name(m)[1..3];
+        if (meses <= 1)
+        {
+            return $"{Abbr(month)} {year}";
+        }
+
+        var end = new DateTime(year, month, 1).AddMonths(meses - 1);
+        return $"{Abbr(month)}–{Abbr(end.Month)} {end.Year}";
+    }
+
+    public static bool EsDiaDePago(IReadOnlyCollection<int> dias, DateTime date)
+    {
+        var days = DateTime.DaysInMonth(date.Year, date.Month);
+        return dias.Count == 0 || dias.Contains(date.Day) || (date.Day == days && dias.Any(d => d > days));
+    }
+
+    /// <summary>"del 1 al 10", "los días 5 y 20" o "el día 15".</summary>
+    public static string DescribeDias(IReadOnlyList<int> dias)
+    {
+        var d = dias.Distinct().Order().ToList();
+        if (d.Count == 0)
+        {
+            return "cualquier día";
+        }
+        if (d.Count > 2 && d[^1] - d[0] == d.Count - 1)
+        {
+            return $"del {d[0]} al {d[^1]}";
+        }
+        if (d.Count == 1)
+        {
+            return $"el día {d[0]}";
+        }
+
+        return $"los días {string.Join(", ", d.Take(d.Count - 1))} y {d[^1]}";
     }
 }
 
@@ -146,8 +259,14 @@ public class AjustesChangeApplier : IChangeApplier
         long Long(string name) => p.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.Number ? v.GetInt64() : 0;
         ajustes.CommunityName = p.TryGetProperty("name", out var n) && n.ValueKind == JsonValueKind.String ? n.GetString() ?? "" : ajustes.CommunityName;
         ajustes.MultaCents = Long("multa_cents");
-        ajustes.MultaDiaLimite = (int)Long("multa_dia_limite");
+        ajustes.CuotaCents = p.TryGetProperty("cuota_cents", out var cc) && cc.ValueKind == JsonValueKind.Number ? cc.GetInt64() : null;
+        ajustes.PeriodicidadMeses = Math.Max(1, (int)Long("periodicidad_meses"));
         ajustes.MesesAdelanto = (int)Long("meses_adelanto");
+        ajustes.CobroFueraDeDias = !p.TryGetProperty("cobro_fuera_de_dias", out var fd) || fd.ValueKind != JsonValueKind.False;
+        if (p.TryGetProperty("dias_pago", out var dp) && dp.ValueKind == JsonValueKind.Array)
+        {
+            ajustes.DiasPagoJson = dp.GetRawText();
+        }
         ajustes.CobradoresJson = p.TryGetProperty("cobradores", out var c) && c.ValueKind == JsonValueKind.Array ? c.GetRawText() : "[]";
         ajustes.CuotasJson = p.TryGetProperty("cuotas", out var q) && q.ValueKind == JsonValueKind.Array ? q.GetRawText() : "[]";
         ajustes.ServerUpdatedAt = p.TryGetProperty("updated_at", out var u) && u.ValueKind == JsonValueKind.String ? u.GetString() : null;

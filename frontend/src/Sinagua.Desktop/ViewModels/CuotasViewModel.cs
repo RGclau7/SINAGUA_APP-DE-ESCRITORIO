@@ -39,6 +39,8 @@ public partial class CuotasViewModel : ViewModelBase
         Sinagua.Core.Comunidad.AjustesDirectory? ajustes = null)
     {
         Ajustes = new AjustesViewModel(this, ajustes, session, connection);
+        // Lo primero que se ve es "Cómo se cobra": lo demás ya es automático.
+        _tab = CuotasTab.Ajustes;
         Periodos = new PeriodosViewModel(this, cuotas, voider, session, connection);
         Multas = new MultasViewModel(this, cuotas, voider, padron, session, connection);
         Cuotas = new CuotasListViewModel(this, cuotas, session, connection);
@@ -423,7 +425,7 @@ public partial class PeriodosViewModel : CuotasPageViewModel
         Page = page.Page;
         TotalPages = page.TotalPages;
         PageLabel = $"Página {page.Page} de {page.TotalPages} · {page.Total} meses";
-        EmptyMessage = page.Total == 0 ? "Todavía no se asigna ninguna cuota. Pulse el botón + para asignar la del mes." : null;
+        EmptyMessage = page.Total == 0 ? "Todavía no hay periodos. Se generan solos según \"Cómo se cobra\"." : null;
         Selected = IsFormOpen && selectedId is not null ? Rows.FirstOrDefault(r => r.Periodo.Id == selectedId) : Selected;
         _refreshing = false;
 
@@ -934,23 +936,49 @@ public partial class MultasViewModel : CuotasPageViewModel
     }
 }
 
-// ---- Ajustes de cobro ----------------------------------------------------------------------
+// ---- Cómo se cobra -------------------------------------------------------------------------
 
-/// <summary>
-/// Ajustes de cobro de la comunidad: multa fija por mes no pagado, día límite y cuántos meses
-/// se pueden pagar por adelantado. Los ve toda la comunidad; los cambia el administrador.
-/// </summary>
-public partial class AjustesViewModel(CuotasViewModel owner, Sinagua.Core.Comunidad.AjustesDirectory? ajustes, UserSession session, ConnectionStatusViewModel connection)
-    : CuotasPageViewModel(owner, connection)
+public record PeriodicidadOption(int Meses, string Label);
+
+/// <summary>Un día del mes en el calendario de días de pago.</summary>
+public partial class PayDayViewModel(int day) : ObservableObject
 {
     [ObservableProperty]
+    private bool _isChecked;
+
+    public int Day { get; } = day;
+}
+
+/// <summary>
+/// "Cómo se cobra": preguntas sencillas que la comunidad responde una vez (cuánto paga cada
+/// titular, cada cuándo, qué días se recibe el pago, si se cobra fuera de esos días, la multa y
+/// cuántos periodos se pueden adelantar). Las cuotas y multas se generan solas con esto.
+/// </summary>
+public partial class AjustesViewModel : CuotasPageViewModel
+{
+    private readonly Sinagua.Core.Comunidad.AjustesDirectory? _ajustes;
+    private readonly UserSession _session;
+    private bool _loading;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Preview))]
+    private string _formCuota = "";
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Preview))]
+    private PeriodicidadOption _formPeriodicidad;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Preview), nameof(FueraNo))]
+    private bool _fueraSi = true;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Preview))]
     private string _formMulta = "";
 
     [ObservableProperty]
-    private int _formDiaLimite = 10;
-
-    [ObservableProperty]
-    private int _formMesesAdelanto = 3;
+    [NotifyPropertyChangedFor(nameof(Preview))]
+    private int _formAdelanto = 3;
 
     [ObservableProperty]
     private string _summary = "";
@@ -958,36 +986,104 @@ public partial class AjustesViewModel(CuotasViewModel owner, Sinagua.Core.Comuni
     [ObservableProperty]
     private string _cobradores = "";
 
-    public static int[] Dias { get; } = [.. Enumerable.Range(1, 28)];
+    public AjustesViewModel(CuotasViewModel owner, Sinagua.Core.Comunidad.AjustesDirectory? ajustes, UserSession session, ConnectionStatusViewModel connection)
+        : base(owner, connection)
+    {
+        _ajustes = ajustes;
+        _session = session;
+        _formPeriodicidad = Periodicidades[0];
+        foreach (var day in Enumerable.Range(1, 31))
+        {
+            var vm = new PayDayViewModel(day) { IsChecked = day <= 10 };
+            vm.PropertyChanged += (_, _) => OnPropertyChanged(nameof(Preview));
+            Days.Add(vm);
+        }
+    }
 
-    public static int[] Meses { get; } = [.. Enumerable.Range(0, 13)];
+    public static PeriodicidadOption[] Periodicidades { get; } =
+    [
+        new(1, "Cada mes"),
+        new(2, "Cada 2 meses"),
+        new(3, "Cada 3 meses"),
+        new(4, "Cada 4 meses"),
+        new(6, "Cada 6 meses"),
+        new(12, "Cada año"),
+    ];
 
-    public bool CanEdit => session.Panel == Panels.Admin;
+    public static int[] Adelantos { get; } = [.. Enumerable.Range(0, 13)];
+
+    public ObservableCollection<PayDayViewModel> Days { get; } = [];
+
+    public bool FueraNo
+    {
+        get => !FueraSi;
+        set => FueraSi = !value;
+    }
+
+    public bool CanEdit => _session.Panel == Panels.Admin;
+
+    /// <summary>Cómo quedaría, en palabras, mientras se llena.</summary>
+    public string Preview => Sinagua.Core.Comunidad.AjustesDirectory.Describe(new Sinagua.Core.Comunidad.LocalAjustes
+    {
+        CuotaCents = CuotasDirectory.ParseMoney(FormCuota),
+        PeriodicidadMeses = FormPeriodicidad.Meses,
+        DiasPago = [.. Days.Where(d => d.IsChecked).Select(d => d.Day)],
+        CobroFueraDeDias = FueraSi,
+        MultaCents = CuotasDirectory.ParseMoney(FormMulta) ?? 0,
+        MesesAdelanto = FormAdelanto,
+    });
+
+    [RelayCommand]
+    private void Days1To10() => SetDays(d => d <= 10);
+
+    [RelayCommand]
+    private void AllMonth() => SetDays(_ => true);
+
+    [RelayCommand]
+    private void NoDays() => SetDays(_ => false);
+
+    private void SetDays(Func<int, bool> on)
+    {
+        foreach (var day in Days)
+        {
+            day.IsChecked = on(day.Day);
+        }
+    }
 
     public async Task RefreshAsync()
     {
-        if (ajustes is null)
+        if (_ajustes is null || _loading)
         {
             return;
         }
 
-        var a = await ajustes.GetAsync();
+        _loading = true;
+        var a = await _ajustes.GetAsync();
+        FormCuota = a.CuotaCents is { } c ? (c / 100m).ToString("0.##", System.Globalization.CultureInfo.InvariantCulture) : "";
+        FormPeriodicidad = Periodicidades.FirstOrDefault(p => p.Meses == a.PeriodicidadMeses) ?? Periodicidades[0];
+        var dias = a.DiasPago;
+        SetDays(d => dias.Contains(d));
+        FueraSi = a.CobroFueraDeDias;
         FormMulta = a.MultaCents == 0 ? "0" : (a.MultaCents / 100m).ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
-        FormDiaLimite = a.MultaDiaLimite is >= 1 and <= 28 ? a.MultaDiaLimite : 10;
-        FormMesesAdelanto = Math.Clamp(a.MesesAdelanto, 0, 12);
+        FormAdelanto = Math.Clamp(a.MesesAdelanto, 0, 12);
         Summary = Sinagua.Core.Comunidad.AjustesDirectory.Describe(a);
         Cobradores = a.Cobradores.Count == 0 ? "Todavía no hay cobradores registrados." : string.Join(", ", a.Cobradores);
+        _loading = false;
     }
 
     [RelayCommand]
     private async Task SaveAsync()
     {
-        if (ajustes is null)
+        if (_ajustes is null)
         {
             return;
         }
 
-        var result = await ajustes.UpdateAsync(session, FormMulta, FormDiaLimite, FormMesesAdelanto);
-        await DoneAsync(result.Success, result.Error, "Ajustes guardados.", close: false);
+        var result = await _ajustes.UpdateAsync(_session, FormCuota, FormPeriodicidad.Meses, [.. Days.Where(d => d.IsChecked).Select(d => d.Day)],
+            FueraSi, FormMulta, FormAdelanto);
+        if (await DoneAsync(result.Success, result.Error, "Listo: así se cobrará en la comunidad.", close: false))
+        {
+            Summary = Preview;
+        }
     }
 }

@@ -304,24 +304,30 @@ RF3 a RF5, CDU3 a CDU5. Tablas `viviendas` (domicilios), `familias` y `habitante
 
 - **Titular** = quien paga el agua (en el código, la familia y su `head_id`). Una casa puede tener
   varios titulares; cada uno paga su cuota. Las pantallas dicen "titular".
-- **Ajustes de cobro** por comunidad (`communities.multa_cents`, `multa_dia_limite`,
-  `meses_adelanto`), entidad `ajustes` en la sincronización (la descargan todos sus usuarios,
-  con los nombres de los cobradores y los montos de la cuota). Los cambia el administrador en
-  Cuotas y cargos → Ajustes, o `PATCH /api/v1/ajustes`.
+- **Cómo se cobra** (`communities`: cuota vía `cuotas`, `periodicidad_meses` 1/2/3/4/6/12,
+  `dias_pago`, `cobro_fuera_de_dias`, `multa_cents`, `meses_adelanto` en periodos), entidad
+  `ajustes` en la sincronización (la descargan todos sus usuarios, con los nombres de los
+  cobradores y los montos de la cuota). Se contesta en Cuotas y multas → Cómo se cobra, o
+  `PATCH /api/v1/ajustes`. Un periodo empieza en enero cada N meses y se paga en los días de pago
+  de su primer mes; pasado el último, lleva multa (`App\Comunidad\Calendario`).
 - **Automático** (`App\Cobranza\CobroAutomatico`): la cuota del mes se carga sola a cada titular
-  activo, y a cada mes no pagado después del día límite del mes siguiente se le suma la multa
-  fija (una por mes, id UUID v5 `multa:{cargo}`). Corre al sincronizar y al cobrar (máximo una vez
+  activo, y a cada periodo no pagado después de su último día de pago se le suma la multa
+  fija (una por periodo, id UUID v5 `multa:{cargo}`). Corre al sincronizar y al cobrar (máximo una vez
   por hora y comunidad) y con `php artisan sinagua:cobro-automatico` (programado diario a las
   00:30 si corre el planificador de Laravel).
 - **Cuota especial** por titular (`familias.cuota_especial_cents`): si la tiene, se le carga en
   lugar de la normal.
-- **Adelantos:** en la cuadrícula aparecen el mes actual (si aún no se cargó) y hasta
-  `meses_adelanto` meses futuros; al cobrarlos, el equipo y el servidor crean su cargo con el
+- **Adelantos:** en la cuadrícula aparecen el periodo actual (si aún no se cargó) y hasta
+  `meses_adelanto` periodos futuros; al cobrarlos, el equipo y el servidor crean su cargo con el
   mismo id. Más allá del límite: `too_far_ahead`.
 - **Cobradores:** la gente va con ellos a pagar, así que consultan y cobran a todos los titulares
   (permiso `cobros.registrar`). La asignación de viviendas (M6) sigue en el servidor pero ya no se
   usa en el escritorio. El recibo guarda los nombres de los cobradores de ese momento
   (`pagos.cobradores`) y lleva una línea de firma para quien reciba.
+
+- **Escritorio:** Inicio con botones grandes (Cobrar, Deudores, Registrar titular, Cómo se
+  cobra), si hoy es día de cobro y los números del día; módulo **Deudores** (quién debe, cuánto,
+  periodos, multas y desde cuándo, con botón para cobrar).
 
 ## Diseño acordado para el cobro (M5/M7)
 

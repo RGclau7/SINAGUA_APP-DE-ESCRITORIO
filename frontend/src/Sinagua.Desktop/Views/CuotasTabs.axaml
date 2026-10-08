@@ -6,10 +6,10 @@
 
     <Border Classes="segmented tabs">
         <StackPanel Orientation="Horizontal" Spacing="2">
-            <ToggleButton IsChecked="{Binding IsMeses}" AutomationProperties.Name="Cuotas por mes">
+            <ToggleButton IsChecked="{Binding IsAjustes}" AutomationProperties.Name="Cómo se cobra">
                 <StackPanel Orientation="Horizontal" Spacing="7">
-                    <PathIcon Data="{StaticResource IconCalendar}" Width="15" Height="15" />
-                    <TextBlock Text="Cuotas por mes" />
+                    <PathIcon Data="{StaticResource IconCash}" Width="15" Height="15" />
+                    <TextBlock Text="Cómo se cobra" />
                 </StackPanel>
             </ToggleButton>
             <ToggleButton IsChecked="{Binding IsMultas}" AutomationProperties.Name="Multas">
@@ -18,16 +18,10 @@
                     <TextBlock Text="Multas" />
                 </StackPanel>
             </ToggleButton>
-            <ToggleButton IsChecked="{Binding IsHistorial}" AutomationProperties.Name="Historial de montos">
+            <ToggleButton IsChecked="{Binding IsMeses}" AutomationProperties.Name="Historial de cobros">
                 <StackPanel Orientation="Horizontal" Spacing="7">
-                    <PathIcon Data="{StaticResource IconCash}" Width="15" Height="15" />
-                    <TextBlock Text="Historial de montos" />
-                </StackPanel>
-            </ToggleButton>
-            <ToggleButton IsChecked="{Binding IsAjustes}" AutomationProperties.Name="Ajustes de cobro">
-                <StackPanel Orientation="Horizontal" Spacing="7">
-                    <PathIcon Data="{StaticResource IconEdit}" Width="15" Height="15" />
-                    <TextBlock Text="Ajustes" />
+                    <PathIcon Data="{StaticResource IconCalendar}" Width="15" Height="15" />
+                    <TextBlock Text="Historial" />
                 </StackPanel>
             </ToggleButton>
         </StackPanel>

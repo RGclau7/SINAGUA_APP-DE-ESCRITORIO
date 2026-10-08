@@ -123,6 +123,9 @@ public class ScreenshotTests
         var cuotasVm = Assert.IsType<CuotasViewModel>(shell.CurrentContent);
         await cuotasVm.RefreshAsync();
         Dispatcher.UIThread.RunJobs();
+        Save(window, $"cuotas-como-se-cobra-{suffix}");
+        cuotasVm.IsMeses = true;
+        Dispatcher.UIThread.RunJobs();
         Save(window, $"cuotas-meses-{suffix}");
         await cuotasVm.Periodos.NewCommand.ExecuteAsync(null);
         var nextMonth = DateTime.Today.AddMonths(1);
@@ -153,10 +156,7 @@ public class ScreenshotTests
         cuotasVm.IsHistorial = true;
         await Task.Delay(300);
         Save(window, $"cuotas-lista-{suffix}");
-        cuotasVm.IsAjustes = true;
-        await cuotasVm.Ajustes.RefreshAsync();
-        await Task.Delay(300);
-        Save(window, $"cuotas-ajustes-{suffix}");
+
         cuotasVm.IsMeses = true;
 
         // Cobranza: lista por domicilio, cuadrícula de meses y multas, recibo.
@@ -184,6 +184,18 @@ public class ScreenshotTests
         Save(window, $"cobranza-recibos-{suffix}");
         cobranza.IsCobrar = true;
         await Task.Delay(300);
+
+        // Deudores e Inicio.
+        shell.SelectedModule = shell.Modules.First(m => m.Title == ModuleViewModel.DeudoresKey);
+        var deudores = Assert.IsType<DeudoresViewModel>(shell.CurrentContent);
+        await deudores.RefreshAsync();
+        Dispatcher.UIThread.RunJobs();
+        Save(window, $"deudores-{suffix}");
+        shell.SelectedModule = shell.Modules.First(m => m.Title == ModuleViewModel.HomeKey);
+        var home = Assert.IsType<HomeViewModel>(shell.CurrentContent);
+        await home.RefreshAsync();
+        Dispatcher.UIThread.RunJobs();
+        Save(window, $"inicio-{suffix}");
 
         // Bitácora (solo lectura, sin botón +) y su detalle.
         await BitacoraTests.SeedAsync(db, 14);

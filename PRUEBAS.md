@@ -293,9 +293,9 @@ pestañas, **Familias**, **Habitantes** y **Viviendas**.
 
 Capturas de referencia: `docs/capturas/padron-*.png` (claro y oscuro).
 
-### Cuotas y cargos (M5)
+### Cuotas y multas (M5)
 
-Entra como `admin@sanisidro.test`, pulsa **Sincronizar** y ve a **Cuotas y cargos**. Hay tres
+Entra como `admin@sanisidro.test`, pulsa **Sincronizar** y ve a **Cuotas y multas**. Hay tres
 pestañas: **Cuotas por mes**, **Multas** e **Historial de montos**.
 
 - [ ] **Cuota del mes:** en **Cuotas por mes** pulsa **+**, elige el mes actual. El monto ya
@@ -316,7 +316,7 @@ pestañas: **Cuotas por mes**, **Multas** e **Historial de montos**.
       "La familia … tiene un adeudo de $… ¿Darla de baja de todos modos?".
 - [ ] **Sin internet** también se asignan meses y multas y se anulan; quedan **Pendiente** y
       suben al reconectar. Si otro equipo asignó el mismo mes, no se duplica nada.
-- [ ] En la **Bitácora**, tipo **Cuotas y cargos**: "… generó los cargos de octubre 2026 por $…",
+- [ ] En la **Bitácora**, tipo **Cuotas y multas**: "… generó los cargos de octubre 2026 por $…",
       "… asignó una multa de $100.00 a la familia …" y las anulaciones.
 
 Capturas de referencia: `docs/capturas/cuotas-*.png`.
@@ -351,7 +351,7 @@ Capturas de referencia: `docs/capturas/cobradores-*.png`.
 
 ### Cobranza (M7)
 
-Antes, en **Cuotas y cargos**, asigna la cuota de este mes y del anterior, y una multa a alguna
+Antes, en **Cuotas y multas**, asigna la cuota de este mes y del anterior, y una multa a alguna
 familia. Luego ve a **Cobranza**.
 
 - [ ] En **Cobrar** ves cada familia con su domicilio, titular, teléfono y cuánto debe. Busca el
@@ -380,27 +380,30 @@ Capturas de referencia: `docs/capturas/cobranza-*.png`.
 
 ### Cobro como lo hace la comunidad
 
-Primero actualiza el servidor (una vez): `docker compose exec api php artisan migrate` y
-`docker compose exec api php artisan db:seed --class=DemoSeeder` (deja a San Isidro con multa de
-$50 si un mes no se paga antes del día 10 del mes siguiente, y 3 meses por adelantado).
+Primero actualiza el servidor (una vez): `docker compose exec api php artisan migrate`.
 
-- [ ] **Ajustes:** en **Cuotas y cargos → Ajustes** ves la multa, el día límite y los meses por
-      adelantado, y los cobradores que saldrán en los recibos. Cámbialos y **Guardar ajustes**.
-- [ ] **Titulares:** en **Padrón** la primera pestaña se llama **Titulares** y cada fila muestra
-      a quien paga el agua. Al registrar uno puedes poner una **Cuota especial** (por ejemplo
-      `300`); en la lista aparece la etiqueta "Cuota especial". Una casa puede tener varios.
-- [ ] **Cuota automática:** pulsa **Sincronizar**: la cuota del mes aparece sola a cada titular
-      (la especial a quien la tenga), sin pulsar "Asignar cuota".
-- [ ] **Multa automática:** un mes que no se pagó antes del día límite trae su multa ("No pagó
-      septiembre 2026 a tiempo"), una por cada mes atrasado. Para verlo sin esperar, en Terminal:
-      `docker compose exec api php artisan sinagua:cobro-automatico` y sincroniza.
-- [ ] **Cobrar como en la hoja:** en **Cobranza** busca el nombre del titular; en la cuadrícula
-      están los meses atrasados con sus multas y, en azul claro, hasta 3 meses para **adelantar**.
-      Más allá del límite no aparecen.
-- [ ] **Recibo:** dice el titular, lo pagado, los nombres de los cobradores y una línea para la
-      firma de quien reciba (cualquiera).
-- [ ] **Cobradores:** con `cobrador@sanisidro.test` en **Cobranza** aparecen **todos** los
-      titulares y puede cobrar a cualquiera. Su menú es Inicio, Cobranza y Entregas.
+- [ ] **Inicio:** al entrar ves "Hola, …", si **hoy es día de cobro**, botones grandes
+      (**Cobrar**, **Deudores**, **Registrar titular**, **Cómo se cobra**) y los números: titulares,
+      cuántos deben, cuánto hay por cobrar y lo cobrado hoy. Cada botón te lleva a su pantalla.
+- [ ] **Cómo se cobra** (botón de Inicio o **Cuotas y multas**): responde las 6 preguntas
+      (cuánto paga cada titular, cada cuándo, qué días se recibe el pago —se marcan en el
+      calendario—, si se cobra fuera de esos días, la multa y cuántos periodos se adelantan). Abajo
+      dice "Así quedará" en palabras. **Guardar** y sincroniza.
+- [ ] **Automático:** la cuota del periodo aparece sola a cada titular (la especial a quien la
+      tenga). Si pasa el último día de pago sin pagar, se suma la multa; una por cada periodo
+      atrasado. Para verlo sin esperar: `docker compose exec api php artisan sinagua:cobro-automatico`.
+- [ ] **Cada 2 meses:** elige "Cada 2 meses" y sincroniza: el cargo dice "noviembre–diciembre".
+- [ ] **Días de pago:** con "No, solo esos días", fuera de ellos Cobranza no deja cobrar ("Hoy no
+      es día de cobro…").
+- [ ] **Titulares:** en **Padrón → Titulares** cada fila es quien paga el agua; al registrar se
+      puede poner **Cuota especial**. Una casa puede tener varios titulares.
+- [ ] **Cobranza:** busca el nombre; en la cuadrícula están los periodos atrasados con su multa y,
+      en azul claro, los que se pueden adelantar. Cada uno se paga completo.
+- [ ] **Deudores:** la lista de quién debe, cuánto, cuántos periodos y multas y desde cuándo,
+      del que más debe al que menos. **Cobrar** abre directo su cuadrícula.
+- [ ] **Recibo:** titular, lo pagado, los nombres de los cobradores y una línea de firma.
+- [ ] **Cobradores:** con `cobrador@sanisidro.test` ves Inicio, Cobranza, Deudores y Entregas;
+      cobras a cualquier titular.
 
 ### Cierre por inactividad
 

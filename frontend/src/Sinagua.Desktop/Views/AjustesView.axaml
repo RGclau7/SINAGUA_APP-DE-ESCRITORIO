@@ -5,8 +5,9 @@
              x:Class="Sinagua.Desktop.Views.AjustesView"
              x:DataType="vm:AjustesViewModel">
 
+    <!-- "Cómo se cobra": preguntas sencillas que la comunidad responde una vez. -->
     <ScrollViewer>
-        <StackPanel Margin="28,24" Spacing="14" MaxWidth="720" HorizontalAlignment="Left">
+        <StackPanel Margin="28,24" Spacing="14" MaxWidth="820" HorizontalAlignment="Left">
             <views:CuotasTabs DataContext="{Binding Owner}" HorizontalAlignment="Left" />
 
             <Border Classes="okbox" IsVisible="{Binding Notice, Converter={x:Static ObjectConverters.IsNotNull}}">
@@ -14,36 +15,97 @@
             </Border>
 
             <Border Classes="card">
-                <StackPanel Spacing="8">
-                    <TextBlock Classes="h2" Text="Ajustes de cobro de la comunidad" FontSize="16" />
-                    <TextBlock Classes="muted" TextWrapping="Wrap" Text="{Binding Summary}" />
+                <StackPanel Spacing="18">
+                    <StackPanel Spacing="4">
+                        <TextBlock Classes="h2" Text="Cómo se cobra en la comunidad" FontSize="18" />
+                        <TextBlock Classes="muted" TextWrapping="Wrap" Text="Responda una vez. Las cuotas y las multas se cargan solas a cada titular." />
+                    </StackPanel>
 
-                    <Grid ColumnDefinitions="*,16,*,16,*" Margin="0,10,0,0">
-                        <StackPanel Spacing="6">
-                            <TextBlock Classes="label" Text="Multa por mes no pagado (pesos)" />
-                            <TextBox Text="{Binding FormMulta}" Watermark="0 = sin multa" IsEnabled="{Binding CanEdit}">
-                                <TextBox.InnerLeftContent>
-                                    <TextBlock Text="$" Classes="muted" VerticalAlignment="Center" Margin="10,0,0,0" />
-                                </TextBox.InnerLeftContent>
-                            </TextBox>
+                    <!-- 1 -->
+                    <StackPanel Spacing="6">
+                        <TextBlock Classes="question" Text="1. ¿Cuánto paga cada titular?" />
+                        <TextBox Text="{Binding FormCuota}" Watermark="150" Width="220" HorizontalAlignment="Left" IsEnabled="{Binding CanEdit}">
+                            <TextBox.InnerLeftContent>
+                                <TextBlock Text="$" Classes="muted" VerticalAlignment="Center" Margin="10,0,0,0" />
+                            </TextBox.InnerLeftContent>
+                        </TextBox>
+                        <TextBlock Classes="muted small" Text="Los titulares con cuota especial pagan la suya (se pone en Padrón)." />
+                    </StackPanel>
+
+                    <!-- 2 -->
+                    <StackPanel Spacing="6">
+                        <TextBlock Classes="question" Text="2. ¿Cada cuándo se cobra?" />
+                        <ComboBox ItemsSource="{x:Static vm:AjustesViewModel.Periodicidades}" SelectedItem="{Binding FormPeriodicidad}" Width="220" IsEnabled="{Binding CanEdit}">
+                            <ComboBox.ItemTemplate>
+                                <DataTemplate x:DataType="vm:PeriodicidadOption">
+                                    <TextBlock Text="{Binding Label}" />
+                                </DataTemplate>
+                            </ComboBox.ItemTemplate>
+                        </ComboBox>
+                    </StackPanel>
+
+                    <!-- 3 -->
+                    <StackPanel Spacing="8">
+                        <TextBlock Classes="question" Text="3. ¿Qué días del mes se recibe el pago?" />
+                        <ItemsControl ItemsSource="{Binding Days}" IsEnabled="{Binding CanEdit}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <UniformGrid Columns="7" HorizontalAlignment="Left" />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="vm:PayDayViewModel">
+                                    <ToggleButton Classes="payday" IsChecked="{Binding IsChecked}" Content="{Binding Day}" />
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding CanEdit}">
+                            <Button Classes="outline" Content="Del 1 al 10" Command="{Binding Days1To10Command}" />
+                            <Button Classes="outline" Content="Todo el mes" Command="{Binding AllMonthCommand}" />
+                            <Button Classes="ghost" Content="Quitar todos" Command="{Binding NoDaysCommand}" />
                         </StackPanel>
-                        <StackPanel Grid.Column="2" Spacing="6">
-                            <TextBlock Classes="label" Text="Día límite del mes siguiente" />
-                            <ComboBox ItemsSource="{x:Static vm:AjustesViewModel.Dias}" SelectedItem="{Binding FormDiaLimite}" HorizontalAlignment="Stretch" IsEnabled="{Binding CanEdit}" />
+                    </StackPanel>
+
+                    <!-- 4 -->
+                    <StackPanel Spacing="6">
+                        <TextBlock Classes="question" Text="4. ¿Se puede cobrar fuera de esos días?" />
+                        <Border Classes="segmented tabs" HorizontalAlignment="Left" IsEnabled="{Binding CanEdit}">
+                            <StackPanel Orientation="Horizontal" Spacing="2">
+                                <ToggleButton IsChecked="{Binding FueraSi}" Content="Sí, cualquier día" />
+                                <ToggleButton IsChecked="{Binding FueraNo}" Content="No, solo esos días" />
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+
+                    <!-- 5 -->
+                    <StackPanel Spacing="6">
+                        <TextBlock Classes="question" Text="5. ¿Cuánto es la multa si no paga a tiempo?" />
+                        <TextBox Text="{Binding FormMulta}" Watermark="0 = sin multa" Width="220" HorizontalAlignment="Left" IsEnabled="{Binding CanEdit}">
+                            <TextBox.InnerLeftContent>
+                                <TextBlock Text="$" Classes="muted" VerticalAlignment="Center" Margin="10,0,0,0" />
+                            </TextBox.InnerLeftContent>
+                        </TextBox>
+                        <TextBlock Classes="muted small" TextWrapping="Wrap" Text="Se suma sola cuando pasa el último día de pago sin pagar. Cada periodo atrasado lleva su propia multa." />
+                    </StackPanel>
+
+                    <!-- 6 -->
+                    <StackPanel Spacing="6">
+                        <TextBlock Classes="question" Text="6. ¿Cuántos periodos se pueden pagar por adelantado?" />
+                        <ComboBox ItemsSource="{x:Static vm:AjustesViewModel.Adelantos}" SelectedItem="{Binding FormAdelanto}" Width="120" IsEnabled="{Binding CanEdit}" />
+                    </StackPanel>
+
+                    <Border Classes="listbox" Padding="16,12">
+                        <StackPanel Spacing="4">
+                            <TextBlock Classes="label" Text="ASÍ QUEDARÁ" />
+                            <TextBlock Text="{Binding Preview}" TextWrapping="Wrap" />
                         </StackPanel>
-                        <StackPanel Grid.Column="4" Spacing="6">
-                            <TextBlock Classes="label" Text="Meses por adelantado" />
-                            <ComboBox ItemsSource="{x:Static vm:AjustesViewModel.Meses}" SelectedItem="{Binding FormMesesAdelanto}" HorizontalAlignment="Stretch" IsEnabled="{Binding CanEdit}" />
-                        </StackPanel>
-                    </Grid>
-                    <TextBlock Classes="muted small" TextWrapping="Wrap" Margin="0,4,0,0"
-                               Text="Ejemplo: con día límite 10, la cuota de octubre se paga a más tardar el 10 de noviembre; si no, se le suma la multa. Cada mes atrasado lleva su propia multa." />
+                    </Border>
 
                     <Border IsVisible="{Binding HasMessage}" Classes="okbox errorbox">
                         <TextBlock Text="{Binding Message}" TextWrapping="Wrap" />
                     </Border>
-                    <Button Classes="primary" Command="{Binding SaveCommand}" IsVisible="{Binding CanEdit}" HorizontalAlignment="Right" Padding="22,8">
-                        <TextBlock Text="Guardar ajustes" FontWeight="SemiBold" />
+                    <Button Classes="primary" Command="{Binding SaveCommand}" IsVisible="{Binding CanEdit}" HorizontalAlignment="Right" Padding="26,10">
+                        <TextBlock Text="Guardar" FontWeight="SemiBold" />
                     </Button>
                 </StackPanel>
             </Border>

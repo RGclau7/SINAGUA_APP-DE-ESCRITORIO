@@ -1,3 +1,4 @@
+using System;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Sinagua.Core.Api;
@@ -61,8 +62,28 @@ public partial class MainViewModel : ViewModelBase
 
     private void OnLoggedIn(UserSession session)
     {
-        CurrentPage = new ShellViewModel(session, _connection, _auth, _theme, _preferences, (module, s) => module switch
+        ShellViewModel? shell = null;
+        void Go(string key, string? action) => _ = shell?.NavigateAsync(key, async page =>
         {
+            if (action == "nuevo" && page is PadronViewModel padron)
+            {
+                padron.IsFamilias = true;
+                await padron.Familias.NewCommand.ExecuteAsync(null);
+            }
+        });
+        void Cobrar(Guid familiaId) => _ = shell?.NavigateAsync(ModuleViewModel.CobranzaKey, async page =>
+        {
+            if (page is CobranzaViewModel cobranza)
+            {
+                cobranza.IsCobrar = true;
+                await cobranza.Cobrar.OpenFamiliaAsync(familiaId);
+            }
+        });
+
+        shell = new ShellViewModel(session, _connection, _auth, _theme, _preferences, (module, s) => module switch
+        {
+            ModuleViewModel.HomeKey => new HomeViewModel(_cobranza, _ajustes, s, _sync, Go),
+            ModuleViewModel.DeudoresKey => new DeudoresViewModel(_cobranza, s, _sync, Cobrar),
             ModuleViewModel.UsersKey => new UsersViewModel(_users, s, _connection, _sync),
             ModuleViewModel.CommunitiesKey => new CommunitiesViewModel(_api),
             ModuleViewModel.AuditKey => new BitacoraViewModel(_audit, s, _sync),
@@ -73,6 +94,7 @@ public partial class MainViewModel : ViewModelBase
             ModuleViewModel.CobranzaKey => new CobranzaViewModel(_cobranza, _voider, s, _connection, _sync, _ajustes),
             _ => null,
         });
+        CurrentPage = shell;
         _ = _connection.SyncNowCommand.ExecuteAsync(null);
     }
 

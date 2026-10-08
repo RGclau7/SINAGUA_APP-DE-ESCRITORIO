@@ -86,6 +86,12 @@ public record CobroRow(LocalVivienda Vivienda, FamiliaCobro Familia);
 
 public record ReciboLine(string Concept, long AmountCents);
 
+/// <summary>Un titular con adeudo: cuánto debe, cuántos periodos y multas, y desde cuándo.</summary>
+public record DeudorRow(Guid FamiliaId, string Titular, string? Phone, string Domicilio, long OwedCents, int Periodos, int Multas, string Desde);
+
+/// <summary>Números para la pantalla de Inicio.</summary>
+public record CobranzaResumen(int Titulares, int ConAdeudo, long PorCobrarCents, int RecibosHoy, long CobradoHoyCents);
+
 public record Recibo(Guid PagoId, string Folio, DateTimeOffset PaidAt, string Familia, string Domicilio, string? Titular, string? Cobrador,
     IReadOnlyList<ReciboLine> Lines, long TotalCents, bool IsVoided, string? VoidReason, RowState State, string? Message, string? Cobradores = null);
 
@@ -138,6 +144,23 @@ public class CobranzaDirectory(IDbContextFactory<SinaguaDbContext> dbFactory, Fo
         return new PadronPage<CobroRow>(rows.Skip((page - 1) * PageSize).Take(PageSize).ToList(), page, totalPages, total);
     }
 
+    /// <summary>La fila de cobro de un titular (para abrir su cuadrícula desde Deudores o Inicio).</summary>
+    public async Task<CobroRow?> RowAsync(UserSession session, Guid familiaId, CancellationToken ct = default)
+    {
+        EnsureCanCollect(session);
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
+        var familia = await db.Familias.AsNoTracking().FirstOrDefaultAsync(f => f.Id == familiaId, ct);
+        var vivienda = familia is null ? null : await db.Viviendas.AsNoTracking().FirstOrDefaultAsync(v => v.Id == familia.ViviendaId, ct);
+        if (familia is null || vivienda is null)
+        {
+            return null;
+        }
+
+        var head = familia.HeadId is { } h ? await db.Habitantes.AsNoTracking().FirstOrDefaultAsync(x => x.Id == h, ct) : null;
+        var (cents, count) = (await OwedByFamiliaAsync(db, ct)).GetValueOrDefault(familiaId);
+        return new CobroRow(vivienda, new FamiliaCobro(familia.Id, familia.Name, head?.Name, head?.Phone, cents, count));
+    }
+
     /// <summary>La cuadrícula de la familia: cada cuota y multa con su estado.</summary>
     public async Task<IReadOnlyList<CargoCell>> CellsAsync(UserSession session, Guid familiaId, CancellationToken ct = default)
     {
@@ -175,10 +198,12 @@ public class CobranzaDirectory(IDbContextFactory<SinaguaDbContext> dbFactory, Fo
         }
 
         var now = _time.GetLocalNow();
+        var meses = Math.Max(1, ajustes.PeriodicidadMeses);
+        var currentStart = new DateTime(now.Year, Comunidad.Calendario.Inicio(now.Month, meses), 1);
         var cells = new List<CargoCell>();
         for (var i = 0; i <= ajustes.MesesAdelanto; i++)
         {
-            var month = new DateTime(now.Year, now.Month, 1).AddMonths(i);
+            var month = currentStart.AddMonths(i * meses);
             if (cargos.Any(c => !c.IsMulta && c.Year == month.Year && c.Month == month.Month))
             {
                 continue;
@@ -202,6 +227,7 @@ public class CobranzaDirectory(IDbContextFactory<SinaguaDbContext> dbFactory, Fo
                 Concept = LocalCargo.Cuota,
                 Year = month.Year,
                 Month = month.Month,
+                Meses = meses,
                 AmountCents = cents,
             };
             cells.Add(new CargoCell(cargo, Label(cargo), ShortLabel(cargo), CellStatus.PorPagar, null, IsAdvance: true));
@@ -232,6 +258,13 @@ public class CobranzaDirectory(IDbContextFactory<SinaguaDbContext> dbFactory, Fo
         if (familia is null || !await IsAllowedAsync(db, session, familia.ViviendaId, ct))
         {
             return PayResult.Fail("Esta vivienda no está asignada a usted.");
+        }
+
+        // Si la comunidad solo cobra en sus días de pago, fuera de ellos no se recibe.
+        var ajustesHoy = await db.Set<Comunidad.LocalAjustes>().AsNoTracking().FirstOrDefaultAsync(ct);
+        if (ajustesHoy is { CobroFueraDeDias: false } && !Comunidad.Calendario.EsDiaDePago(ajustesHoy.DiasPago, _time.GetLocalNow().Date))
+        {
+            return PayResult.Fail($"Hoy no es día de cobro. Se cobra {Comunidad.Calendario.DescribeDias(ajustesHoy.DiasPago)} de cada mes.");
         }
 
         var ids = cargoIds.Distinct().ToList();
@@ -279,6 +312,54 @@ public class CobranzaDirectory(IDbContextFactory<SinaguaDbContext> dbFactory, Fo
         await db.SaveChangesAsync(ct);
 
         return new PayResult(true, Recibo: await ReceiptAsync(session, pago.Id, ct));
+    }
+
+    /// <summary>Deudores: titulares con algo pendiente, del que más debe al que menos.</summary>
+    public async Task<PadronPage<DeudorRow>> DeudoresAsync(UserSession session, string? search = null, int page = 1, CancellationToken ct = default)
+    {
+        EnsureCanCollect(session);
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
+        var paid = await PaidFoliosAsync(db, ct);
+        var pendientes = (await db.Cargos.AsNoTracking().Where(c => c.VoidedAt == null).ToListAsync(ct))
+            .Where(c => !paid.ContainsKey(c.Id))
+            .ToLookup(c => c.FamiliaId);
+        var viviendas = await db.Viviendas.AsNoTracking().ToDictionaryAsync(v => v.Id, ct);
+        var habitantes = await db.Habitantes.AsNoTracking().ToDictionaryAsync(h => h.Id, ct);
+        var term = PadronDirectory.SearchKey(search);
+
+        var rows = (await db.Familias.AsNoTracking().Where(f => f.IsActive).ToListAsync(ct))
+            .Where(f => pendientes[f.Id].Any())
+            .Select(f =>
+            {
+                var cargos = pendientes[f.Id].OrderBy(c => c.Year).ThenBy(c => c.Month).ToList();
+                habitantes.TryGetValue(f.HeadId ?? Guid.Empty, out var head);
+                var first = cargos[0];
+                return new DeudorRow(f.Id, head?.Name ?? f.Name, head?.Phone, viviendas.TryGetValue(f.ViviendaId, out var v) ? v.Label : "",
+                    cargos.Sum(c => c.AmountCents), cargos.Count(c => !c.IsMulta), cargos.Count(c => c.IsMulta),
+                    Comunidad.Calendario.Label(first.Year, first.Month, first.Meses));
+            })
+            .Where(r => term.Length == 0 || PadronDirectory.SearchKey($"{r.Titular} {r.Domicilio}").Contains(term))
+            .OrderByDescending(r => r.OwedCents).ThenBy(r => r.Titular, StringComparer.CurrentCultureIgnoreCase)
+            .ToList();
+
+        var total = rows.Count;
+        var totalPages = Math.Max(1, (int)Math.Ceiling(total / (double)PageSize));
+        page = Math.Clamp(page, 1, totalPages);
+        return new PadronPage<DeudorRow>(rows.Skip((page - 1) * PageSize).Take(PageSize).ToList(), page, totalPages, total);
+    }
+
+    public async Task<CobranzaResumen> ResumenAsync(UserSession session, CancellationToken ct = default)
+    {
+        EnsureCanCollect(session);
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
+        var owed = await OwedByFamiliaAsync(db, ct);
+        var activas = await db.Familias.AsNoTracking().Where(f => f.IsActive).Select(f => f.Id).ToListAsync(ct);
+        var today = _time.GetLocalNow().Date;
+        var hoy = (await db.Set<LocalPago>().AsNoTracking().Where(p => p.VoidedAt == null).ToListAsync(ct))
+            .Where(p => p.PaidAt.ToLocalTime().Date == today && (session.Panel == Panels.Admin || p.CobradorId == session.UserId))
+            .ToList();
+        var deben = activas.Where(id => owed.GetValueOrDefault(id).Cents > 0).ToList();
+        return new CobranzaResumen(activas.Count, deben.Count, deben.Sum(id => owed[id].Cents), hoy.Count, hoy.Sum(p => p.TotalCents));
     }
 
     public async Task<Recibo?> ReceiptAsync(UserSession session, Guid pagoId, CancellationToken ct = default)
@@ -351,13 +432,15 @@ public class CobranzaDirectory(IDbContextFactory<SinaguaDbContext> dbFactory, Fo
 
     /// <summary>"Cuota de octubre 2026" o "Multa: No asistió a la faena (octubre 2026)".</summary>
     public static string Label(LocalCargo c)
-        => c.IsMulta ? $"Multa: {c.Description} ({Months.Label(c.Year, c.Month)})" : $"Cuota de {Months.Label(c.Year, c.Month)}";
+    {
+        var periodo = Comunidad.Calendario.Label(c.Year, c.Month, c.Meses);
+        return c.IsMulta ? $"Multa: {c.Description} ({periodo})" : $"Cuota de {periodo}";
+    }
 
-    /// <summary>"Oct 2026" o "Multa · Oct 2026".</summary>
+    /// <summary>"Oct 2026", "Oct–Nov 2026" o "Multa · Oct 2026".</summary>
     public static string ShortLabel(LocalCargo c)
     {
-        var month = Months.Name(c.Month);
-        var label = $"{char.ToUpperInvariant(month[0])}{month[1..3]} {c.Year}";
+        var label = Comunidad.Calendario.Short(c.Year, c.Month, c.Meses);
         return c.IsMulta ? $"Multa · {label}" : label;
     }
 

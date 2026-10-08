@@ -14,10 +14,11 @@ public partial class ShellViewModel : ViewModelBase
 {
     private static readonly ModuleViewModel[] AllModules =
     [
-        new("Inicio", "M12", "Resumen de ingresos, egresos y saldo del periodo.", ModuleIcons.Home, Panels.Admin, Panels.Cobrador),
+        new(ModuleViewModel.HomeKey, "M7", "Lo más usado: cobrar, deudores y registrar titulares.", ModuleIcons.Home, Panels.Admin, Panels.Cobrador),
         new(ModuleViewModel.PadronKey, "M4", "Titulares (quienes pagan el agua), sus casas e integrantes.", ModuleIcons.People, Panels.Admin),
-        new(ModuleViewModel.CuotasKey, "M5", "Cuota de cada mes por titular, multas y ajustes de cobro.", ModuleIcons.Calendar, Panels.Admin),
+        new(ModuleViewModel.CuotasKey, "M5", "Cómo se cobra (cuota, días de pago y multa), multas e historial.", ModuleIcons.Calendar, Panels.Admin),
         new(ModuleViewModel.CobranzaKey, "M7", "Busque al titular, marque los meses y multas que paga y entregue el recibo.", ModuleIcons.Cash, Panels.Admin, Panels.Cobrador),
+        new(ModuleViewModel.DeudoresKey, "M7", "Titulares que deben, cuánto y desde cuándo.", ModuleIcons.Debtors, Panels.Admin, Panels.Cobrador),
         new("Baños comunitarios", "M8", "Ingresos por turno o jornada.", ModuleIcons.Drop, Panels.Admin),
         new("Gastos", "M9", "Gastos por categoría con comprobante.", ModuleIcons.Receipt, Panels.Admin),
         new("Entregas y cortes", "M10", "Entregas al encargado y corte por cobrador.", ModuleIcons.Swap, Panels.Admin, Panels.Cobrador),
@@ -127,4 +128,19 @@ public partial class ShellViewModel : ViewModelBase
 
     [RelayCommand]
     private Task LogoutAsync() => _auth.LogoutAsync();
+
+    /// <summary>Lleva a otro módulo (desde los botones de Inicio o Deudores) y, si se pide, hace algo ahí.</summary>
+    public async Task NavigateAsync(string key, Func<ViewModelBase, Task>? then = null)
+    {
+        if (Modules.FirstOrDefault(m => m.Title == key) is not { } module)
+        {
+            return;
+        }
+
+        SelectedModule = module;
+        if (then is not null)
+        {
+            await then(CurrentContent);
+        }
+    }
 }

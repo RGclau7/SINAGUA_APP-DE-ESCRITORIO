@@ -167,6 +167,7 @@ public class SinaguaDbContext(DbContextOptions<SinaguaDbContext> options) : DbCo
             b.HasKey(a => a.Id);
             b.Ignore(a => a.Cobradores);
             b.Ignore(a => a.Cuotas);
+            b.Ignore(a => a.DiasPago);
         });
 
         modelBuilder.Entity<AuditEntry>(b =>

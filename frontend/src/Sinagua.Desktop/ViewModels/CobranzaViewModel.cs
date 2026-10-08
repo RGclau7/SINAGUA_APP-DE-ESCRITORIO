@@ -308,7 +308,8 @@ public partial class CobrarViewModel : ViewModelBase
         PageLabel = $"Página {page.Page} de {page.TotalPages} · {page.Total} titulares";
         if (_ajustes is not null)
         {
-            AjustesNote = Sinagua.Core.Comunidad.AjustesDirectory.Describe(await _ajustes.GetAsync());
+            var a = await _ajustes.GetAsync();
+            AjustesNote = $"{Sinagua.Core.Comunidad.AjustesDirectory.Today(a, DateTime.Today).Text} {Sinagua.Core.Comunidad.AjustesDirectory.Describe(a)}";
         }
         EmptyMessage = page.Total > 0 ? null
             : !string.IsNullOrWhiteSpace(Search) ? "No hay titulares que coincidan con la búsqueda."
@@ -344,6 +345,15 @@ public partial class CobrarViewModel : ViewModelBase
         if (e.PropertyName == nameof(CellViewModel.IsChecked))
         {
             SelectedCents = Cells.Where(c => c.IsChecked).Sum(c => c.Cents);
+        }
+    }
+
+    /// <summary>Abre la cuadrícula de un titular (desde Deudores o Inicio).</summary>
+    public async Task OpenFamiliaAsync(Guid familiaId)
+    {
+        if (await _cobranza.RowAsync(_session, familiaId) is { } row)
+        {
+            Selected = new CobroRowViewModel(row);
         }
     }
 

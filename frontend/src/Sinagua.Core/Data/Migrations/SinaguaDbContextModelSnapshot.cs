@@ -227,6 +227,9 @@ namespace Sinagua.Core.Data.Migrations
                         .IsRequired()
                         .HasColumnType("TEXT");
 
+                    b.Property<bool>("CobroFueraDeDias")
+                        .HasColumnType("INTEGER");
+
                     b.Property<string>("CommunityName")
                         .IsRequired()
                         .HasColumnType("TEXT");
@@ -234,7 +237,14 @@ namespace Sinagua.Core.Data.Migrations
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("TEXT");
 
+                    b.Property<long?>("CuotaCents")
+                        .HasColumnType("INTEGER");
+
                     b.Property<string>("CuotasJson")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("DiasPagoJson")
                         .IsRequired()
                         .HasColumnType("TEXT");
 
@@ -244,7 +254,7 @@ namespace Sinagua.Core.Data.Migrations
                     b.Property<long>("MultaCents")
                         .HasColumnType("INTEGER");
 
-                    b.Property<int>("MultaDiaLimite")
+                    b.Property<int>("PeriodicidadMeses")
                         .HasColumnType("INTEGER");
 
                     b.Property<string>("ServerUpdatedAt")
@@ -280,6 +290,9 @@ namespace Sinagua.Core.Data.Migrations
 
                     b.Property<Guid>("FamiliaId")
                         .HasColumnType("TEXT");
+
+                    b.Property<int>("Meses")
+                        .HasColumnType("INTEGER");
 
                     b.Property<int>("Month")
                         .HasColumnType("INTEGER");
@@ -359,6 +372,9 @@ namespace Sinagua.Core.Data.Migrations
 
                     b.Property<Guid>("CuotaId")
                         .HasColumnType("TEXT");
+
+                    b.Property<int>("Meses")
+                        .HasColumnType("INTEGER");
 
                     b.Property<int>("Month")
                         .HasColumnType("INTEGER");

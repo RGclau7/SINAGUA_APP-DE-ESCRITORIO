@@ -51,6 +51,7 @@ public class PeriodosChangeApplier : IChangeApplier
         periodo.Month = (int)Json.Long(p, "month");
         periodo.CuotaId = Guid.TryParse(Json.Text(p, "cuota_id"), out var cuota) ? cuota : periodo.CuotaId;
         periodo.AmountCents = Json.Long(p, "amount_cents");
+        periodo.Meses = (int)Math.Max(1, Json.Long(p, "meses"));
         periodo.ServerUpdatedAt = Json.Text(p, "updated_at");
         periodo.UpdatedAt = change.ChangedAt;
 
@@ -86,6 +87,7 @@ public class CargosChangeApplier : IChangeApplier
         cargo.Year = (int)Json.Long(p, "year");
         cargo.Month = (int)Json.Long(p, "month");
         cargo.AmountCents = Json.Long(p, "amount_cents");
+        cargo.Meses = (int)Math.Max(1, Json.Long(p, "meses"));
         cargo.VoidedAt = DateTimeOffset.TryParse(Json.Text(p, "voided_at"), System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var at) ? at : null;
         cargo.VoidedBy = Guid.TryParse(Json.Text(p, "voided_by"), out var by) ? by : null;
         cargo.VoidReason = Json.Text(p, "void_reason");

@@ -31,7 +31,7 @@ public sealed class CobroComunidadTests : IDisposable
         db.Settings.Add(new LocalSetting { Key = SettingKeys.ReceiptPrefix, Value = "E01" });
         db.Ajustes.Add(new LocalAjustes
         {
-            Id = _admin.CommunityId!.Value, MultaCents = 5000, MultaDiaLimite = 10, MesesAdelanto = 2,
+            Id = _admin.CommunityId!.Value, MultaCents = 5000, MesesAdelanto = 2, CuotaCents = 15000,
             CobradoresJson = "[\"José\",\"Rosa\"]",
             CuotasJson = $$"""[{"valid_from":"{{DateTime.Today.Year - 1}}-01-01","amount_cents":15000}]""",
         });
@@ -99,28 +99,62 @@ public sealed class CobroComunidadTests : IDisposable
     }
 
     [Fact]
-    public async Task Admin_changes_settings_offline_and_they_come_back_from_the_server()
+    public async Task Admin_answers_how_to_collect_and_it_comes_back_from_the_server()
     {
         var directory = new AjustesDirectory(_db);
-        Assert.Equal("Multa de $50.00 por cada mes no pagado antes del día 10 del mes siguiente. Se pueden pagar hasta 2 meses por adelantado.",
+        Assert.Equal("Se cobra cada mes $150.00, del 1 al 10 de cada mes. Si no paga a tiempo, multa de $50.00. Se pueden adelantar hasta 2 periodo(s).",
             AjustesDirectory.Describe(await directory.GetAsync()));
 
-        Assert.Equal("El día límite debe estar entre 1 y 28.", (await directory.UpdateAsync(_admin, "50", 31, 3)).Error);
-        Assert.Equal("Solo el administrador cambia los ajustes de cobro.", (await directory.UpdateAsync(_cobrador, "50", 10, 3)).Error);
-        Assert.True((await directory.UpdateAsync(_admin, "80", 5, 3)).Success);
-        Assert.Equal(8000, (await directory.GetAsync()).MultaCents);
+        Assert.Equal("Marque al menos un día en que se recibe el pago.", (await directory.UpdateAsync(_admin, "150", 1, [], true, "50", 3)).Error);
+        Assert.Equal("Escriba cuánto paga cada titular, por ejemplo 150.", (await directory.UpdateAsync(_admin, "", 1, [5], true, "50", 3)).Error);
+        Assert.Equal("Solo el administrador cambia cómo se cobra.", (await directory.UpdateAsync(_cobrador, "150", 1, [5], true, "50", 3)).Error);
+        Assert.True((await directory.UpdateAsync(_admin, "280", 2, [20, 5], false, "80", 1)).Success);
+
+        var saved = await directory.GetAsync();
+        Assert.Equal("Se cobra cada 2 meses $280.00, los días 5 y 20 de cada mes. Fuera de esos días no se cobra. Si no paga a tiempo, multa de $80.00. Se pueden adelantar hasta 1 periodo(s).",
+            AjustesDirectory.Describe(saved));
+        await using (var db = _db.CreateDbContext())
+        {
+            var payload = JsonDocument.Parse((await db.Outbox.SingleAsync(o => o.Entity == "ajustes")).PayloadJson).RootElement;
+            Assert.Equal(28000, payload.GetProperty("cuota_cents").GetInt64());
+            Assert.Equal(2, payload.GetProperty("periodicidad_meses").GetInt32());
+            Assert.Equal([5, 20], payload.GetProperty("dias_pago").EnumerateArray().Select(d => d.GetInt32()));
+            Assert.False(payload.GetProperty("cobro_fuera_de_dias").GetBoolean());
+        }
+        Assert.False(AjustesDirectory.Today(saved, new DateTime(2026, 10, 6)).IsPayDay);
+        Assert.Equal("Hoy no es día de cobro (se cobra los días 5 y 20 de cada mes). No se pueden recibir pagos hoy.", AjustesDirectory.Today(saved, new DateTime(2026, 10, 6)).Text);
+        Assert.True(AjustesDirectory.Today(saved, new DateTime(2026, 10, 20)).IsPayDay);
 
         var api = new FakeApi();
         var sync = new SyncService(_db, api, [new AjustesChangeApplier()]);
         api.ServerChanges.Add(new ServerChange(1, "ajustes", _admin.CommunityId!.Value, "update", JsonDocument.Parse("""
-            {"name":"San Isidro","multa_cents":0,"multa_dia_limite":10,"meses_adelanto":1,"cobradores":["Rosa"],"cuotas":[{"valid_from":"2026-01-01","amount_cents":20000}]}
+            {"name":"San Isidro","cuota_cents":20000,"periodicidad_meses":1,"dias_pago":[1,2,3],"cobro_fuera_de_dias":true,"multa_cents":0,"meses_adelanto":1,"cobradores":["Rosa"],"cuotas":[{"valid_from":"2026-01-01","amount_cents":20000}]}
             """).RootElement.Clone(), DateTimeOffset.UtcNow));
         await sync.RunOnceAsync();
 
         var ajustes = await directory.GetAsync();
-        Assert.Equal("Sin multa por atraso. Se pueden pagar hasta 1 meses por adelantado.", AjustesDirectory.Describe(ajustes));
+        Assert.Equal("Se cobra cada mes $200.00, del 1 al 3 de cada mes. Sin multa por atraso. Se pueden adelantar hasta 1 periodo(s).", AjustesDirectory.Describe(ajustes));
         Assert.Equal(["Rosa"], ajustes.Cobradores);
         Assert.Equal(20000, AjustesDirectory.CuotaFor(ajustes, 2026, 10));
-        Assert.Null(AjustesDirectory.CuotaFor(ajustes, 2025, 12));
+    }
+
+    [Theory]
+    [InlineData(2026, 10, 1, "octubre 2026", "Oct 2026")]
+    [InlineData(2026, 11, 2, "noviembre–diciembre 2026", "Nov–Dic 2026")]
+    [InlineData(2026, 1, 12, "enero–diciembre 2026", "Ene–Dic 2026")]
+    public void Period_labels(int year, int month, int meses, string label, string shortLabel)
+    {
+        Assert.Equal(label, Calendario.Label(year, month, meses));
+        Assert.Equal(shortLabel, Calendario.Short(year, month, meses));
+    }
+
+    [Fact]
+    public void Period_starts_and_pay_days()
+    {
+        Assert.Equal(9, Calendario.Inicio(10, 2));
+        Assert.Equal(7, Calendario.Inicio(9, 3));
+        Assert.True(Calendario.EsDiaDePago([30, 31], new DateTime(2026, 11, 30)));
+        Assert.False(Calendario.EsDiaDePago([5], new DateTime(2026, 11, 6)));
+        Assert.Equal("el día 15", Calendario.DescribeDias([15]));
     }
 }
