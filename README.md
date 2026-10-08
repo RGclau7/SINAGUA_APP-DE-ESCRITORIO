@@ -4,7 +4,7 @@ Gestor financiero del pozo comunitario: cuotas por familia, cobranza, gastos con
 entregas, cortes, alertas y bitácora. Por ahora solo la **app de escritorio**, que funciona
 **sin internet** y sincroniza con el servidor al reconectarse.
 
-Estado: **M0 Cimientos**, **M1 Autenticación**, **M2 Usuarios y permisos**, **M3 Bitácora y anulación**, **M4 Padrón**, **M5 Cuotas y cargos**, **M6 Cobradores** y **M7 Cobranza** (todavía sin gastos ni entregas).
+Estado: **M0 a M12** completos: cimientos, autenticación, usuarios y permisos, bitácora y anulación, padrón, cuotas y multas, cobranza, ingresos extras, gastos, entregas y cortes, alertas y reportes.
 
 El sistema atiende **varias comunidades**, cada una con su información independiente
 (ver [Varias comunidades](#varias-comunidades)).
@@ -357,13 +357,40 @@ RF3 a RF5, CDU3 a CDU5. Tablas `viviendas` (domicilios), `familias` y `habitante
 - Escritorio, módulo **Ingresos extras**: arriba una tarjeta por categoría con su saldo (clic =
   ver solo esa), **Nueva categoría** y el lápiz para editarla; el **+** registra un ingreso.
 
-## Diseño acordado para ingresos y egresos (M8/M9)
+## Gastos (M9)
 
-- Las **categorías de ingreso** las crea el administrador de cada comunidad (por ejemplo,
-  "Baños comunitarios"), no vienen fijas.
-- **Cada categoría es un fondo con saldo propio**: sus ingresos suman a ese fondo.
-- Al registrar un **egreso**, el administrador **elige de qué fondo sale**; el saldo de ese fondo
-  baja y los reportes muestran el saldo por fondo y el total.
+- Cada gasto (`gastos`: fondo, concepto, monto, fecha, nota, quién lo registró) **sale de un
+  fondo**: `fondo_id` es una categoría de ingresos extras o, si es null, **Cuotas del agua**.
+  Saldo de un fondo = lo que entró (cobros o ingresos de la categoría) − sus gastos; nada anulado
+  cuenta (`App\Gastos\Fondos`, `GET /api/v1/fondos`).
+- Es un movimiento: solo se anula con motivo y el dinero vuelve a su fondo. Lo único que se
+  agrega después es el **comprobante** (foto JPG/PNG o PDF, máx. 10 MB) que se guarda en MinIO/S3
+  (`{comunidad}/gastos/{id}.ext`): `POST /api/v1/gastos/{id}/comprobante` y `GET` para descargarlo.
+- El escritorio no deja gastar más de lo que hay en el fondo; el servidor, como puede llegar
+  sin conexión, lo acepta y avisa (`fondo_negativo`). El comprobante se copia a la carpeta
+  `comprobantes` junto a la base local y `ComprobanteUploader` lo sube después de sincronizar el gasto.
+
+## Entregas y cortes (M10)
+
+- **Corte** de una persona = sus recibos vigentes que no están en una entrega vigente
+  (`GET /api/v1/cortes`). El cobrador ve e imprime solo el suyo.
+- **Entrega** (`entregas` + `entrega_pagos`, movimiento anulable): quien tiene
+  `dinero.confirmar_recepcion` registra lo que recibió de todo el corte y lo que contó; si no
+  coincide, la nota es obligatoria (`note_required`). Un recibo no puede estar en dos entregas
+  vigentes (`already_delivered`) ni entregarse anulado. Anularla devuelve los recibos al corte.
+- Sincronización: `entregas` solo se anexan; el cobrador descarga solo las suyas.
+
+## Alertas (M11)
+
+Calculadas en el escritorio con lo sincronizado (`Sinagua.Core/Alertas`): diferencias en
+entregas, recibos anulados que ya se habían entregado, fondos en negativo, gastos sin comprobante,
+dinero con 7 días o más sin entregar y cambios rechazados por el servidor en los últimos 30 días.
+
+## Reportes (M12)
+
+En el escritorio (`Sinagua.Core/Reportes` y `Services/ReportPdf.cs`), en PDF tamaño carta y sin
+conexión: resumen del periodo por fondo, cobranza por cobrador (cobrado, entregado, diferencias,
+por entregar), adeudos, gastos (con o sin comprobante) e ingresos extras.
 
 ## Sincronización sin conexión
 

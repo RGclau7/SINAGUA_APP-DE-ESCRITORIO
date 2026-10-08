@@ -1,9 +1,8 @@
-# Cómo probar SINAGUA (M0 a M7)
+# Cómo probar SINAGUA (M0 a M12)
 
-Guía paso a paso para revisar lo construido hasta ahora: inicio de sesión, trabajo sin
-internet, gestión de usuarios, bitácora, padrón (familias, habitantes y viviendas) y cuotas
-con sus cargos mensuales, cobradores con sus viviendas asignadas y cobranza con recibo.
-Todavía no hay gastos ni entregas.
+Guía paso a paso para revisar la app completa: inicio de sesión, trabajo sin internet,
+usuarios, bitácora, padrón, cuotas y multas, cobranza con recibo, ingresos extras, gastos con
+comprobante, entregas y cortes, alertas y reportes en PDF.
 
 ## Cuentas de prueba
 
@@ -398,6 +397,52 @@ datos de ejemplo, `docker compose exec api php artisan db:seed --class=DemoSeede
 - [ ] En la **Bitácora**, tipo **Ingresos extras**: "… registró un ingreso de $… en …".
 
 Capturas de referencia: `docs/capturas/ingresos-*.png` y `docs/capturas/cobranza-deben-*.png`.
+
+### Gastos (M9)
+
+Primero actualiza el servidor (una vez): `docker compose exec api php artisan migrate`.
+
+- [ ] En **Gastos**, arriba hay una tarjeta por fondo con su saldo: **Cuotas del agua** (lo
+      cobrado) y una por cada categoría de Ingresos extras. Clic en una = ver solo sus gastos.
+- [ ] El **+** registra un gasto: de qué fondo sale, en qué se gastó, monto, fecha, nota y el
+      comprobante (foto o PDF, con **Elegir archivo**). Si el monto es mayor a lo que hay en el
+      fondo, no lo deja ("En … solo hay $…").
+- [ ] Guarda uno sin comprobante: queda "Sin comprobante". Ábrelo y usa **Adjuntar**; con
+      internet se sube solo al sincronizar. **Ver** lo abre (en otro equipo lo descarga).
+- [ ] Anula un gasto con motivo: el dinero vuelve a su fondo (también baja/sube la tarjeta en
+      Ingresos extras).
+- [ ] En la **Bitácora**, tipo **Gastos**: "… registró un gasto de $… por «…», del fondo …".
+
+### Entregas y cortes (M10)
+
+- [ ] Cobra algo como `cobrador@sanisidro.test` y sincroniza. En **Entregas y cortes → Por
+      entregar** ve su corte: recibos y total. **Imprimir corte** abre el PDF con líneas de firma.
+- [ ] Entra como `admin@sanisidro.test`: en **Por entregar** aparece cada quien que cobró con lo
+      que tiene. Abre el de José, escribe lo que contaste y **Registrar entrega**. Si no coincide
+      ("Faltan $50.00") pide explicar en la nota.
+- [ ] En **Entregas hechas** queda la entrega: completa o con su diferencia. Anúlala con motivo:
+      sus recibos vuelven a **Por entregar**.
+- [ ] Un recibo no se entrega dos veces, ni aunque dos equipos lo registren sin internet (el
+      segundo queda "No aceptada").
+
+### Alertas (M11)
+
+- [ ] **Alertas** muestra lo que hay que revisar, lo grave primero: entregas con faltante o
+      sobrante, recibos anulados que ya se habían entregado, fondos en negativo, gastos sin
+      comprobante, dinero con más de 7 días sin entregar y cambios que el servidor no aceptó.
+- [ ] Cada una tiene un botón que lleva a su pantalla; al resolverla (adjuntar el comprobante,
+      por ejemplo) desaparece. En **Inicio** el administrador ve "Hay N alertas por revisar".
+
+### Reportes (M12)
+
+- [ ] En **Reportes** elige **Este mes**, **Mes pasado**, **Este año** o las fechas. Arriba ves
+      lo que entró, lo que salió y el saldo de todos los fondos.
+- [ ] **Ver e imprimir** abre el PDF (de ahí Cmd+P / Ctrl+P) y **Guardar PDF** lo guarda:
+      Resumen del periodo, Cobranza por cobrador, Adeudos, Gastos e Ingresos extras.
+- [ ] Funciona sin internet con lo último sincronizado.
+
+Capturas de referencia: `docs/capturas/gastos-*.png`, `entregas-*.png`, `alertas-*.png`,
+`reportes-*.png` y los ejemplos `corte-ejemplo.pdf` y `reporte-resumen-ejemplo.pdf`.
 
 ### Cierre por inactividad
 
