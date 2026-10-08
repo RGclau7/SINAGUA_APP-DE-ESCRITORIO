@@ -300,6 +300,29 @@ RF3 a RF5, CDU3 a CDU5. Tablas `viviendas` (domicilios), `familias` y `habitante
   Se hace en el equipo con SkiaSharp (el motor que ya usa la app) y la letra Inter, sin internet.
   Botones **Guardar PDF** e **Imprimir** (abre el visor del sistema). Ejemplo: `docs/capturas/recibo-ejemplo.pdf`.
 
+## Cobro como lo hace la comunidad
+
+- **Titular** = quien paga el agua (en el código, la familia y su `head_id`). Una casa puede tener
+  varios titulares; cada uno paga su cuota. Las pantallas dicen "titular".
+- **Ajustes de cobro** por comunidad (`communities.multa_cents`, `multa_dia_limite`,
+  `meses_adelanto`), entidad `ajustes` en la sincronización (la descargan todos sus usuarios,
+  con los nombres de los cobradores y los montos de la cuota). Los cambia el administrador en
+  Cuotas y cargos → Ajustes, o `PATCH /api/v1/ajustes`.
+- **Automático** (`App\Cobranza\CobroAutomatico`): la cuota del mes se carga sola a cada titular
+  activo, y a cada mes no pagado después del día límite del mes siguiente se le suma la multa
+  fija (una por mes, id UUID v5 `multa:{cargo}`). Corre al sincronizar y al cobrar (máximo una vez
+  por hora y comunidad) y con `php artisan sinagua:cobro-automatico` (programado diario a las
+  00:30 si corre el planificador de Laravel).
+- **Cuota especial** por titular (`familias.cuota_especial_cents`): si la tiene, se le carga en
+  lugar de la normal.
+- **Adelantos:** en la cuadrícula aparecen el mes actual (si aún no se cargó) y hasta
+  `meses_adelanto` meses futuros; al cobrarlos, el equipo y el servidor crean su cargo con el
+  mismo id. Más allá del límite: `too_far_ahead`.
+- **Cobradores:** la gente va con ellos a pagar, así que consultan y cobran a todos los titulares
+  (permiso `cobros.registrar`). La asignación de viviendas (M6) sigue en el servidor pero ya no se
+  usa en el escritorio. El recibo guarda los nombres de los cobradores de ese momento
+  (`pagos.cobradores`) y lleva una línea de firma para quien reciba.
+
 ## Diseño acordado para el cobro (M5/M7)
 
 - Para cobrar, el cobrador o administrador **busca por domicilio** y ve las **familias

@@ -8,6 +8,7 @@ using Sinagua.Core.Padron;
 using Sinagua.Core.Auth;
 using Sinagua.Core.Cobradores;
 using Sinagua.Core.Cobranza;
+using Sinagua.Core.Comunidad;
 using Sinagua.Core.Connectivity;
 using Sinagua.Core.Cuotas;
 using Sinagua.Core.Data;
@@ -40,6 +41,8 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<CuotasDirectory>();
         services.AddSingleton<AsignacionesDirectory>();
         services.AddSingleton<CobranzaDirectory>();
+        services.AddSingleton<AjustesDirectory>();
+        services.AddSingleton<IChangeApplier, AjustesChangeApplier>();
         services.AddSingleton<IChangeApplier, PagosChangeApplier>();
         services.AddSingleton<IChangeApplier, AsignacionesChangeApplier>();
         services.AddSingleton<IChangeApplier, CuotasChangeApplier>();

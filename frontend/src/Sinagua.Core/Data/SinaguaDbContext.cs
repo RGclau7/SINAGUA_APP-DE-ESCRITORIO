@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Sinagua.Core.Auth;
 using Sinagua.Core.Audit;
 using Sinagua.Core.Cobradores;
+using Sinagua.Core.Comunidad;
 using Sinagua.Core.Cobranza;
 using Sinagua.Core.Cuotas;
 using Sinagua.Core.Padron;
@@ -40,6 +41,8 @@ public class SinaguaDbContext(DbContextOptions<SinaguaDbContext> options) : DbCo
     public DbSet<LocalAsignacion> Asignaciones => Set<LocalAsignacion>();
 
     public DbSet<LocalPago> Pagos => Set<LocalPago>();
+
+    public DbSet<LocalAjustes> Ajustes => Set<LocalAjustes>();
 
     /// <summary>
     /// Registra una escritura de negocio: guarda el registro y encola su mutación.
@@ -157,6 +160,13 @@ public class SinaguaDbContext(DbContextOptions<SinaguaDbContext> options) : DbCo
             b.HasIndex(p => p.FamiliaId);
             b.HasIndex(p => p.Folio);
             b.Ignore(p => p.Lines);
+        });
+
+        modelBuilder.Entity<LocalAjustes>(b =>
+        {
+            b.HasKey(a => a.Id);
+            b.Ignore(a => a.Cobradores);
+            b.Ignore(a => a.Cuotas);
         });
 
         modelBuilder.Entity<AuditEntry>(b =>

@@ -24,6 +24,12 @@
                     <TextBlock Text="Historial de montos" />
                 </StackPanel>
             </ToggleButton>
+            <ToggleButton IsChecked="{Binding IsAjustes}" AutomationProperties.Name="Ajustes de cobro">
+                <StackPanel Orientation="Horizontal" Spacing="7">
+                    <PathIcon Data="{StaticResource IconEdit}" Width="15" Height="15" />
+                    <TextBlock Text="Ajustes" />
+                </StackPanel>
+            </ToggleButton>
         </StackPanel>
     </Border>
 

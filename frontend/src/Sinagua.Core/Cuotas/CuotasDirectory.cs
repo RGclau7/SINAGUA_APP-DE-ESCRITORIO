@@ -137,9 +137,12 @@ public class CuotasDirectory(IDbContextFactory<SinaguaDbContext> dbFactory, Time
         var periodo = await db.Set<LocalPeriodo>().AsNoTracking().FirstOrDefaultAsync(p => p.Year == year && p.Month == month, ct);
         var cuota = periodo is null ? await CuotaForAsync(db, year, month, ct) : await db.Set<LocalCuota>().FindAsync([periodo.CuotaId], ct);
         var amount = periodo?.AmountCents ?? cuota?.AmountCents ?? 0;
-        var missing = (await MissingFamiliasAsync(db, periodo?.Id, ct)).Count;
+        var missingIds = await MissingFamiliasAsync(db, periodo?.Id, ct);
+        var especiales = await db.Set<LocalFamilia>().Where(f => missingIds.Contains(f.Id) && f.CuotaEspecialCents != null)
+            .ToDictionaryAsync(f => f.Id, f => f.CuotaEspecialCents!.Value, ct);
+        var total = missingIds.Sum(id => especiales.GetValueOrDefault(id, amount));
 
-        return new GenerationPreview(year, month, cuota, missing, missing * amount, periodo is not null);
+        return new GenerationPreview(year, month, cuota, missingIds.Count, total, periodo is not null);
     }
 
     /// <summary>
@@ -175,6 +178,10 @@ public class CuotasDirectory(IDbContextFactory<SinaguaDbContext> dbFactory, Time
         {
             return CuotaResult.Fail($"Todas las familias activas ya tienen su cargo de {periodo.Label}.");
         }
+        // Cada titular paga su cuota: la especial si la tiene.
+        var especiales = await db.Set<LocalFamilia>().Where(f => missing.Contains(f.Id) && f.CuotaEspecialCents != null)
+            .ToDictionaryAsync(f => f.Id, f => f.CuotaEspecialCents!.Value, ct);
+        long total = 0;
 
         // Una sola mutación: el servidor genera los mismos cargos y los manda de regreso.
         db.Record(periodo, db.Entry(periodo).State == EntityState.Detached ? SyncOp.Create : SyncOp.Update);
@@ -187,13 +194,14 @@ public class CuotasDirectory(IDbContextFactory<SinaguaDbContext> dbFactory, Time
                 FamiliaId = familiaId,
                 Year = year,
                 Month = month,
-                AmountCents = periodo.AmountCents,
+                AmountCents = especiales.GetValueOrDefault(familiaId, periodo.AmountCents),
             });
+            total += especiales.GetValueOrDefault(familiaId, periodo.AmountCents);
         }
         await db.SaveChangesAsync(ct);
 
         return new CuotaResult(true, Id: periodo.Id,
-            Notice: $"Se generaron {missing.Count} cargo(s) de {periodo.Label} por {PadronDirectory.Money(missing.Count * periodo.AmountCents)}.");
+            Notice: $"Se generaron {missing.Count} cargo(s) de {periodo.Label} por {PadronDirectory.Money(total)}.");
     }
 
     /// <summary>

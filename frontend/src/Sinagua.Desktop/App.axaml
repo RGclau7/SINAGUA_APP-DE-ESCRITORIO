@@ -544,6 +544,12 @@
         <Style Selector="ToggleButton.cell TextBlock.status">
             <Setter Property="Foreground" Value="{DynamicResource WarningText}" />
         </Style>
+        <Style Selector="ToggleButton.cell.advance">
+            <Setter Property="BorderBrush" Value="{DynamicResource AccentSoft}" />
+        </Style>
+        <Style Selector="ToggleButton.cell.advance TextBlock.status">
+            <Setter Property="Foreground" Value="{DynamicResource AccentText}" />
+        </Style>
         <Style Selector="ToggleButton.cell.multa">
             <Setter Property="BorderBrush" Value="{DynamicResource WarningLine}" />
         </Style>

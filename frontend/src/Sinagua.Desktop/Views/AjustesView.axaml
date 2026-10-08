@@ -1,0 +1,61 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Sinagua.Desktop.ViewModels"
+             xmlns:views="using:Sinagua.Desktop.Views"
+             x:Class="Sinagua.Desktop.Views.AjustesView"
+             x:DataType="vm:AjustesViewModel">
+
+    <ScrollViewer>
+        <StackPanel Margin="28,24" Spacing="14" MaxWidth="720" HorizontalAlignment="Left">
+            <views:CuotasTabs DataContext="{Binding Owner}" HorizontalAlignment="Left" />
+
+            <Border Classes="okbox" IsVisible="{Binding Notice, Converter={x:Static ObjectConverters.IsNotNull}}">
+                <TextBlock Text="{Binding Notice}" TextWrapping="Wrap" />
+            </Border>
+
+            <Border Classes="card">
+                <StackPanel Spacing="8">
+                    <TextBlock Classes="h2" Text="Ajustes de cobro de la comunidad" FontSize="16" />
+                    <TextBlock Classes="muted" TextWrapping="Wrap" Text="{Binding Summary}" />
+
+                    <Grid ColumnDefinitions="*,16,*,16,*" Margin="0,10,0,0">
+                        <StackPanel Spacing="6">
+                            <TextBlock Classes="label" Text="Multa por mes no pagado (pesos)" />
+                            <TextBox Text="{Binding FormMulta}" Watermark="0 = sin multa" IsEnabled="{Binding CanEdit}">
+                                <TextBox.InnerLeftContent>
+                                    <TextBlock Text="$" Classes="muted" VerticalAlignment="Center" Margin="10,0,0,0" />
+                                </TextBox.InnerLeftContent>
+                            </TextBox>
+                        </StackPanel>
+                        <StackPanel Grid.Column="2" Spacing="6">
+                            <TextBlock Classes="label" Text="Día límite del mes siguiente" />
+                            <ComboBox ItemsSource="{x:Static vm:AjustesViewModel.Dias}" SelectedItem="{Binding FormDiaLimite}" HorizontalAlignment="Stretch" IsEnabled="{Binding CanEdit}" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="4" Spacing="6">
+                            <TextBlock Classes="label" Text="Meses por adelantado" />
+                            <ComboBox ItemsSource="{x:Static vm:AjustesViewModel.Meses}" SelectedItem="{Binding FormMesesAdelanto}" HorizontalAlignment="Stretch" IsEnabled="{Binding CanEdit}" />
+                        </StackPanel>
+                    </Grid>
+                    <TextBlock Classes="muted small" TextWrapping="Wrap" Margin="0,4,0,0"
+                               Text="Ejemplo: con día límite 10, la cuota de octubre se paga a más tardar el 10 de noviembre; si no, se le suma la multa. Cada mes atrasado lleva su propia multa." />
+
+                    <Border IsVisible="{Binding HasMessage}" Classes="okbox errorbox">
+                        <TextBlock Text="{Binding Message}" TextWrapping="Wrap" />
+                    </Border>
+                    <Button Classes="primary" Command="{Binding SaveCommand}" IsVisible="{Binding CanEdit}" HorizontalAlignment="Right" Padding="22,8">
+                        <TextBlock Text="Guardar ajustes" FontWeight="SemiBold" />
+                    </Button>
+                </StackPanel>
+            </Border>
+
+            <Border Classes="card">
+                <StackPanel Spacing="6">
+                    <TextBlock Classes="h2" Text="Cobradores que aparecen en los recibos" FontSize="16" />
+                    <TextBlock Text="{Binding Cobradores}" TextWrapping="Wrap" />
+                    <TextBlock Classes="muted small" TextWrapping="Wrap" Text="Se registran en Usuarios y permisos con el rol Cobrador. Cualquiera puede firmar el recibo." />
+                </StackPanel>
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
+
+</UserControl>

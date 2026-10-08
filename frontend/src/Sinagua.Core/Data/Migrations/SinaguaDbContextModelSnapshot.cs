@@ -169,6 +169,9 @@ namespace Sinagua.Core.Data.Migrations
                     b.Property<string>("CobradorName")
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("Cobradores")
+                        .HasColumnType("TEXT");
+
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("TEXT");
 
@@ -212,6 +215,48 @@ namespace Sinagua.Core.Data.Migrations
                     b.HasIndex("Folio");
 
                     b.ToTable("Pagos");
+                });
+
+            modelBuilder.Entity("Sinagua.Core.Comunidad.LocalAjustes", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("CobradoresJson")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("CommunityName")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("CuotasJson")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("MesesAdelanto")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<long>("MultaCents")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("MultaDiaLimite")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("ServerUpdatedAt")
+                        .HasColumnType("TEXT")
+                        .HasAnnotation("Relational:JsonPropertyName", "base_updated_at");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("Ajustes");
                 });
 
             modelBuilder.Entity("Sinagua.Core.Cuotas.LocalCargo", b =>
@@ -414,6 +459,9 @@ namespace Sinagua.Core.Data.Migrations
 
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("TEXT");
+
+                    b.Property<long?>("CuotaEspecialCents")
+                        .HasColumnType("INTEGER");
 
                     b.Property<DateTimeOffset?>("DeactivatedAt")
                         .HasColumnType("TEXT");

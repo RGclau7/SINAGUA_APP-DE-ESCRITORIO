@@ -68,10 +68,12 @@ public class CobranzaTests
         Assert.Equal("Debe $400.00 · 3 pendientes", torres.Adeudo);
 
         vm.Cobrar.Selected = torres;
-        await Wait(() => vm.Cobrar.Cells.Count == 3);
-        Assert.Equal("Cobrar a Torres", vm.Cobrar.FormTitle);
+        // Dos meses, la multa y 3 meses que se pueden adelantar.
+        await Wait(() => vm.Cobrar.Cells.Count == 6);
+        Assert.Equal("Cobrar a Ramón Torres", vm.Cobrar.FormTitle);
         Assert.False(vm.Cobrar.PayCommand.CanExecute(null));
         Assert.True(vm.Cobrar.Cells[2].IsMulta);
+        Assert.All(vm.Cobrar.Cells.Skip(3), c => Assert.True(c.IsAdvance));
 
         // Sin pagos parciales: cada celda suma su monto completo.
         vm.Cobrar.Cells[0].IsChecked = true;
@@ -88,7 +90,7 @@ public class CobranzaTests
         // Al volver a abrirla, lo pagado aparece con su folio y no se puede marcar.
         vm.Cobrar.CloseFormCommand.Execute(null);
         vm.Cobrar.Selected = vm.Cobrar.Rows[0];
-        await Wait(() => vm.Cobrar.Cells.Count == 3);
+        await Wait(() => vm.Cobrar.Cells.Count == 6);
         Assert.False(vm.Cobrar.Cells[0].CanPay);
         Assert.Equal("Pagado · E01-000001", vm.Cobrar.Cells[0].Status);
         vm.Cobrar.ToggleAllCommand.Execute(null);
@@ -107,7 +109,7 @@ public class CobranzaTests
     }
 
     [AvaloniaFact]
-    public async Task Cobrador_sees_only_his_viviendas_and_cannot_void()
+    public async Task Cobrador_collects_any_titular_and_cannot_void()
     {
         using var db = new TestDb();
         await SeedAsync(db, Admin);
@@ -123,10 +125,11 @@ public class CobranzaTests
 
         var (vm, _) = Create(db, jose);
         await vm.RefreshAsync();
-        Assert.Equal(["Pérez Gómez", "Ramírez Pérez"], vm.Cobrar.Rows.Select(r => r.Familia));
+        // La gente va con el cobrador: ve a todos los titulares.
+        Assert.Equal(5, vm.Cobrar.Rows.Count);
 
-        vm.Cobrar.Selected = vm.Cobrar.Rows[0];
-        await Wait(() => vm.Cobrar.Cells.Count == 2);
+        vm.Cobrar.Selected = vm.Cobrar.Rows.First(r => r.Titular == "Juana Pérez Gómez");
+        await Wait(() => vm.Cobrar.Cells.Count == 5);
         vm.Cobrar.ToggleAllCommand.Execute(null);
         await vm.Cobrar.PayCommand.ExecuteAsync(null);
         Assert.Equal("Cobró: José Martínez", vm.Cobrar.Recibo!.Cobrador);
@@ -146,9 +149,9 @@ public class CobranzaTests
         var window = new Window { Content = new CobranzaView { DataContext = vm }, Width = 1300, Height = 760 };
         window.Show();
         vm.Cobrar.Selected = vm.Cobrar.Rows.First(r => r.Familia == "Torres");
-        await Wait(() => vm.Cobrar.Cells.Count == 3);
+        await Wait(() => vm.Cobrar.Cells.Count == 6);
         Dispatcher.UIThread.RunJobs();
-        Assert.Equal(3, window.GetVisualDescendants().OfType<Avalonia.Controls.Primitives.ToggleButton>().Count(t => t.Classes.Contains("cell")));
+        Assert.Equal(6, window.GetVisualDescendants().OfType<Avalonia.Controls.Primitives.ToggleButton>().Count(t => t.Classes.Contains("cell")));
     }
 
     private static async Task Wait(Func<bool> condition)

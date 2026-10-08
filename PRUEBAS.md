@@ -378,6 +378,30 @@ familia. Luego ve a **Cobranza**.
 
 Capturas de referencia: `docs/capturas/cobranza-*.png`.
 
+### Cobro como lo hace la comunidad
+
+Primero actualiza el servidor (una vez): `docker compose exec api php artisan migrate` y
+`docker compose exec api php artisan db:seed --class=DemoSeeder` (deja a San Isidro con multa de
+$50 si un mes no se paga antes del día 10 del mes siguiente, y 3 meses por adelantado).
+
+- [ ] **Ajustes:** en **Cuotas y cargos → Ajustes** ves la multa, el día límite y los meses por
+      adelantado, y los cobradores que saldrán en los recibos. Cámbialos y **Guardar ajustes**.
+- [ ] **Titulares:** en **Padrón** la primera pestaña se llama **Titulares** y cada fila muestra
+      a quien paga el agua. Al registrar uno puedes poner una **Cuota especial** (por ejemplo
+      `300`); en la lista aparece la etiqueta "Cuota especial". Una casa puede tener varios.
+- [ ] **Cuota automática:** pulsa **Sincronizar**: la cuota del mes aparece sola a cada titular
+      (la especial a quien la tenga), sin pulsar "Asignar cuota".
+- [ ] **Multa automática:** un mes que no se pagó antes del día límite trae su multa ("No pagó
+      septiembre 2026 a tiempo"), una por cada mes atrasado. Para verlo sin esperar, en Terminal:
+      `docker compose exec api php artisan sinagua:cobro-automatico` y sincroniza.
+- [ ] **Cobrar como en la hoja:** en **Cobranza** busca el nombre del titular; en la cuadrícula
+      están los meses atrasados con sus multas y, en azul claro, hasta 3 meses para **adelantar**.
+      Más allá del límite no aparecen.
+- [ ] **Recibo:** dice el titular, lo pagado, los nombres de los cobradores y una línea para la
+      firma de quien reciba (cualquiera).
+- [ ] **Cobradores:** con `cobrador@sanisidro.test` en **Cobranza** aparecen **todos** los
+      titulares y puede cobrar a cualquiera. Su menú es Inicio, Cobranza y Entregas.
+
 ### Cierre por inactividad
 
 - [ ] Deja la app sin tocar teclado ni ratón **30 minutos**: se cierra la sesión y el login

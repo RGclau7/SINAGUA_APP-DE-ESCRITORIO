@@ -114,7 +114,7 @@ public class MainWindowTests
 
         var shell = await LoginAsync(window, vm, "cobra@sinagua.mx");
 
-        Assert.Equal(["Inicio", "Mis viviendas", "Cobranza", "Entregas y cortes"], shell.Modules.Select(m => m.Title));
+        Assert.Equal(["Inicio", "Cobranza", "Entregas y cortes"], shell.Modules.Select(m => m.Title));
         Snapshot(window, "panel-cobrador");
     }
 

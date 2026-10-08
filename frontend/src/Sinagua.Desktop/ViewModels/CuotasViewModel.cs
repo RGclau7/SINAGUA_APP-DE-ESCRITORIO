@@ -26,16 +26,19 @@ public enum CuotasTab
     Meses,
     Multas,
     Historial,
+    Ajustes,
 }
 
 public partial class CuotasViewModel : ViewModelBase
 {
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(Current), nameof(IsMeses), nameof(IsMultas), nameof(IsHistorial))]
+    [NotifyPropertyChangedFor(nameof(Current), nameof(IsMeses), nameof(IsMultas), nameof(IsHistorial), nameof(IsAjustes))]
     private CuotasTab _tab;
 
-    public CuotasViewModel(CuotasDirectory cuotas, MovementVoider voider, PadronDirectory padron, UserSession session, ConnectionStatusViewModel connection, SyncService sync)
+    public CuotasViewModel(CuotasDirectory cuotas, MovementVoider voider, PadronDirectory padron, UserSession session, ConnectionStatusViewModel connection, SyncService sync,
+        Sinagua.Core.Comunidad.AjustesDirectory? ajustes = null)
     {
+        Ajustes = new AjustesViewModel(this, ajustes, session, connection);
         Periodos = new PeriodosViewModel(this, cuotas, voider, session, connection);
         Multas = new MultasViewModel(this, cuotas, voider, padron, session, connection);
         Cuotas = new CuotasListViewModel(this, cuotas, session, connection);
@@ -49,12 +52,21 @@ public partial class CuotasViewModel : ViewModelBase
 
     public CuotasListViewModel Cuotas { get; }
 
+    public AjustesViewModel Ajustes { get; }
+
     public ViewModelBase Current => Tab switch
     {
         CuotasTab.Multas => Multas,
         CuotasTab.Historial => Cuotas,
+        CuotasTab.Ajustes => Ajustes,
         _ => Periodos,
     };
+
+    public bool IsAjustes
+    {
+        get => Tab == CuotasTab.Ajustes;
+        set => SetTab(value, CuotasTab.Ajustes, nameof(IsAjustes));
+    }
 
     public bool IsMeses
     {
@@ -96,6 +108,7 @@ public partial class CuotasViewModel : ViewModelBase
         await Periodos.RefreshAsync();
         await Multas.RefreshAsync();
         await Cuotas.RefreshAsync();
+        await Ajustes.RefreshAsync();
     }
 
     private static string Capitalize(string text) => char.ToUpperInvariant(text[0]) + text[1..];
@@ -918,5 +931,63 @@ public partial class MultasViewModel : CuotasPageViewModel
     {
         Page++;
         await RefreshAsync();
+    }
+}
+
+// ---- Ajustes de cobro ----------------------------------------------------------------------
+
+/// <summary>
+/// Ajustes de cobro de la comunidad: multa fija por mes no pagado, día límite y cuántos meses
+/// se pueden pagar por adelantado. Los ve toda la comunidad; los cambia el administrador.
+/// </summary>
+public partial class AjustesViewModel(CuotasViewModel owner, Sinagua.Core.Comunidad.AjustesDirectory? ajustes, UserSession session, ConnectionStatusViewModel connection)
+    : CuotasPageViewModel(owner, connection)
+{
+    [ObservableProperty]
+    private string _formMulta = "";
+
+    [ObservableProperty]
+    private int _formDiaLimite = 10;
+
+    [ObservableProperty]
+    private int _formMesesAdelanto = 3;
+
+    [ObservableProperty]
+    private string _summary = "";
+
+    [ObservableProperty]
+    private string _cobradores = "";
+
+    public static int[] Dias { get; } = [.. Enumerable.Range(1, 28)];
+
+    public static int[] Meses { get; } = [.. Enumerable.Range(0, 13)];
+
+    public bool CanEdit => session.Panel == Panels.Admin;
+
+    public async Task RefreshAsync()
+    {
+        if (ajustes is null)
+        {
+            return;
+        }
+
+        var a = await ajustes.GetAsync();
+        FormMulta = a.MultaCents == 0 ? "0" : (a.MultaCents / 100m).ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
+        FormDiaLimite = a.MultaDiaLimite is >= 1 and <= 28 ? a.MultaDiaLimite : 10;
+        FormMesesAdelanto = Math.Clamp(a.MesesAdelanto, 0, 12);
+        Summary = Sinagua.Core.Comunidad.AjustesDirectory.Describe(a);
+        Cobradores = a.Cobradores.Count == 0 ? "Todavía no hay cobradores registrados." : string.Join(", ", a.Cobradores);
+    }
+
+    [RelayCommand]
+    private async Task SaveAsync()
+    {
+        if (ajustes is null)
+        {
+            return;
+        }
+
+        var result = await ajustes.UpdateAsync(session, FormMulta, FormDiaLimite, FormMesesAdelanto);
+        await DoneAsync(result.Success, result.Error, "Ajustes guardados.", close: false);
     }
 }

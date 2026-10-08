@@ -27,9 +27,10 @@ public partial class CobranzaViewModel : ViewModelBase
     [NotifyPropertyChangedFor(nameof(Current), nameof(IsCobrar), nameof(IsRecibos))]
     private bool _showRecibos;
 
-    public CobranzaViewModel(CobranzaDirectory cobranza, MovementVoider voider, UserSession session, ConnectionStatusViewModel connection, SyncService sync)
+    public CobranzaViewModel(CobranzaDirectory cobranza, MovementVoider voider, UserSession session, ConnectionStatusViewModel connection, SyncService sync,
+        Sinagua.Core.Comunidad.AjustesDirectory? ajustes = null)
     {
-        Cobrar = new CobrarViewModel(this, cobranza, session, connection);
+        Cobrar = new CobrarViewModel(this, cobranza, session, connection, ajustes);
         Recibos = new RecibosViewModel(this, cobranza, voider, session, connection);
         sync.Completed += (_, _) => Dispatcher.UIThread.Post(() => _ = RefreshAsync());
         _ = RefreshAsync();
@@ -86,6 +87,12 @@ public class ReciboViewModel(Recibo recibo, string? community = null)
 
     public string Familia => recibo.Familia;
 
+    /// <summary>Quien pagó (el titular), o el nombre de la familia si no tiene titular.</summary>
+    public string Pagador => recibo.Titular ?? recibo.Familia;
+
+    public string? Cobradores => recibo.Cobradores is { Length: > 0 } c ? $"Cobradores: {c}" : null;
+
+    public bool HasCobradores => recibo.Cobradores is { Length: > 0 };
     public string Domicilio => recibo.Domicilio;
 
     public string Titular => recibo.Titular is { } t ? $"Titular: {t}" : "Sin titular";
@@ -128,7 +135,10 @@ public class CobroRowViewModel(CobroRow row)
 
     public string Familia => row.Familia.Name;
 
-    public string Titular => row.Familia.HeadName ?? "Sin titular";
+    /// <summary>Quien paga el agua; si la familia no tiene titular, su nombre.</summary>
+    public string Titular => row.Familia.HeadName ?? row.Familia.Name;
+
+    public string Initials => Initial.Of(Titular);
 
     public string Phone => CobranzaViewModel.Phone(row.Familia.HeadPhone);
 
@@ -164,7 +174,10 @@ public partial class CellViewModel(CargoCell cell) : ObservableObject
 
     public bool IsPaid => cell.Status == CellStatus.Pagado;
 
-    public string Status => cell.Status switch
+    /// <summary>Mes que todavía no vence: se paga por adelantado.</summary>
+    public bool IsAdvance => cell.IsAdvance;
+
+    public string Status => cell.IsAdvance ? "Adelantar" : cell.Status switch
     {
         CellStatus.Pagado => $"Pagado · {cell.Folio}",
         CellStatus.Anulado => "Anulado",
@@ -219,8 +232,16 @@ public partial class CobrarViewModel : ViewModelBase
     [NotifyPropertyChangedFor(nameof(IsReceipt), nameof(IsGrid), nameof(FormTitle), nameof(FormSubtitle))]
     private ReciboViewModel? _recibo;
 
-    public CobrarViewModel(CobranzaViewModel owner, CobranzaDirectory cobranza, UserSession session, ConnectionStatusViewModel connection)
+    private readonly Sinagua.Core.Comunidad.AjustesDirectory? _ajustes;
+
+    /// <summary>"Multa de $50 por cada mes no pagado… Se pueden pagar hasta 3 meses por adelantado."</summary>
+    [ObservableProperty]
+    private string? _ajustesNote;
+
+    public CobrarViewModel(CobranzaViewModel owner, CobranzaDirectory cobranza, UserSession session, ConnectionStatusViewModel connection,
+        Sinagua.Core.Comunidad.AjustesDirectory? ajustes = null)
     {
+        _ajustes = ajustes;
         Owner = owner;
         _cobranza = cobranza;
         _session = session;
@@ -241,15 +262,15 @@ public partial class CobrarViewModel : ViewModelBase
 
     public bool HasPending => Cells.Any(c => c.CanPay);
 
-    public string FormTitle => Recibo is not null ? $"Recibo {Recibo.Folio}" : Selected is null ? "Cobrar" : $"Cobrar a {Selected.Familia}";
+    public string FormTitle => Recibo is not null ? $"Recibo {Recibo.Folio}" : Selected is null ? "Cobrar" : $"Cobrar a {Selected.Titular}";
 
-    public string FormSubtitle => Recibo is not null ? "Entregue el recibo a la familia." : Selected is null ? "" : $"{Selected.Domicilio} · {Selected.Titular}";
+    public string FormSubtitle => Recibo is not null ? "Entregue el recibo al titular." : Selected is null ? "" : Selected.Domicilio;
 
     public string TotalLabel => PadronDirectory.Money(SelectedCents);
 
     public string PayLabel => SelectedCents == 0 ? "Marque lo que paga" : $"Cobrar {PadronDirectory.Money(SelectedCents)}";
 
-    public string SearchHint => _session.Panel == Panels.Admin ? "Buscar domicilio, familia o titular" : "Buscar en mis viviendas";
+    public string SearchHint => "Buscar el nombre del titular o el domicilio";
 
     partial void OnSearchChanged(string value)
     {
@@ -284,11 +305,14 @@ public partial class CobrarViewModel : ViewModelBase
         _refreshing = false;
         Page = page.Page;
         TotalPages = page.TotalPages;
-        PageLabel = $"Página {page.Page} de {page.TotalPages} · {page.Total} familias";
+        PageLabel = $"Página {page.Page} de {page.TotalPages} · {page.Total} titulares";
+        if (_ajustes is not null)
+        {
+            AjustesNote = Sinagua.Core.Comunidad.AjustesDirectory.Describe(await _ajustes.GetAsync());
+        }
         EmptyMessage = page.Total > 0 ? null
-            : !string.IsNullOrWhiteSpace(Search) ? "No hay familias que coincidan con la búsqueda."
-            : _session.Panel == Panels.Admin ? "Todavía no hay familias en el padrón."
-            : "No tiene viviendas asignadas. Pida al administrador que se las asigne y sincronice.";
+            : !string.IsNullOrWhiteSpace(Search) ? "No hay titulares que coincidan con la búsqueda."
+            : "Todavía no hay titulares. Pulse Sincronizar para descargarlos.";
     }
 
     private async Task LoadCellsAsync()
@@ -327,7 +351,8 @@ public partial class CobrarViewModel : ViewModelBase
     [RelayCommand]
     private void ToggleAll()
     {
-        var pending = Cells.Where(c => c.CanPay).ToList();
+        // Lo vencido y el mes actual; los meses por adelantado se marcan uno por uno.
+        var pending = Cells.Where(c => c.CanPay && !c.IsAdvance).ToList();
         var mark = pending.Any(c => !c.IsChecked);
         foreach (var cell in pending)
         {

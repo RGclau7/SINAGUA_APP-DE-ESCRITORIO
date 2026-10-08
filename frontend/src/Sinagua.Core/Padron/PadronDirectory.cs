@@ -44,7 +44,7 @@ public record HabitanteForm(string GivenNames, string PaternalSurname, string? M
 /// escrito (y si ya existe, la misma vivienda).
 /// </summary>
 public record FamilyRegistration(Guid? ViviendaId, string Address, string? Neighborhood, string? Reference,
-    string? FamilyName, HabitanteForm Titular, bool ConfirmSharedAddress = false);
+    string? FamilyName, HabitanteForm Titular, bool ConfirmSharedAddress = false, string? CuotaEspecial = null);
 
 public enum ConfirmationKind
 {
@@ -205,13 +205,10 @@ public class PadronDirectory(IDbContextFactory<SinaguaDbContext> dbFactory, IDeb
     {
         EnsureAdmin(session);
         var titular = NormalizeHabitante(form.Titular);
-        var familyName = Clean(form.FamilyName);
-        if (familyName is null)
-        {
-            familyName = Clean($"{titular.PaternalSurname} {titular.MaternalSurname}");
-        }
+        var familyName = Clean(form.FamilyName) ?? Clean($"{titular.PaternalSurname} {titular.MaternalSurname}");
 
-        var error = ValidateHabitante(titular) ?? ValidateFamilyName(familyName);
+        var especialError = ValidateCuotaEspecial(form.CuotaEspecial, out var especial);
+        var error = ValidateHabitante(titular) ?? ValidateFamilyName(familyName) ?? especialError;
         if (error is not null)
         {
             return PadronResult.Fail(error);
@@ -245,7 +242,7 @@ public class PadronDirectory(IDbContextFactory<SinaguaDbContext> dbFactory, IDeb
             db.Record(vivienda, SyncOp.Create);
         }
 
-        var familia = new LocalFamilia { ViviendaId = vivienda.Id, Name = familyName! };
+        var familia = new LocalFamilia { ViviendaId = vivienda.Id, Name = familyName!, CuotaEspecialCents = especial };
         db.Record(familia, SyncOp.Create);
         var person = NewHabitante(familia.Id, titular);
         db.Record(person, SyncOp.Create);
@@ -307,11 +304,13 @@ public class PadronDirectory(IDbContextFactory<SinaguaDbContext> dbFactory, IDeb
 
     // ---- Familias ------------------------------------------------------------------------
 
-    public async Task<PadronResult> UpdateFamiliaAsync(UserSession session, Guid id, string name, Guid viviendaId, Guid? headId, CancellationToken ct = default)
+    /// <param name="cuotaEspecial">null deja la que tenga; "" la quita; "300" la fija.</param>
+    public async Task<PadronResult> UpdateFamiliaAsync(UserSession session, Guid id, string name, Guid viviendaId, Guid? headId, string? cuotaEspecial = null, CancellationToken ct = default)
     {
         EnsureAdmin(session);
         var clean = Clean(name);
-        if (ValidateFamilyName(clean) is { } error)
+        var especialError = ValidateCuotaEspecial(cuotaEspecial, out var especial);
+        if ((ValidateFamilyName(clean) ?? especialError) is { } error)
         {
             return PadronResult.Fail(error);
         }
@@ -338,6 +337,10 @@ public class PadronDirectory(IDbContextFactory<SinaguaDbContext> dbFactory, IDeb
         familia.Name = clean!;
         familia.ViviendaId = viviendaId;
         familia.HeadId = headId;
+        if (cuotaEspecial is not null)
+        {
+            familia.CuotaEspecialCents = especial;
+        }
         db.Record(familia, SyncOp.Update);
         await db.SaveChangesAsync(ct);
 
@@ -596,6 +599,19 @@ public class PadronDirectory(IDbContextFactory<SinaguaDbContext> dbFactory, IDeb
         _ => null,
     };
 
+    /// <summary>Cuota especial opcional en pesos; vacía = paga la normal.</summary>
+    public static string? ValidateCuotaEspecial(string? text, out long? cents)
+    {
+        cents = null;
+        if (string.IsNullOrWhiteSpace(text))
+        {
+            return null;
+        }
+
+        cents = Cuotas.CuotasDirectory.ParseMoney(text);
+        return cents is null or <= 0 ? "Escriba la cuota especial en pesos (por ejemplo 300) o déjela vacía." : null;
+    }
+
     public static string? ValidateHabitante(HabitanteForm form)
     {
         if (form.GivenNames.Length == 0)
@@ -713,7 +729,7 @@ public class PadronDirectory(IDbContextFactory<SinaguaDbContext> dbFactory, IDeb
             .Order(StringComparer.CurrentCultureIgnoreCase)
             .ToList();
 
-        return names.Count == 0 ? null : $"En {vivienda.Label} ya vive: {string.Join(", ", names)}. ¿Registrar otra familia en el mismo domicilio?";
+        return names.Count == 0 ? null : $"En {vivienda.Label} ya hay titular: {string.Join(", ", names)}. ¿Registrar otro titular en la misma casa?";
     }
 
     private static async Task<PadronRecord?> FindAsync(SinaguaDbContext db, string entity, Guid id, CancellationToken ct) => entity switch

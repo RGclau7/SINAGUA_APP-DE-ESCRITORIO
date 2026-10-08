@@ -93,16 +93,12 @@ public static class ReciboPdf
         var y = Margin + 58f;
         Line(canvas, y);
         y += 18;
-        Text(canvas, "Familia", Margin, y, 8, regular, muted);
+        Text(canvas, "Titular", Margin, y, 8, regular, muted);
         Text(canvas, "Domicilio", Margin + 220, y, 8, regular, muted);
         y += 13;
-        Text(canvas, recibo.Familia, Margin, y, 11, bold, SKColors.Black, maxWidth: 210);
+        Text(canvas, recibo.Titular ?? recibo.Familia, Margin, y, 11, bold, SKColors.Black, maxWidth: 210);
         Text(canvas, recibo.Domicilio, Margin + 220, y, 11, regular, SKColors.Black, maxWidth: Width - 2 * Margin - 220);
         y += 13;
-        if (recibo.Titular is { } titular)
-        {
-            Text(canvas, $"Titular: {titular}", Margin, y, 9, regular, muted, maxWidth: 210);
-        }
 
         y += 16;
         using (var fill = new SKPaint { Color = new SKColor(0xEE, 0xF2, 0xF6) })
@@ -128,7 +124,11 @@ public static class ReciboPdf
         {
             canvas.DrawLine(Width - Margin - 190, sign - 12, Width - Margin, sign - 12, pen);
         }
-        TextRight(canvas, recibo.Cobrador is { } c ? $"Recibió: {c}" : "Recibió", Width - Margin, sign, 8, regular, muted);
+        TextRight(canvas, "Firma de quien recibe", Width - Margin, sign, 8, regular, muted);
+        if (recibo.Cobradores is { Length: > 0 } cobradores)
+        {
+            Text(canvas, $"Cobradores: {cobradores}", Margin, sign - 12, 8, regular, muted, maxWidth: Width - 2 * Margin - 210);
+        }
         Text(canvas, "Conserve este recibo. Cada mes y multa se paga completo.", Margin, sign, 8, regular, muted);
     }
 
