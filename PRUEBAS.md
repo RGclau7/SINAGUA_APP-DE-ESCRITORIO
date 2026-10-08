@@ -399,11 +399,33 @@ Primero actualiza el servidor (una vez): `docker compose exec api php artisan mi
       puede poner **Cuota especial**. Una casa puede tener varios titulares.
 - [ ] **Cobranza:** busca el nombre; en la cuadrícula están los periodos atrasados con su multa y,
       en azul claro, los que se pueden adelantar. Cada uno se paga completo.
-- [ ] **Deudores:** la lista de quién debe, cuánto, cuántos periodos y multas y desde cuándo,
-      del que más debe al que menos. **Cobrar** abre directo su cuadrícula.
+- [ ] **Deben:** en **Cobranza**, el filtro **Deben** muestra quién debe, cuánto, cuántos periodos
+      y multas y desde cuándo, del que más debe al que menos; **Al corriente**, quien ya pagó. El
+      botón **Deudores** de Inicio abre Cobranza con ese filtro. Clic en un titular = cobrarle.
+- [ ] **Buscar sin acentos:** en Cobranza escribe `jose lopez`, `JOSÉ` o `lopez jose`: lo
+      encuentra igual. En Padrón, al registrar un titular en una **vivienda ya registrada**, escribe
+      parte de la calle y elige de la lista.
 - [ ] **Recibo:** titular, lo pagado, los nombres de los cobradores y una línea de firma.
-- [ ] **Cobradores:** con `cobrador@sanisidro.test` ves Inicio, Cobranza, Deudores y Entregas;
+- [ ] **Cobradores:** con `cobrador@sanisidro.test` ves Inicio, Cobranza y Entregas;
       cobras a cualquier titular.
+
+### Ingresos extras (M8)
+
+Primero actualiza el servidor (una vez): `docker compose exec api php artisan migrate` y, para los
+datos de ejemplo, `docker compose exec api php artisan db:seed --class=DemoSeeder`.
+
+- [ ] En el menú, **Ingresos extras** (ya no "Baños comunitarios"). Arriba hay una tarjeta por
+      categoría con su saldo; la de ejemplo es **Baños comunitarios**.
+- [ ] **Nueva categoría:** crea "Renta del salón". Si escribes "baños comunitarios" otra vez, avisa
+      que ya existe.
+- [ ] El **+** registra un ingreso: categoría, monto, fecha y nota. El saldo de su tarjeta sube.
+- [ ] Clic en una tarjeta = ver solo los ingresos de esa categoría; **Todas** = todos.
+- [ ] Abre un ingreso y **anúlalo** con motivo: queda "Anulado" y su categoría baja ese monto.
+- [ ] El **lápiz** de una tarjeta cambia el nombre o la deja de usar (ya no aparece al registrar).
+- [ ] Sin internet también funciona; se envía al reconectar. El cobrador no ve este módulo.
+- [ ] En la **Bitácora**, tipo **Ingresos extras**: "… registró un ingreso de $… en …".
+
+Capturas de referencia: `docs/capturas/ingresos-*.png` y `docs/capturas/cobranza-deben-*.png`.
 
 ### Cierre por inactividad
 

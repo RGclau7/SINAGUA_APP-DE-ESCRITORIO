@@ -1,0 +1,248 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Sinagua.Desktop.ViewModels"
+             xmlns:padron="using:Sinagua.Core.Padron"
+             xmlns:c="using:Sinagua.Desktop.Controls"
+             x:Class="Sinagua.Desktop.Views.IngresosView"
+             x:DataType="vm:IngresosViewModel">
+
+    <UserControl.Styles>
+        <!-- Tarjetas de categoría: clic = ver solo sus ingresos -->
+        <Style Selector="ListBox.fondos">
+            <Setter Property="Background" Value="Transparent" />
+        </Style>
+        <Style Selector="ListBox.fondos ListBoxItem">
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="Margin" Value="0,0,10,10" />
+        </Style>
+        <Style Selector="ListBox.fondos ListBoxItem /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource Surface}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource Line}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="10" />
+        </Style>
+        <Style Selector="ListBox.fondos ListBoxItem:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource SurfaceAlt}" />
+        </Style>
+        <Style Selector="ListBox.fondos ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource AccentSoft}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource Accent}" />
+            <Setter Property="BorderThickness" Value="2" />
+        </Style>
+    </UserControl.Styles>
+
+    <c:ListPageLayout IsFormOpen="{Binding IsFormOpen}" FormTitle="{Binding FormTitle}" FormSubtitle="{Binding FormSubtitle}"
+                      CloseCommand="{Binding CloseFormCommand}" Notice="{Binding Notice}"
+                      AddCommand="{Binding NewIngresoCommand}" AddLabel="Registrar ingreso" FormWidth="480">
+
+        <c:ListPageLayout.Toolbar>
+            <StackPanel Spacing="12">
+                <!-- Categorías (fondos) con su saldo -->
+                <Grid ColumnDefinitions="*,Auto">
+                    <ListBox Classes="fondos" ItemsSource="{Binding Categorias}" SelectedItem="{Binding SelectedCategoria}"
+                             ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                        <ListBox.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <WrapPanel />
+                            </ItemsPanelTemplate>
+                        </ListBox.ItemsPanel>
+                        <ListBox.ItemTemplate>
+                            <DataTemplate x:DataType="vm:CategoriaCardViewModel">
+                                <Grid ColumnDefinitions="*,Auto" MinWidth="200" Margin="16,12,8,12">
+                                    <StackPanel Spacing="2">
+                                        <TextBlock Text="{Binding Name}" FontWeight="SemiBold" MaxWidth="220" TextTrimming="CharacterEllipsis" />
+                                        <TextBlock Text="{Binding Saldo}" Classes="mono" FontSize="20" FontWeight="Bold" />
+                                        <TextBlock Text="{Binding Detalle}" Classes="muted small" />
+                                        <Border Classes="pill warning" IsVisible="{Binding IsPending}" HorizontalAlignment="Left" Margin="0,4,0,0"
+                                                ToolTip.Tip="Guardada en este equipo; se enviará cuando haya internet">
+                                            <TextBlock Text="Pendiente" />
+                                        </Border>
+                                        <Border Classes="pill danger" IsVisible="{Binding IsRejected}" HorizontalAlignment="Left" Margin="0,4,0,0" ToolTip.Tip="{Binding Message}">
+                                            <TextBlock Text="No aceptada" />
+                                        </Border>
+                                    </StackPanel>
+                                    <Button Grid.Column="1" Classes="ghost icon" VerticalAlignment="Top" IsVisible="{Binding CanEdit}"
+                                            ToolTip.Tip="Editar categoría" AutomationProperties.Name="Editar categoría"
+                                            Command="{Binding $parent[UserControl].((vm:IngresosViewModel)DataContext).EditCategoriaCommand}" CommandParameter="{Binding}">
+                                        <PathIcon Data="{StaticResource IconEdit}" Width="13" Height="13" />
+                                    </Button>
+                                </Grid>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                    <Button Grid.Column="1" Classes="outline" Command="{Binding NewCategoriaCommand}" VerticalAlignment="Top" Margin="6,0,0,0">
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                            <PathIcon Data="{StaticResource IconPlus}" Width="14" Height="14" />
+                            <TextBlock Text="Nueva categoría" />
+                        </StackPanel>
+                    </Button>
+                </Grid>
+
+                <Grid ColumnDefinitions="*,Auto,Auto">
+                    <TextBox Text="{Binding Search}" Watermark="Buscar nota, fecha o quién registró" MaxWidth="420" HorizontalAlignment="Stretch">
+                        <TextBox.InnerLeftContent>
+                            <PathIcon Data="{StaticResource IconSearch}" Width="15" Height="15" Margin="10,0,0,0" />
+                        </TextBox.InnerLeftContent>
+                    </TextBox>
+                    <TextBlock Grid.Column="1" Text="{Binding Resumen}" FontWeight="SemiBold" VerticalAlignment="Center" Margin="16,0,0,0" />
+                    <TextBlock Grid.Column="2" Text="{Binding PageLabel}" Classes="muted small" VerticalAlignment="Center" Margin="16,0,0,0" />
+                </Grid>
+            </StackPanel>
+        </c:ListPageLayout.Toolbar>
+
+        <c:ListPageLayout.Table>
+            <Border Classes="card" Padding="0">
+                <Grid RowDefinitions="Auto,*,Auto">
+                    <Border Background="{DynamicResource SurfaceAlt}" Padding="28,10" CornerRadius="8,8,0,0"
+                            BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1">
+                        <Grid ColumnDefinitions="120,*,*,130,150">
+                            <TextBlock Classes="label" Text="FECHA" />
+                            <TextBlock Grid.Column="1" Classes="label" Text="CATEGORÍA" />
+                            <TextBlock Grid.Column="2" Classes="label" Text="NOTA" />
+                            <TextBlock Grid.Column="3" Classes="label" Text="MONTO" />
+                            <TextBlock Grid.Column="4" Classes="label" Text="ESTADO" />
+                        </Grid>
+                    </Border>
+
+                    <Panel Grid.Row="1">
+                        <ListBox Classes="rows" ItemsSource="{Binding Rows}" SelectedItem="{Binding Selected}" Margin="8">
+                            <ListBox.ItemTemplate>
+                                <DataTemplate x:DataType="vm:IngresoRowViewModel">
+                                    <Grid ColumnDefinitions="120,*,*,130,150">
+                                        <TextBlock Text="{Binding Fecha}" VerticalAlignment="Center" />
+                                        <TextBlock Grid.Column="1" Text="{Binding Categoria}" FontWeight="SemiBold" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,0,12,0" />
+                                        <StackPanel Grid.Column="2" VerticalAlignment="Center" Margin="0,0,12,0">
+                                            <TextBlock Text="{Binding Nota}" TextTrimming="CharacterEllipsis" IsVisible="{Binding HasNota}" />
+                                            <TextBlock Text="{Binding Registro}" Classes="muted small" TextTrimming="CharacterEllipsis" />
+                                        </StackPanel>
+                                        <TextBlock Grid.Column="3" Text="{Binding Monto}" Classes="mono" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                        <WrapPanel Grid.Column="4" VerticalAlignment="Center">
+                                            <Border Classes="pill" IsVisible="{Binding IsVoided}" Margin="0,2,6,2" ToolTip.Tip="{Binding VoidReason}">
+                                                <TextBlock Text="Anulado" />
+                                            </Border>
+                                            <Border Classes="pill success" IsVisible="{Binding !IsVoided}" Margin="0,2,6,2">
+                                                <TextBlock Text="Recibido" />
+                                            </Border>
+                                            <Border Classes="pill warning" IsVisible="{Binding IsPending}" Margin="0,2,6,2" ToolTip.Tip="Guardado en este equipo; se enviará cuando haya internet">
+                                                <TextBlock Text="Pendiente" />
+                                            </Border>
+                                            <Border Classes="pill danger" IsVisible="{Binding IsRejected}" Margin="0,2,6,2" ToolTip.Tip="{Binding Message}">
+                                                <TextBlock Text="No aceptado" />
+                                            </Border>
+                                        </WrapPanel>
+                                    </Grid>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+                        <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="12" MaxWidth="520"
+                                    IsVisible="{Binding EmptyMessage, Converter={x:Static ObjectConverters.IsNotNull}}">
+                            <TextBlock Text="{Binding EmptyMessage}" Classes="muted" TextWrapping="Wrap" TextAlignment="Center" />
+                            <Button Classes="primary" Content="Crear la primera categoría" HorizontalAlignment="Center"
+                                    Command="{Binding NewCategoriaCommand}" IsVisible="{Binding HasNoCategorias}" />
+                        </StackPanel>
+                    </Panel>
+
+                    <Border Grid.Row="2" Padding="16,12" BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <Button Classes="outline" Content="Anterior" Command="{Binding PreviousPageCommand}" />
+                            <Button Classes="outline" Content="Siguiente" Command="{Binding NextPageCommand}" />
+                        </StackPanel>
+                    </Border>
+                </Grid>
+            </Border>
+        </c:ListPageLayout.Table>
+
+        <c:ListPageLayout.Form>
+            <StackPanel Spacing="5">
+                <!-- Registrar ingreso -->
+                <StackPanel Spacing="5" IsVisible="{Binding IsNuevoIngreso}">
+                    <TextBlock Classes="label" Text="Categoría *" />
+                    <ComboBox ItemsSource="{Binding ActiveCategorias}" SelectedItem="{Binding FormCategoria}" HorizontalAlignment="Stretch"
+                              PlaceholderText="¿A qué fondo entra?" Margin="0,0,0,8">
+                        <ComboBox.ItemTemplate>
+                            <DataTemplate x:DataType="padron:PadronOption">
+                                <TextBlock Text="{Binding Label}" />
+                            </DataTemplate>
+                        </ComboBox.ItemTemplate>
+                    </ComboBox>
+
+                    <Grid ColumnDefinitions="*,10,*" Margin="0,0,0,8">
+                        <StackPanel Spacing="5">
+                            <TextBlock Classes="label" Text="Monto *" />
+                            <TextBox Text="{Binding FormAmount}" Watermark="250.00">
+                                <TextBox.InnerLeftContent>
+                                    <TextBlock Text="$" Classes="muted" VerticalAlignment="Center" Margin="10,0,0,0" />
+                                </TextBox.InnerLeftContent>
+                            </TextBox>
+                        </StackPanel>
+                        <StackPanel Grid.Column="2" Spacing="5">
+                            <TextBlock Classes="label" Text="Fecha *" />
+                            <c:DateField From="{Binding FormDate}" />
+                        </StackPanel>
+                    </Grid>
+
+                    <TextBlock Classes="label" Text="Nota (opcional)" />
+                    <TextBox Text="{Binding FormNote}" Watermark="Ej. Domingo de tianguis" MaxLength="255" Margin="0,0,0,8" />
+                    <TextBlock Classes="muted small" TextWrapping="Wrap"
+                               Text="Un ingreso no se edita ni se borra. Si se registra mal, se anula con un motivo y se vuelve a registrar." />
+                </StackPanel>
+
+                <!-- Detalle de un ingreso -->
+                <StackPanel Spacing="10" IsVisible="{Binding IsIngreso}">
+                    <Border Classes="listbox" Padding="16,12">
+                        <StackPanel Spacing="6">
+                            <Grid ColumnDefinitions="*,Auto">
+                                <TextBlock Text="{Binding Selected.Categoria}" FontWeight="SemiBold" />
+                                <TextBlock Grid.Column="1" Text="{Binding Selected.Monto}" Classes="mono" FontSize="18" FontWeight="Bold" />
+                            </Grid>
+                            <TextBlock Text="{Binding Selected.Fecha, StringFormat='Recibido el {0}'}" Classes="muted small" />
+                            <TextBlock Text="{Binding Selected.Nota}" TextWrapping="Wrap" IsVisible="{Binding Selected.HasNota}" />
+                            <TextBlock Text="{Binding Selected.Registro}" Classes="muted small" />
+                        </StackPanel>
+                    </Border>
+                    <Border Classes="notice" IsVisible="{Binding Selected.IsVoided}">
+                        <TextBlock Text="{Binding Selected.VoidReason}" TextWrapping="Wrap" />
+                    </Border>
+                    <Border Classes="card deactivate" Padding="16" IsVisible="{Binding CanVoid}">
+                        <StackPanel Spacing="8">
+                            <TextBlock FontWeight="SemiBold" Text="Anular este ingreso" />
+                            <TextBlock Classes="muted small" TextWrapping="Wrap"
+                                       Text="No se borra: queda anulado con su motivo y deja de contar en el saldo de la categoría." />
+                            <TextBlock Classes="label" Text="Motivo *" Margin="0,4,0,0" />
+                            <TextBox Text="{Binding VoidReason}" Watermark="Ej. Se registró dos veces" MaxLength="190" />
+                            <Button Classes="danger" Command="{Binding VoidCommand}" HorizontalAlignment="Right">
+                                <TextBlock Text="Anular ingreso" FontWeight="SemiBold" />
+                            </Button>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+
+                <!-- Categoría nueva o editar -->
+                <StackPanel Spacing="5" IsVisible="{Binding IsCategoria}">
+                    <TextBlock Classes="label" Text="Nombre *" />
+                    <TextBox Text="{Binding FormName}" Watermark="Ej. Baños comunitarios" MaxLength="80" Margin="0,0,0,8" />
+                    <TextBlock Classes="label" Text="Descripción (opcional)" />
+                    <TextBox Text="{Binding FormDescription}" Watermark="Ej. Lo que se cobra por usar los baños" MaxLength="255" Margin="0,0,0,8" />
+                    <StackPanel Spacing="8" IsVisible="{Binding !IsNewCategoria}">
+                        <CheckBox IsChecked="{Binding FormActive}" Content="Se sigue usando" />
+                        <TextBlock Classes="muted small" TextWrapping="Wrap"
+                                   Text="Si ya no se usa, desmárquela: no se borra nada y ya no aparece al registrar ingresos." />
+                        <TextBlock Text="{Binding EditingSaldo}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                    </StackPanel>
+                </StackPanel>
+
+                <Border IsVisible="{Binding HasMessage}" Classes="okbox errorbox" Margin="0,8,0,0">
+                    <TextBlock Text="{Binding Message}" TextWrapping="Wrap" />
+                </Border>
+            </StackPanel>
+        </c:ListPageLayout.Form>
+
+        <c:ListPageLayout.FormFooter>
+            <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
+                <Button Classes="ghost" Content="Cerrar" Command="{Binding CloseFormCommand}" />
+                <Button Classes="primary" Content="Guardar" Command="{Binding SaveCommand}" Padding="22,8" IsVisible="{Binding !IsIngreso}" />
+            </StackPanel>
+        </c:ListPageLayout.FormFooter>
+    </c:ListPageLayout>
+
+</UserControl>

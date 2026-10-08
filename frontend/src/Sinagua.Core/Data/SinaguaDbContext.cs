@@ -6,6 +6,7 @@ using Sinagua.Core.Cobradores;
 using Sinagua.Core.Comunidad;
 using Sinagua.Core.Cobranza;
 using Sinagua.Core.Cuotas;
+using Sinagua.Core.Ingresos;
 using Sinagua.Core.Padron;
 using Sinagua.Core.Users;
 
@@ -43,6 +44,10 @@ public class SinaguaDbContext(DbContextOptions<SinaguaDbContext> options) : DbCo
     public DbSet<LocalPago> Pagos => Set<LocalPago>();
 
     public DbSet<LocalAjustes> Ajustes => Set<LocalAjustes>();
+
+    public DbSet<LocalCategoriaIngreso> CategoriasIngreso => Set<LocalCategoriaIngreso>();
+
+    public DbSet<LocalIngreso> Ingresos => Set<LocalIngreso>();
 
     /// <summary>
     /// Registra una escritura de negocio: guarda el registro y encola su mutación.
@@ -168,6 +173,14 @@ public class SinaguaDbContext(DbContextOptions<SinaguaDbContext> options) : DbCo
             b.Ignore(a => a.Cobradores);
             b.Ignore(a => a.Cuotas);
             b.Ignore(a => a.DiasPago);
+        });
+
+        // Ingresos extras (M8): categorías (fondos) y lo que entra a cada una.
+        modelBuilder.Entity<LocalCategoriaIngreso>(b => b.HasKey(c => c.Id));
+        modelBuilder.Entity<LocalIngreso>(b =>
+        {
+            b.HasKey(i => i.Id);
+            b.HasIndex(i => i.CategoriaId);
         });
 
         modelBuilder.Entity<AuditEntry>(b =>

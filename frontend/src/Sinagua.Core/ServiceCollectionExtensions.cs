@@ -12,6 +12,7 @@ using Sinagua.Core.Comunidad;
 using Sinagua.Core.Connectivity;
 using Sinagua.Core.Cuotas;
 using Sinagua.Core.Data;
+using Sinagua.Core.Ingresos;
 using Sinagua.Core.Sync;
 using Sinagua.Core.Users;
 
@@ -52,6 +53,9 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<IChangeApplier, ViviendasChangeApplier>();
         services.AddSingleton<IChangeApplier, FamiliasChangeApplier>();
         services.AddSingleton<IChangeApplier, HabitantesChangeApplier>();
+        services.AddSingleton<IngresosDirectory>();
+        services.AddSingleton<IChangeApplier, CategoriasIngresoChangeApplier>();
+        services.AddSingleton<IChangeApplier, IngresosChangeApplier>();
         services.AddSingleton<MovementVoider>();
 
         return services;
