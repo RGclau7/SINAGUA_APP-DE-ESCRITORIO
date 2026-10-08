@@ -63,8 +63,8 @@ public static class AuditDescriber
         ["pagos"] = "un cobro",
         ["gastos"] = "un gasto",
         ["ingresos"] = "un ingreso extra",
-        ["categorias_ingreso"] = "una categoría de ingresos",
         ["entregas"] = "una entrega de dinero",
+        ["categorias_ingreso"] = "una categoría de ingresos",
         ["viviendas"] = "una vivienda",
         ["familias"] = "una familia",
         ["habitantes"] = "un habitante",
@@ -216,6 +216,22 @@ public static class AuditDescriber
 
             case "gasto.comprobante":
                 return new($"{who} adjuntó el comprobante del gasto «{Text(data, "concepto") ?? ""}».", AuditKind.Changed, changes, notes);
+
+            case "entrega.created":
+                if (Number(data, "recibos") is { } recibos)
+                {
+                    notes.Add($"{recibos} recibo(s) por {MoneyOf(data, "expected_cents")}.");
+                }
+                if (Number(data, "received_cents") is { } recibido && Number(data, "expected_cents") is { } esperado && recibido != esperado)
+                {
+                    notes.Add($"{(recibido < esperado ? "Faltaron" : "Sobraron")} {Padron.PadronDirectory.Money(Math.Abs(recibido - esperado))}.");
+                }
+                if (Text(data, "note") is { } nota)
+                {
+                    notes.Add($"Nota: «{nota}».");
+                }
+                return new($"{who} recibió {MoneyOf(data, "received_cents")} de {Text(data, "cobrador") ?? "un cobrador"}.",
+                    Number(data, "received_cents") == Number(data, "expected_cents") ? AuditKind.Created : AuditKind.Warning, changes, notes);
 
             case "asignacion.created":
                 if (Text(data, "previous_cobrador") is { } previous)

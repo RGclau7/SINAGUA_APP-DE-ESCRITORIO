@@ -4,7 +4,6 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using Sinagua.Core.Api;
 using Sinagua.Core.Audit;
 using Sinagua.Core.Auth;
-using Sinagua.Core.Cobradores;
 using Sinagua.Core.Cobranza;
 using Sinagua.Core.Cuotas;
 using Sinagua.Core.Movements;
@@ -28,26 +27,26 @@ public partial class MainViewModel : ViewModelBase
     private readonly PadronDirectory _padron;
     private readonly CuotasDirectory _cuotas;
     private readonly MovementVoider _voider;
-    private readonly AsignacionesDirectory _asignaciones;
     private readonly CobranzaDirectory _cobranza;
     private readonly Sinagua.Core.Comunidad.AjustesDirectory? _ajustes;
     private readonly Sinagua.Core.Ingresos.IngresosDirectory? _ingresos;
     private readonly Sinagua.Core.Gastos.GastosDirectory? _gastos;
+    private readonly Sinagua.Core.Entregas.EntregasDirectory? _entregas;
 
     [ObservableProperty]
     private ViewModelBase _currentPage;
 
     public MainViewModel(ConnectionStatusViewModel connection, AuthService auth, UserDirectory users, SyncService sync,
         ThemeViewModel theme, PreferencesStore preferences, ISinaguaApi api, AuditQuery audit, PadronDirectory padron,
-        CuotasDirectory cuotas, MovementVoider voider, AsignacionesDirectory asignaciones, CobranzaDirectory cobranza,
+        CuotasDirectory cuotas, MovementVoider voider, CobranzaDirectory cobranza,
         Sinagua.Core.Comunidad.AjustesDirectory? ajustes = null, Sinagua.Core.Ingresos.IngresosDirectory? ingresos = null,
-        Sinagua.Core.Gastos.GastosDirectory? gastos = null)
+        Sinagua.Core.Gastos.GastosDirectory? gastos = null, Sinagua.Core.Entregas.EntregasDirectory? entregas = null)
     {
+        _entregas = entregas;
         _gastos = gastos;
         _ajustes = ajustes;
         _ingresos = ingresos;
         _cobranza = cobranza;
-        _asignaciones = asignaciones;
         _padron = padron;
         _cuotas = cuotas;
         _voider = voider;
@@ -91,10 +90,9 @@ public partial class MainViewModel : ViewModelBase
             ModuleViewModel.AuditKey => new BitacoraViewModel(_audit, s, _sync),
             ModuleViewModel.PadronKey => new PadronViewModel(_padron, s, _connection, _sync),
             ModuleViewModel.CuotasKey => new CuotasViewModel(_cuotas, _voider, _padron, s, _connection, _sync, _ajustes),
-            ModuleViewModel.CobradoresKey => new CobradoresViewModel(_asignaciones, s, _connection, _sync),
-            ModuleViewModel.MisViviendasKey => new MisViviendasViewModel(_asignaciones, s, _sync),
             ModuleViewModel.CobranzaKey => new CobranzaViewModel(_cobranza, _voider, s, _connection, _sync, _ajustes),
             ModuleViewModel.IngresosKey when _ingresos is not null => new IngresosViewModel(_ingresos, _voider, s, _connection, _sync),
+            ModuleViewModel.EntregasKey when _entregas is not null => new EntregasViewModel(_entregas, _voider, s, _connection, _sync),
             ModuleViewModel.GastosKey when _gastos is not null => new GastosViewModel(_gastos, _voider, s, _connection, _sync, _api),
             _ => null,
         });

@@ -12,6 +12,7 @@ using Sinagua.Core.Comunidad;
 using Sinagua.Core.Connectivity;
 using Sinagua.Core.Cuotas;
 using Sinagua.Core.Data;
+using Sinagua.Core.Entregas;
 using Sinagua.Core.Gastos;
 using Sinagua.Core.Ingresos;
 using Sinagua.Core.Sync;
@@ -61,6 +62,8 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<GastosDirectory>();
         services.AddSingleton<IChangeApplier, GastosChangeApplier>();
         services.AddSingleton<IAfterSyncStep, ComprobanteUploader>();
+        services.AddSingleton<EntregasDirectory>();
+        services.AddSingleton<IChangeApplier, EntregasChangeApplier>();
         services.AddSingleton<MovementVoider>();
 
         return services;

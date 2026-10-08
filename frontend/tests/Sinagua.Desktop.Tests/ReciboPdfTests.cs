@@ -36,6 +36,18 @@ public class ReciboPdfTests
         SaveForReview("recibo-anulado", pdf);
     }
 
+    [AvaloniaFact]
+    public void Report_with_long_tables_and_signatures_renders()
+    {
+        var rows = Enumerable.Range(1, 90).Select(i => new[] { $"E01-{i:000000}", "08/10/2026", $"Titular {i}", "$150.00" }).ToList();
+        var pdf = ReportPdf.Create(new PdfReport("Corte de cobranza", "José · 08/10/2026", [("Total a entregar", "$13,500.00")],
+            [new PdfTable("Recibos", ["FOLIO", "FECHA", "TITULAR", "IMPORTE"], [1, 1, 3, 1], [false, false, false, true], rows, ["", "", "Total", "$13,500.00"])],
+            ["Entrega", "Recibe"], "San Isidro"));
+
+        Assert.Equal("%PDF", Encoding.ASCII.GetString(pdf, 0, 4));
+        SaveForReview("corte", pdf);
+    }
+
     private static int CountOccurrences(string text, string value) => (text.Length - text.Replace(value, "").Length) / Math.Max(1, value.Length);
 
     private static void SaveForReview(string name, byte[] pdf)

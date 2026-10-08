@@ -275,9 +275,9 @@ RF3 a RF5, CDU3 a CDU5. Tablas `viviendas` (domicilios), `familias` y `habitante
   cambian las viviendas, cambia la huella y el escritorio borra esas tablas y descarga de nuevo.
 - **Reglas de acceso** (`AccessRules`): ver o cobrar una vivienda = administrador o cobrador con
   esa vivienda vigente (`DbAssignments`). El cobrador consulta, pero no modifica el padrón.
-- **Escritorio:** el administrador tiene el módulo Cobradores (lista, y panel para ver, quitar,
-  agregar o pasar viviendas); el cobrador tiene **Mis viviendas** (familias, titular, teléfono y
-  adeudo; sin conexión con lo último sincronizado).
+- **Escritorio:** ya no hay pantallas de Cobradores ni Mis viviendas: la comunidad decidió que
+  los cobradores cobran a todos los titulares (ver "Cobro como lo hace la comunidad"). Las
+  asignaciones siguen en el servidor por si se vuelven a usar.
 
 ## Cobranza (M7)
 

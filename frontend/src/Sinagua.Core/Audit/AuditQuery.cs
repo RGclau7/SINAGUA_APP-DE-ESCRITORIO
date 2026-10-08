@@ -26,6 +26,7 @@ public class AuditQuery(IDbContextFactory<SinaguaDbContext> dbFactory)
         ["cobranza"] = "Cobranza",
         ["ingresos"] = "Ingresos extras",
         ["gastos"] = "Gastos",
+        ["entregas"] = "Entregas",
         ["cobradores"] = "Cobradores",
         ["anulaciones"] = "Anulaciones",
         ["sincronización"] = "Sincronización",
