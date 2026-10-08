@@ -110,7 +110,7 @@ class PadronSyncTest extends TestCase
         $pull = $this->getJson("/api/v1/sync/pull?device_id={$this->deviceId}")->assertOk();
         $this->assertContains('familias', collect($pull->json('data.changes'))->pluck('entity')->all());
         // El cobrador no ve usuarios, bitácora ni cuotas; sí todo el padrón, cargos y pagos (cobra a todos).
-        $this->assertStringStartsWith('hidden:bitacora,cuotas,periodos,usuarios|restricted:asignaciones:', $pull->json('data.scope'));
+        $this->assertStringStartsWith('hidden:bitacora,categorias_ingreso,cuotas,ingresos,periodos,usuarios|restricted:asignaciones:', $pull->json('data.scope'));
 
         $this->push([['entity' => 'viviendas', 'entity_id' => (string) Str::uuid(), 'op' => 'create', 'payload' => ['address' => 'Calle 1']]])
             ->assertJsonPath('data.results.0.status', 'rejected')

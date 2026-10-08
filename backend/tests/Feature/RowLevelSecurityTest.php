@@ -116,4 +116,29 @@ class RowLevelSecurityTest extends TestCase
             'updated_at' => now(),
         ]);
     }
+
+    public function test_ingresos_extras_are_isolated_too(): void
+    {
+        app(CurrentCommunity::class)->runAsSystem(function () {
+            DB::table('categorias_ingreso')->insert([
+                'id' => (string) Str::uuid(),
+                'community_id' => $this->b->id,
+                'name' => 'Baños de la otra comunidad',
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+        });
+
+        $this->useCommunity($this->a);
+        $this->assertSame(0, DB::table('categorias_ingreso')->count());
+
+        $this->expectException(QueryException::class);
+        DB::table('categorias_ingreso')->insert([
+            'id' => (string) Str::uuid(),
+            'community_id' => $this->b->id,
+            'name' => 'Intruso',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+    }
 }

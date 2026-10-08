@@ -43,9 +43,12 @@ final class AuditLabels
         'ajustes.updated' => ['Cambió los ajustes de cobro', 'cuotas'],
         'asignacion.created' => ['Asignó una vivienda a un cobrador', 'cobradores'],
         'asignacion.ended' => ['Quitó una vivienda a un cobrador', 'cobradores'],
+        'categoria_ingreso.created' => ['Creó una categoría de ingresos', 'ingresos'],
+        'categoria_ingreso.updated' => ['Modificó una categoría de ingresos', 'ingresos'],
+        'ingreso.created' => ['Registró un ingreso extra', 'ingresos'],
     ];
 
-    public const CATEGORIES = ['acceso', 'usuarios', 'padrón', 'cuotas', 'cobranza', 'cobradores', 'equipos', 'comunidad', 'sincronización', 'anulaciones'];
+    public const CATEGORIES = ['acceso', 'usuarios', 'padrón', 'cuotas', 'cobranza', 'ingresos', 'cobradores', 'equipos', 'comunidad', 'sincronización', 'anulaciones'];
 
     public static function label(string $action): string
     {

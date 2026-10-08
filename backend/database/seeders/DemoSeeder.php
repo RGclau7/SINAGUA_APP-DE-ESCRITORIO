@@ -6,7 +6,9 @@ use App\Cobradores\AsignacionesService;
 use App\Comunidad\AjustesService;
 use App\Cuotas\CuotasPublisher;
 use App\Cuotas\CuotasService;
+use App\Ingresos\IngresosService;
 use App\Models\Asignacion;
+use App\Models\CategoriaIngreso;
 use App\Models\Community;
 use App\Models\Cuota;
 use App\Models\Familia;
@@ -92,6 +94,20 @@ class DemoSeeder extends Seeder
                 $cobrador = $service->cobrador(User::where('email', 'cobrador@sanisidro.test')->value('id'));
                 foreach (Vivienda::where('is_active', true)->orderBy('address')->limit(3)->pluck('id') as $viviendaId) {
                     $service->publish($service->assign($admin, $cobrador, $viviendaId), 'create');
+                }
+            }
+            // Ingresos extras de ejemplo: los baños comunitarios, con dos domingos cobrados.
+            if (! CategoriaIngreso::exists()) {
+                $admin = User::where('email', 'admin@sanisidro.test')->firstOrFail();
+                $ingresos = app(IngresosService::class);
+                $banos = $ingresos->createCategoria($admin, ['name' => 'Baños comunitarios', 'description' => 'Lo que se cobra por usar los baños']);
+                $ingresos->publish($banos, 'create');
+                foreach ([[14, 18500, 'Domingo de tianguis'], [7, 12000, null]] as [$days, $cents, $note]) {
+                    $ingreso = $ingresos->createIngreso($admin, [
+                        'categoria_id' => $banos->id, 'amount_cents' => $cents,
+                        'received_on' => now()->subDays($days)->toDateString(), 'note' => $note,
+                    ]);
+                    $ingresos->publish($ingreso, 'create');
                 }
             }
             app(AjustesService::class)->publish($community->fresh());

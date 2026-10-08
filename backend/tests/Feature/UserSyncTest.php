@@ -109,7 +109,7 @@ class UserSyncTest extends TestCase
         // Solo los ajustes de cobro (con los nombres de los cobradores para el recibo); ningún usuario.
         $this->assertSame(['ajustes'], collect($cobrador->json('data.changes'))->pluck('entity')->unique()->values()->all());
         // El cobrador no ve usuarios, bitácora ni cuotas; sí todo el padrón, cargos y pagos (cobra a todos).
-        $this->assertStringStartsWith('hidden:bitacora,cuotas,periodos,usuarios|restricted:asignaciones:', $cobrador->json('data.scope'));
+        $this->assertStringStartsWith('hidden:bitacora,categorias_ingreso,cuotas,ingresos,periodos,usuarios|restricted:asignaciones:', $cobrador->json('data.scope'));
     }
 
     public function test_cobrador_cannot_manage_users_via_sync(): void

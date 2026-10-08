@@ -45,6 +45,8 @@ public static class AuditDescriber
         ["amount_cents"] = "Monto",
         ["valid_from"] = "Vigente desde",
         ["note"] = "Nota",
+        ["description"] = "Descripción",
+        ["is_active"] = "En uso",
     };
 
     private static readonly IReadOnlyDictionary<string, string> RoleNames = new Dictionary<string, string>
@@ -60,7 +62,8 @@ public static class AuditDescriber
         ["usuarios"] = "un usuario",
         ["pagos"] = "un cobro",
         ["gastos"] = "un gasto",
-        ["ingresos"] = "un ingreso",
+        ["ingresos"] = "un ingreso extra",
+        ["categorias_ingreso"] = "una categoría de ingresos",
         ["entregas"] = "una entrega de dinero",
         ["viviendas"] = "una vivienda",
         ["familias"] = "una familia",
@@ -189,6 +192,20 @@ public static class AuditDescriber
                     notes.Add($"Se cobra con el mes de {mes}.");
                 }
                 return new($"{who} asignó una multa de {MoneyOf(data, "amount_cents")} a la familia {Text(data, "familia") ?? ""}.".Replace(" .", "."), AuditKind.Warning, changes, notes);
+
+            case "categoria_ingreso.created":
+                return new($"{who} creó la categoría de ingresos «{Text(data, "name") ?? ""}».", AuditKind.Created, changes, notes);
+
+            case "categoria_ingreso.updated":
+                changes.AddRange(Changes(data is { } ud && ud.TryGetProperty("changes", out var uc) ? uc : data));
+                return new($"{who} modificó la categoría de ingresos «{Text(data, "name") ?? ""}».", AuditKind.Changed, changes, notes);
+
+            case "ingreso.created":
+                if (Text(data, "received_on") is { } fecha)
+                {
+                    notes.Add($"Recibido el {fecha}.");
+                }
+                return new($"{who} registró un ingreso de {MoneyOf(data, "amount_cents")} en {Text(data, "categoria") ?? "una categoría"}.", AuditKind.Created, changes, notes);
 
             case "asignacion.created":
                 if (Text(data, "previous_cobrador") is { } previous)
@@ -320,6 +337,10 @@ public static class AuditDescriber
         if (field == "amount_cents" && change.TryGetProperty(side, out var number) && number.ValueKind == JsonValueKind.Number)
         {
             return Padron.PadronDirectory.Money(number.GetInt64());
+        }
+        if (change.TryGetProperty(side, out var flag) && flag.ValueKind is JsonValueKind.True or JsonValueKind.False)
+        {
+            return flag.GetBoolean() ? "Sí" : "No";
         }
         var text = change.TryGetProperty(side, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;
         if (field == "valid_from" && text is { Length: >= 7 })
