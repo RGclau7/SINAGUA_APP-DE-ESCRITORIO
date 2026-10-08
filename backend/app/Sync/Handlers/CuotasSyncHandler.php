@@ -3,6 +3,7 @@
 namespace App\Sync\Handlers;
 
 use App\Cobradores\DbAssignments;
+use App\Comunidad\AjustesService;
 use App\Cuotas\CuotasPublisher;
 use App\Cuotas\CuotasService;
 use App\Exceptions\ApiException;
@@ -112,6 +113,15 @@ class CuotasSyncHandler implements RestrictsRecords, RestrictsVisibility, SyncHa
     }
 
     private function applyCuota(User $actor, Mutation $m): SyncApplied
+    {
+        $applied = $this->applyCuotaChange($actor, $m);
+        // Los equipos de los cobradores calculan los adelantos con los montos de la cuota.
+        app(AjustesService::class)->publish();
+
+        return $applied;
+    }
+
+    private function applyCuotaChange(User $actor, Mutation $m): SyncApplied
     {
         $fields = array_intersect_key($m->payload, array_flip(['amount_cents', 'valid_from', 'note']));
 

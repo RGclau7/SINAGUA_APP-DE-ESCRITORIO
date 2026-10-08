@@ -5,6 +5,7 @@ namespace App\Comunidad;
 use App\Exceptions\ApiException;
 use App\Models\AuditLog;
 use App\Models\Community;
+use App\Models\Cuota;
 use App\Models\Roles;
 use App\Models\SyncChange;
 use App\Models\User;
@@ -93,6 +94,9 @@ class AjustesService
             'multa_dia_limite' => (int) $community->multa_dia_limite,
             'meses_adelanto' => (int) $community->meses_adelanto,
             'cobradores' => self::cobradores($community->id),
+            // Montos de la cuota con su fecha, para calcular en el equipo los meses por adelantado.
+            'cuotas' => Cuota::withoutGlobalScopes()->where('community_id', $community->id)->orderBy('valid_from')->get()
+                ->map(fn ($c) => ['valid_from' => $c->valid_from->format('Y-m-d'), 'amount_cents' => $c->amount_cents])->all(),
             'multa_label' => (int) $community->multa_cents > 0 ? PadronService::money((int) $community->multa_cents) : null,
             'updated_at' => $community->updated_at?->toIso8601String(),
         ];

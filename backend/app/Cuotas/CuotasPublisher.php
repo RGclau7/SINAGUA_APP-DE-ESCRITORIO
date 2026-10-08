@@ -2,6 +2,7 @@
 
 namespace App\Cuotas;
 
+use App\Comunidad\AjustesService;
 use App\Models\Cargo;
 use App\Models\Cuota;
 use App\Models\Periodo;
@@ -28,6 +29,11 @@ class CuotasPublisher
             'origin_device_id' => $this->originDeviceId,
             'created_at' => now(),
         ])->save();
+
+        // Los equipos de los cobradores calculan los adelantos con los montos de la cuota.
+        if ($record instanceof Cuota) {
+            app(AjustesService::class)->publish();
+        }
     }
 
     public static function entityOf(Model $record): string
