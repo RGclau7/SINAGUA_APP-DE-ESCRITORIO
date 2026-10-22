@@ -70,6 +70,12 @@ class AjustesService
             $data['dias_pago'] = implode(',', $days);
         }
         if (isset($data['paquetes'])) {
+            // Si no cambiaron (el escritorio los manda siempre), no se vuelven a exigir los precios.
+            if (Paquetes::normalize($data['paquetes'], false) === Paquetes::normalize(Paquetes::of($community), false)) {
+                unset($data['paquetes']);
+            }
+        }
+        if (isset($data['paquetes'])) {
             $normalized = Paquetes::normalize($data['paquetes']);
             // Un paquete que ya tiene casas no se quita: se desactiva.
             $kept = array_column($normalized, 'id');
@@ -79,6 +85,11 @@ class AjustesService
                 throw \Illuminate\Validation\ValidationException::withMessages(['paquetes' => ['Hay casas con un paquete que no puede quitarse; desactívelo en lugar de borrarlo.']]);
             }
             $data['paquetes'] = json_encode($normalized, JSON_UNESCAPED_UNICODE);
+
+            // La cuota base del mes sale del paquete de menos familias.
+            $active = array_values(array_filter($normalized, fn ($p) => $p['activo']));
+            usort($active, fn ($a, $b) => $a['familias'] <=> $b['familias']);
+            $data['cuota_cents'] = $active[0]['cuota_cents'];
         }
         $cuota = $data['cuota_cents'] ?? null;
         unset($data['cuota_cents']);

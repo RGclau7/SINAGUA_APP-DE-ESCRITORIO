@@ -18,23 +18,12 @@
                 <StackPanel Spacing="18">
                     <StackPanel Spacing="4">
                         <TextBlock Classes="h2" Text="Cómo se cobra en la comunidad" FontSize="18" />
-                        <TextBlock Classes="muted" TextWrapping="Wrap" Text="Responda una vez. Las cuotas y las multas se cargan solas a cada titular." />
-                    </StackPanel>
-
-                    <!-- 1 -->
-                    <StackPanel Spacing="6">
-                        <TextBlock Classes="question" Text="1. ¿Cuál es la cuota normal?" />
-                        <TextBox Text="{Binding FormCuota}" Watermark="150" Width="220" HorizontalAlignment="Left" IsEnabled="{Binding CanEdit}">
-                            <TextBox.InnerLeftContent>
-                                <TextBlock Text="$" Classes="muted" VerticalAlignment="Center" Margin="10,0,0,0" />
-                            </TextBox.InnerLeftContent>
-                        </TextBox>
-                        <TextBlock Classes="muted small" TextWrapping="Wrap" Text="Es lo que paga una casa sin paquete propio. Cada paquete puede tener su cuota (abajo), y un titular puede tener cuota especial (se pone en Registro)." />
+                        <TextBlock Classes="muted" TextWrapping="Wrap" Text="Responda una vez. Las cuotas y las multas se cargan solas a cada casa. La cuota de cada casa sale de su paquete (abajo)." />
                     </StackPanel>
 
                     <!-- 2 -->
                     <StackPanel Spacing="6">
-                        <TextBlock Classes="question" Text="2. ¿Cada cuándo se cobra?" />
+                        <TextBlock Classes="question" Text="1. ¿Cada cuándo se cobra?" />
                         <ComboBox ItemsSource="{x:Static vm:AjustesViewModel.Periodicidades}" SelectedItem="{Binding FormPeriodicidad}" Width="220" IsEnabled="{Binding CanEdit}">
                             <ComboBox.ItemTemplate>
                                 <DataTemplate x:DataType="vm:PeriodicidadOption">
@@ -46,7 +35,7 @@
 
                     <!-- 3 -->
                     <StackPanel Spacing="8">
-                        <TextBlock Classes="question" Text="3. ¿Qué días del mes se recibe el pago?" />
+                        <TextBlock Classes="question" Text="2. ¿Qué días del mes se recibe el pago?" />
                         <ItemsControl ItemsSource="{Binding Days}" IsEnabled="{Binding CanEdit}">
                             <ItemsControl.ItemsPanel>
                                 <ItemsPanelTemplate>
@@ -68,7 +57,7 @@
 
                     <!-- 4 -->
                     <StackPanel Spacing="6">
-                        <TextBlock Classes="question" Text="4. ¿Se puede cobrar fuera de esos días?" />
+                        <TextBlock Classes="question" Text="3. ¿Se puede cobrar fuera de esos días?" />
                         <Border Classes="segmented tabs" HorizontalAlignment="Left" IsEnabled="{Binding CanEdit}">
                             <StackPanel Orientation="Horizontal" Spacing="2">
                                 <ToggleButton IsChecked="{Binding FueraSi}" Content="Sí, cualquier día" />
@@ -79,7 +68,7 @@
 
                     <!-- 5 -->
                     <StackPanel Spacing="6">
-                        <TextBlock Classes="question" Text="5. ¿Cuánto es la multa si no paga a tiempo?" />
+                        <TextBlock Classes="question" Text="4. ¿Cuánto es la multa si no paga a tiempo?" />
                         <TextBox Text="{Binding FormMulta}" Watermark="0 = sin multa" Width="220" HorizontalAlignment="Left" IsEnabled="{Binding CanEdit}">
                             <TextBox.InnerLeftContent>
                                 <TextBlock Text="$" Classes="muted" VerticalAlignment="Center" Margin="10,0,0,0" />
@@ -90,7 +79,7 @@
 
                     <!-- 6 -->
                     <StackPanel Spacing="6">
-                        <TextBlock Classes="question" Text="6. ¿Cuántos periodos se pueden pagar por adelantado?" />
+                        <TextBlock Classes="question" Text="5. ¿Cuántos periodos se pueden pagar por adelantado?" />
                         <ComboBox ItemsSource="{x:Static vm:AjustesViewModel.Adelantos}" SelectedItem="{Binding FormAdelanto}" Width="120" IsEnabled="{Binding CanEdit}" />
                     </StackPanel>
 
@@ -116,7 +105,7 @@
                     <StackPanel Spacing="4">
                         <TextBlock Classes="h2" Text="Paquetes de casa" FontSize="18" />
                         <TextBlock Classes="muted" TextWrapping="Wrap"
-                                   Text="Cada casa elige un paquete: cuántas familias caben y cuánto se paga al mes por toda la casa. Si deja la cuota vacía, paga la cuota normal. Un paquete que ya existe no se borra, se desactiva." />
+                                   Text="Toda casa escoge un paquete: cuántas familias caben y cuánto se paga al mes por toda la casa. Cada paquete lleva su cuota. Un paquete que ya existe no se borra, se desactiva." />
                     </StackPanel>
 
                     <ItemsControl ItemsSource="{Binding Paquetes}">
@@ -127,7 +116,7 @@
                                     <ComboBox Grid.Column="1" ItemsSource="{x:Static vm:AjustesViewModel.FamiliasOpciones}" SelectedItem="{Binding Familias}" Width="80" Margin="0,0,4,0"
                                               IsEnabled="{Binding $parent[ItemsControl].((vm:AjustesViewModel)DataContext).CanEdit}" ToolTip.Tip="Familias que caben" />
                                     <TextBlock Grid.Column="2" Text="familias" Classes="muted" VerticalAlignment="Center" Margin="0,0,10,0" />
-                                    <TextBox Grid.Column="3" Text="{Binding Cuota}" Watermark="Cuota normal" Width="130" Margin="0,0,10,0"
+                                    <TextBox Grid.Column="3" Text="{Binding Cuota}" Watermark="Cuota al mes" Width="130" Margin="0,0,10,0"
                                              IsEnabled="{Binding $parent[ItemsControl].((vm:AjustesViewModel)DataContext).CanEdit}">
                                         <TextBox.InnerLeftContent>
                                             <TextBlock Text="$" Classes="muted" VerticalAlignment="Center" Margin="10,0,0,0" />

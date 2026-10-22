@@ -38,7 +38,7 @@ public record PaqueteOption(string? Id, string Label)
     public static PaqueteOption Keep { get; } = new(null, "El que ya tiene la casa");
 
     public static PaqueteOption From(Paquete p)
-        => new(p.Id, $"{p.Name} · hasta {p.Familias} {(p.Familias == 1 ? "familia" : "familias")} · {(p.CuotaCents is { } c ? $"{PadronDirectory.Money(c)} al mes" : "cuota normal")}");
+        => new(p.Id, $"{p.Name} · hasta {p.Familias} {(p.Familias == 1 ? "familia" : "familias")} · {(p.CuotaCents is { } c ? $"{PadronDirectory.Money(c)} al mes" : "sin cuota todavía")}");
 }
 
 public record PadronOption(Guid Id, string Label)

@@ -65,7 +65,8 @@ public partial class ViviendasViewModel : PadronListViewModel
         {
             Paquetes.Add(p);
         }
-        FormPaquete = Paquetes.FirstOrDefault(p => p.Id == current) ?? Paquetes.FirstOrDefault();
+        // Casa nueva: hay que escoger un paquete; casa registrada: el suyo.
+        FormPaquete = current is null ? null : Paquetes.FirstOrDefault(p => p.Id == current) ?? Paquetes.FirstOrDefault();
     }
 
     public string FormTitle => Selected is null ? "Nueva vivienda" : Selected.Address;
@@ -142,6 +143,12 @@ public partial class ViviendasViewModel : PadronListViewModel
 
     protected override async Task SaveCoreAsync()
     {
+        if (FormPaquete is null)
+        {
+            Message = "Elija el paquete de la casa.";
+            return;
+        }
+
         var result = Selected is null
             ? await Padron.CreateViviendaAsync(Session, FormAddress, FormNeighborhood, FormReference, FormPaquete?.Id)
             : await Padron.UpdateViviendaAsync(Session, Selected.Vivienda.Id, FormAddress, FormNeighborhood, FormReference, FormPaquete?.Id);

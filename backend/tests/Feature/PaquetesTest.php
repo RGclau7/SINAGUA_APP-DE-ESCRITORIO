@@ -80,7 +80,7 @@ class PaquetesTest extends TestCase
         $this->register('Calle Dos 2', 'Cata')->assertCreated(); // p1
 
         $this->patchJson('/api/v1/ajustes', ['paquetes' => [
-            ['id' => 'p1', 'name' => 'Individual', 'familias' => 1, 'cuota_cents' => null, 'activo' => true],
+            ['id' => 'p1', 'name' => 'Individual', 'familias' => 1, 'cuota_cents' => 18000, 'activo' => true],
             ['id' => 'p2', 'name' => 'Doble', 'familias' => 2, 'cuota_cents' => 25000, 'activo' => true],
             ['id' => 'p3', 'name' => 'Triple', 'familias' => 3, 'cuota_cents' => 30000, 'activo' => true],
         ]])->assertOk();
@@ -89,7 +89,7 @@ class PaquetesTest extends TestCase
 
         $this->assertSame(2, Cargo::where('concept', Cargo::CUOTA)->count());
         $amounts = Cargo::where('concept', Cargo::CUOTA)->pluck('amount_cents')->sort()->values()->all();
-        $this->assertSame([15000, 25000], $amounts);
+        $this->assertSame([18000, 25000], $amounts);
 
         // Repetir no duplica.
         $this->postJson('/api/v1/periodos/generar', ['year' => 2026, 'month' => 10])->assertSuccessful();
@@ -103,5 +103,20 @@ class PaquetesTest extends TestCase
         $this->patchJson('/api/v1/ajustes', ['paquetes' => [
             ['id' => 'p2', 'name' => 'Doble', 'familias' => 2, 'cuota_cents' => null, 'activo' => true],
         ]])->assertStatus(422);
+    }
+
+    public function test_every_active_package_needs_a_price_and_the_base_cuota_follows_the_smallest_one(): void
+    {
+        $this->patchJson('/api/v1/ajustes', ['paquetes' => Paquetes::defaults()])->assertOk(); // sin cambios: no exige precio
+
+        $this->patchJson('/api/v1/ajustes', ['paquetes' => [
+            ['id' => 'p1', 'name' => 'Individual', 'familias' => 1, 'cuota_cents' => null, 'activo' => true],
+        ]])->assertStatus(422);
+
+        $this->patchJson('/api/v1/ajustes', ['paquetes' => [
+            ['id' => 'p1', 'name' => 'Individual', 'familias' => 1, 'cuota_cents' => 17500, 'activo' => true],
+            ['id' => 'p2', 'name' => 'Doble', 'familias' => 2, 'cuota_cents' => 25000, 'activo' => true],
+            ['id' => 'p3', 'name' => 'Triple', 'familias' => 3, 'cuota_cents' => 30000, 'activo' => false],
+        ]])->assertOk()->assertJsonPath('data.cuota_cents', 17500);
     }
 }

@@ -102,6 +102,7 @@ public record Paquete(
     /// <summary>El activo de menos familias: el que se propone al registrar una casa.</summary>
     public static Paquete? Default(IEnumerable<Paquete> paquetes) => paquetes.Where(p => p.Activo).OrderBy(p => p.Familias).FirstOrDefault();
 
+    /// <summary>Todo paquete activo lleva su cuota al mes: toda casa paga la de su paquete.</summary>
     public static string? Validate(IReadOnlyCollection<Paquete> paquetes)
     {
         foreach (var p in paquetes)
@@ -116,7 +117,11 @@ public record Paquete(
             }
             if (p.CuotaCents is <= 0)
             {
-                return "La cuota del paquete debe ser mayor a cero (o déjela vacía para usar la cuota general).";
+                return "La cuota del paquete debe ser mayor a cero.";
+            }
+            if (p.Activo && p.CuotaCents is null)
+            {
+                return $"Ponga la cuota al mes de «{p.Name.Trim()}».";
             }
         }
         if (paquetes.Select(p => p.Id).Distinct().Count() != paquetes.Count)
@@ -153,10 +158,11 @@ public class AjustesDirectory(IDbContextFactory<SinaguaDbContext> dbFactory)
         {
             return AjustesResult.Fail("Solo el administrador cambia cómo se cobra.");
         }
-        var cuotaCents = CuotasDirectory.ParseMoney(cuota);
-        if (string.IsNullOrWhiteSpace(cuota) || cuotaCents is null or <= 0)
+        // La cuota sale de los paquetes; aquí solo se acepta una explícita (vacía = no cambia).
+        long? cuotaCents = null;
+        if (!string.IsNullOrWhiteSpace(cuota) && (cuotaCents = CuotasDirectory.ParseMoney(cuota)) is null or <= 0)
         {
-            return AjustesResult.Fail("Escriba cuánto paga cada titular, por ejemplo 150.");
+            return AjustesResult.Fail("Escriba la cuota en pesos, por ejemplo 150.");
         }
         if (!Calendario.Periodicidades.Contains(periodicidad))
         {
@@ -189,7 +195,7 @@ public class AjustesDirectory(IDbContextFactory<SinaguaDbContext> dbFactory)
             await db.SaveChangesAsync(ct);
         }
 
-        ajustes.CuotaCents = cuotaCents;
+        ajustes.CuotaCents = cuotaCents ?? ajustes.CuotaCents;
         ajustes.PeriodicidadMeses = periodicidad;
         ajustes.DiasPago = [.. dias];
         ajustes.CobroFueraDeDias = fueraDeDias;
@@ -231,6 +237,8 @@ public class AjustesDirectory(IDbContextFactory<SinaguaDbContext> dbFactory)
         }
 
         ajustes.Paquetes = cleaned;
+        // La cuota base del mes sale del paquete de menos familias.
+        ajustes.CuotaCents = Paquete.Default(cleaned)?.CuotaCents ?? ajustes.CuotaCents;
         db.Record(ajustes, SyncOp.Update);
         await db.SaveChangesAsync(ct);
 
@@ -253,12 +261,11 @@ public class AjustesDirectory(IDbContextFactory<SinaguaDbContext> dbFactory)
             12 => "cada año",
             var n => $"cada {n} meses",
         };
-        var cuota = a.CuotaCents is { } c ? $" {PadronDirectory.Money(c)}" : "";
         var dias = Calendario.DescribeDias(a.DiasPago);
         var multa = a.MultaCents > 0 ? $"Si no paga a tiempo, multa de {PadronDirectory.Money(a.MultaCents)}." : "Sin multa por atraso.";
         var fuera = a.CobroFueraDeDias ? "" : " Fuera de esos días no se cobra.";
         var adelanto = a.MesesAdelanto == 0 ? "No se paga por adelantado." : $"Se pueden adelantar hasta {a.MesesAdelanto} periodo(s).";
-        return $"Se cobra {cada}{cuota}, {dias} de cada mes.{fuera} {multa} {adelanto}";
+        return $"Se cobra {cada}, {dias} de cada mes.{fuera} {multa} {adelanto}";
     }
 
     /// <summary>"Hoy es día de cobro" / "Hoy no es día de cobro (se cobra del 1 al 10)".</summary>

@@ -145,7 +145,7 @@
                     </ComboBox>
 
                     <TextBlock Classes="label" Text="Cuota especial (pesos, opcional)" />
-                    <TextBox Text="{Binding FormCuotaEspecial}" Watermark="Vacío = paga la cuota normal" Margin="0,0,0,8">
+                    <TextBox Text="{Binding FormCuotaEspecial}" Watermark="Vacío = paga la de su paquete" Margin="0,0,0,8">
                         <TextBox.InnerLeftContent>
                             <TextBlock Text="$" Classes="muted" VerticalAlignment="Center" Margin="10,0,0,0" />
                         </TextBox.InnerLeftContent>
@@ -161,7 +161,7 @@
                     <TextBox Text="{Binding FormFamilyName}" Margin="0,0,0,8" />
 
                     <TextBlock Classes="label" Text="Cuota especial (pesos, opcional)" />
-                    <TextBox Text="{Binding FormCuotaEspecial}" Watermark="Vacío = paga la cuota normal" Margin="0,0,0,8">
+                    <TextBox Text="{Binding FormCuotaEspecial}" Watermark="Vacío = paga la de su paquete" Margin="0,0,0,8">
                         <TextBox.InnerLeftContent>
                             <TextBlock Text="$" Classes="muted" VerticalAlignment="Center" Margin="10,0,0,0" />
                         </TextBox.InnerLeftContent>

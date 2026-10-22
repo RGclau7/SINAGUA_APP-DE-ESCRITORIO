@@ -77,8 +77,8 @@ public sealed class PaquetesTests : IDisposable
     [Fact]
     public async Task Houses_with_a_package_pay_one_cuota_to_the_first_family_by_name_and_the_packages_cuota_wins_over_the_normal_one()
     {
-        // Calle Uno: paquete 2 con cuota propia; Calle Dos: paquete 1 con la cuota normal.
-        Assert.True((await _ajustes.UpdatePaquetesAsync(_admin, [new("p1", "Individual", 1, null), new("p2", "Doble", 2, 25000), new("p3", "Triple", 3, 30000)])).Success);
+        // Calle Uno: paquete 2 ($250); Calle Dos: paquete 1 ($150).
+        Assert.True((await _ajustes.UpdatePaquetesAsync(_admin, [new("p1", "Individual", 1, 15000), new("p2", "Doble", 2, 25000), new("p3", "Triple", 3, 30000)])).Success);
         await RegisterAsync("Calle Uno 1", "Zoila", "p2");
         await RegisterAsync("Calle Uno 1", "Ana", "p2", confirm: true);
         await RegisterAsync("Calle Dos 2", "Cata");
@@ -101,7 +101,7 @@ public sealed class PaquetesTests : IDisposable
     [Fact]
     public async Task Special_cuota_of_the_titular_family_wins_over_the_package()
     {
-        Assert.True((await _ajustes.UpdatePaquetesAsync(_admin, [new("p1", "Individual", 1, 20000), new("p2", "Doble", 2, null)])).Success);
+        Assert.True((await _ajustes.UpdatePaquetesAsync(_admin, [new("p1", "Individual", 1, 20000), new("p2", "Doble", 2, 28000)])).Success);
         await _padron.RegisterFamilyAsync(_admin, new FamilyRegistration(null, "Calle Uno 1", null, null, null, new HabitanteForm("Ana", "López", null, null), CuotaEspecial: "300"));
 
         var today = DateTime.Today;
@@ -119,8 +119,9 @@ public sealed class PaquetesTests : IDisposable
         Assert.Equal("Debe haber al menos un paquete activo.", (await _ajustes.UpdatePaquetesAsync(_admin, [new("p1", "Individual", 1, null, false)])).Error);
         Assert.Equal("Las familias del paquete van de 1 a 10.", (await _ajustes.UpdatePaquetesAsync(_admin, [new("p1", "Individual", 11, null)])).Error);
         Assert.Equal("Escriba el nombre del paquete.", (await _ajustes.UpdatePaquetesAsync(_admin, [new("p1", " ", 1, null)])).Error);
-        Assert.Contains("no puede quitarse", (await _ajustes.UpdatePaquetesAsync(_admin, [new("p2", "Doble", 2, null)])).Error);
-        Assert.True((await _ajustes.UpdatePaquetesAsync(_admin, [new("p1", "Individual", 1, 18000), new("p9", "Nuevo", 4, null)])).Success);
+        Assert.Equal("Ponga la cuota al mes de «Individual».", (await _ajustes.UpdatePaquetesAsync(_admin, [new("p1", "Individual", 1, null)])).Error);
+        Assert.Contains("no puede quitarse", (await _ajustes.UpdatePaquetesAsync(_admin, [new("p2", "Doble", 2, 20000)])).Error);
+        Assert.True((await _ajustes.UpdatePaquetesAsync(_admin, [new("p1", "Individual", 1, 18000), new("p9", "Nuevo", 4, 25000)])).Success);
         Assert.Equal(["Individual", "Nuevo"], (await _ajustes.GetAsync()).Paquetes.Select(p => p.Name));
     }
 }

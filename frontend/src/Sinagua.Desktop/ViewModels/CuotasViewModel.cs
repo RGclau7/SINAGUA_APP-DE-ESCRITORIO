@@ -948,7 +948,7 @@ public partial class PaqueteRowViewModel(string id, bool isNew) : ObservableObje
     [ObservableProperty]
     private int _familias = 1;
 
-    /// <summary>Pesos al mes; vacío = la cuota normal.</summary>
+    /// <summary>Pesos al mes (obligatorio en un paquete activo).</summary>
     [ObservableProperty]
     private string _cuota = "";
 
@@ -1138,7 +1138,7 @@ public partial class AjustesViewModel : CuotasPageViewModel
                 cuota = CuotasDirectory.ParseMoney(row.Cuota);
                 if (cuota is null or <= 0)
                 {
-                    await DoneAsync(false, $"Escriba la cuota de «{row.Name}» en pesos, por ejemplo 150 (o déjela vacía para la cuota normal).", "", close: false);
+                    await DoneAsync(false, $"Escriba la cuota de «{row.Name}» en pesos, por ejemplo 150 .", "", close: false);
                     return;
                 }
             }
@@ -1160,7 +1160,7 @@ public partial class AjustesViewModel : CuotasPageViewModel
             return;
         }
 
-        var result = await _ajustes.UpdateAsync(_session, FormCuota, FormPeriodicidad.Meses, [.. Days.Where(d => d.IsChecked).Select(d => d.Day)],
+        var result = await _ajustes.UpdateAsync(_session, "", FormPeriodicidad.Meses, [.. Days.Where(d => d.IsChecked).Select(d => d.Day)],
             FueraSi, FormMulta, FormAdelanto);
         if (await DoneAsync(result.Success, result.Error, "Listo: así se cobrará en la comunidad.", close: false))
         {

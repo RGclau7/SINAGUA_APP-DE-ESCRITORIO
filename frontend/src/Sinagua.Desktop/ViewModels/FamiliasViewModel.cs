@@ -20,7 +20,7 @@ public class FamiliaRowViewModel(FamiliaRow row) : PadronRowViewModel(row.Famili
 
     public string Initials => Initial.Of(Titular);
 
-    public string CuotaLabel => Familia.CuotaEspecialCents is { } c ? $"Cuota especial {PadronDirectory.Money(c)}" : "Cuota normal";
+    public string CuotaLabel => Familia.CuotaEspecialCents is { } c ? $"Cuota especial {PadronDirectory.Money(c)}" : "Cuota de su paquete";
 
     public bool HasCuotaEspecial => Familia.CuotaEspecialCents is not null;
 
@@ -167,7 +167,8 @@ public partial class FamiliasViewModel : PadronListViewModel
         {
             Paquetes.Add(p);
         }
-        FormPaquete = Paquetes.FirstOrDefault();
+        // Casa nueva: hay que escoger un paquete. Casa registrada: por omisión se queda con el suyo.
+        FormPaquete = UsesNewAddress ? null : Paquetes.FirstOrDefault();
     }
 
     private async Task CheckSharedAddressAsync()
@@ -298,6 +299,12 @@ public partial class FamiliasViewModel : PadronListViewModel
             if (UsesExistingVivienda && FormVivienda is null)
             {
                 Message = "Elija la vivienda de la familia.";
+                return;
+            }
+
+            if (FormPaquete is null)
+            {
+                Message = "Elija el paquete de la casa.";
                 return;
             }
 

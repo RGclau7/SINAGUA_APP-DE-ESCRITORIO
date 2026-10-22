@@ -6,8 +6,9 @@ use App\Models\Community;
 use Illuminate\Validation\ValidationException;
 
 /**
- * Paquetes de la comunidad: nombre, cuántas familias caben en la casa y cuota al mes
- * (null = la cuota general del mes). Vienen tres de fábrica y cada comunidad los cambia.
+ * Paquetes de la comunidad: nombre, cuántas familias caben en la casa y cuota al mes. Toda casa
+ * tiene un paquete y paga la cuota de su paquete. Vienen tres de fábrica (sin precio hasta que la
+ * comunidad se lo ponga) y cada comunidad los cambia.
  */
 final class Paquetes
 {
@@ -57,7 +58,7 @@ final class Paquetes
      *
      * @throws ValidationException
      */
-    public static function normalize(array $list): array
+    public static function normalize(array $list, bool $requirePrice = true): array
     {
         $out = [];
         $ids = [];
@@ -74,7 +75,10 @@ final class Paquetes
                 $errors[] = 'Las familias del paquete van de 1 a '.self::MAX_FAMILIAS.'.';
             }
             if ($cuota !== null && (! is_numeric($cuota) || (int) $cuota < 1 || (int) $cuota > 10_000_000)) {
-                $errors[] = 'La cuota del paquete debe ser mayor a cero (o déjela vacía para usar la cuota general).';
+                $errors[] = 'La cuota del paquete debe ser mayor a cero.';
+            }
+            if ($requirePrice && $cuota === null && ($p['activo'] ?? true)) {
+                $errors[] = "Ponga la cuota al mes de «{$name}».";
             }
             if ($id === '' || mb_strlen($id) > 40 || isset($ids[$id])) {
                 $errors[] = 'Paquete inválido.';

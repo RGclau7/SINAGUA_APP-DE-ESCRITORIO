@@ -77,6 +77,12 @@ public class PadronTests
         Assert.Equal("Si lo deja vacío: López Ruiz", familias.FamilyNameHint);
         familias.FormAddress = "Calle Hidalgo 10";
         await familias.SaveCommand.ExecuteAsync(null);
+        Assert.True(familias.IsFormOpen);
+        Assert.Equal("Elija el paquete de la casa.", familias.Message);
+
+        await WaitAsync(() => familias.Paquetes.Count == 3);
+        familias.FormPaquete = familias.Paquetes[0];
+        await familias.SaveCommand.ExecuteAsync(null);
 
         Assert.False(familias.IsFormOpen);
         Assert.StartsWith("Titular registrado.", familias.Notice);
@@ -105,12 +111,16 @@ public class PadronTests
         await WaitAsync(() => familias.HasSharedWarning);
         Assert.Equal("En Calle Hidalgo 10, Centro ya hay titular: Morales Cruz. ¿Registrar otro titular en la misma casa?", familias.SharedWarning);
 
+        await WaitAsync(() => familias.Paquetes.Count == 3);
+        familias.FormPaquete = familias.Paquetes.Single(p => p.Id == "p1");
         await familias.SaveCommand.ExecuteAsync(null);
         Assert.True(familias.IsFormOpen);
         Assert.Equal("Marque la casilla para confirmar que es otro titular en la misma casa.", familias.Message);
 
-        // La casa tiene el Paquete 1 (una familia): hay que elegir un paquete con más lugar.
+        // La casa tiene el Paquete 1 (una familia): con ese paquete no cabe otra.
+        await WaitAsync(() => familias.Paquetes.Count == 3);
         familias.ConfirmShared = true;
+        familias.FormPaquete = familias.Paquetes.Single(p => p.Id == "p1");
         await familias.SaveCommand.ExecuteAsync(null);
         Assert.True(familias.IsFormOpen);
         Assert.Contains("permite hasta 1 familia(s)", familias.Message);
