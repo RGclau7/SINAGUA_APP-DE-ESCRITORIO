@@ -29,7 +29,7 @@
                                 <TextBlock Text="$" Classes="muted" VerticalAlignment="Center" Margin="10,0,0,0" />
                             </TextBox.InnerLeftContent>
                         </TextBox>
-                        <TextBlock Classes="muted small" Text="Es lo que paga una casa sin paquete propio. Cada paquete puede tener su cuota (abajo), y un titular puede tener cuota especial (se pone en Registro)." />
+                        <TextBlock Classes="muted small" TextWrapping="Wrap" Text="Es lo que paga una casa sin paquete propio. Cada paquete puede tener su cuota (abajo), y un titular puede tener cuota especial (se pone en Registro)." />
                     </StackPanel>
 
                     <!-- 2 -->

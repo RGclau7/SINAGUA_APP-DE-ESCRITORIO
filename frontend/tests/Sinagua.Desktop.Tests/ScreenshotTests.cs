@@ -89,6 +89,12 @@ public class ScreenshotTests
         padron.Familias.FormNeighborhood = "Centro";
         await Task.Delay(300);
         Save(window, $"padron-registro-{suffix}");
+        if (window.GetVisualDescendants().OfType<ScrollViewer>().LastOrDefault(v => v.Extent.Height > v.Viewport.Height) is { } panel)
+        {
+            panel.Offset = new Avalonia.Vector(0, panel.Extent.Height);
+            Dispatcher.UIThread.RunJobs();
+            Save(window, $"padron-registro-paquete-{suffix}");
+        }
         padron.Familias.CloseFormCommand.Execute(null);
         await Task.Delay(300);
 
@@ -124,6 +130,13 @@ public class ScreenshotTests
         await cuotasVm.RefreshAsync();
         Dispatcher.UIThread.RunJobs();
         Save(window, $"cuotas-como-se-cobra-{suffix}");
+        if (window.GetVisualDescendants().OfType<ScrollViewer>().FirstOrDefault(v => v.Extent.Height > v.Viewport.Height) is { } scroll)
+        {
+            scroll.Offset = new Avalonia.Vector(0, scroll.Extent.Height);
+            Dispatcher.UIThread.RunJobs();
+            Save(window, $"cuotas-paquetes-{suffix}");
+            scroll.Offset = default;
+        }
         cuotasVm.IsMeses = true;
         Dispatcher.UIThread.RunJobs();
         Save(window, $"cuotas-meses-{suffix}");

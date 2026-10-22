@@ -257,6 +257,15 @@ RF3 a RF5, CDU3 a CDU5. Tablas `viviendas` (domicilios), `familias` y `habitante
 - **Multas:** cargos con `concept = multa`, motivo (`description`), monto y mes, sin periodo,
   para una o varias familias. Cuentan como adeudo, se cobrarán junto con las cuotas (M7) y se
   anulan con motivo; también se crean sin conexión.
+- **Paquetes de casa:** cada comunidad define sus paquetes (nombre, cuántas familias caben y cuota
+  al mes; null = la cuota normal) en "Cuotas y multas > Cómo se cobra". Vienen tres de fábrica
+  (1, 2 y 3 familias). Se guardan en `communities.paquetes` y viajan con los ajustes; cada vivienda
+  guarda su `paquete_id`. Una casa con paquete paga **una sola cuota**, a nombre de su familia
+  titular (la primera por nombre y, si empatan, por id; servidor y escritorio usan el mismo
+  criterio para no duplicar cargos). La cuota especial de la familia manda sobre la del paquete, y
+  esta sobre la del mes. Una casa no admite más familias de las que permite su paquete
+  (`paquete_full`) y un paquete en uso no se borra, se desactiva. Las casas sin paquete cobran por
+  familia, como antes. Al migrar, las casas existentes pasan al paquete de su número de familias.
 - **Cargos = movimientos:** no se editan ni se borran; se anulan con motivo (M3).
 - **Adeudo:** `CargoDebts` (servidor y escritorio) = cargos sin anular; M7 restará lo pagado.
   Ya se usa para avisar al dar de baja una familia o vivienda.
