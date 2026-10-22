@@ -15,7 +15,8 @@ public class SyncService(
     IDbContextFactory<SinaguaDbContext> dbFactory,
     ISinaguaApi api,
     IEnumerable<IChangeApplier> appliers,
-    ILogger<SyncService>? logger = null)
+    ILogger<SyncService>? logger = null,
+    IEnumerable<IAfterSyncStep>? afterSync = null)
 {
     public const int PushBatchSize = 100;
     public const int PullBatchSize = 500;
@@ -74,6 +75,10 @@ public class SyncService(
             var deviceId = await EnsureDeviceRegisteredAsync(ct);
             var (pushed, rejected) = await PushAsync(deviceId, ct);
             var pulled = await PullAsync(deviceId, ct);
+            foreach (var step in afterSync ?? [])
+            {
+                await step.RunAsync(deviceId, ct);
+            }
 
             await using var db = await dbFactory.CreateDbContextAsync(ct);
             await db.SetSettingAsync(SettingKeys.LastSyncAt, DateTimeOffset.UtcNow.ToString("O"), ct);

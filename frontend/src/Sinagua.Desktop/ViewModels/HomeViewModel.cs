@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using System.Threading.Tasks;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -43,8 +44,19 @@ public partial class HomeViewModel : ViewModelBase
     [ObservableProperty]
     private string _cobradoHoy = "—";
 
-    public HomeViewModel(CobranzaDirectory cobranza, AjustesDirectory? ajustes, UserSession session, SyncService sync, Action<string, string?> navigate)
+    /// <summary>"Hay 3 alertas por revisar (1 grave)."; vacío si no hay.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasAlertas))]
+    private string _alertasText = "";
+
+    private readonly Sinagua.Core.Alertas.AlertasDirectory? _alertas;
+
+    public bool HasAlertas => AlertasText.Length > 0;
+
+    public HomeViewModel(CobranzaDirectory cobranza, AjustesDirectory? ajustes, UserSession session, SyncService sync, Action<string, string?> navigate,
+        Sinagua.Core.Alertas.AlertasDirectory? alertas = null)
     {
+        _alertas = alertas;
         _cobranza = cobranza;
         _ajustes = ajustes;
         _session = session;
@@ -70,6 +82,13 @@ public partial class HomeViewModel : ViewModelBase
         Titulares = r.Titulares.ToString();
         Deudores = r.ConAdeudo.ToString();
         PorCobrar = PadronDirectory.Money(r.PorCobrarCents);
+        if (_alertas is not null && IsAdmin)
+        {
+            var list = await _alertas.ListAsync(_session);
+            var graves = list.Count(a => a.Nivel == Sinagua.Core.Alertas.AlertaNivel.Grave);
+            AlertasText = list.Count == 0 ? ""
+                : (list.Count == 1 ? "Hay 1 alerta por revisar" : $"Hay {list.Count} alertas por revisar") + (graves > 0 ? $" ({graves} grave{(graves == 1 ? "" : "s")})." : ".");
+        }
         CobradoHoy = r.RecibosHoy == 0 ? "$0.00" : $"{PadronDirectory.Money(r.CobradoHoyCents)} · {r.RecibosHoy} recibo(s)";
     }
 
@@ -78,6 +97,9 @@ public partial class HomeViewModel : ViewModelBase
 
     [RelayCommand]
     private void VerDeudores() => _navigate(ModuleViewModel.CobranzaKey, "deben");
+
+    [RelayCommand]
+    private void VerAlertas() => _navigate(ModuleViewModel.AlertasKey, null);
 
     [RelayCommand]
     private void RegistrarTitular() => _navigate(ModuleViewModel.PadronKey, "nuevo");

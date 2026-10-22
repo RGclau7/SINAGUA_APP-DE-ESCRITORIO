@@ -46,9 +46,12 @@ final class AuditLabels
         'categoria_ingreso.created' => ['Creó una categoría de ingresos', 'ingresos'],
         'categoria_ingreso.updated' => ['Modificó una categoría de ingresos', 'ingresos'],
         'ingreso.created' => ['Registró un ingreso extra', 'ingresos'],
+        'gasto.created' => ['Registró un gasto', 'gastos'],
+        'gasto.comprobante' => ['Adjuntó el comprobante de un gasto', 'gastos'],
+        'entrega.created' => ['Recibió una entrega de dinero', 'entregas'],
     ];
 
-    public const CATEGORIES = ['acceso', 'usuarios', 'padrón', 'cuotas', 'cobranza', 'ingresos', 'cobradores', 'equipos', 'comunidad', 'sincronización', 'anulaciones'];
+    public const CATEGORIES = ['acceso', 'usuarios', 'padrón', 'cuotas', 'cobranza', 'ingresos', 'gastos', 'entregas', 'cobradores', 'equipos', 'comunidad', 'sincronización', 'anulaciones'];
 
     public static function label(string $action): string
     {

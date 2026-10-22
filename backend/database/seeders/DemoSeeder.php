@@ -6,6 +6,7 @@ use App\Cobradores\AsignacionesService;
 use App\Comunidad\AjustesService;
 use App\Cuotas\CuotasPublisher;
 use App\Cuotas\CuotasService;
+use App\Gastos\GastosService;
 use App\Ingresos\IngresosService;
 use App\Models\Asignacion;
 use App\Models\CategoriaIngreso;
@@ -109,6 +110,14 @@ class DemoSeeder extends Seeder
                     ]);
                     $ingresos->publish($ingreso, 'create');
                 }
+
+                // Un gasto de ejemplo sin comprobante (aparece en Alertas).
+                $gastos = app(GastosService::class);
+                $gasto = $gastos->create($admin, [
+                    'fondo_id' => $banos->id, 'concepto' => 'Papel y jabón para los baños', 'amount_cents' => 9500,
+                    'spent_on' => now()->subDays(3)->toDateString(),
+                ])['gasto'];
+                $gastos->publish($gasto, 'create');
             }
             app(AjustesService::class)->publish($community->fresh());
         } finally {

@@ -95,6 +95,7 @@
             <StreamGeometry x:Key="IconCash">M2,6H22V18H2V6M4,8V16H20V8H4M12,9A3,3 0 0,1 15,12A3,3 0 0,1 12,15A3,3 0 0,1 9,12A3,3 0 0,1 12,9M5,9H7V11H5V9M17,13H19V15H17V13Z</StreamGeometry>
             <StreamGeometry x:Key="IconReceipt">M5,2H19V22L17,20.5L15,22L13,20.5L11,22L9,20.5L7,22L5,20.5V2M8,7V9H16V7H8M8,11V13H16V11H8M8,15V17H13V15H8Z</StreamGeometry>
             <StreamGeometry x:Key="IconPrint">M18,3H6V7H18M19,12A1,1 0 0,1 18,11A1,1 0 0,1 19,10A1,1 0 0,1 20,11A1,1 0 0,1 19,12M16,19H8V14H16M19,8H5A3,3 0 0,0 2,11V17H6V21H18V17H22V11A3,3 0 0,0 19,8Z</StreamGeometry>
+            <StreamGeometry x:Key="IconBell">M21,19V20H3V19L5,17V11C5,7.9 7,5.2 10,4.3V4A2,2 0 0,1 12,2A2,2 0 0,1 14,4V4.3C17,5.2 19,7.9 19,11V17L21,19M14,21A2,2 0 0,1 12,23A2,2 0 0,1 10,21H14Z</StreamGeometry>
             <StreamGeometry x:Key="IconPlus">M19,13H13V19H11V13H5V11H11V5H13V11H19V13Z</StreamGeometry>
             <StreamGeometry x:Key="IconCheck">M9,16.2L4.8,12L3.4,13.4L9,19L21,7L19.6,5.6L9,16.2Z</StreamGeometry>
             <StreamGeometry x:Key="IconCloudOff">M3.3,2L2,3.3L4.8,6.1C2.7,6.8 1,8.9 1,11.5C1,14.5 3.5,17 6.5,17H15.7L19.7,21L21,19.7L3.3,2M19.4,9.4C18.7,6.4 16.1,4 12.8,4C11.4,4 10.2,4.4 9.1,5.2L10.6,6.7C11.3,6.3 12,6 12.8,6C15.1,6 17,7.9 17.4,10.2L17.6,11.4H18.7C20,11.4 21,12.4 21,13.7C21,14.6 20.5,15.4 19.7,15.8L21.2,17.3C22.3,16.5 23,15.2 23,13.7C23,11.5 21.4,9.7 19.4,9.4Z</StreamGeometry>
@@ -651,6 +652,46 @@
         <Style Selector="ListBox.rows ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter">
             <Setter Property="Background" Value="{DynamicResource AccentSoft}" />
         </Style>
+
+        <!-- Alertas: las graves en rojo, los avisos en ámbar -->
+        <Style Selector="Border.alerta PathIcon">
+            <Setter Property="Foreground" Value="{DynamicResource WarningText}" />
+        </Style>
+        <Style Selector="Border.alerta.grave">
+            <Setter Property="BorderBrush" Value="{DynamicResource DangerText}" />
+        </Style>
+        <Style Selector="Border.alerta.grave PathIcon">
+            <Setter Property="Foreground" Value="{DynamicResource DangerText}" />
+        </Style>
+
+        <!-- Saldo en negativo -->
+        <Style Selector="TextBlock.negative">
+            <Setter Property="Foreground" Value="{DynamicResource DangerText}" />
+        </Style>
+
+        <!-- Tarjetas de fondos (Ingresos extras y Gastos): clic = ver solo los suyos -->
+        <Style Selector="ListBox.fondos">
+            <Setter Property="Background" Value="Transparent" />
+        </Style>
+        <Style Selector="ListBox.fondos ListBoxItem">
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="Margin" Value="0,0,10,10" />
+        </Style>
+        <Style Selector="ListBox.fondos ListBoxItem /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource Surface}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource Line}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="10" />
+        </Style>
+        <Style Selector="ListBox.fondos ListBoxItem:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource SurfaceAlt}" />
+        </Style>
+        <Style Selector="ListBox.fondos ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource AccentSoft}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource Accent}" />
+            <Setter Property="BorderThickness" Value="2" />
+        </Style>
+
 
         <!-- Indicador de conexión -->
         <Style Selector="Ellipse.status">

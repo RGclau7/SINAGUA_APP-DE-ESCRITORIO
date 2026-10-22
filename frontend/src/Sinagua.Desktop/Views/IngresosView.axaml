@@ -6,31 +6,6 @@
              x:Class="Sinagua.Desktop.Views.IngresosView"
              x:DataType="vm:IngresosViewModel">
 
-    <UserControl.Styles>
-        <!-- Tarjetas de categoría: clic = ver solo sus ingresos -->
-        <Style Selector="ListBox.fondos">
-            <Setter Property="Background" Value="Transparent" />
-        </Style>
-        <Style Selector="ListBox.fondos ListBoxItem">
-            <Setter Property="Padding" Value="0" />
-            <Setter Property="Margin" Value="0,0,10,10" />
-        </Style>
-        <Style Selector="ListBox.fondos ListBoxItem /template/ ContentPresenter#PART_ContentPresenter">
-            <Setter Property="Background" Value="{DynamicResource Surface}" />
-            <Setter Property="BorderBrush" Value="{DynamicResource Line}" />
-            <Setter Property="BorderThickness" Value="1" />
-            <Setter Property="CornerRadius" Value="10" />
-        </Style>
-        <Style Selector="ListBox.fondos ListBoxItem:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-            <Setter Property="Background" Value="{DynamicResource SurfaceAlt}" />
-        </Style>
-        <Style Selector="ListBox.fondos ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter">
-            <Setter Property="Background" Value="{DynamicResource AccentSoft}" />
-            <Setter Property="BorderBrush" Value="{DynamicResource Accent}" />
-            <Setter Property="BorderThickness" Value="2" />
-        </Style>
-    </UserControl.Styles>
-
     <c:ListPageLayout IsFormOpen="{Binding IsFormOpen}" FormTitle="{Binding FormTitle}" FormSubtitle="{Binding FormSubtitle}"
                       CloseCommand="{Binding CloseFormCommand}" Notice="{Binding Notice}"
                       AddCommand="{Binding NewIngresoCommand}" AddLabel="Registrar ingreso" FormWidth="480">

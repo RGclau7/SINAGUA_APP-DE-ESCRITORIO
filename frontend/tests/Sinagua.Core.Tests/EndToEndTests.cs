@@ -157,4 +157,63 @@ public class EndToEndTests
         Assert.Equal(PadronDirectory.CascadeVivienda, inactive.Familia.DeactivationReason);
         Assert.Equal(RowState.Synced, inactive.State);
     }
+
+    [Fact]
+    public async Task Expense_with_comprobante_and_a_delivery_reach_the_server()
+    {
+        var url = Environment.GetEnvironmentVariable("SINAGUA_E2E_URL");
+        var email = Environment.GetEnvironmentVariable("SINAGUA_E2E_EMAIL");
+        var password = Environment.GetEnvironmentVariable("SINAGUA_E2E_PASSWORD");
+        if (url is null || email is null || password is null)
+        {
+            return;
+        }
+
+        using var testDb = new TestDb();
+        var folder = Path.Combine(Path.GetTempPath(), "sinagua-e2e-" + Guid.NewGuid());
+        var tokens = new InMemoryTokenStore();
+        var api = new SinaguaApiClient(new HttpClient { BaseAddress = new Uri(url) }, tokens);
+        var sync = new SyncService(testDb, api,
+            [new ViviendasChangeApplier(), new FamiliasChangeApplier(), new HabitantesChangeApplier(), new UsersChangeApplier(),
+             new Cuotas.CargosChangeApplier(), new Cobranza.PagosChangeApplier(), new Comunidad.AjustesChangeApplier(),
+             new Ingresos.CategoriasIngresoChangeApplier(), new Ingresos.IngresosChangeApplier(), new Gastos.GastosChangeApplier(),
+             new Entregas.EntregasChangeApplier()],
+            afterSync: [new Gastos.ComprobanteUploader(testDb, api)]);
+        using var auth = new AuthService(testDb, api, tokens, new ConnectivityMonitor(api), sync);
+        var admin = (await auth.LoginAsync(email, password)).Session!;
+        await sync.RunOnceAsync();
+        var voider = new Movements.MovementVoider(testDb);
+
+        // Gasto pequeño del fondo con más dinero, con su comprobante en PDF.
+        var gastos = new Gastos.GastosDirectory(testDb, new Gastos.ComprobanteStore(folder));
+        var fondo = (await gastos.FondosAsync(admin)).OrderByDescending(f => f.SaldoCents).First();
+        Assert.True(fondo.SaldoCents >= 100, "La comunidad de prueba necesita algún fondo con dinero.");
+        var ticket = Path.Combine(Path.GetTempPath(), $"ticket-e2e-{Guid.NewGuid()}.pdf");
+        File.WriteAllText(ticket, "%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n");
+        var gasto = await gastos.RegisterAsync(admin, fondo.Id, "Prueba automática E2E", "1", gastos.Today, null, ticket);
+        Assert.True(gasto.Success, gasto.Error);
+        Assert.Equal(0, (await sync.RunOnceAsync()).Rejected);
+        await sync.RunOnceAsync();
+        var row = (await gastos.ListAsync(admin, search: "Prueba automática E2E")).Rows.Single(r => r.Gasto.Id == gasto.Id);
+        Assert.True(row.Gasto.HasComprobante);
+        Assert.False(row.Gasto.ComprobantePending);
+
+        // Cobro de una cuota y la entrega de ese dinero.
+        var cobranza = new Cobranza.CobranzaDirectory(testDb, new FolioService(testDb));
+        var titular = (await cobranza.SearchAsync(admin, filtro: Cobranza.CobroFiltro.Deben)).Rows.First();
+        var cell = (await cobranza.CellsAsync(admin, titular.Familia.Id)).First(c => c.Status == Cobranza.CellStatus.PorPagar && !c.IsAdvance);
+        var pago = await cobranza.PayAsync(admin, titular.Familia.Id, [cell.Cargo.Id]);
+        Assert.True(pago.Success, pago.Error);
+        var entregas = new Entregas.EntregasDirectory(testDb);
+        var corte = (await entregas.CortesAsync(admin)).Single(c => c.CobradorId == admin.UserId);
+        var entrega = await entregas.RecibirAsync(admin, admin.UserId, (corte.TotalCents / 100m).ToString(System.Globalization.CultureInfo.InvariantCulture), null);
+        Assert.True(entrega.Success, entrega.Error);
+        Assert.Equal(0, (await sync.RunOnceAsync()).Rejected);
+
+        // Se deja todo como estaba: se anulan la entrega, el cobro y el gasto.
+        Assert.True((await voider.VoidAsync<Entregas.LocalEntrega>(admin, entrega.Id!.Value, "Prueba automática E2E")).Success);
+        Assert.True((await voider.VoidAsync<Cobranza.LocalPago>(admin, pago.Recibo!.PagoId, "Prueba automática E2E")).Success);
+        Assert.True((await voider.VoidAsync<Gastos.LocalGasto>(admin, gasto.Id!.Value, "Prueba automática E2E")).Success);
+        Assert.Equal(0, (await sync.RunOnceAsync()).Rejected);
+    }
 }

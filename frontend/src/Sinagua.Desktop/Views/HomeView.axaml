@@ -19,6 +19,15 @@
                 </StackPanel>
             </Border>
 
+            <!-- Alertas por revisar (administrador) -->
+            <Border Classes="card alerta grave" Padding="16,12" IsVisible="{Binding HasAlertas}">
+                <Grid ColumnDefinitions="Auto,*,Auto">
+                    <PathIcon Data="{StaticResource IconBell}" Width="18" Height="18" Margin="0,0,10,0" />
+                    <TextBlock Grid.Column="1" Text="{Binding AlertasText}" FontWeight="SemiBold" VerticalAlignment="Center" TextWrapping="Wrap" />
+                    <Button Grid.Column="2" Classes="outline" Content="Ver alertas" Command="{Binding VerAlertasCommand}" />
+                </Grid>
+            </Border>
+
             <!-- Botones grandes -->
             <UniformGrid Columns="2">
                 <Button Classes="bigaction main" Command="{Binding CobrarCommand}" Margin="0,0,10,10" AutomationProperties.Name="Cobrar">

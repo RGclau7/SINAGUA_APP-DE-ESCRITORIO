@@ -1,0 +1,206 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Sinagua.Desktop.ViewModels"
+             xmlns:c="using:Sinagua.Desktop.Controls"
+             x:Class="Sinagua.Desktop.Views.GastosView"
+             x:DataType="vm:GastosViewModel">
+
+    <c:ListPageLayout IsFormOpen="{Binding IsFormOpen}" FormTitle="{Binding FormTitle}" FormSubtitle="{Binding FormSubtitle}"
+                      CloseCommand="{Binding CloseFormCommand}" Notice="{Binding Notice}"
+                      AddCommand="{Binding NewGastoCommand}" AddLabel="Registrar gasto" FormWidth="480">
+
+        <c:ListPageLayout.Toolbar>
+            <StackPanel Spacing="12">
+                <!-- Fondos con su saldo -->
+                <ListBox Classes="fondos" ItemsSource="{Binding Fondos}" SelectedItem="{Binding SelectedFondo}"
+                         ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                    <ListBox.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <WrapPanel />
+                        </ItemsPanelTemplate>
+                    </ListBox.ItemsPanel>
+                    <ListBox.ItemTemplate>
+                        <DataTemplate x:DataType="vm:FondoCardViewModel">
+                            <StackPanel Spacing="2" MinWidth="200" Margin="16,12">
+                                <TextBlock Text="{Binding Name}" FontWeight="SemiBold" MaxWidth="240" TextTrimming="CharacterEllipsis" />
+                                <TextBlock Text="{Binding Saldo}" Classes="mono" FontSize="20" FontWeight="Bold"
+                                           Classes.negative="{Binding IsNegative}" />
+                                <TextBlock Text="{Binding Detalle}" Classes="muted small" />
+                            </StackPanel>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+
+                <Grid ColumnDefinitions="*,Auto,Auto">
+                    <TextBox Text="{Binding Search}" Watermark="Buscar concepto, nota o fecha" MaxWidth="420" HorizontalAlignment="Stretch">
+                        <TextBox.InnerLeftContent>
+                            <PathIcon Data="{StaticResource IconSearch}" Width="15" Height="15" Margin="10,0,0,0" />
+                        </TextBox.InnerLeftContent>
+                    </TextBox>
+                    <TextBlock Grid.Column="1" Text="{Binding Resumen}" FontWeight="SemiBold" VerticalAlignment="Center" Margin="16,0,0,0" />
+                    <TextBlock Grid.Column="2" Text="{Binding PageLabel}" Classes="muted small" VerticalAlignment="Center" Margin="16,0,0,0" />
+                </Grid>
+            </StackPanel>
+        </c:ListPageLayout.Toolbar>
+
+        <c:ListPageLayout.Table>
+            <Border Classes="card" Padding="0">
+                <Grid RowDefinitions="Auto,*,Auto">
+                    <Border Background="{DynamicResource SurfaceAlt}" Padding="28,10" CornerRadius="8,8,0,0"
+                            BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1">
+                        <Grid ColumnDefinitions="110,*,*,120,170">
+                            <TextBlock Classes="label" Text="FECHA" />
+                            <TextBlock Grid.Column="1" Classes="label" Text="CONCEPTO" />
+                            <TextBlock Grid.Column="2" Classes="label" Text="FONDO" />
+                            <TextBlock Grid.Column="3" Classes="label" Text="MONTO" />
+                            <TextBlock Grid.Column="4" Classes="label" Text="ESTADO" />
+                        </Grid>
+                    </Border>
+
+                    <Panel Grid.Row="1">
+                        <ListBox Classes="rows" ItemsSource="{Binding Rows}" SelectedItem="{Binding Selected}" Margin="8">
+                            <ListBox.ItemTemplate>
+                                <DataTemplate x:DataType="vm:GastoRowViewModel">
+                                    <Grid ColumnDefinitions="110,*,*,120,170">
+                                        <TextBlock Text="{Binding Fecha}" VerticalAlignment="Center" />
+                                        <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,12,0">
+                                            <TextBlock Text="{Binding Concepto}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                            <TextBlock Text="{Binding Nota}" Classes="muted small" TextTrimming="CharacterEllipsis" IsVisible="{Binding HasNota}" />
+                                        </StackPanel>
+                                        <TextBlock Grid.Column="2" Text="{Binding Fondo}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,0,12,0" />
+                                        <TextBlock Grid.Column="3" Text="{Binding Monto}" Classes="mono" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                        <WrapPanel Grid.Column="4" VerticalAlignment="Center">
+                                            <Border Classes="pill" IsVisible="{Binding IsVoided}" Margin="0,2,6,2" ToolTip.Tip="{Binding VoidReason}">
+                                                <TextBlock Text="Anulado" />
+                                            </Border>
+                                            <Border Classes="pill warning" IsVisible="{Binding SinComprobante}" Margin="0,2,6,2">
+                                                <TextBlock Text="Sin comprobante" />
+                                            </Border>
+                                            <Border Classes="pill success" IsVisible="{Binding HasComprobante}" Margin="0,2,6,2" ToolTip.Tip="{Binding ComprobanteLabel}">
+                                                <TextBlock Text="Comprobante" />
+                                            </Border>
+                                            <Border Classes="pill warning" IsVisible="{Binding IsPending}" Margin="0,2,6,2" ToolTip.Tip="Guardado en este equipo; se enviará cuando haya internet">
+                                                <TextBlock Text="Pendiente" />
+                                            </Border>
+                                            <Border Classes="pill danger" IsVisible="{Binding IsRejected}" Margin="0,2,6,2" ToolTip.Tip="{Binding Message}">
+                                                <TextBlock Text="No aceptado" />
+                                            </Border>
+                                        </WrapPanel>
+                                    </Grid>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+                        <TextBlock Text="{Binding EmptyMessage}" Classes="muted" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                   IsVisible="{Binding EmptyMessage, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                    </Panel>
+
+                    <Border Grid.Row="2" Padding="16,12" BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <Button Classes="outline" Content="Anterior" Command="{Binding PreviousPageCommand}" />
+                            <Button Classes="outline" Content="Siguiente" Command="{Binding NextPageCommand}" />
+                        </StackPanel>
+                    </Border>
+                </Grid>
+            </Border>
+        </c:ListPageLayout.Table>
+
+        <c:ListPageLayout.Form>
+            <StackPanel Spacing="5">
+                <!-- Registrar gasto -->
+                <StackPanel Spacing="5" IsVisible="{Binding IsNuevo}">
+                    <TextBlock Classes="label" Text="¿De qué fondo sale? *" />
+                    <ComboBox ItemsSource="{Binding FondoOptions}" SelectedItem="{Binding FormFondo}" HorizontalAlignment="Stretch" Margin="0,0,0,8">
+                        <ComboBox.ItemTemplate>
+                            <DataTemplate x:DataType="vm:FondoOption">
+                                <TextBlock Text="{Binding Label}" />
+                            </DataTemplate>
+                        </ComboBox.ItemTemplate>
+                    </ComboBox>
+
+                    <TextBlock Classes="label" Text="¿En qué se gastó? *" />
+                    <TextBox Text="{Binding FormConcepto}" Watermark="Ej. Recibo de luz de la bomba" MaxLength="160" Margin="0,0,0,8" />
+
+                    <Grid ColumnDefinitions="*,10,*" Margin="0,0,0,8">
+                        <StackPanel Spacing="5">
+                            <TextBlock Classes="label" Text="Monto *" />
+                            <TextBox Text="{Binding FormAmount}" Watermark="850.00">
+                                <TextBox.InnerLeftContent>
+                                    <TextBlock Text="$" Classes="muted" VerticalAlignment="Center" Margin="10,0,0,0" />
+                                </TextBox.InnerLeftContent>
+                            </TextBox>
+                        </StackPanel>
+                        <StackPanel Grid.Column="2" Spacing="5">
+                            <TextBlock Classes="label" Text="Fecha *" />
+                            <c:DateField From="{Binding FormDate}" />
+                        </StackPanel>
+                    </Grid>
+
+                    <TextBlock Classes="label" Text="Nota (opcional)" />
+                    <TextBox Text="{Binding FormNote}" Watermark="Ej. Pagado en la tienda de don Luis" MaxLength="255" Margin="0,0,0,8" />
+
+                    <TextBlock Classes="label" Text="Comprobante (foto o PDF)" />
+                    <Border Classes="listbox" Padding="12,8" Margin="0,0,0,8">
+                        <Grid ColumnDefinitions="Auto,*,Auto,Auto">
+                            <PathIcon Data="{StaticResource IconReceipt}" Width="15" Height="15" Margin="0,0,8,0" />
+                            <TextBlock Grid.Column="1" Text="{Binding ComprobanteName}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                            <Button Grid.Column="2" Classes="ghost" Content="Quitar" Command="{Binding QuitarComprobanteCommand}" IsVisible="{Binding HasFormComprobante}" />
+                            <Button Grid.Column="3" Classes="outline" Content="Elegir archivo" Click="OnPickComprobante" />
+                        </Grid>
+                    </Border>
+                    <TextBlock Classes="muted small" TextWrapping="Wrap"
+                               Text="Un gasto no se edita ni se borra. Si se registra mal, se anula con un motivo y el dinero vuelve a su fondo." />
+                </StackPanel>
+
+                <!-- Detalle -->
+                <StackPanel Spacing="10" IsVisible="{Binding IsDetalle}">
+                    <Border Classes="listbox" Padding="16,12">
+                        <StackPanel Spacing="6">
+                            <Grid ColumnDefinitions="*,Auto">
+                                <TextBlock Text="{Binding Selected.Fondo, StringFormat='Sale de: {0}'}" FontWeight="SemiBold" />
+                                <TextBlock Grid.Column="1" Text="{Binding Selected.Monto}" Classes="mono" FontSize="18" FontWeight="Bold" />
+                            </Grid>
+                            <TextBlock Text="{Binding Selected.Fecha, StringFormat='Fecha: {0}'}" Classes="muted small" />
+                            <TextBlock Text="{Binding Selected.Nota}" TextWrapping="Wrap" IsVisible="{Binding Selected.HasNota}" />
+                            <TextBlock Text="{Binding Selected.Registro}" Classes="muted small" />
+                        </StackPanel>
+                    </Border>
+                    <Border Classes="listbox" Padding="12,8">
+                        <Grid ColumnDefinitions="Auto,*,Auto,Auto">
+                            <PathIcon Data="{StaticResource IconReceipt}" Width="15" Height="15" Margin="0,0,8,0" />
+                            <TextBlock Grid.Column="1" Text="{Binding Selected.ComprobanteLabel}" VerticalAlignment="Center" />
+                            <Button Grid.Column="2" Classes="ghost" Content="Ver" Command="{Binding VerComprobanteCommand}" IsVisible="{Binding Selected.HasComprobante}" />
+                            <Button Grid.Column="3" Classes="outline" Content="Adjuntar" Click="OnPickComprobante" IsVisible="{Binding CanAttach}" />
+                        </Grid>
+                    </Border>
+                    <Border Classes="notice" IsVisible="{Binding Selected.IsVoided}">
+                        <TextBlock Text="{Binding Selected.VoidReason}" TextWrapping="Wrap" />
+                    </Border>
+                    <Border Classes="card deactivate" Padding="16" IsVisible="{Binding CanVoid}">
+                        <StackPanel Spacing="8">
+                            <TextBlock FontWeight="SemiBold" Text="Anular este gasto" />
+                            <TextBlock Classes="muted small" TextWrapping="Wrap"
+                                       Text="No se borra: queda anulado con su motivo y el dinero vuelve a su fondo." />
+                            <TextBlock Classes="label" Text="Motivo *" Margin="0,4,0,0" />
+                            <TextBox Text="{Binding VoidReason}" Watermark="Ej. Se registró dos veces" MaxLength="190" />
+                            <Button Classes="danger" Command="{Binding VoidCommand}" HorizontalAlignment="Right">
+                                <TextBlock Text="Anular gasto" FontWeight="SemiBold" />
+                            </Button>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+
+                <Border IsVisible="{Binding HasMessage}" Classes="okbox errorbox" Margin="0,8,0,0">
+                    <TextBlock Text="{Binding Message}" TextWrapping="Wrap" />
+                </Border>
+            </StackPanel>
+        </c:ListPageLayout.Form>
+
+        <c:ListPageLayout.FormFooter>
+            <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
+                <Button Classes="ghost" Content="Cerrar" Command="{Binding CloseFormCommand}" />
+                <Button Classes="primary" Content="Guardar" Command="{Binding SaveCommand}" Padding="22,8" IsVisible="{Binding IsNuevo}" />
+            </StackPanel>
+        </c:ListPageLayout.FormFooter>
+    </c:ListPageLayout>
+
+</UserControl>

@@ -6,6 +6,8 @@ using Sinagua.Core.Cobradores;
 using Sinagua.Core.Comunidad;
 using Sinagua.Core.Cobranza;
 using Sinagua.Core.Cuotas;
+using Sinagua.Core.Entregas;
+using Sinagua.Core.Gastos;
 using Sinagua.Core.Ingresos;
 using Sinagua.Core.Padron;
 using Sinagua.Core.Users;
@@ -48,6 +50,10 @@ public class SinaguaDbContext(DbContextOptions<SinaguaDbContext> options) : DbCo
     public DbSet<LocalCategoriaIngreso> CategoriasIngreso => Set<LocalCategoriaIngreso>();
 
     public DbSet<LocalIngreso> Ingresos => Set<LocalIngreso>();
+
+    public DbSet<LocalGasto> Gastos => Set<LocalGasto>();
+
+    public DbSet<LocalEntrega> Entregas => Set<LocalEntrega>();
 
     /// <summary>
     /// Registra una escritura de negocio: guarda el registro y encola su mutación.
@@ -181,6 +187,23 @@ public class SinaguaDbContext(DbContextOptions<SinaguaDbContext> options) : DbCo
         {
             b.HasKey(i => i.Id);
             b.HasIndex(i => i.CategoriaId);
+        });
+
+        // Gastos (M9): cada uno sale de un fondo (null = cuotas del agua).
+        modelBuilder.Entity<LocalGasto>(b =>
+        {
+            b.HasKey(g => g.Id);
+            b.HasIndex(g => g.FondoId);
+            b.Ignore(g => g.TieneComprobante);
+        });
+
+        // Entregas (M10); los recibos que incluye van como JSON en la misma fila.
+        modelBuilder.Entity<LocalEntrega>(b =>
+        {
+            b.HasKey(e => e.Id);
+            b.HasIndex(e => e.CobradorId);
+            b.Ignore(e => e.PagoIds);
+            b.Ignore(e => e.DifferenceCents);
         });
 
         modelBuilder.Entity<AuditEntry>(b =>

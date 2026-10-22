@@ -1,9 +1,8 @@
-# Cómo probar SINAGUA (M0 a M7)
+# Cómo probar SINAGUA (M0 a M12)
 
-Guía paso a paso para revisar lo construido hasta ahora: inicio de sesión, trabajo sin
-internet, gestión de usuarios, bitácora, padrón (familias, habitantes y viviendas) y cuotas
-con sus cargos mensuales, cobradores con sus viviendas asignadas y cobranza con recibo.
-Todavía no hay gastos ni entregas.
+Guía paso a paso para revisar la app completa: inicio de sesión, trabajo sin internet,
+usuarios, bitácora, padrón, cuotas y multas, cobranza con recibo, ingresos extras, gastos con
+comprobante, entregas y cortes, alertas y reportes en PDF.
 
 ## Cuentas de prueba
 
@@ -138,7 +137,7 @@ Marca cada punto cuando lo hayas comprobado.
 ### Menú según el rol
 
 - [ ] Con `admin@sanisidro.test` ves todos los módulos, incluido **Usuarios y permisos**.
-- [ ] Con `cobrador@sanisidro.test` solo ves **Inicio**, **Mis viviendas**, **Cobranza** y **Entregas y cortes**.
+- [ ] Con `cobrador@sanisidro.test` solo ves **Inicio**, **Cobranza** y **Entregas y cortes**.
 - [ ] Con `superadmin@sinagua.test` solo ves **Comunidades**.
 
 ### Trabajar sin internet
@@ -287,8 +286,8 @@ pestañas, **Familias**, **Habitantes** y **Viviendas**.
 - [ ] En la **Bitácora**, filtra por tipo **Padrón**: "Ana María López registró a la familia
       Martínez Luna en Calle Morelos 5.", "… dio de baja a la familia …" con su motivo, y los
       cambios como **Antes → Ahora** (Titular, Domicilio, Teléfono…).
-- [ ] Con `cobrador@sanisidro.test` no aparece **Padrón** en el menú: ve solo sus viviendas
-      en **Mis viviendas** (M6).
+- [ ] Con `cobrador@sanisidro.test` no aparece **Padrón** en el menú; busca a los titulares en
+      **Cobranza**.
 - [ ] Una comunidad no ve el padrón de la otra: `admin@lacanada.test` no ve ninguna de estas familias.
 
 Capturas de referencia: `docs/capturas/padron-*.png` (claro y oscuro).
@@ -320,34 +319,6 @@ pestañas: **Cuotas por mes**, **Multas** e **Historial de montos**.
       "… asignó una multa de $100.00 a la familia …" y las anulaciones.
 
 Capturas de referencia: `docs/capturas/cuotas-*.png`.
-
-### Cobradores (M6)
-
-Entra como `admin@sanisidro.test`, pulsa **Sincronizar** y ve a **Cobradores**.
-
-- [ ] Ves a "José Martínez Ruiz" con **3 viviendas**. Haz clic: el panel muestra sus viviendas
-      asignadas (con las familias y desde cuándo).
-- [ ] En **Agregar viviendas** marca "Camino al Salto 21" y pulsa **Asignar 1 vivienda(s)**.
-      Ahora tiene 4. Quita una con **Quitar**: deja de ser suya (no se borra: queda en el historial).
-- [ ] Desmarca **Solo viviendas sin cobrador**: cada vivienda dice de quién es ahora ("Ahora: …").
-      Si eliges una de otro cobrador, se le quita a él y pasa a este (una vivienda tiene un solo
-      cobrador a la vez).
-- [ ] Con el botón **+** eliges primero el cobrador y luego las viviendas.
-- [ ] Registra otro cobrador en **Usuarios y permisos**, vuelve y usa **Pasar todas a otro
-      cobrador**: todas las viviendas de José pasan al nuevo.
-- [ ] Desactiva a un cobrador con viviendas en **Usuarios y permisos**: avisa que hay que
-      reasignarlas, y en Cobradores aparece con la etiqueta **Reasignar**.
-- [ ] **El cobrador solo ve lo suyo:** cierra sesión y entra como `cobrador@sanisidro.test`.
-      Pulsa **Sincronizar** y ve a **Mis viviendas**: solo aparecen sus viviendas, con cada
-      familia, su titular, el teléfono y lo que debe ("1 mes(es) · $150.00" si ya se generaron
-      cargos). No ve las demás familias, ni usuarios, ni cuotas, ni bitácora.
-- [ ] Vuelve como administradora, asígnale o quítale una vivienda y sincroniza; al entrar de
-      nuevo como cobrador y sincronizar, su lista cambia.
-- [ ] Sin internet el cobrador sigue viendo sus viviendas con lo último que descargó.
-- [ ] En la **Bitácora**, tipo **Cobradores**: "… asignó Calle 1 a José Martínez Ruiz." (y quién
-      la cobraba antes) y "… quitó … a …".
-
-Capturas de referencia: `docs/capturas/cobradores-*.png`.
 
 ### Cobranza (M7)
 
@@ -426,6 +397,52 @@ datos de ejemplo, `docker compose exec api php artisan db:seed --class=DemoSeede
 - [ ] En la **Bitácora**, tipo **Ingresos extras**: "… registró un ingreso de $… en …".
 
 Capturas de referencia: `docs/capturas/ingresos-*.png` y `docs/capturas/cobranza-deben-*.png`.
+
+### Gastos (M9)
+
+Primero actualiza el servidor (una vez): `docker compose exec api php artisan migrate`.
+
+- [ ] En **Gastos**, arriba hay una tarjeta por fondo con su saldo: **Cuotas del agua** (lo
+      cobrado) y una por cada categoría de Ingresos extras. Clic en una = ver solo sus gastos.
+- [ ] El **+** registra un gasto: de qué fondo sale, en qué se gastó, monto, fecha, nota y el
+      comprobante (foto o PDF, con **Elegir archivo**). Si el monto es mayor a lo que hay en el
+      fondo, no lo deja ("En … solo hay $…").
+- [ ] Guarda uno sin comprobante: queda "Sin comprobante". Ábrelo y usa **Adjuntar**; con
+      internet se sube solo al sincronizar. **Ver** lo abre (en otro equipo lo descarga).
+- [ ] Anula un gasto con motivo: el dinero vuelve a su fondo (también baja/sube la tarjeta en
+      Ingresos extras).
+- [ ] En la **Bitácora**, tipo **Gastos**: "… registró un gasto de $… por «…», del fondo …".
+
+### Entregas y cortes (M10)
+
+- [ ] Cobra algo como `cobrador@sanisidro.test` y sincroniza. En **Entregas y cortes → Por
+      entregar** ve su corte: recibos y total. **Imprimir corte** abre el PDF con líneas de firma.
+- [ ] Entra como `admin@sanisidro.test`: en **Por entregar** aparece cada quien que cobró con lo
+      que tiene. Abre el de José, escribe lo que contaste y **Registrar entrega**. Si no coincide
+      ("Faltan $50.00") pide explicar en la nota.
+- [ ] En **Entregas hechas** queda la entrega: completa o con su diferencia. Anúlala con motivo:
+      sus recibos vuelven a **Por entregar**.
+- [ ] Un recibo no se entrega dos veces, ni aunque dos equipos lo registren sin internet (el
+      segundo queda "No aceptada").
+
+### Alertas (M11)
+
+- [ ] **Alertas** muestra lo que hay que revisar, lo grave primero: entregas con faltante o
+      sobrante, recibos anulados que ya se habían entregado, fondos en negativo, gastos sin
+      comprobante, dinero con más de 7 días sin entregar y cambios que el servidor no aceptó.
+- [ ] Cada una tiene un botón que lleva a su pantalla; al resolverla (adjuntar el comprobante,
+      por ejemplo) desaparece. En **Inicio** el administrador ve "Hay N alertas por revisar".
+
+### Reportes (M12)
+
+- [ ] En **Reportes** elige **Este mes**, **Mes pasado**, **Este año** o las fechas. Arriba ves
+      lo que entró, lo que salió y el saldo de todos los fondos.
+- [ ] **Ver e imprimir** abre el PDF (de ahí Cmd+P / Ctrl+P) y **Guardar PDF** lo guarda:
+      Resumen del periodo, Cobranza por cobrador, Adeudos, Gastos e Ingresos extras.
+- [ ] Funciona sin internet con lo último sincronizado.
+
+Capturas de referencia: `docs/capturas/gastos-*.png`, `entregas-*.png`, `alertas-*.png`,
+`reportes-*.png` y los ejemplos `corte-ejemplo.pdf` y `reporte-resumen-ejemplo.pdf`.
 
 ### Cierre por inactividad
 

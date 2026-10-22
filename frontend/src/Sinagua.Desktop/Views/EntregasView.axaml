@@ -1,0 +1,222 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Sinagua.Desktop.ViewModels"
+             xmlns:c="using:Sinagua.Desktop.Controls"
+             x:Class="Sinagua.Desktop.Views.EntregasView"
+             x:DataType="vm:EntregasViewModel">
+
+    <c:ListPageLayout IsFormOpen="{Binding IsFormOpen}" FormTitle="{Binding FormTitle}" FormSubtitle="{Binding FormSubtitle}"
+                      CloseCommand="{Binding CloseFormCommand}" Notice="{Binding Notice}" FormWidth="520">
+
+        <c:ListPageLayout.Toolbar>
+            <Grid ColumnDefinitions="Auto,16,*,Auto">
+                <Border Classes="segmented tabs">
+                    <StackPanel Orientation="Horizontal" Spacing="2">
+                        <ToggleButton IsChecked="{Binding IsPorEntregar}" AutomationProperties.Name="Por entregar">
+                            <StackPanel Orientation="Horizontal" Spacing="7">
+                                <PathIcon Data="{StaticResource IconCash}" Width="15" Height="15" />
+                                <TextBlock Text="Por entregar" />
+                            </StackPanel>
+                        </ToggleButton>
+                        <ToggleButton IsChecked="{Binding IsHechas}" AutomationProperties.Name="Entregas hechas">
+                            <StackPanel Orientation="Horizontal" Spacing="7">
+                                <PathIcon Data="{StaticResource IconCheck}" Width="15" Height="15" />
+                                <TextBlock Text="Entregas hechas" />
+                            </StackPanel>
+                        </ToggleButton>
+                    </StackPanel>
+                </Border>
+                <TextBlock Grid.Column="2" Text="{Binding Resumen}" FontWeight="SemiBold" VerticalAlignment="Center" />
+                <TextBlock Grid.Column="3" Text="{Binding PageLabel}" Classes="muted small" VerticalAlignment="Center" IsVisible="{Binding IsHechas}" />
+            </Grid>
+        </c:ListPageLayout.Toolbar>
+
+        <c:ListPageLayout.Table>
+            <Border Classes="card" Padding="0">
+                <Panel>
+                    <!-- Por entregar: un renglón por persona -->
+                    <Grid RowDefinitions="Auto,*" IsVisible="{Binding IsPorEntregar}">
+                        <Border Background="{DynamicResource SurfaceAlt}" Padding="28,10" CornerRadius="8,8,0,0"
+                                BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1">
+                            <Grid ColumnDefinitions="*,*,160">
+                                <TextBlock Classes="label" Text="QUIÉN COBRÓ" />
+                                <TextBlock Grid.Column="1" Classes="label" Text="RECIBOS" />
+                                <TextBlock Grid.Column="2" Classes="label" Text="POR ENTREGAR" />
+                            </Grid>
+                        </Border>
+                        <ListBox Grid.Row="1" Classes="rows" ItemsSource="{Binding Cortes}" SelectedItem="{Binding SelectedCorte}" Margin="8">
+                            <ListBox.ItemTemplate>
+                                <DataTemplate x:DataType="vm:CorteRowViewModel">
+                                    <Grid ColumnDefinitions="Auto,*,*,160">
+                                        <Border Classes="avatar" Margin="0,0,12,0">
+                                            <TextBlock Text="{Binding Initials}" />
+                                        </Border>
+                                        <TextBlock Grid.Column="1" Text="{Binding Nombre}" FontWeight="SemiBold" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                        <TextBlock Grid.Column="2" Text="{Binding Detalle}" VerticalAlignment="Center" />
+                                        <TextBlock Grid.Column="3" Text="{Binding Total}" Classes="mono" FontSize="15" FontWeight="Bold" VerticalAlignment="Center" />
+                                    </Grid>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+                    </Grid>
+
+                    <!-- Entregas hechas -->
+                    <Grid RowDefinitions="Auto,*,Auto" IsVisible="{Binding IsHechas}">
+                        <Border Background="{DynamicResource SurfaceAlt}" Padding="28,10" CornerRadius="8,8,0,0"
+                                BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1">
+                            <Grid ColumnDefinitions="140,*,120,120,180">
+                                <TextBlock Classes="label" Text="FECHA" />
+                                <TextBlock Grid.Column="1" Classes="label" Text="ENTREGÓ" />
+                                <TextBlock Grid.Column="2" Classes="label" Text="ESPERADO" />
+                                <TextBlock Grid.Column="3" Classes="label" Text="RECIBIDO" />
+                                <TextBlock Grid.Column="4" Classes="label" Text="ESTADO" />
+                            </Grid>
+                        </Border>
+                        <ListBox Grid.Row="1" Classes="rows" ItemsSource="{Binding Entregas}" SelectedItem="{Binding SelectedEntrega}" Margin="8">
+                            <ListBox.ItemTemplate>
+                                <DataTemplate x:DataType="vm:EntregaRowViewModel">
+                                    <Grid ColumnDefinitions="140,*,120,120,180">
+                                        <TextBlock Text="{Binding Fecha}" VerticalAlignment="Center" />
+                                        <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,12,0">
+                                            <TextBlock Text="{Binding Cobrador}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                            <TextBlock Text="{Binding Receptor}" Classes="muted small" TextTrimming="CharacterEllipsis" />
+                                        </StackPanel>
+                                        <TextBlock Grid.Column="2" Text="{Binding Esperado}" Classes="mono" VerticalAlignment="Center" />
+                                        <TextBlock Grid.Column="3" Text="{Binding Recibido}" Classes="mono" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                        <WrapPanel Grid.Column="4" VerticalAlignment="Center">
+                                            <Border Classes="pill" IsVisible="{Binding IsVoided}" Margin="0,2,6,2" ToolTip.Tip="{Binding VoidReason}">
+                                                <TextBlock Text="Anulada" />
+                                            </Border>
+                                            <Border Classes="pill success" IsVisible="{Binding Cuadra}" Margin="0,2,6,2">
+                                                <TextBlock Text="Completa" />
+                                            </Border>
+                                            <Border Classes="pill danger" IsVisible="{Binding HasDiferencia}" Margin="0,2,6,2" ToolTip.Tip="{Binding Nota}">
+                                                <TextBlock Text="{Binding Diferencia}" />
+                                            </Border>
+                                            <Border Classes="pill warning" IsVisible="{Binding IsPending}" Margin="0,2,6,2" ToolTip.Tip="Guardada en este equipo; se enviará cuando haya internet">
+                                                <TextBlock Text="Pendiente" />
+                                            </Border>
+                                            <Border Classes="pill danger" IsVisible="{Binding IsRejected}" Margin="0,2,6,2" ToolTip.Tip="{Binding Message}">
+                                                <TextBlock Text="No aceptada" />
+                                            </Border>
+                                        </WrapPanel>
+                                    </Grid>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+                        <Border Grid.Row="2" Padding="16,12" BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <Button Classes="outline" Content="Anterior" Command="{Binding PreviousPageCommand}" />
+                                <Button Classes="outline" Content="Siguiente" Command="{Binding NextPageCommand}" />
+                            </StackPanel>
+                        </Border>
+                    </Grid>
+
+                    <TextBlock Text="{Binding EmptyMessage}" Classes="muted" HorizontalAlignment="Center" VerticalAlignment="Center"
+                               IsVisible="{Binding EmptyMessage, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                </Panel>
+            </Border>
+        </c:ListPageLayout.Table>
+
+        <c:ListPageLayout.Form>
+            <StackPanel Spacing="10">
+                <!-- Recibos del corte o de la entrega -->
+                <Border Classes="listbox" Padding="12,8">
+                    <ItemsControl ItemsSource="{Binding Recibos}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="vm:CorteReciboViewModel">
+                                <Grid ColumnDefinitions="100,*,Auto" Margin="0,4">
+                                    <TextBlock Text="{Binding Folio}" Classes="mono" FontWeight="SemiBold" />
+                                    <StackPanel Grid.Column="1" Margin="0,0,8,0">
+                                        <TextBlock Text="{Binding Titular}" TextTrimming="CharacterEllipsis" />
+                                        <TextBlock Text="{Binding Fecha}" Classes="muted small" />
+                                    </StackPanel>
+                                    <TextBlock Grid.Column="2" Text="{Binding Total}" Classes="mono" />
+                                </Grid>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </Border>
+
+                <!-- Corte: imprimir y, el administrador, recibir el dinero -->
+                <StackPanel Spacing="8" IsVisible="{Binding IsCorte}">
+                    <Button Classes="outline" Command="{Binding ImprimirCorteCommand}" HorizontalAlignment="Left">
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                            <PathIcon Data="{StaticResource IconPrint}" Width="14" Height="14" />
+                            <TextBlock Text="Imprimir corte" />
+                        </StackPanel>
+                    </Button>
+                    <Border Classes="card" Padding="16" IsVisible="{Binding IsAdmin}">
+                        <StackPanel Spacing="6">
+                            <TextBlock FontWeight="SemiBold" Text="Recibir el dinero" />
+                            <TextBlock Classes="muted small" TextWrapping="Wrap"
+                                       Text="Cuente el dinero y escriba cuánto recibió. Si no coincide con el corte, explique por qué." />
+                            <TextBlock Classes="label" Text="Dinero contado *" Margin="0,4,0,0" />
+                            <TextBox Text="{Binding Counted}">
+                                <TextBox.InnerLeftContent>
+                                    <TextBlock Text="$" Classes="muted" VerticalAlignment="Center" Margin="10,0,0,0" />
+                                </TextBox.InnerLeftContent>
+                            </TextBox>
+                            <TextBlock Text="{Binding DiferenciaLabel}" TextWrapping="Wrap" FontWeight="SemiBold" Classes.negative="{Binding HasDiferencia}" />
+                            <TextBlock Classes="label" Text="Nota" Margin="0,4,0,0" />
+                            <TextBox Text="{Binding Note}" Watermark="Ej. Faltó un billete de $50; lo trae mañana" MaxLength="255" />
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+
+                <!-- Entrega hecha -->
+                <StackPanel Spacing="8" IsVisible="{Binding IsEntrega}">
+                    <Border Classes="listbox" Padding="16,12">
+                        <StackPanel Spacing="4">
+                            <Grid ColumnDefinitions="*,Auto">
+                                <TextBlock Text="Esperado" Classes="muted" />
+                                <TextBlock Grid.Column="1" Text="{Binding SelectedEntrega.Esperado}" Classes="mono" />
+                            </Grid>
+                            <Grid ColumnDefinitions="*,Auto">
+                                <TextBlock Text="Recibido" FontWeight="SemiBold" />
+                                <TextBlock Grid.Column="1" Text="{Binding SelectedEntrega.Recibido}" Classes="mono" FontWeight="Bold" />
+                            </Grid>
+                            <TextBlock Text="{Binding SelectedEntrega.Diferencia}" FontWeight="SemiBold" Classes.negative="{Binding SelectedEntrega.HasDiferencia}" />
+                            <TextBlock Text="{Binding SelectedEntrega.Nota}" TextWrapping="Wrap" IsVisible="{Binding SelectedEntrega.HasNota}" />
+                            <TextBlock Text="{Binding SelectedEntrega.Receptor}" Classes="muted small" />
+                        </StackPanel>
+                    </Border>
+                    <Border Classes="notice" IsVisible="{Binding SelectedEntrega.IsVoided}">
+                        <TextBlock Text="{Binding SelectedEntrega.VoidReason}" TextWrapping="Wrap" />
+                    </Border>
+                    <Border Classes="card deactivate" Padding="16" IsVisible="{Binding CanVoid}">
+                        <StackPanel Spacing="8">
+                            <TextBlock FontWeight="SemiBold" Text="Anular esta entrega" />
+                            <TextBlock Classes="muted small" TextWrapping="Wrap"
+                                       Text="No se borra: queda anulada con su motivo y sus recibos vuelven a quedar por entregar." />
+                            <TextBlock Classes="label" Text="Motivo *" Margin="0,4,0,0" />
+                            <TextBox Text="{Binding VoidReason}" Watermark="Ej. Se registró a la persona equivocada" MaxLength="190" />
+                            <Button Classes="danger" Command="{Binding VoidCommand}" HorizontalAlignment="Right">
+                                <TextBlock Text="Anular entrega" FontWeight="SemiBold" />
+                            </Button>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+
+                <Border IsVisible="{Binding HasMessage}" Classes="okbox errorbox">
+                    <TextBlock Text="{Binding Message}" TextWrapping="Wrap" />
+                </Border>
+            </StackPanel>
+        </c:ListPageLayout.Form>
+
+        <c:ListPageLayout.FormFooter>
+            <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
+                <Button Classes="ghost" Content="Cerrar" Command="{Binding CloseFormCommand}" />
+                <Button Classes="primary" Content="Registrar entrega" Command="{Binding RecibirCommand}" Padding="22,8">
+                    <Button.IsVisible>
+                        <MultiBinding Converter="{x:Static BoolConverters.And}">
+                            <Binding Path="IsCorte" />
+                            <Binding Path="IsAdmin" />
+                        </MultiBinding>
+                    </Button.IsVisible>
+                </Button>
+            </StackPanel>
+        </c:ListPageLayout.FormFooter>
+    </c:ListPageLayout>
+
+</UserControl>

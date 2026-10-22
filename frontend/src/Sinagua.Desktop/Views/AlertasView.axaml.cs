@@ -2,9 +2,9 @@ using Avalonia.Controls;
 
 namespace Sinagua.Desktop.Views;
 
-public partial class CobradoresView : UserControl
+public partial class AlertasView : UserControl
 {
-    public CobradoresView()
+    public AlertasView()
     {
         InitializeComponent();
     }

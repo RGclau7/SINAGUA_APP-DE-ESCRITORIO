@@ -20,9 +20,13 @@ public class ModuleViewModel(string title, string milestone, string description,
 
     public const string IngresosKey = "Ingresos extras";
 
-    public const string CobradoresKey = "Cobradores";
+    public const string GastosKey = "Gastos";
 
-    public const string MisViviendasKey = "Mis viviendas";
+    public const string EntregasKey = "Entregas y cortes";
+
+    public const string AlertasKey = "Alertas";
+
+    public const string ReportesKey = "Reportes";
 
     public const string CobranzaKey = "Cobranza";
 

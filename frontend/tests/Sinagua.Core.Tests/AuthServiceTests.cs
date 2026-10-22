@@ -315,5 +315,9 @@ public sealed class AuthServiceTests : IDisposable
         public Task<IReadOnlyList<CommunitySummary>> ListCommunitiesAsync(CancellationToken ct = default) => inner.ListCommunitiesAsync(ct);
 
         public Task<CommunitySummary> CreateCommunityAsync(CreateCommunityRequest request, CancellationToken ct = default) => inner.CreateCommunityAsync(request, ct);
+
+        public Task UploadComprobanteAsync(Guid gastoId, Guid deviceId, string filePath, CancellationToken ct = default) => inner.UploadComprobanteAsync(gastoId, deviceId, filePath, ct);
+
+        public Task<ComprobanteFile> DownloadComprobanteAsync(Guid gastoId, CancellationToken ct = default) => inner.DownloadComprobanteAsync(gastoId, ct);
     }
 }
