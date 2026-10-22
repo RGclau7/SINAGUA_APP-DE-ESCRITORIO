@@ -53,7 +53,7 @@
         </Border>
 
         <!-- Contenido -->
-        <Grid Grid.Column="1" RowDefinitions="Auto,*,Auto">
+        <Grid Grid.Column="1" RowDefinitions="Auto,*">
             <!-- Barra superior -->
             <Border Padding="28,16" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1" Background="{DynamicResource Surface}">
                 <Grid ColumnDefinitions="Auto,*,Auto">
@@ -63,12 +63,11 @@
                     </Button>
                     <StackPanel Grid.Column="1" VerticalAlignment="Center">
                         <TextBlock Classes="h2" Text="{Binding SelectedModule.Title}" FontSize="18" />
-                        <TextBlock Classes="muted small" Text="{Binding SelectedModule.Description}" TextTrimming="CharacterEllipsis" />
                     </StackPanel>
 
                     <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
                         <!-- En línea / sin conexión y pendientes -->
-                        <Border Background="{DynamicResource SurfaceAlt}" CornerRadius="8" Padding="12,0" Height="36">
+                        <Border Background="{DynamicResource SurfaceAlt}" CornerRadius="8" Padding="12,0" Height="36" ToolTip.Tip="{Binding Connection.SyncMessage}">
                             <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
                                 <Ellipse Classes="status" Classes.online="{Binding Connection.IsOnline}" VerticalAlignment="Center" />
                                 <TextBlock Text="{Binding Connection.StatusText}" FontWeight="Medium" VerticalAlignment="Center" />
@@ -88,9 +87,6 @@
             <!-- Cada pantalla maneja su propio desplazamiento (las tablas tienen el suyo y el botón "+" queda fijo). -->
             <ContentControl Grid.Row="1" Content="{Binding CurrentContent}" ClipToBounds="True" ZIndex="1" />
 
-            <Border Grid.Row="2" Padding="28,8" BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0">
-                <TextBlock Classes="muted small" Text="{Binding Connection.SyncMessage}" />
-            </Border>
         </Grid>
     </Grid>
 

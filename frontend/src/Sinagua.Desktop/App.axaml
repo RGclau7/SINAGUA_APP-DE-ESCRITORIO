@@ -183,6 +183,11 @@
         <Style Selector="Border.errorbox TextBlock">
             <Setter Property="Foreground" Value="{DynamicResource DangerText}" />
         </Style>
+        <!-- Anterior / Siguiente solo se ven cuando se pueden usar. -->
+        <Style Selector="Button.pager:disabled">
+            <Setter Property="IsVisible" Value="False" />
+        </Style>
+
         <Style Selector="Border.okbox">
             <Setter Property="Background" Value="{DynamicResource SuccessSoft}" />
             <Setter Property="BorderThickness" Value="0" />
