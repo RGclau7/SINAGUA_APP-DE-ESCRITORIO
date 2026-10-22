@@ -57,6 +57,7 @@ public class ViviendasChangeApplier : PadronChangeApplier<LocalVivienda>
         record.Address = Text(payload, "address") ?? "";
         record.Neighborhood = Text(payload, "neighborhood");
         record.Reference = Text(payload, "reference");
+        record.PaqueteId = Text(payload, "paquete_id");
         record.AddressKey = PadronDirectory.AddressKey(record.Address, record.Neighborhood);
     }
 }

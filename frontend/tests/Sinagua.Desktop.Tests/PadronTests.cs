@@ -50,7 +50,8 @@ public class PadronTests
         foreach (var f in families)
         {
             var result = await padron.RegisterFamilyAsync(Admin, new FamilyRegistration(null, f.Address, f.Neighborhood, null, null,
-                new HabitanteForm(f.Given, f.Paternal, f.Maternal, f.Phone), ConfirmSharedAddress: true));
+                new HabitanteForm(f.Given, f.Paternal, f.Maternal, f.Phone), ConfirmSharedAddress: true,
+                PaqueteId: f.Address == "Calle del Pozo 3" ? "p2" : null));
             Assert.True(result.Success, result.Error);
         }
         var perez = (await padron.ListFamiliasAsync(Admin, "Pérez Gómez")).Rows[0].Familia.Id;
@@ -108,7 +109,13 @@ public class PadronTests
         Assert.True(familias.IsFormOpen);
         Assert.Equal("Marque la casilla para confirmar que es otro titular en la misma casa.", familias.Message);
 
+        // La casa tiene el Paquete 1 (una familia): hay que elegir un paquete con más lugar.
         familias.ConfirmShared = true;
+        await familias.SaveCommand.ExecuteAsync(null);
+        Assert.True(familias.IsFormOpen);
+        Assert.Contains("permite hasta 1 familia(s)", familias.Message);
+
+        familias.FormPaquete = familias.Paquetes.Single(p => p.Id == "p2");
         await familias.SaveCommand.ExecuteAsync(null);
         Assert.False(familias.IsFormOpen);
         var vivienda = vm.Viviendas.Rows.Single(r => r.Address == "Calle Hidalgo 10");

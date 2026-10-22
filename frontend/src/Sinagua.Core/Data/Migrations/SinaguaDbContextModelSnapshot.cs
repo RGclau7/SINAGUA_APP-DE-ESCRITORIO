@@ -254,6 +254,10 @@ namespace Sinagua.Core.Data.Migrations
                     b.Property<long>("MultaCents")
                         .HasColumnType("INTEGER");
 
+                    b.Property<string>("PaquetesJson")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
                     b.Property<int>("PeriodicidadMeses")
                         .HasColumnType("INTEGER");
 
@@ -777,6 +781,9 @@ namespace Sinagua.Core.Data.Migrations
                         .HasColumnType("INTEGER");
 
                     b.Property<string>("Neighborhood")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("PaqueteId")
                         .HasColumnType("TEXT");
 
                     b.Property<string>("Reference")

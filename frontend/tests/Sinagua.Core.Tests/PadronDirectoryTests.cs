@@ -34,8 +34,8 @@ public sealed class PadronDirectoryTests : IDisposable
     }
 
     private static FamilyRegistration Family(string address = "Calle Hidalgo 10", string? neighborhood = "Barrio Alto",
-        string given = "José", string paternal = "López", string? maternal = "Ruiz", string? phone = "415 123 4567", bool confirm = false)
-        => new(null, address, neighborhood, null, null, new HabitanteForm(given, paternal, maternal, phone), confirm);
+        string given = "José", string paternal = "López", string? maternal = "Ruiz", string? phone = "415 123 4567", bool confirm = false, string? paquete = null)
+        => new(null, address, neighborhood, null, null, new HabitanteForm(given, paternal, maternal, phone), confirm, PaqueteId: paquete);
 
     private async Task<List<OutboxMessage>> OutboxAsync()
     {
@@ -77,7 +77,7 @@ public sealed class PadronDirectoryTests : IDisposable
     [Fact]
     public async Task Second_family_at_same_address_asks_and_then_shares_the_vivienda()
     {
-        var first = await _padron.RegisterFamilyAsync(_admin, Family());
+        var first = await _padron.RegisterFamilyAsync(_admin, Family(paquete: "p2"));
 
         var again = await _padron.RegisterFamilyAsync(_admin, Family(" calle  HIDALGO #10 ", "barrio alto", "Rosa", "Martínez", null, null));
         Assert.False(again.Success);

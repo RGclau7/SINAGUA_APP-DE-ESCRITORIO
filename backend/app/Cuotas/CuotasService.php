@@ -203,7 +203,7 @@ class CuotasService
 
     /**
      * Familias a las que se les genera el cargo. Las casas con paquete pagan una sola cuota, a
-     * nombre de su familia titular (la de menor id: el escritorio usa el mismo criterio); las
+     * nombre de su familia titular (la primera por nombre y, si empatan, por id: el escritorio usa el mismo criterio); las
      * casas sin paquete, una por familia. Una casa que ya tiene cargo en el periodo se omite.
      *
      * @param  list<string>  $charged  Familias que ya tienen la cuota del periodo.
@@ -235,7 +235,7 @@ class CuotasService
             if ($cobradasPorCasa->has($viviendaId)) {
                 continue;
             }
-            usort($items, fn ($x, $y) => strcmp($x[0]->id, $y[0]->id));
+            usort($items, fn ($x, $y) => strcmp($x[0]->name, $y[0]->name) ?: strcmp($x[0]->id, $y[0]->id));
             [$titular, $paquete] = $items[0];
             $titular->paquete_cuota_cents = $paquete['cuota_cents'] ?? null;
             $out->push($titular);

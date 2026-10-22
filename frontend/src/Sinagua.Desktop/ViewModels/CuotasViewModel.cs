@@ -939,6 +939,28 @@ public partial class MultasViewModel : CuotasPageViewModel
 
 public record PeriodicidadOption(int Meses, string Label);
 
+/// <summary>Un paquete de casa en la lista editable: nombre, cuántas familias caben y cuota al mes.</summary>
+public partial class PaqueteRowViewModel(string id, bool isNew) : ObservableObject
+{
+    [ObservableProperty]
+    private string _name = "";
+
+    [ObservableProperty]
+    private int _familias = 1;
+
+    /// <summary>Pesos al mes; vacío = la cuota normal.</summary>
+    [ObservableProperty]
+    private string _cuota = "";
+
+    [ObservableProperty]
+    private bool _activo = true;
+
+    public string Id { get; } = id;
+
+    /// <summary>Un paquete que ya existe no se borra (las casas lo guardan): se desactiva.</summary>
+    public bool IsNew { get; } = isNew;
+}
+
 /// <summary>Un día del mes en el calendario de días de pago.</summary>
 public partial class PayDayViewModel(int day) : ObservableObject
 {
@@ -984,6 +1006,11 @@ public partial class AjustesViewModel : CuotasPageViewModel
 
     [ObservableProperty]
     private string _cobradores = "";
+
+    /// <summary>Paquetes de casa: cuántas familias caben y cuánto se paga al mes.</summary>
+    public ObservableCollection<PaqueteRowViewModel> Paquetes { get; } = [];
+
+    public static int[] FamiliasOpciones { get; } = [.. Enumerable.Range(1, Sinagua.Core.Comunidad.Paquete.MaxFamilias)];
 
     public AjustesViewModel(CuotasViewModel owner, Sinagua.Core.Comunidad.AjustesDirectory? ajustes, UserSession session, ConnectionStatusViewModel connection)
         : base(owner, connection)
@@ -1066,8 +1093,63 @@ public partial class AjustesViewModel : CuotasPageViewModel
         FormMulta = a.MultaCents == 0 ? "0" : (a.MultaCents / 100m).ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
         FormAdelanto = Math.Clamp(a.MesesAdelanto, 0, 12);
         Summary = Sinagua.Core.Comunidad.AjustesDirectory.Describe(a);
+        Paquetes.Clear();
+        foreach (var p in a.Paquetes)
+        {
+            Paquetes.Add(new PaqueteRowViewModel(p.Id, isNew: false)
+            {
+                Name = p.Name,
+                Familias = p.Familias,
+                Cuota = p.CuotaCents is { } pc ? (pc / 100m).ToString("0.##", System.Globalization.CultureInfo.InvariantCulture) : "",
+                Activo = p.Activo,
+            });
+        }
         Cobradores = a.Cobradores.Count == 0 ? "Todavía no hay cobradores registrados." : string.Join(", ", a.Cobradores);
         _loading = false;
+    }
+
+    [RelayCommand]
+    private void AddPaquete()
+        => Paquetes.Add(new PaqueteRowViewModel($"p-{Guid.NewGuid().ToString("N")[..8]}", isNew: true) { Name = $"Paquete {Paquetes.Count + 1}", Familias = 1 });
+
+    [RelayCommand]
+    private void RemovePaquete(PaqueteRowViewModel row)
+    {
+        if (row.IsNew)
+        {
+            Paquetes.Remove(row);
+        }
+    }
+
+    [RelayCommand]
+    private async Task SavePaquetesAsync()
+    {
+        if (_ajustes is null)
+        {
+            return;
+        }
+
+        var list = new List<Sinagua.Core.Comunidad.Paquete>();
+        foreach (var row in Paquetes)
+        {
+            long? cuota = null;
+            if (!string.IsNullOrWhiteSpace(row.Cuota))
+            {
+                cuota = CuotasDirectory.ParseMoney(row.Cuota);
+                if (cuota is null or <= 0)
+                {
+                    await DoneAsync(false, $"Escriba la cuota de «{row.Name}» en pesos, por ejemplo 150 (o déjela vacía para la cuota normal).", "", close: false);
+                    return;
+                }
+            }
+            list.Add(new Sinagua.Core.Comunidad.Paquete(row.Id, row.Name, row.Familias, cuota, row.Activo));
+        }
+
+        var result = await _ajustes.UpdatePaquetesAsync(_session, list);
+        if (await DoneAsync(result.Success, result.Error, "Listo: paquetes guardados.", close: false))
+        {
+            await RefreshAsync();
+        }
     }
 
     [RelayCommand]

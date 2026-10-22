@@ -141,7 +141,8 @@ class DemoSeeder extends Seeder
 
         foreach ($familias as [[$address, $neighborhood, $reference], [$given, $paternal, $maternal, $phone], $shared]) {
             $result = $padron->register($admin, [
-                'vivienda' => ['address' => $address, 'neighborhood' => $neighborhood, 'reference' => $reference],
+                // La casa con dos familias lleva el Paquete 2 (cabe una cuota para dos familias).
+                'vivienda' => ['address' => $address, 'neighborhood' => $neighborhood, 'reference' => $reference, 'paquete_id' => $address === 'Calle del Pozo 3' ? 'p2' : null],
                 'titular' => ['given_names' => $given, 'paternal_surname' => $paternal, 'maternal_surname' => $maternal, 'phone' => $phone],
                 'confirm_shared_address' => $shared,
             ]);

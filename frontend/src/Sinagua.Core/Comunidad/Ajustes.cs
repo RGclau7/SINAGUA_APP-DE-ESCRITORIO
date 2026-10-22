@@ -57,6 +57,18 @@ public class LocalAjustes : SyncableEntity
     [JsonIgnore]
     public string CuotasJson { get; set; } = "[]";
 
+    /// <summary>Paquetes de la comunidad (vacío = los de fábrica).</summary>
+    [JsonIgnore]
+    public string PaquetesJson { get; set; } = "";
+
+    [NotMapped]
+    [JsonPropertyName("paquetes")]
+    public List<Paquete> Paquetes
+    {
+        get => (string.IsNullOrEmpty(PaquetesJson) ? null : JsonSerializer.Deserialize<List<Paquete>>(PaquetesJson)) is { Count: > 0 } list ? list : Paquete.Defaults();
+        set => PaquetesJson = JsonSerializer.Serialize(value);
+    }
+
     [JsonPropertyName("base_updated_at")]
     public string? ServerUpdatedAt { get; set; }
 
@@ -69,6 +81,51 @@ public class LocalAjustes : SyncableEntity
         => (JsonSerializer.Deserialize<List<CuotaMonto>>(CuotasJson) ?? []).Select(c => (c.ValidFrom, c.AmountCents)).OrderBy(c => c.ValidFrom).ToList();
 
     public record CuotaMonto([property: JsonPropertyName("valid_from")] string ValidFrom, [property: JsonPropertyName("amount_cents")] long AmountCents);
+}
+
+/// <summary>
+/// Paquete de una casa: cuántas familias caben y cuánto se paga al mes (null = la cuota general).
+/// Los paquetes no se borran, porque las casas guardan su id: se desactivan.
+/// </summary>
+public record Paquete(
+    [property: JsonPropertyName("id")] string Id,
+    [property: JsonPropertyName("name")] string Name,
+    [property: JsonPropertyName("familias")] int Familias,
+    [property: JsonPropertyName("cuota_cents")] long? CuotaCents,
+    [property: JsonPropertyName("activo")] bool Activo = true)
+{
+    public const int MaxFamilias = 10;
+
+    /// <summary>Los tres de fábrica (1, 2 y 3 familias, con la cuota general).</summary>
+    public static List<Paquete> Defaults() => [new("p1", "Paquete 1", 1, null), new("p2", "Paquete 2", 2, null), new("p3", "Paquete 3", 3, null)];
+
+    /// <summary>El activo de menos familias: el que se propone al registrar una casa.</summary>
+    public static Paquete? Default(IEnumerable<Paquete> paquetes) => paquetes.Where(p => p.Activo).OrderBy(p => p.Familias).FirstOrDefault();
+
+    public static string? Validate(IReadOnlyCollection<Paquete> paquetes)
+    {
+        foreach (var p in paquetes)
+        {
+            if (p.Name.Trim().Length is < 2 or > 60)
+            {
+                return "Escriba el nombre del paquete.";
+            }
+            if (p.Familias is < 1 or > MaxFamilias)
+            {
+                return $"Las familias del paquete van de 1 a {MaxFamilias}.";
+            }
+            if (p.CuotaCents is <= 0)
+            {
+                return "La cuota del paquete debe ser mayor a cero (o déjela vacía para usar la cuota general).";
+            }
+        }
+        if (paquetes.Select(p => p.Id).Distinct().Count() != paquetes.Count)
+        {
+            return "Paquete inválido.";
+        }
+
+        return paquetes.Any(p => p.Activo) ? null : "Debe haber al menos un paquete activo.";
+    }
 }
 
 public record AjustesResult(bool Success, string? Error = null)
@@ -140,6 +197,43 @@ public class AjustesDirectory(IDbContextFactory<SinaguaDbContext> dbFactory)
         ajustes.MesesAdelanto = adelanto;
         db.Record(ajustes, SyncOp.Update);
         await db.SaveChangesAsync(ct);
+        return new AjustesResult(true);
+    }
+
+    /// <summary>
+    /// Cambia los paquetes de la comunidad (el administrador, también sin conexión). Un paquete con
+    /// casas no se quita: se desactiva.
+    /// </summary>
+    public async Task<AjustesResult> UpdatePaquetesAsync(UserSession session, IReadOnlyList<Paquete> paquetes, CancellationToken ct = default)
+    {
+        if (session.Panel != Panels.Admin)
+        {
+            return AjustesResult.Fail("Solo el administrador cambia los paquetes.");
+        }
+        var cleaned = paquetes.Select(p => p with { Name = System.Text.RegularExpressions.Regex.Replace(p.Name.Trim(), @"\s+", " ") }).ToList();
+        if (Paquete.Validate(cleaned) is { } error)
+        {
+            return AjustesResult.Fail(error);
+        }
+
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
+        var ajustes = await db.Set<LocalAjustes>().FirstOrDefaultAsync(ct);
+        if (ajustes is null)
+        {
+            return AjustesResult.Fail("Sincronice una vez con internet antes de cambiar los paquetes.");
+        }
+
+        var kept = cleaned.Select(p => p.Id).ToHashSet();
+        var inUse = await db.Set<LocalVivienda>().Where(v => v.IsActive && v.PaqueteId != null).Select(v => v.PaqueteId!).Distinct().ToListAsync(ct);
+        if (inUse.Any(id => !kept.Contains(id)))
+        {
+            return AjustesResult.Fail("Hay casas con un paquete que no puede quitarse; desactívelo en lugar de borrarlo.");
+        }
+
+        ajustes.Paquetes = cleaned;
+        db.Record(ajustes, SyncOp.Update);
+        await db.SaveChangesAsync(ct);
+
         return new AjustesResult(true);
     }
 
@@ -268,6 +362,7 @@ public class AjustesChangeApplier : IChangeApplier
             ajustes.DiasPagoJson = dp.GetRawText();
         }
         ajustes.CobradoresJson = p.TryGetProperty("cobradores", out var c) && c.ValueKind == JsonValueKind.Array ? c.GetRawText() : "[]";
+        ajustes.PaquetesJson = p.TryGetProperty("paquetes", out var pq) && pq.ValueKind == JsonValueKind.Array ? pq.GetRawText() : "";
         ajustes.CuotasJson = p.TryGetProperty("cuotas", out var q) && q.ValueKind == JsonValueKind.Array ? q.GetRawText() : "[]";
         ajustes.ServerUpdatedAt = p.TryGetProperty("updated_at", out var u) && u.ValueKind == JsonValueKind.String ? u.GetString() : null;
         ajustes.UpdatedAt = change.ChangedAt;

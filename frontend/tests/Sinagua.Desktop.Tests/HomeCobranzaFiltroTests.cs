@@ -48,16 +48,16 @@ public class HomeCobranzaFiltroTests
 
         cobrar.IsDeben = true;
         await cobrar.RefreshAsync();
-        Assert.Equal(5, cobrar.Rows.Count);
+        Assert.Equal(4, cobrar.Rows.Count); // la casa compartida paga una sola cuota
         var first = cobrar.Rows[0];
         Assert.Equal("Ramón Torres", first.Titular);
         Assert.StartsWith("2 periodos y 1 multa · desde ", first.Detalle);
-        Assert.Equal("5 de 5 deben · $1,600.00 por cobrar", cobrar.Resumen);
+        Assert.Equal("4 de 5 deben · $1,300.00 por cobrar", cobrar.Resumen);
 
         cobrar.IsAlCorriente = true;
         await cobrar.RefreshAsync();
-        Assert.Empty(cobrar.Rows);
-        Assert.Equal("Ningún titular está al corriente todavía.", cobrar.EmptyMessage);
+        // Solo la segunda familia de la casa compartida: esa casa paga una sola cuota, a nombre de la otra.
+        Assert.Equal("Ramírez Pérez", Assert.Single(cobrar.Rows).Familia);
 
         // Desmarcar el filtro activo no lo apaga: siempre hay uno elegido.
         cobrar.IsAlCorriente = false;

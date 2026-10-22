@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text;
 using Microsoft.EntityFrameworkCore;
 using Sinagua.Core.Auth;
+using Sinagua.Core.Comunidad;
 using Sinagua.Core.Data;
 using Sinagua.Core.Users;
 
@@ -31,6 +32,15 @@ public record HabitanteRow(LocalHabitante Habitante, string FamiliaName, string 
 public record PadronPage<T>(IReadOnlyList<T> Rows, int Page, int TotalPages, int Total);
 
 /// <summary>Opción para listas desplegables (viviendas, familias, integrantes).</summary>
+/// <summary>Un paquete para elegir en un formulario (Id null = dejar el que ya tiene la casa).</summary>
+public record PaqueteOption(string? Id, string Label)
+{
+    public static PaqueteOption Keep { get; } = new(null, "El que ya tiene la casa");
+
+    public static PaqueteOption From(Paquete p)
+        => new(p.Id, $"{p.Name} · hasta {p.Familias} {(p.Familias == 1 ? "familia" : "familias")} · {(p.CuotaCents is { } c ? $"{PadronDirectory.Money(c)} al mes" : "cuota normal")}");
+}
+
 public record PadronOption(Guid Id, string Label)
 {
     /// <summary>Lo que se escribe y se busca en las listas con búsqueda.</summary>
@@ -48,7 +58,7 @@ public record HabitanteForm(string GivenNames, string PaternalSurname, string? M
 /// escrito (y si ya existe, la misma vivienda).
 /// </summary>
 public record FamilyRegistration(Guid? ViviendaId, string Address, string? Neighborhood, string? Reference,
-    string? FamilyName, HabitanteForm Titular, bool ConfirmSharedAddress = false, string? CuotaEspecial = null);
+    string? FamilyName, HabitanteForm Titular, bool ConfirmSharedAddress = false, string? CuotaEspecial = null, string? PaqueteId = null);
 
 public enum ConfirmationKind
 {
@@ -154,6 +164,13 @@ public class PadronDirectory(IDbContextFactory<SinaguaDbContext> dbFactory, IDeb
             state, message), ct);
     }
 
+    /// <summary>Paquetes activos de la comunidad (más el que ya tiene una casa, aunque esté desactivado), el de menos familias primero.</summary>
+    public async Task<IReadOnlyList<PaqueteOption>> ActivePaquetesAsync(string? includeId = null, CancellationToken ct = default)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
+        return (await PaquetesAsync(db, ct)).Where(p => p.Activo || p.Id == includeId).OrderBy(p => p.Familias).Select(PaqueteOption.From).ToList();
+    }
+
     public async Task<IReadOnlyList<PadronOption>> ActiveViviendasAsync(CancellationToken ct = default)
     {
         await using var db = await dbFactory.CreateDbContextAsync(ct);
@@ -218,6 +235,12 @@ public class PadronDirectory(IDbContextFactory<SinaguaDbContext> dbFactory, IDeb
             return PadronResult.Fail("Elija una vivienda activa.");
         }
 
+        var paquetes = await PaquetesAsync(db, ct);
+        if (form.PaqueteId is not null && paquetes.FirstOrDefault(p => p.Id == form.PaqueteId) is not { Activo: true })
+        {
+            return PadronResult.Fail("Elija un paquete de la lista.");
+        }
+
         if (vivienda is not null)
         {
             if (!form.ConfirmSharedAddress && await SharedAddressMessageAsync(db, vivienda, ct) is { } message)
@@ -234,7 +257,20 @@ public class PadronDirectory(IDbContextFactory<SinaguaDbContext> dbFactory, IDeb
         if (vivienda is null)
         {
             vivienda = NewVivienda(address, neighborhood, Clean(form.Reference));
+            vivienda.PaqueteId = form.PaqueteId ?? Paquete.Default(paquetes)?.Id;
             db.Record(vivienda, SyncOp.Create);
+        }
+        else
+        {
+            if (form.PaqueteId is not null && form.PaqueteId != vivienda.PaqueteId)
+            {
+                vivienda.PaqueteId = form.PaqueteId;
+                db.Record(vivienda, SyncOp.Update);
+            }
+            if (await FitsErrorAsync(db, vivienda, paquetes, ct) is { } full)
+            {
+                return PadronResult.Fail(full);
+            }
         }
 
         var familia = new LocalFamilia { ViviendaId = vivienda.Id, Name = familyName!, CuotaEspecialCents = especial };
@@ -254,7 +290,7 @@ public class PadronDirectory(IDbContextFactory<SinaguaDbContext> dbFactory, IDeb
 
     // ---- Viviendas -----------------------------------------------------------------------
 
-    public async Task<PadronResult> CreateViviendaAsync(UserSession session, string address, string? neighborhood, string? reference, CancellationToken ct = default)
+    public async Task<PadronResult> CreateViviendaAsync(UserSession session, string address, string? neighborhood, string? reference, string? paqueteId = null, CancellationToken ct = default)
     {
         EnsureAdmin(session);
         address = Clean(address) ?? "";
@@ -264,14 +300,21 @@ public class PadronDirectory(IDbContextFactory<SinaguaDbContext> dbFactory, IDeb
         }
 
         await using var db = await dbFactory.CreateDbContextAsync(ct);
+        var paquetes = await PaquetesAsync(db, ct);
+        if (paqueteId is not null && paquetes.FirstOrDefault(p => p.Id == paqueteId) is not { Activo: true })
+        {
+            return PadronResult.Fail("Elija un paquete de la lista.");
+        }
         var vivienda = NewVivienda(address, Clean(neighborhood), Clean(reference));
+        vivienda.PaqueteId = paqueteId ?? Paquete.Default(paquetes)?.Id;
         db.Record(vivienda, SyncOp.Create);
         await db.SaveChangesAsync(ct);
 
         return new PadronResult(true, Id: vivienda.Id);
     }
 
-    public async Task<PadronResult> UpdateViviendaAsync(UserSession session, Guid id, string address, string? neighborhood, string? reference, CancellationToken ct = default)
+    /// <param name="paqueteId">null deja el que tenga.</param>
+    public async Task<PadronResult> UpdateViviendaAsync(UserSession session, Guid id, string address, string? neighborhood, string? reference, string? paqueteId = null, CancellationToken ct = default)
     {
         EnsureAdmin(session);
         address = Clean(address) ?? "";
@@ -285,6 +328,21 @@ public class PadronDirectory(IDbContextFactory<SinaguaDbContext> dbFactory, IDeb
         if (vivienda is null)
         {
             return PadronResult.Fail("Vivienda no encontrada.");
+        }
+
+        if (paqueteId is not null && paqueteId != vivienda.PaqueteId)
+        {
+            var paquetes = await PaquetesAsync(db, ct);
+            if (paquetes.FirstOrDefault(p => p.Id == paqueteId) is not { Activo: true } nuevo)
+            {
+                return PadronResult.Fail("Elija un paquete de la lista.");
+            }
+            var viven = await db.Set<LocalFamilia>().CountAsync(f => f.ViviendaId == id && f.IsActive, ct);
+            if (viven > nuevo.Familias)
+            {
+                return PadronResult.Fail($"En {vivienda.Label} viven {viven} familias y ese paquete solo permite {nuevo.Familias}. Elija un paquete con más familias.");
+            }
+            vivienda.PaqueteId = paqueteId;
         }
 
         vivienda.Address = address;
@@ -316,9 +374,16 @@ public class PadronDirectory(IDbContextFactory<SinaguaDbContext> dbFactory, IDeb
         {
             return PadronResult.Fail("Familia no encontrada.");
         }
-        if (viviendaId != familia.ViviendaId && await db.Set<LocalVivienda>().FindAsync([viviendaId], ct) is not { IsActive: true })
+        if (viviendaId != familia.ViviendaId)
         {
-            return PadronResult.Fail("No se puede mover la familia a una vivienda dada de baja.");
+            if (await db.Set<LocalVivienda>().FindAsync([viviendaId], ct) is not { IsActive: true } destino)
+            {
+                return PadronResult.Fail("No se puede mover la familia a una vivienda dada de baja.");
+            }
+            if (await FitsErrorAsync(db, destino, await PaquetesAsync(db, ct), ct) is { } full)
+            {
+                return PadronResult.Fail(full);
+            }
         }
         if (headId is { } head && headId != familia.HeadId)
         {
@@ -698,6 +763,23 @@ public class PadronDirectory(IDbContextFactory<SinaguaDbContext> dbFactory, IDeb
         }).ToList();
 
         return new PadronPage<TRow>(rows, page, totalPages, total);
+    }
+
+    private static async Task<List<Paquete>> PaquetesAsync(SinaguaDbContext db, CancellationToken ct)
+        => (await db.Set<LocalAjustes>().AsNoTracking().FirstOrDefaultAsync(ct))?.Paquetes ?? Paquete.Defaults();
+
+    /// <summary>Una casa no puede tener más familias activas de las que permite su paquete.</summary>
+    private static async Task<string?> FitsErrorAsync(SinaguaDbContext db, LocalVivienda vivienda, IReadOnlyList<Paquete> paquetes, CancellationToken ct)
+    {
+        if (paquetes.FirstOrDefault(p => p.Id == vivienda.PaqueteId) is not { } paquete)
+        {
+            return null;
+        }
+        var viven = await db.Set<LocalFamilia>().CountAsync(f => f.ViviendaId == vivienda.Id && f.IsActive, ct);
+
+        return viven >= paquete.Familias
+            ? $"{vivienda.Label} tiene el {paquete.Name}, que permite hasta {paquete.Familias} familia(s). Cambie el paquete de la casa para registrar otra."
+            : null;
     }
 
     private static LocalVivienda NewVivienda(string address, string? neighborhood, string? reference) => new()

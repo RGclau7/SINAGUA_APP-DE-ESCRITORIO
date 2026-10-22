@@ -32,7 +32,7 @@ public class ReportesTests
         Assert.Equal(["José Martínez", "2", "$300.00", "$250.00", "-$50.00", "$0.00"], jose);
 
         var adeudos = await reportes.CreateAsync(Admin, TipoReporte.Adeudos, desde, hasta);
-        Assert.Equal(5, adeudos.Tablas[0].Filas.Count);
+        Assert.Equal(4, adeudos.Tablas[0].Filas.Count);
 
         foreach (var tipo in Enum.GetValues<TipoReporte>())
         {

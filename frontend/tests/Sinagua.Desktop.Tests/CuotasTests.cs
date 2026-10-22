@@ -62,16 +62,16 @@ public class CuotasTests
         Assert.False(vm.Periodos.CanGenerateMissing);
         vm.Periodos.FormAmount = "150";
         Assert.True(vm.Periodos.CanGenerateMissing);
-        Assert.Equal("5 familias", vm.Periodos.PreviewMissing);
-        Assert.Equal("$750.00", vm.Periodos.PreviewTotal);
-        Assert.Equal("Asignar a 5 familias", vm.Periodos.SaveLabel);
+        Assert.Equal("4 familias", vm.Periodos.PreviewMissing);
+        Assert.Equal("$600.00", vm.Periodos.PreviewTotal);
+        Assert.Equal("Asignar a 4 familias", vm.Periodos.SaveLabel);
         await vm.Periodos.GenerateCommand.ExecuteAsync(null);
 
         Assert.False(vm.Periodos.IsFormOpen);
-        Assert.StartsWith("Se generaron 5 cargo(s) de", vm.Periodos.Notice);
+        Assert.StartsWith("Se generaron 4 cargo(s) de", vm.Periodos.Notice);
         var row = Assert.Single(vm.Periodos.Rows);
         Assert.Equal("$150.00 por familia", row.AmountLabel);
-        Assert.Equal("$750.00", row.TotalLabel);
+        Assert.Equal("$600.00", row.TotalLabel);
 
         // El mes siguiente propone $150 y se puede cambiar: aplica desde ese mes.
         var next = DateTime.Today.AddMonths(1);
@@ -139,7 +139,7 @@ public class CuotasTests
         Assert.Equal(3, vm.Periodos.Rows.Count);
 
         vm.Periodos.Selected = vm.Periodos.Rows[0];
-        await Wait(() => vm.Periodos.Cargos.Count == 5);
+        await Wait(() => vm.Periodos.Cargos.Count == 4);
         Assert.True(vm.Periodos.IsDetail);
         Assert.False(vm.Periodos.CanGenerateMissing);
 

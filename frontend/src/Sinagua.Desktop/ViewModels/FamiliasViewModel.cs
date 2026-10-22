@@ -61,6 +61,10 @@ public partial class FamiliasViewModel : PadronListViewModel
     [ObservableProperty]
     private PadronOption? _formVivienda;
 
+    /// <summary>Paquete de la casa: cuántas familias caben y la cuota (null = el que ya tenga).</summary>
+    [ObservableProperty]
+    private PaqueteOption? _formPaquete;
+
     [ObservableProperty]
     private string _formFamilyName = "";
 
@@ -100,6 +104,8 @@ public partial class FamiliasViewModel : PadronListViewModel
     public ObservableCollection<FamiliaRowViewModel> Rows { get; } = [];
 
     public ObservableCollection<PadronOption> Viviendas { get; } = [];
+
+    public ObservableCollection<PaqueteOption> Paquetes { get; } = [];
 
     public ObservableCollection<PadronOption> Members { get; } = [];
 
@@ -142,7 +148,27 @@ public partial class FamiliasViewModel : PadronListViewModel
 
     partial void OnFormViviendaChanged(PadronOption? value) => _ = CheckSharedAddressAsync();
 
-    partial void OnUsesNewAddressChanged(bool value) => _ = CheckSharedAddressAsync();
+    partial void OnUsesNewAddressChanged(bool value)
+    {
+        _ = CheckSharedAddressAsync();
+        _ = LoadPaquetesAsync();
+    }
+
+    /// <summary>Casa nueva: se elige un paquete (viene el más chico). Casa registrada: se deja el suyo o se cambia.</summary>
+    private async Task LoadPaquetesAsync()
+    {
+        var list = await Padron.ActivePaquetesAsync();
+        Paquetes.Clear();
+        if (!UsesNewAddress)
+        {
+            Paquetes.Add(PaqueteOption.Keep);
+        }
+        foreach (var p in list)
+        {
+            Paquetes.Add(p);
+        }
+        FormPaquete = Paquetes.FirstOrDefault();
+    }
 
     private async Task CheckSharedAddressAsync()
     {
@@ -256,6 +282,7 @@ public partial class FamiliasViewModel : PadronListViewModel
         SharedWarning = null;
         ConfirmShared = false;
         Members.Clear();
+        _ = LoadPaquetesAsync();
     }
 
     protected override void CloseForm()
@@ -278,7 +305,7 @@ public partial class FamiliasViewModel : PadronListViewModel
                 UsesNewAddress ? null : FormVivienda!.Id,
                 FormAddress, FormNeighborhood, FormReference, FormFamilyName,
                 new HabitanteForm(FormGivenNames, FormPaternalSurname, FormMaternalSurname, FormPhone),
-                ConfirmShared, FormCuotaEspecial);
+                ConfirmShared, FormCuotaEspecial, FormPaquete?.Id);
             var result = await Padron.RegisterFamilyAsync(Session, form);
             if (result.Confirmation == ConfirmationKind.SharedAddress)
             {

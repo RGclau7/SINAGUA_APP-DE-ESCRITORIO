@@ -42,6 +42,9 @@ public class LocalVivienda : PadronRecord
     /// <summary>Referencia para encontrarla ("frente a la capilla").</summary>
     public string? Reference { get; set; }
 
+    /// <summary>Paquete de la casa (id de uno de los paquetes de la comunidad): cuántas familias caben y la cuota.</summary>
+    public string? PaqueteId { get; set; }
+
     /// <summary>Domicilio normalizado para reconocerlo aunque se escriba distinto; no viaja al servidor.</summary>
     [JsonIgnore]
     public string AddressKey { get; set; } = "";

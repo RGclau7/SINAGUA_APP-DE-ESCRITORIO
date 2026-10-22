@@ -1,6 +1,7 @@
 using System.Globalization;
 using Microsoft.EntityFrameworkCore;
 using Sinagua.Core.Auth;
+using Sinagua.Core.Comunidad;
 using Sinagua.Core.Data;
 using Sinagua.Core.Padron;
 using Sinagua.Core.Users;
@@ -137,12 +138,10 @@ public class CuotasDirectory(IDbContextFactory<SinaguaDbContext> dbFactory, Time
         var periodo = await db.Set<LocalPeriodo>().AsNoTracking().FirstOrDefaultAsync(p => p.Year == year && p.Month == month, ct);
         var cuota = periodo is null ? await CuotaForAsync(db, year, month, ct) : await db.Set<LocalCuota>().FindAsync([periodo.CuotaId], ct);
         var amount = periodo?.AmountCents ?? cuota?.AmountCents ?? 0;
-        var missingIds = await MissingFamiliasAsync(db, periodo?.Id, ct);
-        var especiales = await db.Set<LocalFamilia>().Where(f => missingIds.Contains(f.Id) && f.CuotaEspecialCents != null)
-            .ToDictionaryAsync(f => f.Id, f => f.CuotaEspecialCents!.Value, ct);
-        var total = missingIds.Sum(id => especiales.GetValueOrDefault(id, amount));
+        var missing = await MissingFamiliasAsync(db, periodo?.Id, ct);
+        var total = missing.Sum(m => m.Amount ?? amount);
 
-        return new GenerationPreview(year, month, cuota, missingIds.Count, total, periodo is not null);
+        return new GenerationPreview(year, month, cuota, missing.Count, total, periodo is not null);
     }
 
     /// <summary>
@@ -178,15 +177,13 @@ public class CuotasDirectory(IDbContextFactory<SinaguaDbContext> dbFactory, Time
         {
             return CuotaResult.Fail($"Todas las familias activas ya tienen su cargo de {periodo.Label}.");
         }
-        // Cada titular paga su cuota: la especial si la tiene.
-        var especiales = await db.Set<LocalFamilia>().Where(f => missing.Contains(f.Id) && f.CuotaEspecialCents != null)
-            .ToDictionaryAsync(f => f.Id, f => f.CuotaEspecialCents!.Value, ct);
         long total = 0;
 
         // Una sola mutación: el servidor genera los mismos cargos y los manda de regreso.
         db.Record(periodo, db.Entry(periodo).State == EntityState.Detached ? SyncOp.Create : SyncOp.Update);
-        foreach (var familiaId in missing)
+        foreach (var (familiaId, amount) in missing)
         {
+            var cents = amount ?? periodo.AmountCents;
             db.Add(new LocalCargo
             {
                 Id = CuotaIds.Cargo(periodo.Id, familiaId),
@@ -194,9 +191,9 @@ public class CuotasDirectory(IDbContextFactory<SinaguaDbContext> dbFactory, Time
                 FamiliaId = familiaId,
                 Year = year,
                 Month = month,
-                AmountCents = especiales.GetValueOrDefault(familiaId, periodo.AmountCents),
+                AmountCents = cents,
             });
-            total += especiales.GetValueOrDefault(familiaId, periodo.AmountCents);
+            total += cents;
         }
         await db.SaveChangesAsync(ct);
 
@@ -468,12 +465,41 @@ public class CuotasDirectory(IDbContextFactory<SinaguaDbContext> dbFactory, Time
         return Clean(note)?.Length > 190 ? "La nota es demasiado larga (máximo 190 caracteres)." : null;
     }
 
-    private static async Task<List<Guid>> MissingFamiliasAsync(SinaguaDbContext db, Guid? periodoId, CancellationToken ct)
+    /// <summary>
+    /// Familias a las que falta generar la cuota y su monto propio (la especial de la familia, o la
+    /// de su paquete; null = la cuota del mes). Las casas con paquete pagan una sola cuota, a nombre
+    /// de su familia titular (la primera por nombre y, si empatan, por id, igual que el servidor); las casas sin paquete, una por
+    /// familia. Una casa que ya tiene cargo en el periodo se omite.
+    /// </summary>
+    private static async Task<List<(Guid FamiliaId, long? Amount)>> MissingFamiliasAsync(SinaguaDbContext db, Guid? periodoId, CancellationToken ct)
     {
         var charged = periodoId is { } id
             ? await db.Set<LocalCargo>().Where(c => c.PeriodoId == id).Select(c => c.FamiliaId).ToListAsync(ct)
             : [];
-        return await db.Set<LocalFamilia>().Where(f => f.IsActive && !charged.Contains(f.Id)).Select(f => f.Id).ToListAsync(ct);
+        var paquetes = ((await db.Set<LocalAjustes>().AsNoTracking().FirstOrDefaultAsync(ct))?.Paquetes ?? Paquete.Defaults()).ToDictionary(p => p.Id);
+        var viviendas = await db.Set<LocalVivienda>().AsNoTracking().Where(v => v.IsActive).ToDictionaryAsync(v => v.Id, ct);
+        var activas = await db.Set<LocalFamilia>().AsNoTracking().Where(f => f.IsActive).ToListAsync(ct);
+        var casasCobradas = (await db.Set<LocalFamilia>().Where(f => charged.Contains(f.Id)).Select(f => f.ViviendaId).ToListAsync(ct)).ToHashSet();
+
+        var result = new List<(Guid, long?)>();
+        foreach (var casa in activas.GroupBy(f => f.ViviendaId))
+        {
+            var paquete = viviendas.TryGetValue(casa.Key, out var v) && v.PaqueteId is { } pid && paquetes.TryGetValue(pid, out var p) ? p : null;
+            if (paquete is null)
+            {
+                result.AddRange(casa.Where(f => !charged.Contains(f.Id)).Select(f => (f.Id, f.CuotaEspecialCents)));
+                continue;
+            }
+            if (casasCobradas.Contains(casa.Key))
+            {
+                continue;
+            }
+
+            var titular = casa.OrderBy(f => f.Name, StringComparer.Ordinal).ThenBy(f => f.Id.ToString(), StringComparer.Ordinal).First();
+            result.Add((titular.Id, titular.CuotaEspecialCents ?? paquete.CuotaCents));
+        }
+
+        return result;
     }
 
     private static async Task<Dictionary<Guid, (RowState, string?)>> StatesAsync(SinaguaDbContext db, string entity, IEnumerable<Guid> ids, CancellationToken ct)

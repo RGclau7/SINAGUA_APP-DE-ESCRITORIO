@@ -135,6 +135,15 @@
                         </StackPanel>
                     </Border>
 
+                    <TextBlock Classes="label" Text="Paquete de la casa" />
+                    <ComboBox ItemsSource="{Binding Paquetes}" SelectedItem="{Binding FormPaquete}" HorizontalAlignment="Stretch" Margin="0,0,0,8">
+                        <ComboBox.ItemTemplate>
+                            <DataTemplate x:DataType="padron:PaqueteOption">
+                                <TextBlock Text="{Binding Label}" />
+                            </DataTemplate>
+                        </ComboBox.ItemTemplate>
+                    </ComboBox>
+
                     <TextBlock Classes="label" Text="Cuota especial (pesos, opcional)" />
                     <TextBox Text="{Binding FormCuotaEspecial}" Watermark="Vacío = paga la cuota normal" Margin="0,0,0,8">
                         <TextBox.InnerLeftContent>

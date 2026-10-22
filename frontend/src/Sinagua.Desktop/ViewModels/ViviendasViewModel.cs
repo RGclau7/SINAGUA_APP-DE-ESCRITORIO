@@ -44,12 +44,29 @@ public partial class ViviendasViewModel : PadronListViewModel
     [ObservableProperty]
     private string _formReference = "";
 
+    /// <summary>Paquete de la casa: cuántas familias caben y la cuota.</summary>
+    [ObservableProperty]
+    private PaqueteOption? _formPaquete;
+
     public ViviendasViewModel(PadronViewModel owner, PadronDirectory padron, UserSession session, ConnectionStatusViewModel connection)
         : base(owner, padron, session, connection)
     {
     }
 
     public ObservableCollection<ViviendaRowViewModel> Rows { get; } = [];
+
+    public ObservableCollection<PaqueteOption> Paquetes { get; } = [];
+
+    private async Task LoadPaquetesAsync(string? current)
+    {
+        var list = await Padron.ActivePaquetesAsync(current);
+        Paquetes.Clear();
+        foreach (var p in list)
+        {
+            Paquetes.Add(p);
+        }
+        FormPaquete = Paquetes.FirstOrDefault(p => p.Id == current) ?? Paquetes.FirstOrDefault();
+    }
 
     public string FormTitle => Selected is null ? "Nueva vivienda" : Selected.Address;
 
@@ -83,6 +100,7 @@ public partial class ViviendasViewModel : PadronListViewModel
         FormAddress = value.Vivienda.Address;
         FormNeighborhood = value.Vivienda.Neighborhood ?? "";
         FormReference = value.Vivienda.Reference ?? "";
+        _ = LoadPaquetesAsync(value.Vivienda.PaqueteId);
     }
 
     public override async Task RefreshAsync()
@@ -112,6 +130,7 @@ public partial class ViviendasViewModel : PadronListViewModel
         FormAddress = "";
         FormNeighborhood = "";
         FormReference = "";
+        _ = LoadPaquetesAsync(null);
         OpenForm();
     }
 
@@ -124,8 +143,8 @@ public partial class ViviendasViewModel : PadronListViewModel
     protected override async Task SaveCoreAsync()
     {
         var result = Selected is null
-            ? await Padron.CreateViviendaAsync(Session, FormAddress, FormNeighborhood, FormReference)
-            : await Padron.UpdateViviendaAsync(Session, Selected.Vivienda.Id, FormAddress, FormNeighborhood, FormReference);
+            ? await Padron.CreateViviendaAsync(Session, FormAddress, FormNeighborhood, FormReference, FormPaquete?.Id)
+            : await Padron.UpdateViviendaAsync(Session, Selected.Vivienda.Id, FormAddress, FormNeighborhood, FormReference, FormPaquete?.Id);
 
         await AfterChangeAsync(result, Selected is null ? "Vivienda registrada." : "Cambios guardados.");
     }

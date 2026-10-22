@@ -23,13 +23,13 @@
 
                     <!-- 1 -->
                     <StackPanel Spacing="6">
-                        <TextBlock Classes="question" Text="1. ¿Cuánto paga cada titular?" />
+                        <TextBlock Classes="question" Text="1. ¿Cuál es la cuota normal?" />
                         <TextBox Text="{Binding FormCuota}" Watermark="150" Width="220" HorizontalAlignment="Left" IsEnabled="{Binding CanEdit}">
                             <TextBox.InnerLeftContent>
                                 <TextBlock Text="$" Classes="muted" VerticalAlignment="Center" Margin="10,0,0,0" />
                             </TextBox.InnerLeftContent>
                         </TextBox>
-                        <TextBlock Classes="muted small" Text="Los titulares con cuota especial pagan la suya (se pone en Registro)." />
+                        <TextBlock Classes="muted small" Text="Es lo que paga una casa sin paquete propio. Cada paquete puede tener su cuota (abajo), y un titular puede tener cuota especial (se pone en Registro)." />
                     </StackPanel>
 
                     <!-- 2 -->
@@ -107,6 +107,49 @@
                     <Button Classes="primary" Command="{Binding SaveCommand}" IsVisible="{Binding CanEdit}" HorizontalAlignment="Right" Padding="26,10">
                         <TextBlock Text="Guardar" FontWeight="SemiBold" />
                     </Button>
+                </StackPanel>
+            </Border>
+
+            <!-- Paquetes de casa -->
+            <Border Classes="card">
+                <StackPanel Spacing="12">
+                    <StackPanel Spacing="4">
+                        <TextBlock Classes="h2" Text="Paquetes de casa" FontSize="18" />
+                        <TextBlock Classes="muted" TextWrapping="Wrap"
+                                   Text="Cada casa elige un paquete: cuántas familias caben y cuánto se paga al mes por toda la casa. Si deja la cuota vacía, paga la cuota normal. Un paquete que ya existe no se borra, se desactiva." />
+                    </StackPanel>
+
+                    <ItemsControl ItemsSource="{Binding Paquetes}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="vm:PaqueteRowViewModel">
+                                <Grid ColumnDefinitions="*,Auto,Auto,Auto,Auto" Margin="0,4">
+                                    <TextBox Text="{Binding Name}" Watermark="Nombre" Margin="0,0,8,0" IsEnabled="{Binding $parent[ItemsControl].((vm:AjustesViewModel)DataContext).CanEdit}" />
+                                    <ComboBox Grid.Column="1" ItemsSource="{x:Static vm:AjustesViewModel.FamiliasOpciones}" SelectedItem="{Binding Familias}" Width="80" Margin="0,0,4,0"
+                                              IsEnabled="{Binding $parent[ItemsControl].((vm:AjustesViewModel)DataContext).CanEdit}" ToolTip.Tip="Familias que caben" />
+                                    <TextBlock Grid.Column="2" Text="familias" Classes="muted" VerticalAlignment="Center" Margin="0,0,10,0" />
+                                    <TextBox Grid.Column="3" Text="{Binding Cuota}" Watermark="Cuota normal" Width="130" Margin="0,0,10,0"
+                                             IsEnabled="{Binding $parent[ItemsControl].((vm:AjustesViewModel)DataContext).CanEdit}">
+                                        <TextBox.InnerLeftContent>
+                                            <TextBlock Text="$" Classes="muted" VerticalAlignment="Center" Margin="10,0,0,0" />
+                                        </TextBox.InnerLeftContent>
+                                    </TextBox>
+                                    <StackPanel Grid.Column="4" Orientation="Horizontal" Spacing="6">
+                                        <CheckBox IsChecked="{Binding Activo}" Content="Activo" VerticalAlignment="Center"
+                                                  IsEnabled="{Binding $parent[ItemsControl].((vm:AjustesViewModel)DataContext).CanEdit}" />
+                                        <Button Classes="ghost" Content="Quitar" IsVisible="{Binding IsNew}"
+                                                Command="{Binding $parent[ItemsControl].((vm:AjustesViewModel)DataContext).RemovePaqueteCommand}" CommandParameter="{Binding}" />
+                                    </StackPanel>
+                                </Grid>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+
+                    <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding CanEdit}" HorizontalAlignment="Right">
+                        <Button Classes="outline" Content="Agregar paquete" Command="{Binding AddPaqueteCommand}" />
+                        <Button Classes="primary" Command="{Binding SavePaquetesCommand}" Padding="22,9">
+                            <TextBlock Text="Guardar paquetes" FontWeight="SemiBold" />
+                        </Button>
+                    </StackPanel>
                 </StackPanel>
             </Border>
 

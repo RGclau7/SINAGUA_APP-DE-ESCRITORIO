@@ -17,6 +17,11 @@ return new class extends Migration
         Schema::table('communities', fn (Blueprint $t) => $t->text('paquetes')->nullable());
         Schema::table('viviendas', fn (Blueprint $t) => $t->string('paquete_id', 40)->nullable());
 
+        if (DB::getDriverName() === 'pgsql') {
+            // Las tablas tienen seguridad por fila: esta migración toca todas las comunidades.
+            DB::statement("SELECT set_config('app.system', 'on', true)");
+        }
+
         $defaults = json_encode([
             ['id' => 'p1', 'name' => 'Paquete 1', 'familias' => 1, 'cuota_cents' => null, 'activo' => true],
             ['id' => 'p2', 'name' => 'Paquete 2', 'familias' => 2, 'cuota_cents' => null, 'activo' => true],

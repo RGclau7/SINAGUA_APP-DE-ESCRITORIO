@@ -3,6 +3,7 @@
              xmlns:vm="using:Sinagua.Desktop.ViewModels"
              xmlns:views="using:Sinagua.Desktop.Views"
              xmlns:c="using:Sinagua.Desktop.Controls"
+             xmlns:padron="using:Sinagua.Core.Padron"
              x:Class="Sinagua.Desktop.Views.ViviendasView"
              x:DataType="vm:ViviendasViewModel">
 
@@ -84,6 +85,15 @@
 
                 <TextBlock Classes="label" Text="Referencia" />
                 <TextBox Text="{Binding FormReference}" Watermark="Frente a la capilla" Margin="0,0,0,8" />
+
+                <TextBlock Classes="label" Text="Paquete de la casa" />
+                <ComboBox ItemsSource="{Binding Paquetes}" SelectedItem="{Binding FormPaquete}" HorizontalAlignment="Stretch" Margin="0,0,0,8">
+                    <ComboBox.ItemTemplate>
+                        <DataTemplate x:DataType="padron:PaqueteOption">
+                            <TextBlock Text="{Binding Label}" />
+                        </DataTemplate>
+                    </ComboBox.ItemTemplate>
+                </ComboBox>
 
                 <StackPanel Spacing="5" IsVisible="{Binding IsEditing}">
                     <Grid ColumnDefinitions="*,Auto" Margin="0,6,0,4">
