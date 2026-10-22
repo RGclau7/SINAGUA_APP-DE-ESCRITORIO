@@ -76,10 +76,10 @@
                         </ItemsControl>
 
                         <Border Classes="okbox" Classes.notice="{Binding !IsPayDay}" Padding="14,10">
-                            <StackPanel Orientation="Horizontal" Spacing="10">
-                                <PathIcon Data="{StaticResource IconCalendar}" Width="18" Height="18" />
-                                <TextBlock Text="{Binding PayDayText}" FontWeight="SemiBold" TextWrapping="Wrap" VerticalAlignment="Center" />
-                            </StackPanel>
+                            <Grid ColumnDefinitions="Auto,*">
+                                <PathIcon Data="{StaticResource IconCalendar}" Width="18" Height="18" Margin="0,0,10,0" VerticalAlignment="Top" />
+                                <TextBlock Grid.Column="1" Text="{Binding PayDayText}" FontWeight="SemiBold" TextWrapping="Wrap" VerticalAlignment="Center" />
+                            </Grid>
                         </Border>
                     </StackPanel>
                 </Border>
