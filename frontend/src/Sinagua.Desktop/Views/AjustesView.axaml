@@ -29,7 +29,7 @@
                                 <TextBlock Text="$" Classes="muted" VerticalAlignment="Center" Margin="10,0,0,0" />
                             </TextBox.InnerLeftContent>
                         </TextBox>
-                        <TextBlock Classes="muted small" Text="Los titulares con cuota especial pagan la suya (se pone en Padrón)." />
+                        <TextBlock Classes="muted small" Text="Los titulares con cuota especial pagan la suya (se pone en Registro)." />
                     </StackPanel>
 
                     <!-- 2 -->

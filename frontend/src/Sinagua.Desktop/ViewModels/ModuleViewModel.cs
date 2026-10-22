@@ -12,7 +12,7 @@ public class ModuleViewModel(string title, string milestone, string description,
 
     public const string AuditKey = "Bitácora";
 
-    public const string PadronKey = "Padrón";
+    public const string PadronKey = "Registro";
 
     public const string CuotasKey = "Cuotas y multas";
 
