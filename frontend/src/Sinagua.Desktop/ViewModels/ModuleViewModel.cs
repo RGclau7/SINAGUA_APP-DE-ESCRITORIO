@@ -14,7 +14,7 @@ public class ModuleViewModel(string title, string milestone, string description,
 
     public const string PadronKey = "Registro";
 
-    public const string CuotasKey = "Cuotas y multas";
+    public const string CuotasKey = "Cuotas y paquetes";
 
     public const string HomeKey = "Inicio";
 

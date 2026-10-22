@@ -258,7 +258,7 @@ RF3 a RF5, CDU3 a CDU5. Tablas `viviendas` (domicilios), `familias` y `habitante
   para una o varias familias. Cuentan como adeudo, se cobrarán junto con las cuotas (M7) y se
   anulan con motivo; también se crean sin conexión.
 - **Paquetes de casa:** cada comunidad define sus paquetes (nombre, cuántas familias caben y cuota
-  al mes; null = la cuota normal) en "Cuotas y multas > Cómo se cobra". Vienen tres de fábrica
+  al mes; null = la cuota normal) en "Cuotas y paquetes > Cómo se cobra". Vienen tres de fábrica
   (1, 2 y 3 familias). Se guardan en `communities.paquetes` y viajan con los ajustes; cada vivienda
   guarda su `paquete_id`. Una casa con paquete paga **una sola cuota**, a nombre de su familia
   titular (la primera por nombre y, si empatan, por id; servidor y escritorio usan el mismo
@@ -316,7 +316,7 @@ RF3 a RF5, CDU3 a CDU5. Tablas `viviendas` (domicilios), `familias` y `habitante
 - **Cómo se cobra** (`communities`: cuota vía `cuotas`, `periodicidad_meses` 1/2/3/4/6/12,
   `dias_pago`, `cobro_fuera_de_dias`, `multa_cents`, `meses_adelanto` en periodos), entidad
   `ajustes` en la sincronización (la descargan todos sus usuarios, con los nombres de los
-  cobradores y los montos de la cuota). Se contesta en Cuotas y multas → Cómo se cobra, o
+  cobradores y los montos de la cuota). Se contesta en Cuotas y paquetes → Cómo se cobra, o
   `PATCH /api/v1/ajustes`. Un periodo empieza en enero cada N meses y se paga en los días de pago
   de su primer mes; pasado el último, lleva multa (`App\Comunidad\Calendario`).
 - **Automático** (`App\Cobranza\CobroAutomatico`): la cuota del mes se carga sola a cada titular
