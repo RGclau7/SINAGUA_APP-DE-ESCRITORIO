@@ -27,70 +27,88 @@
     </UserControl.Styles>
 
     <ScrollViewer>
-        <StackPanel Margin="28,24" Spacing="18" MaxWidth="900" HorizontalAlignment="Left">
+        <StackPanel Margin="28,24" Spacing="20">
             <StackPanel Spacing="4">
                 <TextBlock Classes="h1" Text="{Binding Greeting}" FontSize="28" />
                 <TextBlock Classes="muted" Text="{Binding CommunityName}" />
             </StackPanel>
 
-            <!-- Calendario del mes actual -->
-            <Border Classes="card" Padding="20">
-                <StackPanel Spacing="12">
-                    <Grid ColumnDefinitions="*,Auto">
-                        <TextBlock Classes="h2" Text="{Binding MonthTitle}" FontSize="20" />
-                        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="14" VerticalAlignment="Center">
-                            <StackPanel Orientation="Horizontal" Spacing="6">
-                                <Ellipse Width="12" Height="12" Fill="{DynamicResource Accent}" />
-                                <TextBlock Classes="muted small" Text="Hoy" />
+            <Grid ColumnDefinitions="Auto,24,*" MaxWidth="1100" HorizontalAlignment="Left">
+                <!-- Calendario del mes actual -->
+                <Border Classes="card" Padding="20" Width="470" VerticalAlignment="Top">
+                    <StackPanel Spacing="12">
+                        <Grid ColumnDefinitions="*,Auto">
+                            <TextBlock Classes="h2" Text="{Binding MonthTitle}" FontSize="20" />
+                            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="14" VerticalAlignment="Center">
+                                <StackPanel Orientation="Horizontal" Spacing="6">
+                                    <Ellipse Width="12" Height="12" Fill="{DynamicResource Accent}" />
+                                    <TextBlock Classes="muted small" Text="Hoy" />
+                                </StackPanel>
+                                <StackPanel Orientation="Horizontal" Spacing="6">
+                                    <Ellipse Width="12" Height="12" Fill="{DynamicResource SuccessSoft}" Stroke="{DynamicResource SuccessDot}" StrokeThickness="1.5" />
+                                    <TextBlock Classes="muted small" Text="Día de cobro" />
+                                </StackPanel>
                             </StackPanel>
-                            <StackPanel Orientation="Horizontal" Spacing="6">
-                                <Ellipse Width="12" Height="12" Fill="{DynamicResource SuccessSoft}" Stroke="{DynamicResource SuccessDot}" StrokeThickness="1.5" />
-                                <TextBlock Classes="muted small" Text="Día de cobro" />
+                        </Grid>
+
+                        <ItemsControl ItemsSource="{Binding WeekDays}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate><UniformGrid Columns="7" /></ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="x:String">
+                                    <TextBlock Text="{Binding}" Classes="label" HorizontalAlignment="Center" />
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+
+                        <ItemsControl ItemsSource="{Binding Days}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate><UniformGrid Columns="7" /></ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="vm:DayCell">
+                                    <Border Classes="day" Classes.payday="{Binding IsPayDay}" Classes.today="{Binding IsToday}">
+                                        <TextBlock Text="{Binding Text}" HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="15" />
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+
+                        <Border Classes="okbox" Classes.notice="{Binding !IsPayDay}" Padding="14,10">
+                            <StackPanel Orientation="Horizontal" Spacing="10">
+                                <PathIcon Data="{StaticResource IconCalendar}" Width="18" Height="18" />
+                                <TextBlock Text="{Binding PayDayText}" FontWeight="SemiBold" TextWrapping="Wrap" VerticalAlignment="Center" />
                             </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </Border>
+
+                <!-- Dinero de la comunidad (administrador) -->
+                <Border Grid.Column="2" Classes="card" Padding="24" VerticalAlignment="Top" IsVisible="{Binding CanSeeMoney}">
+                    <StackPanel Spacing="14">
+                        <StackPanel Spacing="2">
+                            <TextBlock Classes="label" Text="DINERO DE LA COMUNIDAD" />
+                            <TextBlock Text="{Binding TotalDinero}" FontSize="40" FontWeight="Bold" Foreground="{DynamicResource SuccessText}" />
+                            <TextBlock Classes="muted small" Text="Suma de todos los fondos, con lo que ha entrado y salido hasta hoy." TextWrapping="Wrap" />
                         </StackPanel>
-                    </Grid>
 
-                    <ItemsControl ItemsSource="{Binding WeekDays}">
-                        <ItemsControl.ItemsPanel>
-                            <ItemsPanelTemplate><UniformGrid Columns="7" /></ItemsPanelTemplate>
-                        </ItemsControl.ItemsPanel>
-                        <ItemsControl.ItemTemplate>
-                            <DataTemplate x:DataType="x:String">
-                                <TextBlock Text="{Binding}" Classes="label" HorizontalAlignment="Center" />
-                            </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                    </ItemsControl>
+                        <Border Height="1" Background="{DynamicResource Line}" />
 
-                    <ItemsControl ItemsSource="{Binding Days}">
-                        <ItemsControl.ItemsPanel>
-                            <ItemsPanelTemplate><UniformGrid Columns="7" /></ItemsPanelTemplate>
-                        </ItemsControl.ItemsPanel>
-                        <ItemsControl.ItemTemplate>
-                            <DataTemplate x:DataType="vm:DayCell">
-                                <Border Classes="day" Classes.payday="{Binding IsPayDay}" Classes.today="{Binding IsToday}">
-                                    <TextBlock Text="{Binding Text}" HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="15" />
-                                </Border>
-                            </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                    </ItemsControl>
-
-                    <Border Classes="okbox" Classes.notice="{Binding !IsPayDay}" Padding="14,10">
-                        <StackPanel Orientation="Horizontal" Spacing="10">
-                            <PathIcon Data="{StaticResource IconCalendar}" Width="18" Height="18" />
-                            <TextBlock Text="{Binding PayDayText}" FontWeight="SemiBold" TextWrapping="Wrap" VerticalAlignment="Center" />
-                        </StackPanel>
-                    </Border>
-                </StackPanel>
-            </Border>
-
-            <!-- Dinero total de la comunidad (administrador) -->
-            <Border Classes="card" Padding="20" IsVisible="{Binding CanSeeMoney}">
-                <StackPanel Spacing="4">
-                    <TextBlock Classes="label" Text="DINERO DE LA COMUNIDAD" />
-                    <TextBlock Text="{Binding TotalDinero}" FontSize="34" FontWeight="Bold" Foreground="{DynamicResource SuccessText}" />
-                    <TextBlock Classes="muted small" Text="Suma de todos los fondos, con lo que ha entrado y salido hasta hoy." TextWrapping="Wrap" />
-                </StackPanel>
-            </Border>
+                        <TextBlock Classes="label" Text="POR FONDO" />
+                        <ItemsControl ItemsSource="{Binding Fondos}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="vm:FondoLine">
+                                    <Grid ColumnDefinitions="*,Auto" Margin="0,5">
+                                        <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                                        <TextBlock Grid.Column="1" Text="{Binding Saldo}" FontWeight="SemiBold" />
+                                    </Grid>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </Border>
+            </Grid>
         </StackPanel>
     </ScrollViewer>
 

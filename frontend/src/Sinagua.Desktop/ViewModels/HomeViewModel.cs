@@ -16,6 +16,9 @@ namespace Sinagua.Desktop.ViewModels;
 /// <summary>Un día del calendario de Inicio.</summary>
 public record DayCell(string Text, bool IsToday, bool IsPayDay);
 
+/// <summary>Un fondo con su saldo, para el recuadro de dinero.</summary>
+public record FondoLine(string Name, string Saldo, bool IsNegative);
+
 /// <summary>
 /// Inicio: bienvenida, el mes actual con el día de hoy y los días de cobro marcados,
 /// y cuánto dinero tiene la comunidad en total.
@@ -46,6 +49,9 @@ public partial class HomeViewModel : ViewModelBase
 
     [ObservableProperty]
     private bool _canSeeMoney;
+
+    [ObservableProperty]
+    private IReadOnlyList<FondoLine> _fondos = [];
 
     public HomeViewModel(AjustesDirectory? ajustes, GastosDirectory? gastos, UserSession session, SyncService sync, Func<DateTime>? today = null)
     {
@@ -82,6 +88,8 @@ public partial class HomeViewModel : ViewModelBase
         {
             var fondos = await _gastos!.FondosAsync(_session);
             TotalDinero = PadronDirectory.Money(fondos.Sum(f => f.SaldoCents));
+            Fondos = [.. fondos.Where(f => f.IsActive || f.SaldoCents != 0)
+                .Select(f => new FondoLine(f.Name, PadronDirectory.Money(f.SaldoCents), f.SaldoCents < 0))];
         }
     }
 
