@@ -1,3 +1,4 @@
+using System.Threading.Tasks;
 using System;
 using System.IO;
 using Avalonia;
@@ -45,7 +46,8 @@ public partial class App : Application
             {
                 DataContext = _services.GetRequiredService<MainViewModel>(),
             };
-            desktop.Exit += (_, _) => _services.DisposeAsync().AsTask().GetAwaiter().GetResult();
+            // Se libera fuera del hilo de la interfaz y con tope de tiempo, para que cerrar nunca se quede trabado.
+            desktop.Exit += (_, _) => Task.Run(() => _services.DisposeAsync().AsTask()).Wait(TimeSpan.FromSeconds(3));
         }
 
         base.OnFrameworkInitializationCompleted();

@@ -40,7 +40,7 @@ public sealed class ConnectivityMonitor(ISinaguaApi api, ILogger<ConnectivityMon
         {
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
             timeout.CancelAfter(Timeout);
-            var health = await api.HealthAsync(timeout.Token);
+            var health = await api.HealthAsync(timeout.Token).ConfigureAwait(false);
             online = health.Status == "ok";
         }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or ApiException)
@@ -63,7 +63,7 @@ public sealed class ConnectivityMonitor(ISinaguaApi api, ILogger<ConnectivityMon
         using var timer = new PeriodicTimer(Interval);
         do
         {
-            await CheckNowAsync(ct);
+            await CheckNowAsync(ct).ConfigureAwait(false);
         }
         while (await timer.WaitForNextTickAsync(ct).ConfigureAwait(false));
     }
