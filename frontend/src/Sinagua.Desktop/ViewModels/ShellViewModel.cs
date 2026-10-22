@@ -14,7 +14,7 @@ public partial class ShellViewModel : ViewModelBase
 {
     private static readonly ModuleViewModel[] AllModules =
     [
-        new(ModuleViewModel.HomeKey, "M7", "Lo más usado: cobrar, deudores y registrar titulares.", ModuleIcons.Home, Panels.Admin, Panels.Cobrador),
+        new(ModuleViewModel.HomeKey, "M7", "El mes en curso, los días de cobro y el dinero de la comunidad.", ModuleIcons.Home, Panels.Admin, Panels.Cobrador),
         new(ModuleViewModel.PadronKey, "M4", "Titulares (quienes pagan el agua), sus casas e integrantes.", ModuleIcons.People, Panels.Admin),
         new(ModuleViewModel.CuotasKey, "M5", "Cómo se cobra (cuota, días de pago y multa), multas e historial.", ModuleIcons.Calendar, Panels.Admin),
         new(ModuleViewModel.CobranzaKey, "M7", "Busque al titular, vea quién debe, marque lo que paga y entregue el recibo.", ModuleIcons.Cash, Panels.Admin, Panels.Cobrador),

@@ -1,27 +1,33 @@
 using System;
+using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using System.Threading.Tasks;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
-using CommunityToolkit.Mvvm.Input;
 using Sinagua.Core.Auth;
-using Sinagua.Core.Cobranza;
 using Sinagua.Core.Comunidad;
+using Sinagua.Core.Gastos;
 using Sinagua.Core.Padron;
 using Sinagua.Core.Sync;
 
 namespace Sinagua.Desktop.ViewModels;
 
+/// <summary>Un día del calendario de Inicio.</summary>
+public record DayCell(string Text, bool IsToday, bool IsPayDay);
+
 /// <summary>
-/// Inicio: lo más usado en botones grandes (Cobrar, Deudores —Cobranza filtrada—, Registrar titular, Cómo se cobra),
-/// si hoy es día de cobro y unos números del día.
+/// Inicio: bienvenida, el mes actual con el día de hoy y los días de cobro marcados,
+/// y cuánto dinero tiene la comunidad en total.
 /// </summary>
 public partial class HomeViewModel : ViewModelBase
 {
-    private readonly CobranzaDirectory _cobranza;
+    private static readonly CultureInfo Es = CultureInfo.GetCultureInfo("es-MX");
+
     private readonly AjustesDirectory? _ajustes;
+    private readonly GastosDirectory? _gastos;
     private readonly UserSession _session;
-    private readonly Action<string, string?> _navigate;
+    private readonly Func<DateTime> _today;
 
     [ObservableProperty]
     private string _payDayText = "";
@@ -30,80 +36,73 @@ public partial class HomeViewModel : ViewModelBase
     private bool _isPayDay = true;
 
     [ObservableProperty]
-    private string _comoSeCobra = "";
+    private string _monthTitle = "";
 
     [ObservableProperty]
-    private string _titulares = "—";
+    private IReadOnlyList<DayCell> _days = [];
 
     [ObservableProperty]
-    private string _deudores = "—";
+    private string _totalDinero = "—";
 
     [ObservableProperty]
-    private string _porCobrar = "—";
+    private bool _canSeeMoney;
 
-    [ObservableProperty]
-    private string _cobradoHoy = "—";
-
-    /// <summary>"Hay 3 alertas por revisar (1 grave)."; vacío si no hay.</summary>
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasAlertas))]
-    private string _alertasText = "";
-
-    private readonly Sinagua.Core.Alertas.AlertasDirectory? _alertas;
-
-    public bool HasAlertas => AlertasText.Length > 0;
-
-    public HomeViewModel(CobranzaDirectory cobranza, AjustesDirectory? ajustes, UserSession session, SyncService sync, Action<string, string?> navigate,
-        Sinagua.Core.Alertas.AlertasDirectory? alertas = null)
+    public HomeViewModel(AjustesDirectory? ajustes, GastosDirectory? gastos, UserSession session, SyncService sync, Func<DateTime>? today = null)
     {
-        _alertas = alertas;
-        _cobranza = cobranza;
         _ajustes = ajustes;
+        _gastos = gastos;
         _session = session;
-        _navigate = navigate;
+        _today = today ?? (() => DateTime.Today);
+        CanSeeMoney = session.Panel == Panels.Admin && gastos is not null;
         sync.Completed += (_, _) => Dispatcher.UIThread.Post(() => _ = RefreshAsync());
         _ = RefreshAsync();
     }
 
-    public string Greeting => $"Hola, {_session.Name.Split(' ')[0]}";
+    public string Greeting => $"Bienvenido, {_session.Name.Split(' ')[0]}";
 
-    public bool IsAdmin => _session.Panel == Panels.Admin;
+    public string CommunityName => _session.CommunityName ?? "";
+
+    /// <summary>Encabezado de las columnas del calendario (semana de lunes a domingo).</summary>
+    public IReadOnlyList<string> WeekDays { get; } = ["L", "M", "M", "J", "V", "S", "D"];
 
     public async Task RefreshAsync()
     {
+        var today = _today().Date;
+        IReadOnlyCollection<int> payDays = [];
         if (_ajustes is not null)
         {
             var a = await _ajustes.GetAsync();
-            (IsPayDay, PayDayText) = AjustesDirectory.Today(a, DateTime.Today);
-            ComoSeCobra = AjustesDirectory.Describe(a);
+            (IsPayDay, PayDayText) = AjustesDirectory.Today(a, today);
+            payDays = a.DiasPago;
         }
 
-        var r = await _cobranza.ResumenAsync(_session);
-        Titulares = r.Titulares.ToString();
-        Deudores = r.ConAdeudo.ToString();
-        PorCobrar = PadronDirectory.Money(r.PorCobrarCents);
-        if (_alertas is not null && IsAdmin)
+        BuildMonth(today, payDays);
+
+        if (CanSeeMoney)
         {
-            var list = await _alertas.ListAsync(_session);
-            var graves = list.Count(a => a.Nivel == Sinagua.Core.Alertas.AlertaNivel.Grave);
-            AlertasText = list.Count == 0 ? ""
-                : (list.Count == 1 ? "Hay 1 alerta por revisar" : $"Hay {list.Count} alertas por revisar") + (graves > 0 ? $" ({graves} grave{(graves == 1 ? "" : "s")})." : ".");
+            var fondos = await _gastos!.FondosAsync(_session);
+            TotalDinero = PadronDirectory.Money(fondos.Sum(f => f.SaldoCents));
         }
-        CobradoHoy = r.RecibosHoy == 0 ? "$0.00" : $"{PadronDirectory.Money(r.CobradoHoyCents)} · {r.RecibosHoy} recibo(s)";
     }
 
-    [RelayCommand]
-    private void Cobrar() => _navigate(ModuleViewModel.CobranzaKey, "todos");
+    private void BuildMonth(DateTime today, IReadOnlyCollection<int> payDays)
+    {
+        var first = new DateTime(today.Year, today.Month, 1);
+        var daysInMonth = DateTime.DaysInMonth(today.Year, today.Month);
+        var offset = ((int)first.DayOfWeek + 6) % 7; // lunes = 0
+        var cells = new List<DayCell>();
+        for (var i = 0; i < offset; i++)
+        {
+            cells.Add(new DayCell("", false, false));
+        }
 
-    [RelayCommand]
-    private void VerDeudores() => _navigate(ModuleViewModel.CobranzaKey, "deben");
+        for (var d = 1; d <= daysInMonth; d++)
+        {
+            var date = new DateTime(today.Year, today.Month, d);
+            cells.Add(new DayCell(d.ToString(Es), d == today.Day, Calendario.EsDiaDePago(payDays.ToList(), date)));
+        }
 
-    [RelayCommand]
-    private void VerAlertas() => _navigate(ModuleViewModel.AlertasKey, null);
-
-    [RelayCommand]
-    private void RegistrarTitular() => _navigate(ModuleViewModel.PadronKey, "nuevo");
-
-    [RelayCommand]
-    private void ComoSeCobraPantalla() => _navigate(ModuleViewModel.CuotasKey, null);
+        Days = cells;
+        MonthTitle = Es.TextInfo.ToTitleCase(first.ToString("MMMM yyyy", Es));
+    }
 }

@@ -90,7 +90,7 @@ public partial class MainViewModel : ViewModelBase
 
         shell = new ShellViewModel(session, _connection, _auth, _theme, _preferences, (module, s) => module switch
         {
-            ModuleViewModel.HomeKey => new HomeViewModel(_cobranza, _ajustes, s, _sync, Go, _alertas),
+            ModuleViewModel.HomeKey => new HomeViewModel(_ajustes, _gastos, s, _sync),
             ModuleViewModel.ReportesKey when _reportes is not null => new ReportesViewModel(_reportes, s, _sync),
             ModuleViewModel.AlertasKey when _alertas is not null => new AlertasViewModel(_alertas, s, _sync, key => Go(key, null)),
             ModuleViewModel.UsersKey => new UsersViewModel(_users, s, _connection, _sync),

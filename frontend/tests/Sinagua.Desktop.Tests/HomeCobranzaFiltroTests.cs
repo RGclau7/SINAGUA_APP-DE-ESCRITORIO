@@ -15,30 +15,28 @@ public class HomeCobranzaFiltroTests
     private static readonly UserSession Admin = new(Guid.NewGuid(), "Ana López", "a@x.mx", Panels.Admin, [Panels.Admin], Guid.NewGuid(), "San Isidro", false);
 
     [AvaloniaFact]
-    public async Task Home_shows_pay_day_numbers_and_big_buttons()
+    public async Task Home_shows_welcome_month_calendar_and_pay_days()
     {
         using var db = new TestDb();
         await CobranzaTests.SeedAsync(db, Admin);
         await using (var ctx = db.CreateDbContext())
         {
-            ctx.Ajustes.Add(new LocalAjustes { Id = Admin.CommunityId!.Value, CuotaCents = 15000, DiasPago = [.. Enumerable.Range(1, 31)] });
+            ctx.Ajustes.Add(new LocalAjustes { Id = Admin.CommunityId!.Value, CuotaCents = 15000, DiasPago = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10] });
             await ctx.SaveChangesAsync();
         }
-        var navigated = new List<(string, string?)>();
-        var home = new HomeViewModel(new CobranzaDirectory(db, new FolioService(db)), new AjustesDirectory(db), Admin,
-            new SyncService(db, new FakeApi { Offline = true }, []), (k, a) => navigated.Add((k, a)));
+        var home = new HomeViewModel(new AjustesDirectory(db), null, Admin,
+            new SyncService(db, new FakeApi { Offline = true }, []), () => new DateTime(2026, 10, 22));
         await home.RefreshAsync();
 
-        Assert.Equal("Hola, Ana", home.Greeting);
-        Assert.True(home.IsPayDay);
-        Assert.Equal("Hoy es día de cobro.", home.PayDayText);
-        Assert.Equal("5", home.Titulares);
-        Assert.Equal("5", home.Deudores);
-
-        home.CobrarCommand.Execute(null);
-        home.VerDeudoresCommand.Execute(null);
-        home.RegistrarTitularCommand.Execute(null);
-        Assert.Equal([(ModuleViewModel.CobranzaKey, "todos"), (ModuleViewModel.CobranzaKey, "deben"), (ModuleViewModel.PadronKey, "nuevo")], navigated);
+        Assert.Equal("Bienvenido, Ana", home.Greeting);
+        Assert.Equal("Octubre 2026", home.MonthTitle);
+        Assert.False(home.IsPayDay);
+        // Octubre 2026 empieza en jueves: 3 casillas vacías (L, M, M) y 31 días.
+        Assert.Equal(3 + 31, home.Days.Count);
+        Assert.Equal(3, home.Days.Count(d => d.Text == ""));
+        Assert.Equal(10, home.Days.Count(d => d.IsPayDay));
+        Assert.Equal("22", Assert.Single(home.Days, d => d.IsToday).Text);
+        Assert.False(home.CanSeeMoney);
     }
 
     [AvaloniaFact]
