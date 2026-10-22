@@ -26,7 +26,7 @@ class AjustesService
 {
     public const ENTITY = 'ajustes';
 
-    public const FIELDS = ['cuota_cents', 'periodicidad_meses', 'dias_pago', 'cobro_fuera_de_dias', 'multa_cents', 'meses_adelanto'];
+    public const FIELDS = ['cuota_cents', 'periodicidad_meses', 'dias_pago', 'cobro_fuera_de_dias', 'multa_cents', 'meses_adelanto', 'paquetes'];
 
     /** Equipo cuya mutación provocó el cambio (lo fija la sincronización). */
     public ?string $originDeviceId = null;
@@ -55,6 +55,7 @@ class AjustesService
             'cobro_fuera_de_dias' => ['sometimes', 'boolean'],
             'multa_cents' => ['sometimes', 'integer', 'min:0', 'max:10000000'],
             'meses_adelanto' => ['sometimes', 'integer', 'min:0', 'max:12'],
+            'paquetes' => ['sometimes', 'array', 'min:1', 'max:20'],
         ], [
             'cuota_cents.min' => 'La cuota debe ser mayor a cero.',
             'periodicidad_meses.in' => 'Elija cada cuántos meses se cobra: 1, 2, 3, 4, 6 o 12.',
@@ -67,6 +68,17 @@ class AjustesService
             $days = array_values(array_unique(array_map('intval', $data['dias_pago'])));
             sort($days);
             $data['dias_pago'] = implode(',', $days);
+        }
+        if (isset($data['paquetes'])) {
+            $normalized = Paquetes::normalize($data['paquetes']);
+            // Un paquete que ya tiene casas no se quita: se desactiva.
+            $kept = array_column($normalized, 'id');
+            $inUse = \App\Models\Vivienda::where('is_active', true)->whereNotNull('paquete_id')->pluck('paquete_id')->unique()->all();
+            $lost = array_diff($inUse, $kept);
+            if ($lost !== []) {
+                throw \Illuminate\Validation\ValidationException::withMessages(['paquetes' => ['Hay casas con un paquete que no puede quitarse; desactívelo en lugar de borrarlo.']]);
+            }
+            $data['paquetes'] = json_encode($normalized, JSON_UNESCAPED_UNICODE);
         }
         $cuota = $data['cuota_cents'] ?? null;
         unset($data['cuota_cents']);
@@ -140,6 +152,7 @@ class AjustesService
             'cobro_fuera_de_dias' => (bool) $community->cobro_fuera_de_dias,
             'multa_cents' => (int) $community->multa_cents,
             'meses_adelanto' => (int) $community->meses_adelanto,
+            'paquetes' => Paquetes::of($community),
             'cobradores' => self::cobradores($community->id),
             // Montos de la cuota con su fecha, para calcular en el equipo los meses por adelantado.
             'cuotas' => Cuota::withoutGlobalScopes()->where('community_id', $community->id)->orderBy('valid_from')->get()

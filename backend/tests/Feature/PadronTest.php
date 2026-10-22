@@ -78,7 +78,7 @@ class PadronTest extends TestCase
 
     public function test_second_family_at_same_address_needs_confirmation(): void
     {
-        $first = $this->register()->assertCreated();
+        $first = $this->register(['vivienda' => ['paquete_id' => 'p2']])->assertCreated();
 
         // Mismo domicilio escrito de otra forma.
         $this->register([

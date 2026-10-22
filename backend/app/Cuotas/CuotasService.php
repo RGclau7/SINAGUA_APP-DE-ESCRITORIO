@@ -3,6 +3,7 @@
 namespace App\Cuotas;
 
 use App\Comunidad\Calendario;
+use App\Comunidad\Paquetes;
 use App\Exceptions\ApiException;
 use App\Models\AuditLog;
 use App\Models\Cargo;
@@ -11,6 +12,7 @@ use App\Models\Cuota;
 use App\Models\Familia;
 use App\Models\Periodo;
 use App\Models\User;
+use App\Models\Vivienda;
 use App\Padron\PadronService;
 use App\Tenancy\CurrentCommunity;
 use Illuminate\Database\Eloquent\Model;
@@ -158,12 +160,13 @@ class CuotasService
             }
 
             $charged = Cargo::where('periodo_id', $periodo->id)->where('concept', Cargo::CUOTA)->pluck('familia_id')->all();
-            $familias = Familia::where('is_active', true)->whereNotIn('id', $charged)->orderBy('name')->get();
+            $familias = $this->familiasACobrar($communityId, $charged);
 
             $total = 0;
             foreach ($familias as $familia) {
-                // Cada titular paga su cuota: la especial si la tiene, si no la del mes.
-                $amount = $familia->cuota_especial_cents ?? $periodo->amount_cents;
+                // Una cuota por casa con paquete (la de su paquete); sin paquete, una por familia.
+                // La especial de la familia, si la tiene, manda; si no, la del paquete o la del mes.
+                $amount = $familia->cuota_especial_cents ?? $familia->paquete_cuota_cents ?? $periodo->amount_cents;
                 $total += $amount;
                 $cargo = new Cargo;
                 $cargo->id = self::cargoId($periodo->id, $familia->id);
@@ -196,6 +199,49 @@ class CuotasService
 
             return ['periodo' => $periodo, 'created' => $familias->count(), 'total_cents' => $total];
         });
+    }
+
+    /**
+     * Familias a las que se les genera el cargo. Las casas con paquete pagan una sola cuota, a
+     * nombre de su familia titular (la de menor id: el escritorio usa el mismo criterio); las
+     * casas sin paquete, una por familia. Una casa que ya tiene cargo en el periodo se omite.
+     *
+     * @param  list<string>  $charged  Familias que ya tienen la cuota del periodo.
+     * @return \Illuminate\Support\Collection<int, Familia>
+     */
+    private function familiasACobrar(string $communityId, array $charged)
+    {
+        $community = $this->context->runAsSystem(fn () => Community::findOrFail($communityId));
+        $paquetes = collect(Paquetes::of($community))->keyBy('id');
+        $viviendas = Vivienda::where('is_active', true)->get()->keyBy('id');
+        $cobradasPorCasa = Familia::whereIn('id', $charged)->pluck('vivienda_id')->flip();
+
+        $out = collect();
+        $conPaquete = [];
+        foreach (Familia::where('is_active', true)->orderBy('name')->get() as $familia) {
+            $paquete = $paquetes->get($viviendas->get($familia->vivienda_id)?->paquete_id);
+            if ($paquete === null) {
+                if (! in_array($familia->id, $charged, true)) {
+                    $familia->paquete_cuota_cents = null;
+                    $out->push($familia);
+                }
+
+                continue;
+            }
+            $conPaquete[$familia->vivienda_id][] = [$familia, $paquete];
+        }
+
+        foreach ($conPaquete as $viviendaId => $items) {
+            if ($cobradasPorCasa->has($viviendaId)) {
+                continue;
+            }
+            usort($items, fn ($x, $y) => strcmp($x[0]->id, $y[0]->id));
+            [$titular, $paquete] = $items[0];
+            $titular->paquete_cuota_cents = $paquete['cuota_cents'] ?? null;
+            $out->push($titular);
+        }
+
+        return $out->sortBy('name')->values();
     }
 
     /** Aviso para el administrador después de generar. */

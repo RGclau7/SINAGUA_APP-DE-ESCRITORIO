@@ -25,7 +25,7 @@ class PadronController extends Controller
     public const PER_PAGE = 20;
 
     private const FIELDS = [
-        PadronService::VIVIENDAS => ['address', 'neighborhood', 'reference'],
+        PadronService::VIVIENDAS => ['address', 'neighborhood', 'reference', 'paquete_id'],
         PadronService::FAMILIAS => ['vivienda_id', 'name', 'head_id', 'cuota_especial_cents'],
         PadronService::HABITANTES => ['familia_id', 'given_names', 'paternal_surname', 'maternal_surname', 'phone'],
     ];

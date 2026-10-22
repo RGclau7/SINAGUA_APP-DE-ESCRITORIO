@@ -11,7 +11,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 /**
  * Domicilio de la comunidad. Puede tener varias familias (la cuota es por familia).
  */
-#[Fillable(['address', 'neighborhood', 'reference'])]
+#[Fillable(['address', 'neighborhood', 'reference', 'paquete_id'])]
 class Vivienda extends Model
 {
     use BelongsToCommunity, HasUuids;

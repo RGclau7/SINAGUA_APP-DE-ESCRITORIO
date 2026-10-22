@@ -33,7 +33,7 @@ use Illuminate\Validation\ValidationException;
 class PadronSyncHandler implements RestrictsRecords, RestrictsVisibility, SyncHandler
 {
     private const FIELDS = [
-        PadronService::VIVIENDAS => ['address', 'neighborhood', 'reference'],
+        PadronService::VIVIENDAS => ['address', 'neighborhood', 'reference', 'paquete_id'],
         PadronService::FAMILIAS => ['vivienda_id', 'name', 'head_id', 'cuota_especial_cents'],
         PadronService::HABITANTES => ['familia_id', 'given_names', 'paternal_surname', 'maternal_surname', 'phone'],
     ];

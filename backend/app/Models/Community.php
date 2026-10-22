@@ -26,6 +26,7 @@ class Community extends Model
             'periodicidad_meses' => 'integer',
             'multa_cents' => 'integer',
             'meses_adelanto' => 'integer',
+            'paquetes' => 'string',
         ];
     }
 

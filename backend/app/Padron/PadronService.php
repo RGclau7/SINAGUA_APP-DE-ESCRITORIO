@@ -2,8 +2,10 @@
 
 namespace App\Padron;
 
+use App\Comunidad\Paquetes;
 use App\Exceptions\ApiException;
 use App\Models\AuditLog;
+use App\Models\Community;
 use App\Models\Familia;
 use App\Models\Habitante;
 use App\Models\User;
@@ -13,6 +15,7 @@ use App\Tenancy\CurrentCommunity;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\ValidationException;
 
 /**
  * Padrón de la comunidad actual (CDU3 a CDU5): viviendas, familias y habitantes.
@@ -113,6 +116,7 @@ class PadronService
     {
         $data = $this->validateVivienda($data, true);
         $this->ensureNewId(Vivienda::class, $id);
+        $data['paquete_id'] ??= Paquetes::defaultId($this->community());
 
         $vivienda = new Vivienda($data);
         if ($id !== null) {
@@ -129,7 +133,15 @@ class PadronService
     public function updateVivienda(User $actor, Vivienda $vivienda, array $data): Vivienda
     {
         $data = $this->validateVivienda($data, false);
-        $changes = $this->fill($vivienda, $data, ['address', 'neighborhood', 'reference']);
+        $changes = $this->fill($vivienda, $data, ['address', 'neighborhood', 'reference', 'paquete_id']);
+        if (isset($changes['paquete_id'])) {
+            $cabe = Paquetes::find($this->community(), $vivienda->paquete_id)['familias'] ?? PHP_INT_MAX;
+            $viven = $vivienda->familias()->where('is_active', true)->count();
+            if ($viven > $cabe) {
+                throw new ApiException('paquete_full', "En {$vivienda->label()} viven {$viven} familias y ese paquete solo permite {$cabe}. Elija un paquete con más familias.", 422);
+            }
+            $changes['paquete_id']['to'] = Paquetes::find($this->community(), $vivienda->paquete_id)['name'] ?? $vivienda->paquete_id;
+        }
 
         if ($changes !== []) {
             $vivienda->address_key = Vivienda::addressKey($vivienda->address, $vivienda->neighborhood);
@@ -147,6 +159,8 @@ class PadronService
         $data = $this->validateFamilia($data, true);
         $this->ensureNewId(Familia::class, $id);
         $vivienda = $this->activeParent(self::VIVIENDAS, $data['vivienda_id'], 'La vivienda está dada de baja; reactívela antes de registrar familias.');
+
+        $this->ensureFits($vivienda);
 
         $familia = new Familia(['name' => $data['name']]);
         $familia->cuota_especial_cents = $data['cuota_especial_cents'] ?? null;
@@ -173,6 +187,7 @@ class PadronService
 
         if (array_key_exists('vivienda_id', $data) && $data['vivienda_id'] !== $familia->vivienda_id) {
             $to = $this->activeParent(self::VIVIENDAS, $data['vivienda_id'], 'No se puede mover la familia a una vivienda dada de baja.');
+            $this->ensureFits($to);
             $changes['vivienda'] = ['from' => $familia->vivienda?->label(), 'to' => $to->label()];
             $familia->vivienda_id = $to->id;
             $familia->unsetRelation('vivienda');
@@ -336,6 +351,7 @@ class PadronService
                 'address' => $record->address,
                 'neighborhood' => $record->neighborhood,
                 'reference' => $record->reference,
+                'paquete_id' => $record->paquete_id,
             ],
             $record instanceof Familia => [
                 ...$common,
@@ -365,10 +381,11 @@ class PadronService
 
     private function validateVivienda(array $data, bool $creating): array
     {
-        $data = $this->clean($data, ['address', 'neighborhood', 'reference']);
+        $data = $this->clean($data, ['address', 'neighborhood', 'reference', 'paquete_id']);
         $req = $creating ? 'required' : 'sometimes';
 
-        return Validator::make($data, [
+        $valid = Validator::make($data, [
+            'paquete_id' => ['sometimes', 'nullable', 'string', 'max:40'],
             'address' => [$req, 'string', 'min:3', 'max:190'],
             'neighborhood' => ['sometimes', 'nullable', 'string', 'max:120'],
             'reference' => ['sometimes', 'nullable', 'string', 'max:190'],
@@ -376,6 +393,15 @@ class PadronService
             'address.required' => 'El domicilio (calle y número) es obligatorio.',
             'address.min' => 'Escriba el domicilio completo.',
         ])->validate();
+
+        if (($valid['paquete_id'] ?? null) !== null) {
+            $p = Paquetes::find($this->community(), $valid['paquete_id']);
+            if ($p === null || ! ($p['activo'] ?? true)) {
+                throw ValidationException::withMessages(['paquete_id' => ['Elija un paquete de la lista.']]);
+            }
+        }
+
+        return $valid;
     }
 
     private function validateFamilia(array $data, bool $creating): array
@@ -595,6 +621,26 @@ class PadronService
             $record instanceof Familia => 'familia.',
             $record instanceof Habitante => 'habitante.',
         }.$verb;
+    }
+
+    private function community(): Community
+    {
+        return $this->context->runAsSystem(fn () => Community::findOrFail($this->communityId()));
+    }
+
+    /** Una casa no puede tener más familias activas de las que permite su paquete. */
+    private function ensureFits(Vivienda $vivienda): void
+    {
+        $paquete = Paquetes::find($this->community(), $vivienda->paquete_id);
+        if ($paquete === null) {
+            return;
+        }
+        $viven = $vivienda->familias()->where('is_active', true)->count();
+        if ($viven >= $paquete['familias']) {
+            throw new ApiException('paquete_full',
+                "{$vivienda->label()} tiene el {$paquete['name']}, que permite hasta {$paquete['familias']} familia(s). Cambie el paquete de la casa para registrar otra.",
+                422, ['vivienda_id' => $vivienda->id, 'paquete_id' => $paquete['id']]);
+        }
     }
 
     private function communityId(): string

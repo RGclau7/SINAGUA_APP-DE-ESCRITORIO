@@ -1,0 +1,107 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Comunidad\Paquetes;
+use App\Models\Cargo;
+use App\Models\Community;
+use App\Models\Familia;
+use App\Models\Roles;
+use App\Models\User;
+use App\Models\Vivienda;
+use Database\Seeders\RoleSeeder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Laravel\Sanctum\Sanctum;
+use Tests\TestCase;
+
+/**
+ * Paquetes por casa: la comunidad define cuántas familias caben y la cuota; se cobra una cuota
+ * por casa, a nombre de su familia titular.
+ */
+class PaquetesTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private Community $community;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->seed(RoleSeeder::class);
+        $this->travelTo('2026-10-15 10:00:00');
+        $this->community = Community::factory()->create();
+        $admin = User::factory()->forCommunity($this->community)->create()->assignRole(Roles::ADMIN);
+        $this->useCommunity($this->community);
+        Sanctum::actingAs($admin);
+    }
+
+    private function register(string $address, string $given, ?string $paquete = null, bool $confirm = false)
+    {
+        return $this->postJson('/api/v1/padron/registro', [
+            'vivienda' => array_filter(['address' => $address, 'paquete_id' => $paquete]),
+            'titular' => ['given_names' => $given, 'paternal_surname' => 'López'],
+            'confirm_shared_address' => $confirm,
+        ]);
+    }
+
+    public function test_communities_start_with_three_default_packages_and_new_houses_get_the_smallest(): void
+    {
+        $list = Paquetes::of($this->community);
+        $this->assertSame([1, 2, 3], array_column($list, 'familias'));
+
+        $id = $this->register('Calle Uno 1', 'Ana')->assertCreated()->json('data.vivienda.id');
+        $this->assertSame('p1', Vivienda::find($id)->paquete_id);
+    }
+
+    public function test_a_house_cannot_hold_more_families_than_its_package(): void
+    {
+        $this->register('Calle Uno 1', 'Ana')->assertCreated();
+
+        $this->register('Calle Uno 1', 'Beto', confirm: true)
+            ->assertStatus(422)->assertJsonPath('error.code', 'paquete_full');
+        $this->assertSame(1, Familia::count());
+
+        $vivienda = Vivienda::first();
+        $this->patchJson("/api/v1/padron/viviendas/{$vivienda->id}", ['paquete_id' => 'p2'])->assertOk();
+        $this->register('Calle Uno 1', 'Beto', confirm: true)->assertCreated();
+        $this->assertSame(2, Familia::count());
+    }
+
+    public function test_cannot_pick_an_unknown_package(): void
+    {
+        $this->register('Calle Uno 1', 'Ana', 'no-existe')->assertStatus(422);
+    }
+
+    public function test_one_charge_per_house_with_the_package_cuota_and_none_for_the_other_families(): void
+    {
+        $this->postJson('/api/v1/cuotas', ['amount_cents' => 15000, 'valid_from' => '2026-01'])->assertCreated();
+        $this->register('Calle Uno 1', 'Ana', 'p2')->assertCreated();
+        $this->register('Calle Uno 1', 'Beto', 'p2', true)->assertCreated();
+        $this->register('Calle Dos 2', 'Cata')->assertCreated(); // p1
+
+        $this->patchJson('/api/v1/ajustes', ['paquetes' => [
+            ['id' => 'p1', 'name' => 'Individual', 'familias' => 1, 'cuota_cents' => null, 'activo' => true],
+            ['id' => 'p2', 'name' => 'Doble', 'familias' => 2, 'cuota_cents' => 25000, 'activo' => true],
+            ['id' => 'p3', 'name' => 'Triple', 'familias' => 3, 'cuota_cents' => 30000, 'activo' => true],
+        ]])->assertOk();
+
+        $this->postJson('/api/v1/periodos/generar', ['year' => 2026, 'month' => 10])->assertSuccessful();
+
+        $this->assertSame(2, Cargo::where('concept', Cargo::CUOTA)->count());
+        $amounts = Cargo::where('concept', Cargo::CUOTA)->pluck('amount_cents')->sort()->values()->all();
+        $this->assertSame([15000, 25000], $amounts);
+
+        // Repetir no duplica.
+        $this->postJson('/api/v1/periodos/generar', ['year' => 2026, 'month' => 10])->assertSuccessful();
+        $this->assertSame(2, Cargo::where('concept', Cargo::CUOTA)->count());
+    }
+
+    public function test_a_package_in_use_cannot_be_removed(): void
+    {
+        $this->register('Calle Uno 1', 'Ana')->assertCreated();
+
+        $this->patchJson('/api/v1/ajustes', ['paquetes' => [
+            ['id' => 'p2', 'name' => 'Doble', 'familias' => 2, 'cuota_cents' => null, 'activo' => true],
+        ]])->assertStatus(422);
+    }
+}
