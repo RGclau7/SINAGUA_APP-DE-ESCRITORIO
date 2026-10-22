@@ -16,7 +16,7 @@ public partial class ShellViewModel : ViewModelBase
     [
         new(ModuleViewModel.HomeKey, "M7", "El mes en curso, los días de cobro y el dinero de la comunidad.", ModuleIcons.Home, Panels.Admin, Panels.Cobrador),
         new(ModuleViewModel.PadronKey, "M4", "Titulares (quienes pagan el agua), sus casas e integrantes.", ModuleIcons.People, Panels.Admin),
-        new(ModuleViewModel.CuotasKey, "M5", "Cómo se cobra (cuota, días de pago y multa), multas e historial.", ModuleIcons.Calendar, Panels.Admin),
+        new(ModuleViewModel.CuotasKey, "M5", "Cómo se cobra: días de pago, multa y paquetes de casa con su cuota.", ModuleIcons.Calendar, Panels.Admin),
         new(ModuleViewModel.CobranzaKey, "M7", "Busque al titular, vea quién debe, marque lo que paga y entregue el recibo.", ModuleIcons.Cash, Panels.Admin, Panels.Cobrador),
         new(ModuleViewModel.IngresosKey, "M8", "Dinero que entra además de las cuotas (baños, salón…), cada categoría con su saldo.", ModuleIcons.Drop, Panels.Admin),
         new(ModuleViewModel.GastosKey, "M9", "Lo que se gasta, de qué fondo sale y su comprobante.", ModuleIcons.Receipt, Panels.Admin),

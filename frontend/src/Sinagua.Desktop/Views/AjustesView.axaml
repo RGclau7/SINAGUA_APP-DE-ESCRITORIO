@@ -8,8 +8,6 @@
     <!-- "Cómo se cobra": preguntas sencillas que la comunidad responde una vez. -->
     <ScrollViewer>
         <StackPanel Margin="28,24" Spacing="14" MaxWidth="820" HorizontalAlignment="Left">
-            <views:CuotasTabs DataContext="{Binding Owner}" HorizontalAlignment="Left" />
-
             <Border Classes="okbox" IsVisible="{Binding Notice, Converter={x:Static ObjectConverters.IsNotNull}}">
                 <TextBlock Text="{Binding Notice}" TextWrapping="Wrap" />
             </Border>
