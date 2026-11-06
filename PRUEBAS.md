@@ -265,7 +265,7 @@ pestañas, **Familias**, **Habitantes** y **Viviendas**.
       guardar hasta marcar **Sí, es otra familia en el mismo domicilio**. En **Viviendas** ese
       domicilio aparece con 3 familias y la etiqueta **Compartida**.
 - [ ] También puedes elegir **Casa ya registrada** y escoger la casa de la lista: viene su
-      paquete y dice quién vive ahí y cuántos lugares quedan (no vuelve a preguntar si es otro titular).
+      paquete y dice quién vive ahí y cuántas familias más caben (no vuelve a preguntar si es otra familia).
 - [ ] Haz clic en la familia "Pérez Gómez": puedes cambiar su nombre, su domicilio y su
       **titular** (lista de integrantes). La cuota especial solo aparece si la familia ya tenía
       una guardada de antes (bórrela para que pague la de su paquete). Pulsa **Agregar integrante**: te lleva a
@@ -368,12 +368,12 @@ Primero actualiza el servidor (una vez): `docker compose exec api php artisan mi
 - [ ] **Cada 2 meses:** elige "Cada 2 meses" y sincroniza: el cargo dice "noviembre–diciembre".
 - [ ] **Días de pago:** con "No, solo esos días", fuera de ellos Cobranza no deja cobrar ("Hoy no
       es día de cobro…").
-- [ ] **Titulares:** en **Registro → Titulares** cada fila es quien paga el agua. Al registrar,
-      primero se elige el **paquete**: aparecen tantos bloques de titular como familias caben
-      (el primero obligatorio, los demás opcionales). Ya no se pide cuota especial ni nombre de
-      la familia: la cuota la pone el paquete y la familia se llama como los apellidos.
-- [ ] Elige **Casa ya registrada** y una casa llena: dice en rojo "Ya vive: … Ya no cabe otra
-      familia" y no pide titulares hasta elegir un paquete con más familias.
+- [ ] **Familias:** en **Registro → Familias** cada fila es una familia: su nombre, su titular
+      (quien paga el agua), su **paquete** y su domicilio. Con el **+** se registra una familia:
+      su titular, el paquete y la casa. Ya no se pide cuota especial ni nombre de la familia: la
+      cuota la pone el paquete y la familia se llama como los apellidos del titular.
+- [ ] Elige **Casa ya registrada** y una casa llena: dice en rojo "Aquí ya vive: … Ya no cabe otra
+      familia" y no deja guardar hasta elegir un paquete con más familias.
 - [ ] **Cobranza:** busca el nombre; en la cuadrícula están los periodos atrasados con su multa y,
       en azul claro, los que se pueden adelantar. Cada uno se paga completo.
 - [ ] **Deben:** en **Cobranza**, el filtro **Deben** muestra quién debe, cuánto, cuántos periodos

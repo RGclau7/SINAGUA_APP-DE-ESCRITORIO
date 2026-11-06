@@ -25,7 +25,7 @@ public enum RowState
 
 public record ViviendaRow(LocalVivienda Vivienda, IReadOnlyList<string> Familias, RowState State, string? Message);
 
-public record FamiliaRow(LocalFamilia Familia, string ViviendaLabel, string? HeadName, int Members, RowState State, string? Message);
+public record FamiliaRow(LocalFamilia Familia, string ViviendaLabel, string? HeadName, int Members, RowState State, string? Message, string? PaqueteLabel = null);
 
 public record HabitanteRow(LocalHabitante Habitante, string FamiliaName, string ViviendaLabel, bool IsHead, RowState State, string? Message);
 
@@ -109,6 +109,10 @@ public class PadronDirectory(IDbContextFactory<SinaguaDbContext> dbFactory, IDeb
         var byFamilia = habitantes.ToLookup(h => h.FamiliaId);
         var names = habitantes.ToDictionary(h => h.Id, h => h.Name);
         var familias = await db.Set<LocalFamilia>().AsNoTracking().ToListAsync(ct);
+        var paquetes = (await PaquetesAsync(db, ct)).ToDictionary(p => p.Id);
+        string? PaqueteOf(Guid viviendaId) => viviendas.TryGetValue(viviendaId, out var v) && v.PaqueteId is { } id && paquetes.TryGetValue(id, out var p)
+            ? p.CuotaCents is { } c ? $"{p.Name} · {Money(c)} al mes" : p.Name
+            : null;
 
         var filtered = familias
             .Where(f => Matches(status, f))
@@ -122,7 +126,7 @@ public class PadronDirectory(IDbContextFactory<SinaguaDbContext> dbFactory, IDeb
             viviendas.TryGetValue(f.ViviendaId, out var v) ? v.Label : "",
             f.HeadId is { } head && names.TryGetValue(head, out var headName) ? headName : null,
             byFamilia[f.Id].Count(h => h.IsActive),
-            state, message), ct);
+            state, message, PaqueteOf(f.ViviendaId)), ct);
     }
 
     public async Task<PadronPage<HabitanteRow>> ListHabitantesAsync(UserSession session, string? search = null, PadronStatus status = PadronStatus.Active, int page = 1, CancellationToken ct = default)
@@ -866,7 +870,7 @@ public class PadronDirectory(IDbContextFactory<SinaguaDbContext> dbFactory, IDeb
             .Order(StringComparer.CurrentCultureIgnoreCase)
             .ToList();
 
-        return names.Count == 0 ? null : $"En {vivienda.Label} ya hay titular: {string.Join(", ", names)}. ¿Registrar otro titular en la misma casa?";
+        return names.Count == 0 ? null : $"En {vivienda.Label} ya vive: {string.Join(", ", names)}. ¿Registrar otra familia en la misma casa?";
     }
 
     private static async Task<PadronRecord?> FindAsync(SinaguaDbContext db, string entity, Guid id, CancellationToken ct) => entity switch

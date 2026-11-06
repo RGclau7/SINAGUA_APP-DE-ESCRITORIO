@@ -18,7 +18,7 @@ public class FamiliaRowViewModel(FamiliaRow row) : PadronRowViewModel(row.Famili
     /// <summary>Quien paga el agua (como aparece en la hoja de cobro).</summary>
     public string Titular => row.HeadName ?? Familia.Name;
 
-    public string Initials => Initial.Of(Titular);
+    public string Initials => Initial.Of(Name);
 
     public string CuotaLabel => Familia.CuotaEspecialCents is { } c ? $"Cuota especial {PadronDirectory.Money(c)}" : "Cuota de su paquete";
 
@@ -31,10 +31,18 @@ public class FamiliaRowViewModel(FamiliaRow row) : PadronRowViewModel(row.Famili
     public string ViviendaLabel => row.ViviendaLabel;
 
     public string MembersLabel => row.Members == 1 ? "1 integrante" : $"{row.Members} integrantes";
+
+    /// <summary>"Titular: José López · 3 integrantes".</summary>
+    public string Detail => $"{HeadLabel} · {MembersLabel}";
+
+    /// <summary>"Paquete 2 · $350.00 al mes" (el de su casa).</summary>
+    public string PaqueteLabel => row.PaqueteLabel ?? "Sin paquete";
+
+    public bool HasNoPaquete => row.PaqueteLabel is null && Familia.IsActive;
 }
 
-/// <summary>Un bloque de titular en el alta: uno por cada familia que todavía cabe en la casa.</summary>
-public partial class TitularBlockViewModel(int number) : ObservableObject
+/// <summary>El titular de la familia que se registra: quien paga el agua.</summary>
+public partial class TitularBlockViewModel : ObservableObject
 {
     [ObservableProperty]
     private string _givenNames = "";
@@ -48,26 +56,12 @@ public partial class TitularBlockViewModel(int number) : ObservableObject
     [ObservableProperty]
     private string _phone = "";
 
-    public int Number { get; } = number;
-
-    /// <summary>El primero es obligatorio; los demás se llenan solo si ya viven ahí.</summary>
-    public string Title => Number == 1 ? "Titular (quien paga el agua)" : $"Titular {Number} (opcional)";
-
-    public bool IsRequired => Number == 1;
-
-    public string NameLabel => IsRequired ? "Nombre(s) *" : "Nombre(s)";
-
-    public string PaternalLabel => IsRequired ? "Apellido paterno *" : "Apellido paterno";
-
-    public bool IsBlank => string.IsNullOrWhiteSpace(GivenNames) && string.IsNullOrWhiteSpace(PaternalSurname)
-        && string.IsNullOrWhiteSpace(MaternalSurname) && string.IsNullOrWhiteSpace(Phone);
-
     public HabitanteForm ToForm() => new(GivenNames, PaternalSurname, MaternalSurname, Phone);
 }
 
 /// <summary>
-/// Familias (CDU3 y CDU5). El "+" registra una casa según su paquete: primero el paquete y luego
-/// tantos titulares como familias quepan (el primero obligatorio). La cuota la pone el paquete.
+/// Familias (CDU3 y CDU5). Cada fila es una familia con su titular y el paquete de su casa. El "+"
+/// registra una familia: su titular, el paquete y la casa (nueva o ya registrada). La cuota la pone el paquete.
 /// Clic en una fila: editar nombre, domicilio y titular, agregar integrantes o darla de baja.
 /// </summary>
 public partial class FamiliasViewModel : PadronListViewModel
@@ -141,8 +135,9 @@ public partial class FamiliasViewModel : PadronListViewModel
 
     public ObservableCollection<PadronOption> Members { get; } = [];
 
-    /// <summary>Un bloque por cada familia que cabe todavía en la casa con el paquete elegido.</summary>
-    public ObservableCollection<TitularBlockViewModel> Titulares { get; } = [];
+    /// <summary>El titular de la familia nueva.</summary>
+    [ObservableProperty]
+    private TitularBlockViewModel _titular = new();
 
     public bool HasPaquete => FormPaquete is not null;
 
@@ -157,11 +152,11 @@ public partial class FamiliasViewModel : PadronListViewModel
     /// </summary>
     public string? PaqueteInfo => FormPaquete is null || !UsesExistingVivienda || Casa is not { Titulares.Count: > 0 } casa
         ? null
-        : $"Ya vive: {string.Join(", ", casa.Titulares)}." + Lugares switch
+        : $"Aquí ya vive: {string.Join(", ", casa.Titulares)}." + Lugares switch
         {
             0 => " Ya no cabe otra familia: elija un paquete con más familias.",
-            1 => " Queda 1 lugar.",
-            var n => $" Quedan {n} lugares.",
+            1 => " Cabe 1 familia más.",
+            var n => $" Caben {n} familias más.",
         };
 
     public bool HasPaqueteInfo => PaqueteInfo is not null;
@@ -177,10 +172,10 @@ public partial class FamiliasViewModel : PadronListViewModel
 
     public bool HasSharedWarning => SharedWarning is not null;
 
-    public string FormTitle => Selected is null ? "Registrar titular" : $"Titular {Selected.Titular}";
+    public string FormTitle => Selected is null ? "Registrar familia" : $"Familia {Selected.Name}";
 
     public string FormSubtitle => Selected is null
-        ? "Elija el paquete y escriba quién paga el agua."
+        ? "Escriba quién paga el agua y elija el paquete."
         : Selected.ViviendaLabel;
 
     public override string DeactivationHint => "También se darán de baja sus integrantes. No se borra nada: se conserva el historial y puede reactivarse.";
@@ -233,22 +228,12 @@ public partial class FamiliasViewModel : PadronListViewModel
         OnPropertyChanged(nameof(PaqueteInfo));
     }
 
-    /// <summary>Deja tantos bloques de titular como lugares queden (al menos uno), sin perder lo escrito.</summary>
     private void SyncTitulares()
     {
         OnPropertyChanged(nameof(Lugares));
         OnPropertyChanged(nameof(IsFull));
         OnPropertyChanged(nameof(PaqueteInfo));
         OnPropertyChanged(nameof(HasPaqueteInfo));
-        var wanted = Math.Max(1, Lugares);
-        while (Titulares.Count < wanted)
-        {
-            Titulares.Add(new TitularBlockViewModel(Titulares.Count + 1));
-        }
-        while (Titulares.Count > wanted && Titulares[^1].IsBlank)
-        {
-            Titulares.RemoveAt(Titulares.Count - 1);
-        }
     }
 
     /// <summary>Solo para un domicilio escrito a mano que ya existe: en una casa elegida de la lista ya se ve quién vive.</summary>
@@ -320,7 +305,7 @@ public partial class FamiliasViewModel : PadronListViewModel
         {
             Rows.Add(new FamiliaRowViewModel(row));
         }
-        SetPage(result, "titulares", "registrados");
+        SetPage(result, "familias", "registradas");
 
         if (selectedId is not null && IsFormOpen && Rows.FirstOrDefault(r => r.Familia.Id == selectedId) is { } again)
         {
@@ -360,7 +345,7 @@ public partial class FamiliasViewModel : PadronListViewModel
         SharedWarning = null;
         ConfirmShared = false;
         Members.Clear();
-        Titulares.Clear();
+        Titular = new TitularBlockViewModel();
         _ = LoadCasaAsync();
     }
 
@@ -386,22 +371,21 @@ public partial class FamiliasViewModel : PadronListViewModel
                 return;
             }
 
-            var otros = Titulares.Skip(1).Where(t => !t.IsBlank).Select(t => t.ToForm()).ToList();
             var form = new FamilyRegistration(
                 UsesNewAddress ? null : FormVivienda!.Id,
                 FormAddress, FormNeighborhood, FormReference, null,
-                Titulares.FirstOrDefault()?.ToForm() ?? new HabitanteForm("", "", null, null),
+                Titular.ToForm(),
                 // Una casa elegida de la lista ya muestra quién vive ahí: no se vuelve a preguntar.
-                ConfirmShared || UsesExistingVivienda, null, FormPaquete.Id, otros);
+                ConfirmShared || UsesExistingVivienda, null, FormPaquete.Id);
             var result = await Padron.RegisterFamilyAsync(Session, form);
             if (result.Confirmation == ConfirmationKind.SharedAddress)
             {
                 SharedWarning = result.ConfirmationMessage;
-                Message = "Marque la casilla para confirmar que es otro titular en la misma casa.";
+                Message = "Marque la casilla para confirmar que es otra familia en la misma casa.";
                 return;
             }
 
-            await AfterChangeAsync(result, otros.Count > 0 ? $"Se registraron {otros.Count + 1} titulares." : "Titular registrado.");
+            await AfterChangeAsync(result, "Familia registrada.");
             return;
         }
 
@@ -426,7 +410,7 @@ public partial class FamiliasViewModel : PadronListViewModel
         }
     }
 
-    protected override string DeactivatedText() => "Titular dado de baja.";
+    protected override string DeactivatedText() => "Familia dada de baja.";
 
-    protected override string ActivatedText() => "Titular reactivado.";
+    protected override string ActivatedText() => "Familia reactivada.";
 }

@@ -66,22 +66,21 @@ public class PadronTests
         var (vm, _) = Create(db);
         var familias = vm.Familias;
         await vm.RefreshAsync();
-        Assert.Equal("Todavía no hay titulares registrados. Pulse el botón + para agregar.", familias.EmptyMessage);
+        Assert.Equal("Todavía no hay familias registradas. Pulse el botón + para agregar.", familias.EmptyMessage);
 
         await familias.NewCommand.ExecuteAsync(null);
         Assert.True(familias.IsFormOpen);
-        Assert.Equal("Registrar titular", familias.FormTitle);
+        Assert.Equal("Registrar familia", familias.FormTitle);
         Assert.False(familias.HasPaquete);
         await familias.SaveCommand.ExecuteAsync(null);
         Assert.True(familias.IsFormOpen);
         Assert.Equal("Elija el paquete de la casa.", familias.Message);
 
-        // Primero el paquete: con él aparecen la cuota y un bloque de titular.
         await WaitAsync(() => familias.Paquetes.Count == 3);
         familias.FormPaquete = familias.Paquetes[0];
         Assert.True(familias.HasPaquete);
         Assert.Null(familias.PaqueteInfo); // el paquete ya dice su cuota; no se repite
-        var titular = Assert.Single(familias.Titulares);
+        var titular = familias.Titular;
         titular.GivenNames = "José";
         titular.PaternalSurname = "López";
         titular.MaternalSurname = "Ruiz";
@@ -89,9 +88,11 @@ public class PadronTests
         await familias.SaveCommand.ExecuteAsync(null);
 
         Assert.False(familias.IsFormOpen);
-        Assert.StartsWith("Titular registrado.", familias.Notice);
+        Assert.StartsWith("Familia registrada.", familias.Notice);
         var row = Assert.Single(familias.Rows);
         Assert.Equal("López Ruiz", row.Name);
+        Assert.Equal("Paquete 1", row.PaqueteLabel);
+        Assert.Equal("Titular: José López Ruiz · 1 integrante", row.Detail);
         Assert.Equal("Titular: José López Ruiz", row.HeadLabel);
         Assert.True(row.IsPending);
         Assert.Single(vm.Habitantes.Rows);
@@ -110,12 +111,12 @@ public class PadronTests
         await familias.NewCommand.ExecuteAsync(null);
         await WaitAsync(() => familias.Paquetes.Count == 3);
         familias.FormPaquete = familias.Paquetes.Single(p => p.Id == "p1");
-        familias.Titulares[0].GivenNames = "Rosa";
-        familias.Titulares[0].PaternalSurname = "Martínez";
+        familias.Titular.GivenNames = "Rosa";
+        familias.Titular.PaternalSurname = "Martínez";
         familias.FormAddress = "calle hidalgo 10";
         familias.FormNeighborhood = "centro";
         await WaitAsync(() => familias.HasSharedWarning);
-        Assert.Equal("En Calle Hidalgo 10, Centro ya hay titular: Morales Cruz. ¿Registrar otro titular en la misma casa?", familias.SharedWarning);
+        Assert.Equal("En Calle Hidalgo 10, Centro ya vive: Morales Cruz. ¿Registrar otra familia en la misma casa?", familias.SharedWarning);
 
         // La casa tiene el Paquete 1 (una familia): con ese paquete no cabe otra, y se dice antes de pedir confirmar.
         await familias.SaveCommand.ExecuteAsync(null);
@@ -125,7 +126,7 @@ public class PadronTests
         familias.FormPaquete = familias.Paquetes.Single(p => p.Id == "p2");
         await familias.SaveCommand.ExecuteAsync(null);
         Assert.True(familias.IsFormOpen);
-        Assert.Equal("Marque la casilla para confirmar que es otro titular en la misma casa.", familias.Message);
+        Assert.Equal("Marque la casilla para confirmar que es otra familia en la misma casa.", familias.Message);
 
         familias.ConfirmShared = true;
         await familias.SaveCommand.ExecuteAsync(null);
@@ -136,47 +137,38 @@ public class PadronTests
     }
 
     [AvaloniaFact]
-    public async Task The_package_decides_how_many_titulares_the_form_asks_for()
+    public async Task A_second_family_in_a_registered_house_needs_a_package_with_room()
     {
         using var db = new TestDb();
         var (vm, _) = Create(db);
         var familias = vm.Familias;
         await familias.NewCommand.ExecuteAsync(null);
         await WaitAsync(() => familias.Paquetes.Count == 3);
-
-        // Paquete 3: tres bloques; el primero obligatorio y los demás opcionales.
-        familias.FormPaquete = familias.Paquetes.Single(p => p.Id == "p3");
-        Assert.Equal(3, familias.Titulares.Count);
-        Assert.Equal("Titular (quien paga el agua)", familias.Titulares[0].Title);
-        Assert.Equal("Titular 3 (opcional)", familias.Titulares[2].Title);
-        familias.Titulares[0].GivenNames = "Ana";
-        familias.Titulares[0].PaternalSurname = "López";
-        familias.Titulares[1].GivenNames = "Beto";
-        familias.Titulares[1].PaternalSurname = "Ruiz";
-
-        // Con un paquete más chico no se pierde lo escrito: los bloques vacíos se quitan.
+        familias.Titular.GivenNames = "Ana";
+        familias.Titular.PaternalSurname = "López";
         familias.FormPaquete = familias.Paquetes.Single(p => p.Id == "p1");
-        Assert.Equal(2, familias.Titulares.Count);
-        familias.FormPaquete = familias.Paquetes.Single(p => p.Id == "p2");
-        Assert.Equal(2, familias.Titulares.Count);
-
         familias.FormAddress = "Calle Uno 1";
         await familias.SaveCommand.ExecuteAsync(null);
-        Assert.False(familias.IsFormOpen);
-        Assert.StartsWith("Se registraron 2 titulares.", familias.Notice);
         var casa = Assert.Single(vm.Viviendas.Rows);
-        Assert.Equal(["López", "Ruiz"], casa.Familias);
 
-        // La casa ya registrada está llena con su paquete: no se piden titulares hasta cambiarlo.
+        // Casa ya registrada: viene su paquete y se dice quién vive ahí.
         await familias.NewAtViviendaAsync(casa.Vivienda.Id);
         await WaitAsync(() => familias.Casa is not null && familias.FormPaquete is not null);
-        Assert.Equal("p2", familias.FormPaquete!.Id);
+        Assert.Equal("p1", familias.FormPaquete!.Id);
         Assert.True(familias.IsFull);
-        Assert.Contains("Ya vive: López, Ruiz.", familias.PaqueteInfo);
-        familias.FormPaquete = familias.Paquetes.Single(p => p.Id == "p3");
+        Assert.Contains("Aquí ya vive: López.", familias.PaqueteInfo);
+        familias.Titular.GivenNames = "Beto";
+        familias.Titular.PaternalSurname = "Ruiz";
+        await familias.SaveCommand.ExecuteAsync(null);
+        Assert.Contains("permite hasta 1 familia(s)", familias.Message);
+
+        familias.FormPaquete = familias.Paquetes.Single(p => p.Id == "p2");
         Assert.False(familias.IsFull);
-        Assert.Contains("Queda 1 lugar.", familias.PaqueteInfo);
-        Assert.Single(familias.Titulares, t => t.IsRequired);
+        Assert.Contains("Cabe 1 familia más.", familias.PaqueteInfo);
+        await familias.SaveCommand.ExecuteAsync(null);
+        Assert.False(familias.IsFormOpen);
+        Assert.Equal(["López", "Ruiz"], vm.Viviendas.Rows.Single().Familias);
+        Assert.All(familias.Rows, r => Assert.Equal("Paquete 2", r.PaqueteLabel));
     }
 
     [AvaloniaFact]
@@ -205,7 +197,7 @@ public class PadronTests
 
         await familias.ConfirmDeactivateCommand.ExecuteAsync(null);
         Assert.False(familias.IsFormOpen);
-        Assert.Contains("Titular dado de baja.", familias.Notice);
+        Assert.Contains("Familia dada de baja.", familias.Notice);
         Assert.Contains("se conserva", familias.Notice);
         Assert.Contains("3 integrante(s)", familias.Notice);
         Assert.Empty(familias.Rows);

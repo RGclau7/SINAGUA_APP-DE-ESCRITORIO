@@ -83,10 +83,10 @@ public class ScreenshotTests
         await padron.Familias.NewCommand.ExecuteAsync(null);
         await Task.Delay(300);
         padron.Familias.FormPaquete = padron.Familias.Paquetes.FirstOrDefault(p => p.Familias == 2) ?? padron.Familias.Paquetes.FirstOrDefault();
-        padron.Familias.Titulares[0].GivenNames = "Rosa";
-        padron.Familias.Titulares[0].PaternalSurname = "Martínez";
-        padron.Familias.Titulares[0].MaternalSurname = "Luna";
-        padron.Familias.Titulares[0].Phone = "4155550142";
+        padron.Familias.Titular.GivenNames = "Rosa";
+        padron.Familias.Titular.PaternalSurname = "Martínez";
+        padron.Familias.Titular.MaternalSurname = "Luna";
+        padron.Familias.Titular.Phone = "4155550142";
         padron.Familias.FormAddress = "Calle Hidalgo 10";
         padron.Familias.FormNeighborhood = "Centro";
         await Task.Delay(300);

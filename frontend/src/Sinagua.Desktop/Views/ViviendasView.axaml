@@ -98,11 +98,11 @@
 
                 <StackPanel Spacing="5" IsVisible="{Binding IsEditing}">
                     <Grid ColumnDefinitions="*,Auto" Margin="0,6,0,4">
-                        <TextBlock Classes="label" Text="TITULARES QUE VIVEN AQUÍ" VerticalAlignment="Center" />
+                        <TextBlock Classes="label" Text="FAMILIAS QUE VIVEN AQUÍ" VerticalAlignment="Center" />
                         <Button Grid.Column="1" Classes="ghost" Command="{Binding AddFamilyCommand}" IsVisible="{Binding SelectedIsActive}">
                             <StackPanel Orientation="Horizontal" Spacing="6">
                                 <PathIcon Data="{StaticResource IconFamily}" Width="14" Height="14" />
-                                <TextBlock Text="Registrar titular aquí" />
+                                <TextBlock Text="Registrar familia aquí" />
                             </StackPanel>
                         </Button>
                     </Grid>

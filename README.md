@@ -327,8 +327,9 @@ RF3 a RF5, CDU3 a CDU5. Tablas `viviendas` (domicilios), `familias` y `habitante
 - **Cuota especial** por titular (`familias.cuota_especial_cents`): dato de antes de los paquetes.
   Ya no se pide al registrar (el paquete pone el precio); si una familia la tiene guardada, se le
   sigue cargando y en la pantalla de edición aparece solo para poder quitarla.
-- **Registro por paquete:** al registrar se elige primero el paquete y se piden tantos titulares
-  como familias caben (`otros_titulares` en `POST /padron/registro`, una familia por titular).
+- **Registro por familia:** la pestaña Familias muestra cada familia con su titular y el paquete
+  de su casa; el alta pide el titular, el paquete y la casa. `POST /padron/registro` acepta además
+  `otros_titulares` (una familia más por titular, para clientes que registren varias a la vez).
   El servidor y el escritorio rechazan (`paquete_full`) si la casa quedaría con más familias
   activas que su paquete, también al reactivar una familia; esto se revisa antes de pedir
   confirmar el domicilio compartido.

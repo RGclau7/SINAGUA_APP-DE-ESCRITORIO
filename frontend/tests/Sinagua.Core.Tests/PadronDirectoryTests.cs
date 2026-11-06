@@ -82,7 +82,7 @@ public sealed class PadronDirectoryTests : IDisposable
         var again = await _padron.RegisterFamilyAsync(_admin, Family(" calle  HIDALGO #10 ", "barrio alto", "Rosa", "Martínez", null, null));
         Assert.False(again.Success);
         Assert.Equal(ConfirmationKind.SharedAddress, again.Confirmation);
-        Assert.Equal("En Calle Hidalgo 10, Barrio Alto ya hay titular: López Ruiz. ¿Registrar otro titular en la misma casa?", again.ConfirmationMessage);
+        Assert.Equal("En Calle Hidalgo 10, Barrio Alto ya vive: López Ruiz. ¿Registrar otra familia en la misma casa?", again.ConfirmationMessage);
         Assert.Equal(again.ConfirmationMessage, await _padron.SharedAddressWarningAsync(null, "Calle Hidalgo 10", "Barrio Alto"));
 
         var confirmed = await _padron.RegisterFamilyAsync(_admin, Family(" calle  HIDALGO #10 ", "barrio alto", "Rosa", "Martínez", null, null, confirm: true));
