@@ -140,8 +140,10 @@
             <Setter Property="Foreground" Value="{DynamicResource DangerText}" />
         </Style>
         <!-- Montos y folios -->
+        <!-- Montos y folios: la letra de la app con números del mismo ancho (se alinean en columnas). -->
         <Style Selector="TextBlock.mono">
-            <Setter Property="FontFamily" Value="{StaticResource MonoFont}" />
+            <Setter Property="FontFeatures" Value="+tnum" />
+            <Setter Property="FontWeight" Value="SemiBold" />
         </Style>
 
         <!-- Superficies -->

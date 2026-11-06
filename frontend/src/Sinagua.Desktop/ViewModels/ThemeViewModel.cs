@@ -20,7 +20,7 @@ public partial class ThemeViewModel : ObservableObject
     private readonly PreferencesStore _preferences;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsLight), nameof(IsDark))]
+    [NotifyPropertyChangedFor(nameof(IsLight), nameof(IsDark), nameof(ToggleTip))]
     private ThemeMode _mode;
 
     public ThemeViewModel(PreferencesStore preferences)
@@ -41,6 +41,12 @@ public partial class ThemeViewModel : ObservableObject
         get => Mode == ThemeMode.Dark;
         set => Choose(value, ThemeMode.Dark, nameof(IsDark));
     }
+
+    /// <summary>Un solo botón: cambia entre claro y oscuro.</summary>
+    [RelayCommand]
+    private void Toggle() => SetMode(IsDark ? ThemeMode.Light : ThemeMode.Dark);
+
+    public string ToggleTip => IsDark ? "Cambiar a tema claro" : "Cambiar a tema oscuro";
 
     [RelayCommand]
     private void SetMode(ThemeMode mode)

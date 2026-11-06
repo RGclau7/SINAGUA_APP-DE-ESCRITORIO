@@ -13,7 +13,7 @@ using Sinagua.Core.Sync;
 
 namespace Sinagua.Desktop.ViewModels;
 
-/// <summary>Una tarjeta de categoría (fondo) con su saldo; la primera es "Todas".</summary>
+/// <summary>Una tarjeta de categoría (fondo) con su saldo; la primera es "Todas las categorías".</summary>
 public class CategoriaCardViewModel(CategoriaRow? row, long totalCents = 0, int count = 0)
 {
     public CategoriaRow? Row { get; } = row;
@@ -22,7 +22,7 @@ public class CategoriaCardViewModel(CategoriaRow? row, long totalCents = 0, int 
 
     public bool IsAll => Row is null;
 
-    public string Name => Row?.Categoria.Name ?? "Todas";
+    public string Name => Row?.Categoria.Name ?? "Todas las categorías";
 
     public string Saldo => PadronDirectory.Money(Row?.SaldoCents ?? totalCents);
 

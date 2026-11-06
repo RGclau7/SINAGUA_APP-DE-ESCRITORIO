@@ -4,21 +4,12 @@
              x:Class="Sinagua.Desktop.Views.ThemeSwitcher"
              x:DataType="vm:ThemeViewModel">
 
-    <Border Classes="segmented">
-        <StackPanel Orientation="Horizontal" Spacing="2">
-            <ToggleButton IsChecked="{Binding IsLight}" ToolTip.Tip="Tema claro" AutomationProperties.Name="Tema claro">
-                <StackPanel Orientation="Horizontal" Spacing="6">
-                    <PathIcon Data="{StaticResource IconSun}" Width="14" Height="14" />
-                    <TextBlock Text="Claro" />
-                </StackPanel>
-            </ToggleButton>
-            <ToggleButton IsChecked="{Binding IsDark}" ToolTip.Tip="Tema oscuro" AutomationProperties.Name="Tema oscuro">
-                <StackPanel Orientation="Horizontal" Spacing="6">
-                    <PathIcon Data="{StaticResource IconMoon}" Width="14" Height="14" />
-                    <TextBlock Text="Oscuro" />
-                </StackPanel>
-            </ToggleButton>
-        </StackPanel>
-    </Border>
+    <!-- Un solo botón con ícono: luna en tema claro (para pasar a oscuro), sol en tema oscuro. -->
+    <Button Classes="outline icon" Command="{Binding ToggleCommand}" ToolTip.Tip="{Binding ToggleTip}" AutomationProperties.Name="{Binding ToggleTip}">
+        <Panel>
+            <PathIcon Data="{StaticResource IconMoon}" Width="16" Height="16" IsVisible="{Binding IsLight}" />
+            <PathIcon Data="{StaticResource IconSun}" Width="16" Height="16" IsVisible="{Binding IsDark}" />
+        </Panel>
+    </Button>
 
 </UserControl>

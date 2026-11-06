@@ -10,37 +10,32 @@
                       AddCommand="{Binding NewGastoCommand}" AddLabel="Registrar gasto" FormWidth="480">
 
         <c:ListPageLayout.Toolbar>
-            <StackPanel Spacing="12">
-                <!-- Fondos con su saldo -->
-                <ListBox Classes="fondos" ItemsSource="{Binding Fondos}" SelectedItem="{Binding SelectedFondo}"
-                         ScrollViewer.HorizontalScrollBarVisibility="Disabled">
-                    <ListBox.ItemsPanel>
-                        <ItemsPanelTemplate>
-                            <WrapPanel />
-                        </ItemsPanelTemplate>
-                    </ListBox.ItemsPanel>
-                    <ListBox.ItemTemplate>
+            <!-- Una sola fila: qué fondo ver (lista desplegable, cabe cualquier número de fondos) y buscar -->
+            <Grid ColumnDefinitions="Auto,*,Auto,Auto">
+                <ComboBox ItemsSource="{Binding Fondos}" SelectedItem="{Binding SelectedFondo}" MinWidth="300" MaxWidth="380"
+                          AutomationProperties.Name="Fondo que se muestra">
+                    <ComboBox.ItemTemplate>
                         <DataTemplate x:DataType="vm:FondoCardViewModel">
-                            <StackPanel Spacing="2" MinWidth="200" Margin="16,12">
-                                <TextBlock Text="{Binding Name}" FontWeight="SemiBold" MaxWidth="240" TextTrimming="CharacterEllipsis" />
-                                <TextBlock Text="{Binding Saldo}" Classes="mono" FontSize="20" FontWeight="Bold"
-                                           Classes.negative="{Binding IsNegative}" />
-                                <TextBlock Text="{Binding Detalle}" Classes="muted small" />
-                            </StackPanel>
+                            <Grid ColumnDefinitions="*,Auto">
+                                <StackPanel>
+                                    <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                    <TextBlock Text="{Binding Detalle}" Classes="muted small" />
+                                </StackPanel>
+                                <TextBlock Grid.Column="1" Text="{Binding Saldo}" Classes="mono" Classes.negative="{Binding IsNegative}"
+                                           VerticalAlignment="Center" Margin="16,0,0,0" />
+                            </Grid>
                         </DataTemplate>
-                    </ListBox.ItemTemplate>
-                </ListBox>
-
-                <Grid ColumnDefinitions="*,Auto,Auto">
-                    <TextBox Text="{Binding Search}" Watermark="Buscar concepto, nota o fecha" MaxWidth="420" HorizontalAlignment="Stretch">
-                        <TextBox.InnerLeftContent>
-                            <PathIcon Data="{StaticResource IconSearch}" Width="15" Height="15" Margin="10,0,0,0" />
-                        </TextBox.InnerLeftContent>
-                    </TextBox>
-                    <TextBlock Grid.Column="1" Text="{Binding Resumen}" FontWeight="SemiBold" VerticalAlignment="Center" Margin="16,0,0,0" />
-                    <TextBlock Grid.Column="2" Text="{Binding PageLabel}" Classes="muted small" VerticalAlignment="Center" Margin="16,0,0,0" />
-                </Grid>
-            </StackPanel>
+                    </ComboBox.ItemTemplate>
+                </ComboBox>
+                <TextBox Grid.Column="1" Text="{Binding Search}" Watermark="Buscar concepto, nota o fecha" MaxWidth="360"
+                         HorizontalAlignment="Stretch" Margin="16,0,0,0" VerticalAlignment="Center">
+                    <TextBox.InnerLeftContent>
+                        <PathIcon Data="{StaticResource IconSearch}" Width="15" Height="15" Margin="10,0,0,0" />
+                    </TextBox.InnerLeftContent>
+                </TextBox>
+                <TextBlock Grid.Column="2" Text="{Binding Resumen}" FontWeight="SemiBold" VerticalAlignment="Center" Margin="16,0,0,0" />
+                <TextBlock Grid.Column="3" Text="{Binding PageLabel}" Classes="muted small" VerticalAlignment="Center" Margin="16,0,0,0" />
+            </Grid>
         </c:ListPageLayout.Toolbar>
 
         <c:ListPageLayout.Table>

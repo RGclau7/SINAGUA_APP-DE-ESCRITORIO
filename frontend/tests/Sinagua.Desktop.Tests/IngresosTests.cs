@@ -75,7 +75,7 @@ public class IngresosTests
         var vm = Create(db);
         await vm.RefreshAsync();
 
-        Assert.Equal(["Todas", "Baños comunitarios", "Renta del salón"], vm.Categorias.Select(c => c.Name));
+        Assert.Equal(["Todas las categorías", "Baños comunitarios", "Renta del salón"], vm.Categorias.Select(c => c.Name));
         Assert.Equal("$1,105.00", vm.Categorias[0].Saldo);
         Assert.Equal(3, vm.Rows.Count);
 
