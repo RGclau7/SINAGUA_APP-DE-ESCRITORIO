@@ -21,7 +21,7 @@
                 </StackPanel>
 
                 <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
-                    <ListBox Classes="nav" ItemsSource="{Binding Modules}" SelectedItem="{Binding SelectedModule}">
+                    <ListBox Classes="nav" ItemsSource="{Binding MenuModules}" SelectedItem="{Binding MenuSelection}">
                         <ListBox.ItemTemplate>
                             <DataTemplate x:DataType="vm:ModuleViewModel">
                                 <StackPanel Orientation="Horizontal" Spacing="12" ToolTip.Tip="{Binding Title}">
@@ -78,6 +78,16 @@
                         <Button Classes="outline icon" Command="{Binding Connection.SyncNowCommand}"
                                 ToolTip.Tip="Sincronizar ahora" AutomationProperties.Name="Sincronizar ahora">
                             <PathIcon Data="{StaticResource IconSync}" Width="16" Height="16" />
+                        </Button>
+                        <!-- Alertas: campanita con el número de cosas por revisar -->
+                        <Button Classes="outline icon" Command="{Binding OpenAlertasCommand}" IsVisible="{Binding HasBell}"
+                                ToolTip.Tip="{Binding AlertTip}" AutomationProperties.Name="{Binding AlertTip}">
+                            <Panel>
+                                <PathIcon Data="{StaticResource IconBell}" Width="16" Height="16" />
+                                <Border Classes="badge" IsVisible="{Binding HasAlerts}" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,-9,-11,0">
+                                    <TextBlock Text="{Binding AlertCount}" />
+                                </Border>
+                            </Panel>
                         </Button>
                         <views:ThemeSwitcher DataContext="{Binding Theme}" />
                     </StackPanel>

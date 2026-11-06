@@ -6,6 +6,9 @@ namespace Sinagua.Desktop.ViewModels;
 /// <summary>Entrada del menú. Los módulos que aún no existen muestran su descripción.</summary>
 public class ModuleViewModel(string title, string milestone, string description, string icon, params string[] panels) : ViewModelBase
 {
+    /// <summary>Si sale en el menú lateral (Alertas se abre con la campanita de arriba).</summary>
+    public bool InMenu { get; init; } = true;
+
     public const string UsersKey = "Usuarios y permisos";
 
     public const string CommunitiesKey = "Comunidades";
@@ -18,9 +21,8 @@ public class ModuleViewModel(string title, string milestone, string description,
 
     public const string HomeKey = "Inicio";
 
-    public const string IngresosKey = "Ingresos extras";
-
-    public const string GastosKey = "Gastos";
+    /// <summary>Entradas (ingresos extras) y salidas (gastos) en una sola pantalla.</summary>
+    public const string DineroKey = "Dinero";
 
     public const string EntregasKey = "Entregas y cortes";
 

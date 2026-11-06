@@ -85,6 +85,9 @@ public class GastoRowViewModel(GastoRow row)
 /// </summary>
 public partial class GastosViewModel : ViewModelBase
 {
+    /// <summary>La pantalla Dinero que la contiene (pone las pestañas Entradas / Salidas), si la hay.</summary>
+    public DineroViewModel? Owner { get; set; }
+
     private readonly GastosDirectory _gastos;
     private readonly MovementVoider _voider;
     private readonly UserSession _session;

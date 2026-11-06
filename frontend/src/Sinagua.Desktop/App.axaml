@@ -244,6 +244,22 @@
             <Setter Property="Foreground" Value="{DynamicResource DangerText}" />
         </Style>
 
+        <!-- Número sobre la campanita de alertas -->
+        <Style Selector="Border.badge">
+            <Setter Property="Background" Value="{DynamicResource DangerText}" />
+            <Setter Property="CornerRadius" Value="9" />
+            <Setter Property="MinWidth" Value="18" />
+            <Setter Property="Height" Value="18" />
+            <Setter Property="Padding" Value="5,0" />
+        </Style>
+        <Style Selector="Border.badge TextBlock">
+            <Setter Property="Foreground" Value="White" />
+            <Setter Property="FontSize" Value="11" />
+            <Setter Property="FontWeight" Value="Bold" />
+            <Setter Property="HorizontalAlignment" Value="Center" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+
         <!-- Avatar con iniciales -->
         <Style Selector="Border.avatar">
             <Setter Property="Width" Value="36" />

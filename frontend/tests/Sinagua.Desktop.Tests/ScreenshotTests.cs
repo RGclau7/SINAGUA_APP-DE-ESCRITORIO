@@ -220,10 +220,11 @@ public class ScreenshotTests
         Dispatcher.UIThread.RunJobs();
         Save(window, $"inicio-{suffix}");
 
-        // Ingresos extras: categorías con su saldo y el registro de un ingreso.
+        // Dinero → Entradas: categorías con su saldo y el registro de un ingreso.
         await IngresosTests.SeedAsync(db, session);
-        shell.SelectedModule = shell.Modules.First(m => m.Title == ModuleViewModel.IngresosKey);
-        var ingresos = Assert.IsType<IngresosViewModel>(shell.CurrentContent);
+        shell.SelectedModule = shell.Modules.First(m => m.Title == ModuleViewModel.DineroKey);
+        var dinero = Assert.IsType<DineroViewModel>(shell.CurrentContent);
+        var ingresos = dinero.Entradas;
         await ingresos.RefreshAsync();
         Dispatcher.UIThread.RunJobs();
         Save(window, $"ingresos-{suffix}");
@@ -233,10 +234,10 @@ public class ScreenshotTests
         Save(window, $"ingresos-registrar-{suffix}");
         ingresos.CloseFormCommand.Execute(null);
 
-        // Gastos: fondos con su saldo y el registro de un gasto.
+        // Dinero → Salidas: fondos con su saldo y el registro de un gasto.
         await GastosTests.SeedAsync(db, session);
-        shell.SelectedModule = shell.Modules.First(m => m.Title == ModuleViewModel.GastosKey);
-        var gastos = Assert.IsType<GastosViewModel>(shell.CurrentContent);
+        dinero.IsSalidas = true;
+        var gastos = dinero.Salidas;
         await gastos.RefreshAsync();
         Dispatcher.UIThread.RunJobs();
         Save(window, $"gastos-{suffix}");
@@ -259,7 +260,10 @@ public class ScreenshotTests
         entregas.CloseFormCommand.Execute(null);
 
         // Alertas: lo que hay que revisar (aquí, gastos sin comprobante).
-        shell.SelectedModule = shell.Modules.First(m => m.Title == ModuleViewModel.AlertasKey);
+        // Se abre con la campanita de arriba (ya no está en el menú).
+        Assert.DoesNotContain(shell.MenuModules, m => m.Title == ModuleViewModel.AlertasKey);
+        shell.OpenAlertasCommand.Execute(null);
+        Assert.Null(shell.MenuSelection);
         var alertas = Assert.IsType<AlertasViewModel>(shell.CurrentContent);
         await alertas.RefreshAsync();
         Dispatcher.UIThread.RunJobs();

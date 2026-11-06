@@ -3,6 +3,7 @@
              xmlns:vm="using:Sinagua.Desktop.ViewModels"
              xmlns:padron="using:Sinagua.Core.Padron"
              xmlns:c="using:Sinagua.Desktop.Controls"
+             xmlns:views="using:Sinagua.Desktop.Views"
              x:Class="Sinagua.Desktop.Views.IngresosView"
              x:DataType="vm:IngresosViewModel">
 
@@ -11,45 +12,49 @@
                       AddCommand="{Binding NewIngresoCommand}" AddLabel="Registrar ingreso" FormWidth="480">
 
         <c:ListPageLayout.Toolbar>
-            <!-- Una sola fila: qué categoría ver (lista desplegable, cabe cualquier número de categorías) y buscar -->
-            <Grid ColumnDefinitions="Auto,Auto,Auto,*,Auto,Auto">
-                <ComboBox ItemsSource="{Binding Categorias}" SelectedItem="{Binding SelectedCategoria}" MinWidth="300" MaxWidth="380"
-                          AutomationProperties.Name="Categoría que se muestra">
-                    <ComboBox.ItemTemplate>
-                        <DataTemplate x:DataType="vm:CategoriaCardViewModel">
-                            <Grid ColumnDefinitions="*,Auto">
-                                <StackPanel>
-                                    <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
-                                    <TextBlock Text="{Binding Detalle}" Classes="muted small" />
-                                </StackPanel>
-                                <TextBlock Grid.Column="1" Text="{Binding Saldo}" Classes="mono" VerticalAlignment="Center" Margin="16,0,0,0" />
-                            </Grid>
-                        </DataTemplate>
-                    </ComboBox.ItemTemplate>
-                </ComboBox>
-                <Button Grid.Column="1" Classes="ghost" Margin="6,0,0,0" VerticalAlignment="Center"
-                        IsVisible="{Binding SelectedCategoria.CanEdit, FallbackValue=False}"
-                        Command="{Binding EditCategoriaCommand}" CommandParameter="{Binding SelectedCategoria}">
-                    <StackPanel Orientation="Horizontal" Spacing="6">
-                        <PathIcon Data="{StaticResource IconEdit}" Width="13" Height="13" />
-                        <TextBlock Text="Editar" />
-                    </StackPanel>
-                </Button>
-                <Button Grid.Column="2" Classes="ghost" Command="{Binding NewCategoriaCommand}" VerticalAlignment="Center" Margin="2,0,0,0">
-                    <StackPanel Orientation="Horizontal" Spacing="6">
-                        <PathIcon Data="{StaticResource IconPlus}" Width="13" Height="13" />
-                        <TextBlock Text="Nueva categoría" />
-                    </StackPanel>
-                </Button>
-                <TextBox Grid.Column="3" Text="{Binding Search}" Watermark="Buscar nota, fecha o quién registró" MaxWidth="360"
-                         HorizontalAlignment="Stretch" Margin="16,0,0,0" VerticalAlignment="Center">
-                    <TextBox.InnerLeftContent>
-                        <PathIcon Data="{StaticResource IconSearch}" Width="15" Height="15" Margin="10,0,0,0" />
-                    </TextBox.InnerLeftContent>
-                </TextBox>
-                <TextBlock Grid.Column="4" Text="{Binding Resumen}" FontWeight="SemiBold" VerticalAlignment="Center" Margin="16,0,0,0" />
-                <TextBlock Grid.Column="5" Text="{Binding PageLabel}" Classes="muted small" VerticalAlignment="Center" Margin="16,0,0,0" />
-            </Grid>
+            <StackPanel Spacing="12">
+                <views:DineroTabs DataContext="{Binding Owner}" HorizontalAlignment="Left"
+                                  IsVisible="{Binding $self.DataContext, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                <!-- Una sola fila: qué categoría ver (lista desplegable, cabe cualquier número de categorías) y buscar -->
+                <Grid ColumnDefinitions="Auto,Auto,Auto,*,Auto,Auto">
+                    <ComboBox ItemsSource="{Binding Categorias}" SelectedItem="{Binding SelectedCategoria}" MinWidth="300" MaxWidth="380"
+                              AutomationProperties.Name="Categoría que se muestra">
+                        <ComboBox.ItemTemplate>
+                            <DataTemplate x:DataType="vm:CategoriaCardViewModel">
+                                <Grid ColumnDefinitions="*,Auto">
+                                    <StackPanel>
+                                        <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                        <TextBlock Text="{Binding Detalle}" Classes="muted small" />
+                                    </StackPanel>
+                                    <TextBlock Grid.Column="1" Text="{Binding Saldo}" Classes="mono" VerticalAlignment="Center" Margin="16,0,0,0" />
+                                </Grid>
+                            </DataTemplate>
+                        </ComboBox.ItemTemplate>
+                    </ComboBox>
+                    <Button Grid.Column="1" Classes="ghost" Margin="6,0,0,0" VerticalAlignment="Center"
+                            IsVisible="{Binding SelectedCategoria.CanEdit, FallbackValue=False}"
+                            Command="{Binding EditCategoriaCommand}" CommandParameter="{Binding SelectedCategoria}">
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                            <PathIcon Data="{StaticResource IconEdit}" Width="13" Height="13" />
+                            <TextBlock Text="Editar" />
+                        </StackPanel>
+                    </Button>
+                    <Button Grid.Column="2" Classes="ghost" Command="{Binding NewCategoriaCommand}" VerticalAlignment="Center" Margin="2,0,0,0">
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                            <PathIcon Data="{StaticResource IconPlus}" Width="13" Height="13" />
+                            <TextBlock Text="Nueva categoría" />
+                        </StackPanel>
+                    </Button>
+                    <TextBox Grid.Column="3" Text="{Binding Search}" Watermark="Buscar nota, fecha o quién registró" MaxWidth="360"
+                             HorizontalAlignment="Stretch" Margin="16,0,0,0" VerticalAlignment="Center">
+                        <TextBox.InnerLeftContent>
+                            <PathIcon Data="{StaticResource IconSearch}" Width="15" Height="15" Margin="10,0,0,0" />
+                        </TextBox.InnerLeftContent>
+                    </TextBox>
+                    <TextBlock Grid.Column="4" Text="{Binding Resumen}" FontWeight="SemiBold" VerticalAlignment="Center" Margin="16,0,0,0" />
+                    <TextBlock Grid.Column="5" Text="{Binding PageLabel}" Classes="muted small" VerticalAlignment="Center" Margin="16,0,0,0" />
+                </Grid>
+            </StackPanel>
         </c:ListPageLayout.Toolbar>
 
         <c:ListPageLayout.Table>

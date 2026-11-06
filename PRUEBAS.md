@@ -392,8 +392,8 @@ Primero actualiza el servidor (una vez): `docker compose exec api php artisan mi
 Primero actualiza el servidor (una vez): `docker compose exec api php artisan migrate` y, para los
 datos de ejemplo, `docker compose exec api php artisan db:seed --class=DemoSeeder`.
 
-- [ ] En el menú, **Ingresos extras** (ya no "Baños comunitarios"). Arriba hay una tarjeta por
-      categoría con su saldo; la de ejemplo es **Baños comunitarios**.
+- [ ] En el menú, **Dinero → Entradas** (antes "Ingresos extras"). Arriba hay una lista
+      desplegable con cada categoría y su saldo; la de ejemplo es **Baños comunitarios**.
 - [ ] **Nueva categoría:** crea "Renta del salón". Si escribes "baños comunitarios" otra vez, avisa
       que ya existe.
 - [ ] El **+** registra un ingreso: categoría, monto, fecha y nota. El saldo de su tarjeta sube.
@@ -409,8 +409,9 @@ Capturas de referencia: `docs/capturas/ingresos-*.png` y `docs/capturas/cobranza
 
 Primero actualiza el servidor (una vez): `docker compose exec api php artisan migrate`.
 
-- [ ] En **Gastos**, arriba hay una tarjeta por fondo con su saldo: **Cuotas del agua** (lo
-      cobrado) y una por cada categoría de Ingresos extras. Clic en una = ver solo sus gastos.
+- [ ] En **Dinero → Salidas** (antes "Gastos"), arriba hay una lista desplegable con cada fondo y
+      su saldo: **Cuotas del agua** (lo cobrado) y uno por cada categoría de Entradas. Elegir uno =
+      ver solo sus gastos.
 - [ ] El **+** registra un gasto: de qué fondo sale, en qué se gastó, monto, fecha, nota y el
       comprobante (foto o PDF, con **Elegir archivo**). Si el monto es mayor a lo que hay en el
       fondo, no lo deja ("En … solo hay $…").
@@ -434,7 +435,8 @@ Primero actualiza el servidor (una vez): `docker compose exec api php artisan mi
 
 ### Alertas (M11)
 
-- [ ] **Alertas** muestra lo que hay que revisar, lo grave primero: entregas con faltante o
+- [ ] **Alertas** ya no está en el menú: es la **campanita** de arriba, con un número rojo cuando
+      hay algo por revisar. Muestra lo que hay que revisar, lo grave primero: entregas con faltante o
       sobrante, recibos anulados que ya se habían entregado, fondos en negativo, gastos sin
       comprobante, dinero con más de 7 días sin entregar y cambios que el servidor no aceptó.
 - [ ] Cada una tiene un botón que lleva a su pantalla; al resolverla (adjuntar el comprobante,

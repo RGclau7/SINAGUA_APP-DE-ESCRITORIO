@@ -2,6 +2,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:Sinagua.Desktop.ViewModels"
              xmlns:c="using:Sinagua.Desktop.Controls"
+             xmlns:views="using:Sinagua.Desktop.Views"
              x:Class="Sinagua.Desktop.Views.GastosView"
              x:DataType="vm:GastosViewModel">
 
@@ -10,32 +11,36 @@
                       AddCommand="{Binding NewGastoCommand}" AddLabel="Registrar gasto" FormWidth="480">
 
         <c:ListPageLayout.Toolbar>
-            <!-- Una sola fila: qué fondo ver (lista desplegable, cabe cualquier número de fondos) y buscar -->
-            <Grid ColumnDefinitions="Auto,*,Auto,Auto">
-                <ComboBox ItemsSource="{Binding Fondos}" SelectedItem="{Binding SelectedFondo}" MinWidth="300" MaxWidth="380"
-                          AutomationProperties.Name="Fondo que se muestra">
-                    <ComboBox.ItemTemplate>
-                        <DataTemplate x:DataType="vm:FondoCardViewModel">
-                            <Grid ColumnDefinitions="*,Auto">
-                                <StackPanel>
-                                    <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
-                                    <TextBlock Text="{Binding Detalle}" Classes="muted small" />
-                                </StackPanel>
-                                <TextBlock Grid.Column="1" Text="{Binding Saldo}" Classes="mono" Classes.negative="{Binding IsNegative}"
-                                           VerticalAlignment="Center" Margin="16,0,0,0" />
-                            </Grid>
-                        </DataTemplate>
-                    </ComboBox.ItemTemplate>
-                </ComboBox>
-                <TextBox Grid.Column="1" Text="{Binding Search}" Watermark="Buscar concepto, nota o fecha" MaxWidth="360"
-                         HorizontalAlignment="Stretch" Margin="16,0,0,0" VerticalAlignment="Center">
-                    <TextBox.InnerLeftContent>
-                        <PathIcon Data="{StaticResource IconSearch}" Width="15" Height="15" Margin="10,0,0,0" />
-                    </TextBox.InnerLeftContent>
-                </TextBox>
-                <TextBlock Grid.Column="2" Text="{Binding Resumen}" FontWeight="SemiBold" VerticalAlignment="Center" Margin="16,0,0,0" />
-                <TextBlock Grid.Column="3" Text="{Binding PageLabel}" Classes="muted small" VerticalAlignment="Center" Margin="16,0,0,0" />
-            </Grid>
+            <StackPanel Spacing="12">
+                <views:DineroTabs DataContext="{Binding Owner}" HorizontalAlignment="Left"
+                                  IsVisible="{Binding $self.DataContext, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                <!-- Una sola fila: qué fondo ver (lista desplegable, cabe cualquier número de fondos) y buscar -->
+                <Grid ColumnDefinitions="Auto,*,Auto,Auto">
+                    <ComboBox ItemsSource="{Binding Fondos}" SelectedItem="{Binding SelectedFondo}" MinWidth="300" MaxWidth="380"
+                              AutomationProperties.Name="Fondo que se muestra">
+                        <ComboBox.ItemTemplate>
+                            <DataTemplate x:DataType="vm:FondoCardViewModel">
+                                <Grid ColumnDefinitions="*,Auto">
+                                    <StackPanel>
+                                        <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                        <TextBlock Text="{Binding Detalle}" Classes="muted small" />
+                                    </StackPanel>
+                                    <TextBlock Grid.Column="1" Text="{Binding Saldo}" Classes="mono" Classes.negative="{Binding IsNegative}"
+                                               VerticalAlignment="Center" Margin="16,0,0,0" />
+                                </Grid>
+                            </DataTemplate>
+                        </ComboBox.ItemTemplate>
+                    </ComboBox>
+                    <TextBox Grid.Column="1" Text="{Binding Search}" Watermark="Buscar concepto, nota o fecha" MaxWidth="360"
+                             HorizontalAlignment="Stretch" Margin="16,0,0,0" VerticalAlignment="Center">
+                        <TextBox.InnerLeftContent>
+                            <PathIcon Data="{StaticResource IconSearch}" Width="15" Height="15" Margin="10,0,0,0" />
+                        </TextBox.InnerLeftContent>
+                    </TextBox>
+                    <TextBlock Grid.Column="2" Text="{Binding Resumen}" FontWeight="SemiBold" VerticalAlignment="Center" Margin="16,0,0,0" />
+                    <TextBlock Grid.Column="3" Text="{Binding PageLabel}" Classes="muted small" VerticalAlignment="Center" Margin="16,0,0,0" />
+                </Grid>
+            </StackPanel>
         </c:ListPageLayout.Toolbar>
 
         <c:ListPageLayout.Table>

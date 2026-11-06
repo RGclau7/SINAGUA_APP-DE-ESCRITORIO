@@ -18,10 +18,9 @@ public partial class ShellViewModel : ViewModelBase
         new(ModuleViewModel.PadronKey, "M4", "Titulares (quienes pagan el agua), sus casas e integrantes.", ModuleIcons.People, Panels.Admin),
         new(ModuleViewModel.CuotasKey, "M5", "Cómo se cobra: días de pago, multa y paquetes de casa con su cuota.", ModuleIcons.Calendar, Panels.Admin),
         new(ModuleViewModel.CobranzaKey, "M7", "Busque al titular, vea quién debe, marque lo que paga y entregue el recibo.", ModuleIcons.Cash, Panels.Admin, Panels.Cobrador),
-        new(ModuleViewModel.IngresosKey, "M8", "Dinero que entra además de las cuotas (baños, salón…), cada categoría con su saldo.", ModuleIcons.Drop, Panels.Admin),
-        new(ModuleViewModel.GastosKey, "M9", "Lo que se gasta, de qué fondo sale y su comprobante.", ModuleIcons.Receipt, Panels.Admin),
+        new(ModuleViewModel.DineroKey, "M8", "Entradas además de las cuotas (baños, salón…) y salidas (gastos con su comprobante), cada fondo con su saldo.", ModuleIcons.Receipt, Panels.Admin),
         new(ModuleViewModel.EntregasKey, "M10", "Lo que cada quien cobró y entrega al encargado; el corte se imprime.", ModuleIcons.Swap, Panels.Admin, Panels.Cobrador),
-        new(ModuleViewModel.AlertasKey, "M11", "Lo que hay que revisar: diferencias en entregas, comprobantes faltantes…", ModuleIcons.Bell, Panels.Admin),
+        new(ModuleViewModel.AlertasKey, "M11", "Lo que hay que revisar: diferencias en entregas, comprobantes faltantes…", ModuleIcons.Bell, Panels.Admin) { InMenu = false },
         new(ModuleViewModel.ReportesKey, "M12", "Resumen del periodo, cobranza por cobrador, adeudos, gastos e ingresos en PDF.", ModuleIcons.Chart, Panels.Admin),
         new(ModuleViewModel.AuditKey, "M3", "Quién hizo qué y cuándo; anulaciones con motivo.", ModuleIcons.History, Panels.Admin),
         new(ModuleViewModel.UsersKey, "M2", "Cuentas, roles y permisos.", ModuleIcons.Shield, Panels.Admin),
@@ -39,7 +38,7 @@ public partial class ShellViewModel : ViewModelBase
     private readonly Dictionary<string, ViewModelBase?> _pageCache = [];
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(CurrentContent))]
+    [NotifyPropertyChangedFor(nameof(CurrentContent), nameof(MenuSelection))]
     private ModuleViewModel _selectedModule;
 
     public ShellViewModel(UserSession session, ConnectionStatusViewModel connection, AuthService auth,
@@ -54,7 +53,74 @@ public partial class ShellViewModel : ViewModelBase
         _auth = auth;
         _pages = pages;
         Modules = new ObservableCollection<ModuleViewModel>(ModulesFor(session.Panel));
+        MenuModules = new ObservableCollection<ModuleViewModel>(Modules.Where(m => m.InMenu));
         _selectedModule = Modules[0];
+        AlertasModule = Modules.FirstOrDefault(m => m.Title == ModuleViewModel.AlertasKey);
+
+        // La campanita muestra cuántas alertas hay sin tener que abrir la pantalla.
+        if (AlertasModule is not null && Page(AlertasModule.Title) is AlertasViewModel alertas)
+        {
+            Alertas = alertas;
+            alertas.Rows.CollectionChanged += (_, _) =>
+            {
+                OnPropertyChanged(nameof(AlertCount));
+                OnPropertyChanged(nameof(HasAlerts));
+                OnPropertyChanged(nameof(AlertTip));
+            };
+        }
+    }
+
+    /// <summary>Lo que se ve en el menú lateral (sin Alertas, que va en la campanita).</summary>
+    public ObservableCollection<ModuleViewModel> MenuModules { get; }
+
+    /// <summary>Selección del menú: vacía mientras se ve una pantalla que no está en el menú (Alertas).</summary>
+    public ModuleViewModel? MenuSelection
+    {
+        get => MenuModules.Contains(SelectedModule) ? SelectedModule : null;
+        set
+        {
+            if (value is not null)
+            {
+                SelectedModule = value;
+            }
+        }
+    }
+
+    public ModuleViewModel? AlertasModule { get; }
+
+    public bool HasBell => AlertasModule is not null;
+
+    public AlertasViewModel? Alertas { get; }
+
+    public int AlertCount => Alertas?.Rows.Count ?? 0;
+
+    public bool HasAlerts => AlertCount > 0;
+
+    public string AlertTip => AlertCount switch
+    {
+        0 => "Alertas: todo en orden",
+        1 => "Alertas: 1 cosa por revisar",
+        var n => $"Alertas: {n} cosas por revisar",
+    };
+
+    [RelayCommand]
+    private void OpenAlertas()
+    {
+        if (AlertasModule is not null)
+        {
+            SelectedModule = AlertasModule;
+        }
+    }
+
+    private ViewModelBase? Page(string title)
+    {
+        if (!_pageCache.TryGetValue(title, out var page))
+        {
+            page = _pages?.Invoke(title, Session);
+            _pageCache[title] = page;
+        }
+
+        return page;
     }
 
     /// <summary>Pantalla del módulo elegido; los que aún no existen muestran su descripción.</summary>
@@ -62,14 +128,7 @@ public partial class ShellViewModel : ViewModelBase
     {
         get
         {
-            var title = SelectedModule.Title;
-            if (!_pageCache.TryGetValue(title, out var page))
-            {
-                page = _pages?.Invoke(title, Session);
-                _pageCache[title] = page;
-            }
-
-            return page ?? SelectedModule;
+            return Page(SelectedModule.Title) ?? SelectedModule;
         }
     }
 

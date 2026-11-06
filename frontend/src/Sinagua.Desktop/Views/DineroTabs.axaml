@@ -1,0 +1,24 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Sinagua.Desktop.ViewModels"
+             x:Class="Sinagua.Desktop.Views.DineroTabs"
+             x:DataType="vm:DineroViewModel">
+
+    <Border Classes="segmented tabs">
+        <StackPanel Orientation="Horizontal" Spacing="2">
+            <ToggleButton IsChecked="{Binding IsEntradas}" AutomationProperties.Name="Entradas">
+                <StackPanel Orientation="Horizontal" Spacing="7">
+                    <PathIcon Data="{StaticResource IconDrop}" Width="15" Height="15" />
+                    <TextBlock Text="Entradas" />
+                </StackPanel>
+            </ToggleButton>
+            <ToggleButton IsChecked="{Binding IsSalidas}" AutomationProperties.Name="Salidas">
+                <StackPanel Orientation="Horizontal" Spacing="7">
+                    <PathIcon Data="{StaticResource IconReceipt}" Width="15" Height="15" />
+                    <TextBlock Text="Salidas" />
+                </StackPanel>
+            </ToggleButton>
+        </StackPanel>
+    </Border>
+
+</UserControl>

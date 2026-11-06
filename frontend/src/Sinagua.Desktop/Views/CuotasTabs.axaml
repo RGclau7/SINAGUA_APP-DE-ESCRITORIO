@@ -18,7 +18,8 @@
                     <TextBlock Text="Multas" />
                 </StackPanel>
             </ToggleButton>
-            <ToggleButton IsChecked="{Binding IsMeses}" AutomationProperties.Name="Historial de cobros">
+            <!-- "Historial" (cargos por mes con una cuota por familia) se ocultó: el precio ahora lo pone cada paquete. -->
+            <ToggleButton IsChecked="{Binding IsMeses}" AutomationProperties.Name="Historial de cobros" IsVisible="False">
                 <StackPanel Orientation="Horizontal" Spacing="7">
                     <PathIcon Data="{StaticResource IconCalendar}" Width="15" Height="15" />
                     <TextBlock Text="Historial" />

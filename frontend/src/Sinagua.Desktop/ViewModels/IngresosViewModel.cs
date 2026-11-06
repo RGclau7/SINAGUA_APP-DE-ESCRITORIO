@@ -89,6 +89,9 @@ public enum IngresosForm
 /// </summary>
 public partial class IngresosViewModel : ViewModelBase
 {
+    /// <summary>La pantalla Dinero que la contiene (pone las pestañas Entradas / Salidas), si la hay.</summary>
+    public DineroViewModel? Owner { get; set; }
+
     private readonly IngresosDirectory _ingresos;
     private readonly MovementVoider _voider;
     private readonly UserSession _session;

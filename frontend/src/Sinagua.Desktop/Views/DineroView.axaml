@@ -1,0 +1,10 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Sinagua.Desktop.ViewModels"
+             x:Class="Sinagua.Desktop.Views.DineroView"
+             x:DataType="vm:DineroViewModel">
+
+    <!-- Cada pestaña es una pantalla de registros; las pestañas van en la barra de cada una. -->
+    <ContentControl Content="{Binding Current}" />
+
+</UserControl>

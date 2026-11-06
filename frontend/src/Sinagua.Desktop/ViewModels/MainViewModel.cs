@@ -80,6 +80,10 @@ public partial class MainViewModel : ViewModelBase
                 padron.IsFamilias = true;
                 await padron.Familias.NewCommand.ExecuteAsync(null);
             }
+            else if (page is DineroViewModel dinero && action is "salidas" or "entradas")
+            {
+                dinero.Tab = action == "salidas" ? DineroTab.Salidas : DineroTab.Entradas;
+            }
             else if (page is CobranzaViewModel cobranza && action is "deben" or "todos")
             {
                 // "Deudores" en Inicio es la misma Cobranza con el filtro "Deben".
@@ -92,16 +96,17 @@ public partial class MainViewModel : ViewModelBase
         {
             ModuleViewModel.HomeKey => new HomeViewModel(_ajustes, _gastos, s, _sync),
             ModuleViewModel.ReportesKey when _reportes is not null => new ReportesViewModel(_reportes, s, _sync),
-            ModuleViewModel.AlertasKey when _alertas is not null => new AlertasViewModel(_alertas, s, _sync, key => Go(key, null)),
+            ModuleViewModel.AlertasKey when _alertas is not null => new AlertasViewModel(_alertas, s, _sync, key => Go(key, key == ModuleViewModel.DineroKey ? "salidas" : null)),
             ModuleViewModel.UsersKey => new UsersViewModel(_users, s, _connection, _sync),
             ModuleViewModel.CommunitiesKey => new CommunitiesViewModel(_api),
             ModuleViewModel.AuditKey => new BitacoraViewModel(_audit, s, _sync),
             ModuleViewModel.PadronKey => new PadronViewModel(_padron, s, _connection, _sync),
             ModuleViewModel.CuotasKey => new CuotasViewModel(_cuotas, _voider, _padron, s, _connection, _sync, _ajustes),
             ModuleViewModel.CobranzaKey => new CobranzaViewModel(_cobranza, _voider, s, _connection, _sync, _ajustes),
-            ModuleViewModel.IngresosKey when _ingresos is not null => new IngresosViewModel(_ingresos, _voider, s, _connection, _sync),
+            ModuleViewModel.DineroKey when _ingresos is not null && _gastos is not null => new DineroViewModel(
+                new IngresosViewModel(_ingresos, _voider, s, _connection, _sync),
+                new GastosViewModel(_gastos, _voider, s, _connection, _sync, _api)),
             ModuleViewModel.EntregasKey when _entregas is not null => new EntregasViewModel(_entregas, _voider, s, _connection, _sync),
-            ModuleViewModel.GastosKey when _gastos is not null => new GastosViewModel(_gastos, _voider, s, _connection, _sync, _api),
             _ => null,
         });
         CurrentPage = shell;

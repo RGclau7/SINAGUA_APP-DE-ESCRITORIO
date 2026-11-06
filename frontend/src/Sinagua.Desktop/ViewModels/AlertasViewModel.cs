@@ -28,7 +28,7 @@ public class AlertaViewModel(Alerta alerta)
     public string GoLabel => alerta.Destino switch
     {
         AlertaDestino.Entregas => "Ir a Entregas",
-        AlertaDestino.Gastos => "Ir a Gastos",
+        AlertaDestino.Gastos => "Ir a Salidas",
         _ => "",
     };
 }
@@ -85,7 +85,7 @@ public partial class AlertasViewModel : ViewModelBase
         var key = alerta?.Alerta.Destino switch
         {
             AlertaDestino.Entregas => ModuleViewModel.EntregasKey,
-            AlertaDestino.Gastos => ModuleViewModel.GastosKey,
+            AlertaDestino.Gastos => ModuleViewModel.DineroKey,
             _ => null,
         };
         if (key is not null)
