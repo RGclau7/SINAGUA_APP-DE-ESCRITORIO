@@ -13,10 +13,24 @@ using Sinagua.Core.Sync;
 
 namespace Sinagua.Desktop.ViewModels;
 
-/// <summary>Una tarjeta de categoría (fondo) con su saldo; la primera es "Todas las categorías".</summary>
-public class CategoriaCardViewModel(CategoriaRow? row, long totalCents = 0, int count = 0)
+/// <summary>
+/// Una categoría (fondo) con su saldo en la lista desplegable; la primera es "Todas las categorías".
+/// Se actualiza en su lugar (<see cref="Update"/>) para que la lista no pierda lo que está elegido.
+/// </summary>
+public class CategoriaCardViewModel(CategoriaRow? row, long totalCents = 0, int count = 0) : ObservableObject
 {
-    public CategoriaRow? Row { get; } = row;
+    private long totalCents = totalCents;
+    private int count = count;
+
+    public CategoriaRow? Row { get; private set; } = row;
+
+    public void Update(CategoriaRow? newRow, long newTotal, int newCount)
+    {
+        Row = newRow;
+        totalCents = newTotal;
+        count = newCount;
+        OnPropertyChanged(string.Empty);
+    }
 
     public Guid? Id => Row?.Categoria.Id;
 
@@ -270,11 +284,26 @@ public partial class IngresosViewModel : ViewModelBase
         var filterId = SelectedCategoria?.Id;
 
         _refreshing = true;
-        Categorias.Clear();
-        Categorias.Add(new CategoriaCardViewModel(null, categorias.Sum(c => c.SaldoCents), categorias.Sum(c => c.Ingresos)));
-        foreach (var c in categorias)
+        long total = categorias.Sum(c => c.SaldoCents);
+        var count = categorias.Sum(c => c.Ingresos);
+        if (Categorias.Select(c => c.Id).SequenceEqual(categorias.Select(c => (Guid?)c.Categoria.Id).Prepend(null)))
         {
-            Categorias.Add(new CategoriaCardViewModel(c));
+            // Mismas categorías: se actualizan en su lugar y la lista sigue mostrando la elegida.
+            Categorias[0].Update(null, total, count);
+            for (var i = 0; i < categorias.Count; i++)
+            {
+                Categorias[i + 1].Update(categorias[i], 0, 0);
+            }
+        }
+        else
+        {
+            SelectedCategoria = null;
+            Categorias.Clear();
+            Categorias.Add(new CategoriaCardViewModel(null, total, count));
+            foreach (var c in categorias)
+            {
+                Categorias.Add(new CategoriaCardViewModel(c));
+            }
         }
         SelectedCategoria = Categorias.FirstOrDefault(c => c.Id == filterId) ?? Categorias[0];
 

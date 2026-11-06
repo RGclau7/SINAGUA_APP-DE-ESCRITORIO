@@ -16,10 +16,22 @@ using Sinagua.Desktop.Services;
 
 namespace Sinagua.Desktop.ViewModels;
 
-/// <summary>Una tarjeta de fondo con su saldo; la primera es "Todos".</summary>
-public class FondoCardViewModel(FondoRow? row, long saldoTotal = 0)
+/// <summary>
+/// Un fondo con su saldo en la lista desplegable; el primero es "Todos los fondos". Se actualiza en
+/// su lugar (<see cref="Update"/>) para que la lista no pierda lo que está elegido.
+/// </summary>
+public class FondoCardViewModel(FondoRow? row, long saldoTotal = 0) : CommunityToolkit.Mvvm.ComponentModel.ObservableObject
 {
-    public FondoRow? Row { get; } = row;
+    private long saldoTotal = saldoTotal;
+
+    public FondoRow? Row { get; private set; } = row;
+
+    public void Update(FondoRow? newRow, long newTotal)
+    {
+        Row = newRow;
+        saldoTotal = newTotal;
+        OnPropertyChanged(string.Empty);
+    }
 
     public bool IsAll => Row is null;
 
@@ -227,11 +239,25 @@ public partial class GastosViewModel : ViewModelBase
         var filter = SelectedFondo?.Filter;
 
         _refreshing = true;
-        Fondos.Clear();
-        Fondos.Add(new FondoCardViewModel(null, fondos.Sum(f => f.SaldoCents)));
-        foreach (var f in fondos)
+        long total = fondos.Sum(f => f.SaldoCents);
+        if (Fondos.Select(f => f.Filter).SequenceEqual(fondos.Select(f => FondoFilter.De(f.Id)).Prepend(FondoFilter.Todos)))
         {
-            Fondos.Add(new FondoCardViewModel(f));
+            // Mismos fondos: se actualizan en su lugar y la lista sigue mostrando el elegido.
+            Fondos[0].Update(null, total);
+            for (var i = 0; i < fondos.Count; i++)
+            {
+                Fondos[i + 1].Update(fondos[i], 0);
+            }
+        }
+        else
+        {
+            SelectedFondo = null;
+            Fondos.Clear();
+            Fondos.Add(new FondoCardViewModel(null, total));
+            foreach (var f in fondos)
+            {
+                Fondos.Add(new FondoCardViewModel(f));
+            }
         }
         SelectedFondo = Fondos.FirstOrDefault(f => f.Filter == filter) ?? Fondos[0];
 

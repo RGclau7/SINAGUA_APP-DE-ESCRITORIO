@@ -95,3 +95,32 @@ public class IngresosTests
         Assert.Equal(["Baños comunitarios"], vm.ActiveCategorias.Select(c => c.Label));
     }
 }
+
+public class DineroComboTests
+{
+    private static readonly UserSession Admin = new(Guid.NewGuid(), "Ana López", "a@x.mx", Panels.Admin, [Panels.Admin], Guid.NewGuid(), "San Isidro", false);
+
+    [AvaloniaFact]
+    public async Task The_dropdown_shows_the_chosen_category()
+    {
+        using var db = new TestDb();
+        await IngresosTests.SeedAsync(db, Admin);
+        var vm = IngresosTests.Create(db);
+        await vm.RefreshAsync();
+        var window = new Avalonia.Controls.Window { Content = new Sinagua.Desktop.Views.IngresosView { DataContext = vm }, Width = 1300, Height = 760 };
+        window.Show();
+        Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+        var combo = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(window).OfType<Avalonia.Controls.ComboBox>().First();
+
+        combo.SelectedIndex = 2;
+        for (var i = 0; i < 50; i++) { await Task.Delay(20); Avalonia.Threading.Dispatcher.UIThread.RunJobs(); }
+
+        Assert.Equal("Renta del salón", vm.SelectedCategoria?.Name);
+        Assert.Equal("Renta del salón", (combo.SelectedItem as CategoriaCardViewModel)?.Name);
+        Assert.Single(vm.Rows);
+        Avalonia.Headless.AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+        // El recuadro de la lista muestra la categoría elegida (antes se quedaba en blanco).
+        var texts = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(combo).OfType<Avalonia.Controls.TextBlock>().Select(t => t.Text).ToList();
+        Assert.Contains("Renta del salón", texts);
+    }
+}
