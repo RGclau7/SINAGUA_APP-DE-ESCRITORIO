@@ -77,6 +77,15 @@
 
         <c:ListPageLayout.Form>
             <StackPanel Spacing="5">
+                <TextBlock Classes="label" Text="Paquete *" />
+                <ComboBox ItemsSource="{Binding Paquetes}" SelectedItem="{Binding FormPaquete}" HorizontalAlignment="Stretch" PlaceholderText="Elija el paquete de la casa" Margin="0,0,0,8">
+                    <ComboBox.ItemTemplate>
+                        <DataTemplate x:DataType="padron:PaqueteOption">
+                            <TextBlock Text="{Binding Label}" />
+                        </DataTemplate>
+                    </ComboBox.ItemTemplate>
+                </ComboBox>
+
                 <TextBlock Classes="label" Text="Calle y número *" />
                 <TextBox Text="{Binding FormAddress}" Watermark="Calle Hidalgo 10" Margin="0,0,0,8" />
 
@@ -86,14 +95,6 @@
                 <TextBlock Classes="label" Text="Referencia" />
                 <TextBox Text="{Binding FormReference}" Watermark="Frente a la capilla" Margin="0,0,0,8" />
 
-                <TextBlock Classes="label" Text="Paquete de la casa" />
-                <ComboBox ItemsSource="{Binding Paquetes}" SelectedItem="{Binding FormPaquete}" HorizontalAlignment="Stretch" Margin="0,0,0,8">
-                    <ComboBox.ItemTemplate>
-                        <DataTemplate x:DataType="padron:PaqueteOption">
-                            <TextBlock Text="{Binding Label}" />
-                        </DataTemplate>
-                    </ComboBox.ItemTemplate>
-                </ComboBox>
 
                 <StackPanel Spacing="5" IsVisible="{Binding IsEditing}">
                     <Grid ColumnDefinitions="*,Auto" Margin="0,6,0,4">
@@ -101,7 +102,7 @@
                         <Button Grid.Column="1" Classes="ghost" Command="{Binding AddFamilyCommand}" IsVisible="{Binding SelectedIsActive}">
                             <StackPanel Orientation="Horizontal" Spacing="6">
                                 <PathIcon Data="{StaticResource IconFamily}" Width="14" Height="14" />
-                                <TextBlock Text="Registrar familia aquí" />
+                                <TextBlock Text="Registrar titular aquí" />
                             </StackPanel>
                         </Button>
                     </Grid>

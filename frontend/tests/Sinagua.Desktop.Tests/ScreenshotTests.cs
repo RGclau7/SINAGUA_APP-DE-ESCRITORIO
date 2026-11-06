@@ -81,10 +81,12 @@ public class ScreenshotTests
         Save(window, $"padron-familias-{suffix}");
 
         await padron.Familias.NewCommand.ExecuteAsync(null);
-        padron.Familias.FormGivenNames = "Rosa";
-        padron.Familias.FormPaternalSurname = "Martínez";
-        padron.Familias.FormMaternalSurname = "Luna";
-        padron.Familias.FormPhone = "4155550142";
+        await Task.Delay(300);
+        padron.Familias.FormPaquete = padron.Familias.Paquetes.FirstOrDefault(p => p.Familias == 2) ?? padron.Familias.Paquetes.FirstOrDefault();
+        padron.Familias.Titulares[0].GivenNames = "Rosa";
+        padron.Familias.Titulares[0].PaternalSurname = "Martínez";
+        padron.Familias.Titulares[0].MaternalSurname = "Luna";
+        padron.Familias.Titulares[0].Phone = "4155550142";
         padron.Familias.FormAddress = "Calle Hidalgo 10";
         padron.Familias.FormNeighborhood = "Centro";
         await Task.Delay(300);
@@ -95,6 +97,14 @@ public class ScreenshotTests
             Dispatcher.UIThread.RunJobs();
             Save(window, $"padron-registro-paquete-{suffix}");
         }
+        padron.Familias.CloseFormCommand.Execute(null);
+        await Task.Delay(300);
+
+        // Otro titular en una casa ya registrada: viene su paquete y se dice quién vive ahí.
+        var hidalgo = (await padronDb.ListViviendasAsync(session, "Hidalgo")).Rows[0].Vivienda.Id;
+        await padron.Familias.NewAtViviendaAsync(hidalgo);
+        await Task.Delay(300);
+        Save(window, $"padron-registro-casa-registrada-{suffix}");
         padron.Familias.CloseFormCommand.Execute(null);
         await Task.Delay(300);
 

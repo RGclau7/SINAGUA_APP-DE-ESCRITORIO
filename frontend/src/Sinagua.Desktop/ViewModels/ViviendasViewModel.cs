@@ -72,7 +72,7 @@ public partial class ViviendasViewModel : PadronListViewModel
     public string FormTitle => Selected is null ? "Nueva vivienda" : Selected.Address;
 
     public string FormSubtitle => Selected is null
-        ? "Registre un domicilio sin familia todavía. Para registrar una familia use la pestaña Familias."
+        ? "Registre una casa sin titular todavía. Para registrar a quien paga use la pestaña Titulares."
         : Selected.CountLabel;
 
     public IReadOnlyList<string> SelectedFamilias => Selected?.Familias ?? [];

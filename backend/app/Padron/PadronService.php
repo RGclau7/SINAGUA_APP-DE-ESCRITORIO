@@ -67,18 +67,20 @@ class PadronService
     // ---- Alta completa (CDU3) ---------------------------------------------------------------
 
     /**
-     * Registra en un paso la familia, su titular y, si hace falta, la vivienda.
-     * Si el domicilio ya tiene familias activas pide confirmación (CDU3, 4a) y, confirmada,
-     * registra la familia en esa misma vivienda.
+     * Registra en un paso la casa (si hace falta), la familia y su titular. Con otros_titulares
+     * registra además una familia por cada titular extra en la misma casa, hasta las familias que
+     * permite el paquete. Si el domicilio ya tiene familias pide confirmación (CDU3, 4a) y,
+     * confirmada, registra en esa misma vivienda.
      *
-     * @param  array{vivienda_id?: string, vivienda?: array, familia?: array, titular?: array, confirm_shared_address?: bool}  $data
-     * @return array{vivienda: Vivienda, familia: Familia, titular: Habitante, vivienda_created: bool}
+     * @param  array{vivienda_id?: string, vivienda?: array, familia?: array, titular?: array, otros_titulares?: list<array>, confirm_shared_address?: bool}  $data
+     * @return array{vivienda: Vivienda, familia: Familia, titular: Habitante, vivienda_created: bool, otros: list<array{familia: Familia, titular: Habitante}>}
      */
     public function register(User $actor, array $data): array
     {
         $confirm = (bool) ($data['confirm_shared_address'] ?? false);
+        $otros = array_values(array_filter((array) ($data['otros_titulares'] ?? []), 'is_array'));
 
-        return DB::transaction(function () use ($actor, $data, $confirm) {
+        return DB::transaction(function () use ($actor, $data, $confirm, $otros) {
             $viviendaCreated = false;
             if (! empty($data['vivienda_id'])) {
                 $vivienda = $this->find(self::VIVIENDAS, $data['vivienda_id']);
@@ -93,21 +95,34 @@ class PadronService
                 }
             }
 
+            // Primero si caben (así no se pide confirmar algo que no se puede guardar).
+            $this->ensureFits($vivienda, 1 + count($otros));
             if (! $viviendaCreated) {
                 $this->ensureSharedAddressConfirmed($vivienda, $confirm);
             }
 
-            $familiaData = $data['familia'] ?? [];
-            if (blank($familiaData['name'] ?? null)) {
-                // Sin nombre, la familia se llama como los apellidos del titular.
-                $familiaData['name'] = self::familyNameFor($data['titular'] ?? []);
+            [$familia, $titular] = $this->registerTitular($actor, $vivienda, $data['titular'] ?? [], $data['familia'] ?? []);
+            $extra = [];
+            foreach ($otros as $otro) {
+                [$f, $t] = $this->registerTitular($actor, $vivienda, $otro);
+                $extra[] = ['familia' => $f, 'titular' => $t];
             }
-            $familia = $this->createFamilia($actor, [...$familiaData, 'vivienda_id' => $vivienda->id]);
-            $titular = $this->createHabitante($actor, [...($data['titular'] ?? []), 'familia_id' => $familia->id]);
-            $familia = $this->updateFamilia($actor, $familia, ['head_id' => $titular->id]);
 
-            return ['vivienda' => $vivienda, 'familia' => $familia, 'titular' => $titular, 'vivienda_created' => $viviendaCreated];
+            return ['vivienda' => $vivienda, 'familia' => $familia, 'titular' => $titular, 'vivienda_created' => $viviendaCreated, 'otros' => $extra];
         });
+    }
+
+    /** Una familia con su titular en la casa; sin nombre, la familia se llama como sus apellidos. */
+    private function registerTitular(User $actor, Vivienda $vivienda, array $titular, array $familiaData = []): array
+    {
+        if (blank($familiaData['name'] ?? null)) {
+            $familiaData['name'] = self::familyNameFor($titular);
+        }
+        $familia = $this->createFamilia($actor, [...$familiaData, 'vivienda_id' => $vivienda->id]);
+        $person = $this->createHabitante($actor, [...$titular, 'familia_id' => $familia->id]);
+        $familia = $this->updateFamilia($actor, $familia, ['head_id' => $person->id]);
+
+        return [$familia, $person];
     }
 
     // ---- Viviendas ------------------------------------------------------------------------
@@ -321,6 +336,9 @@ class PadronService
         }
         if ($record instanceof Habitante && ! $record->familia->is_active) {
             throw new ApiException('parent_inactive', 'Primero reactive la familia de este habitante.', 422);
+        }
+        if ($record instanceof Familia) {
+            $this->ensureFits($record->vivienda);
         }
 
         DB::transaction(function () use ($actor, $record) {
@@ -629,17 +647,19 @@ class PadronService
     }
 
     /** Una casa no puede tener más familias activas de las que permite su paquete. */
-    private function ensureFits(Vivienda $vivienda): void
+    private function ensureFits(Vivienda $vivienda, int $nuevas = 1): void
     {
         $paquete = Paquetes::find($this->community(), $vivienda->paquete_id);
         if ($paquete === null) {
             return;
         }
         $viven = $vivienda->familias()->where('is_active', true)->count();
-        if ($viven >= $paquete['familias']) {
-            throw new ApiException('paquete_full',
-                "{$vivienda->label()} tiene el {$paquete['name']}, que permite hasta {$paquete['familias']} familia(s). Cambie el paquete de la casa para registrar otra.",
-                422, ['vivienda_id' => $vivienda->id, 'paquete_id' => $paquete['id']]);
+        if ($viven + $nuevas > $paquete['familias']) {
+            $quedan = max(0, $paquete['familias'] - $viven);
+            $message = $nuevas > 1 && $quedan > 0
+                ? "El {$paquete['name']} permite hasta {$paquete['familias']} familia(s) y en {$vivienda->label()} solo queda lugar para {$quedan}. Elija un paquete con más familias."
+                : "{$vivienda->label()} tiene el {$paquete['name']}, que permite hasta {$paquete['familias']} familia(s). Cambie el paquete de la casa para registrar otra.";
+            throw new ApiException('paquete_full', $message, 422, ['vivienda_id' => $vivienda->id, 'paquete_id' => $paquete['id']]);
         }
     }
 

@@ -324,8 +324,14 @@ RF3 a RF5, CDU3 a CDU5. Tablas `viviendas` (domicilios), `familias` y `habitante
   fija (una por periodo, id UUID v5 `multa:{cargo}`). Corre al sincronizar y al cobrar (máximo una vez
   por hora y comunidad) y con `php artisan sinagua:cobro-automatico` (programado diario a las
   00:30 si corre el planificador de Laravel).
-- **Cuota especial** por titular (`familias.cuota_especial_cents`): si la tiene, se le carga en
-  lugar de la normal.
+- **Cuota especial** por titular (`familias.cuota_especial_cents`): dato de antes de los paquetes.
+  Ya no se pide al registrar (el paquete pone el precio); si una familia la tiene guardada, se le
+  sigue cargando y en la pantalla de edición aparece solo para poder quitarla.
+- **Registro por paquete:** al registrar se elige primero el paquete y se piden tantos titulares
+  como familias caben (`otros_titulares` en `POST /padron/registro`, una familia por titular).
+  El servidor y el escritorio rechazan (`paquete_full`) si la casa quedaría con más familias
+  activas que su paquete, también al reactivar una familia; esto se revisa antes de pedir
+  confirmar el domicilio compartido.
 - **Adelantos:** en la cuadrícula aparecen el periodo actual (si aún no se cargó) y hasta
   `meses_adelanto` periodos futuros; al cobrarlos, el equipo y el servidor crean su cargo con el
   mismo id. Más allá del límite: `too_far_ahead`.

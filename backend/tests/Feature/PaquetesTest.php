@@ -67,6 +67,44 @@ class PaquetesTest extends TestCase
         $this->assertSame(2, Familia::count());
     }
 
+    public function test_registers_one_titular_per_family_of_the_package_and_no_more(): void
+    {
+        $otro = fn (string $given) => ['given_names' => $given, 'paternal_surname' => 'Ruiz'];
+
+        $this->postJson('/api/v1/padron/registro', [
+            'vivienda' => ['address' => 'Calle Dos 2', 'paquete_id' => 'p2'],
+            'titular' => ['given_names' => 'Ana', 'paternal_surname' => 'López'],
+            'otros_titulares' => [$otro('Beto'), $otro('Carla')],
+        ])->assertStatus(422)->assertJsonPath('error.code', 'paquete_full');
+        $this->assertSame(0, Familia::count());
+        $this->assertSame(0, Vivienda::count());
+
+        $res = $this->postJson('/api/v1/padron/registro', [
+            'vivienda' => ['address' => 'Calle Dos 2', 'paquete_id' => 'p2'],
+            'titular' => ['given_names' => 'Ana', 'paternal_surname' => 'López'],
+            'otros_titulares' => [$otro('Beto')],
+        ])->assertCreated();
+        $this->assertSame('Ruiz', $res->json('data.otros.0.familia.name'));
+        $this->assertSame(2, Familia::where('vivienda_id', $res->json('data.vivienda.id'))->count());
+    }
+
+    public function test_a_full_house_is_rejected_before_asking_to_confirm_the_shared_address(): void
+    {
+        $this->register('Calle Uno 1', 'Ana')->assertCreated();
+
+        $this->register('Calle Uno 1', 'Beto')->assertStatus(422)->assertJsonPath('error.code', 'paquete_full');
+    }
+
+    public function test_a_family_cannot_come_back_to_a_house_that_is_already_full(): void
+    {
+        $ana = $this->register('Calle Uno 1', 'Ana')->assertCreated()->json('data.familia.id');
+        $this->postJson("/api/v1/padron/familias/{$ana}/deactivate")->assertOk();
+        $this->register('Calle Uno 1', 'Beto')->assertCreated();
+
+        $this->postJson("/api/v1/padron/familias/{$ana}/activate")
+            ->assertStatus(422)->assertJsonPath('error.code', 'paquete_full');
+    }
+
     public function test_cannot_pick_an_unknown_package(): void
     {
         $this->register('Calle Uno 1', 'Ana', 'no-existe')->assertStatus(422);

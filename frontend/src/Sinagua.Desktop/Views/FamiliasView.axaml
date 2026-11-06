@@ -79,80 +79,84 @@
 
         <c:ListPageLayout.Form>
             <StackPanel Spacing="5">
-                <!-- Alta: titular y domicilio -->
+                <!-- Alta: primero el paquete; según el paquete, tantos titulares como familias caben -->
                 <StackPanel Spacing="5" IsVisible="{Binding IsNew}">
-                    <TextBlock Classes="h2" Text="Titular (quien paga el agua)" FontSize="14" Margin="0,0,0,4" />
-                    <TextBlock Classes="label" Text="Nombre(s) *" />
-                    <TextBox Text="{Binding FormGivenNames}" Margin="0,0,0,8" />
-                    <Grid ColumnDefinitions="*,10,*" Margin="0,0,0,8">
-                        <StackPanel Spacing="6">
-                            <TextBlock Classes="label" Text="Apellido paterno *" />
-                            <TextBox Text="{Binding FormPaternalSurname}" />
-                        </StackPanel>
-                        <StackPanel Grid.Column="2" Spacing="6">
-                            <TextBlock Classes="label" Text="Apellido materno" />
-                            <TextBox Text="{Binding FormMaternalSurname}" />
-                        </StackPanel>
-                    </Grid>
-                    <TextBlock Classes="label" Text="Teléfono (opcional, 10 dígitos)" />
-                    <TextBox Text="{Binding FormPhone}" Watermark="415 123 4567" Margin="0,0,0,8" />
-
-                    <TextBlock Classes="h2" Text="Domicilio" FontSize="14" Margin="0,8,0,4" />
                     <Border Classes="segmented" HorizontalAlignment="Left" Margin="0,0,0,8">
                         <StackPanel Orientation="Horizontal" Spacing="2">
-                            <ToggleButton IsChecked="{Binding UsesNewAddress}" Content="Domicilio nuevo" />
-                            <ToggleButton IsChecked="{Binding UsesExistingVivienda}" Content="Vivienda ya registrada" />
+                            <ToggleButton IsChecked="{Binding UsesNewAddress}" Content="Casa nueva" />
+                            <ToggleButton IsChecked="{Binding UsesExistingVivienda}" Content="Casa ya registrada" />
                         </StackPanel>
                     </Border>
-                    <StackPanel Spacing="5" IsVisible="{Binding UsesNewAddress}">
-                        <TextBlock Classes="label" Text="Calle y número *" />
-                        <TextBox Text="{Binding FormAddress}" Watermark="Calle Hidalgo 10" Margin="0,0,0,8" />
-                        <Grid ColumnDefinitions="*,10,*" Margin="0,0,0,8">
-                            <StackPanel Spacing="6">
-                                <TextBlock Classes="label" Text="Barrio o colonia" />
-                                <TextBox Text="{Binding FormNeighborhood}" />
-                            </StackPanel>
-                            <StackPanel Grid.Column="2" Spacing="6">
-                                <TextBlock Classes="label" Text="Referencia" />
-                                <TextBox Text="{Binding FormReference}" Watermark="Frente a la capilla" />
-                            </StackPanel>
-                        </Grid>
-                    </StackPanel>
+
                     <StackPanel Spacing="5" IsVisible="{Binding UsesExistingVivienda}">
-                        <TextBlock Classes="label" Text="Vivienda *" />
+                        <TextBlock Classes="label" Text="Casa *" />
                         <c:SearchPicker ItemsSource="{Binding Viviendas}" SelectedItem="{Binding FormVivienda}" HorizontalAlignment="Stretch"
                                         Watermark="Escriba calle, número o barrio" Margin="0,0,0,8" />
                     </StackPanel>
 
-                    <!-- Varias familias por domicilio: se avisa y se pide confirmar (CDU3, 4a) -->
-                    <Border Classes="notice" IsVisible="{Binding HasSharedWarning}" Margin="0,0,0,8">
-                        <StackPanel Spacing="8">
-                            <Grid ColumnDefinitions="Auto,*">
-                                <PathIcon Data="{StaticResource IconWarning}" Width="15" Height="15" VerticalAlignment="Top" Margin="0,2,8,0" />
-                                <TextBlock Grid.Column="1" Text="{Binding SharedWarning}" TextWrapping="Wrap" />
-                            </Grid>
-                            <CheckBox IsChecked="{Binding ConfirmShared}" Content="Sí, es otro titular en la misma casa" />
-                        </StackPanel>
-                    </Border>
-
-                    <TextBlock Classes="label" Text="Paquete de la casa" />
-                    <ComboBox ItemsSource="{Binding Paquetes}" SelectedItem="{Binding FormPaquete}" HorizontalAlignment="Stretch" Margin="0,0,0,8">
+                    <TextBlock Classes="label" Text="Paquete *" />
+                    <ComboBox ItemsSource="{Binding Paquetes}" SelectedItem="{Binding FormPaquete}" HorizontalAlignment="Stretch"
+                              PlaceholderText="Elija el paquete de la casa" Margin="0,0,0,4">
                         <ComboBox.ItemTemplate>
                             <DataTemplate x:DataType="padron:PaqueteOption">
                                 <TextBlock Text="{Binding Label}" />
                             </DataTemplate>
                         </ComboBox.ItemTemplate>
                     </ComboBox>
+                    <TextBlock Text="{Binding PaqueteInfo}" Classes="muted small" TextWrapping="Wrap" Margin="0,0,0,8"
+                               IsVisible="{Binding HasPaqueteInfo}" Classes.error="{Binding IsFull}" />
 
-                    <TextBlock Classes="label" Text="Cuota especial (pesos, opcional)" />
-                    <TextBox Text="{Binding FormCuotaEspecial}" Watermark="Vacío = paga la de su paquete" Margin="0,0,0,8">
-                        <TextBox.InnerLeftContent>
-                            <TextBlock Text="$" Classes="muted" VerticalAlignment="Center" Margin="10,0,0,0" />
-                        </TextBox.InnerLeftContent>
-                    </TextBox>
+                    <StackPanel Spacing="5" IsVisible="{Binding HasPaquete}">
+                        <StackPanel Spacing="5" IsVisible="{Binding UsesNewAddress}">
+                            <TextBlock Classes="label" Text="Calle y número *" />
+                            <TextBox Text="{Binding FormAddress}" Watermark="Calle Hidalgo 10" Margin="0,0,0,8" />
+                            <Grid ColumnDefinitions="*,10,*" Margin="0,0,0,8">
+                                <StackPanel Spacing="6">
+                                    <TextBlock Classes="label" Text="Barrio o colonia" />
+                                    <TextBox Text="{Binding FormNeighborhood}" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="2" Spacing="6">
+                                    <TextBlock Classes="label" Text="Referencia" />
+                                    <TextBox Text="{Binding FormReference}" Watermark="Frente a la capilla" />
+                                </StackPanel>
+                            </Grid>
+                        </StackPanel>
 
-                    <TextBlock Classes="label" Text="Nombre de la familia (opcional)" />
-                    <TextBox Text="{Binding FormFamilyName}" Watermark="{Binding FamilyNameHint}" Margin="0,0,0,8" />
+                        <!-- Domicilio escrito que ya existe: se avisa y se pide confirmar (CDU3, 4a) -->
+                        <Border Classes="notice" IsVisible="{Binding HasSharedWarning}" Margin="0,0,0,8">
+                            <StackPanel Spacing="8">
+                                <Grid ColumnDefinitions="Auto,*">
+                                    <PathIcon Data="{StaticResource IconWarning}" Width="15" Height="15" VerticalAlignment="Top" Margin="0,2,8,0" />
+                                    <TextBlock Grid.Column="1" Text="{Binding SharedWarning}" TextWrapping="Wrap" />
+                                </Grid>
+                                <CheckBox IsChecked="{Binding ConfirmShared}" Content="Sí, es otro titular en la misma casa" />
+                            </StackPanel>
+                        </Border>
+
+                        <ItemsControl ItemsSource="{Binding Titulares}" IsVisible="{Binding !IsFull}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="vm:TitularBlockViewModel">
+                                    <StackPanel Spacing="5" Margin="0,8,0,0">
+                                        <TextBlock Classes="h2" Text="{Binding Title}" FontSize="14" Margin="0,0,0,4" />
+                                        <TextBlock Classes="label" Text="{Binding NameLabel}" />
+                                        <TextBox Text="{Binding GivenNames}" Margin="0,0,0,8" />
+                                        <Grid ColumnDefinitions="*,10,*" Margin="0,0,0,8">
+                                            <StackPanel Spacing="6">
+                                                <TextBlock Classes="label" Text="{Binding PaternalLabel}" />
+                                                <TextBox Text="{Binding PaternalSurname}" />
+                                            </StackPanel>
+                                            <StackPanel Grid.Column="2" Spacing="6">
+                                                <TextBlock Classes="label" Text="Apellido materno" />
+                                                <TextBox Text="{Binding MaternalSurname}" />
+                                            </StackPanel>
+                                        </Grid>
+                                        <TextBlock Classes="label" Text="Teléfono (opcional)" />
+                                        <TextBox Text="{Binding Phone}" Watermark="415 123 4567" Margin="0,0,0,8" />
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
                 </StackPanel>
 
                 <!-- Edición -->
@@ -160,12 +164,15 @@
                     <TextBlock Classes="label" Text="Nombre de la familia *" />
                     <TextBox Text="{Binding FormFamilyName}" Margin="0,0,0,8" />
 
-                    <TextBlock Classes="label" Text="Cuota especial (pesos, opcional)" />
-                    <TextBox Text="{Binding FormCuotaEspecial}" Watermark="Vacío = paga la de su paquete" Margin="0,0,0,8">
-                        <TextBox.InnerLeftContent>
-                            <TextBlock Text="$" Classes="muted" VerticalAlignment="Center" Margin="10,0,0,0" />
-                        </TextBox.InnerLeftContent>
-                    </TextBox>
+                    <!-- Solo para familias que tienen guardada una cuota especial de antes de los paquetes -->
+                    <StackPanel Spacing="5" IsVisible="{Binding ShowCuotaEspecial}">
+                        <TextBlock Classes="label" Text="Cuota especial de antes (bórrela para que pague la del paquete)" TextWrapping="Wrap" />
+                        <TextBox Text="{Binding FormCuotaEspecial}" Watermark="Vacío = paga la de su paquete" Margin="0,0,0,8">
+                            <TextBox.InnerLeftContent>
+                                <TextBlock Text="$" Classes="muted" VerticalAlignment="Center" Margin="10,0,0,0" />
+                            </TextBox.InnerLeftContent>
+                        </TextBox>
+                    </StackPanel>
 
                     <TextBlock Classes="label" Text="Domicilio *" />
                     <c:SearchPicker ItemsSource="{Binding Viviendas}" SelectedItem="{Binding FormVivienda}" HorizontalAlignment="Stretch"

@@ -102,22 +102,31 @@ class PadronController extends Controller
     /**
      * CDU3: registra la familia con su titular y, si hace falta, su vivienda.
      * Si el domicilio ya tiene familias responde 409 address_has_family; con
-     * confirm_shared_address=true la registra en el mismo domicilio.
+     * confirm_shared_address=true la registra en el mismo domicilio. otros_titulares registra
+     * una familia más por titular, hasta las familias que permite el paquete de la casa.
      */
     public function register(Request $request): JsonResponse
     {
-        $result = $this->padron->register($request->user(), $request->only(['vivienda_id', 'vivienda', 'familia', 'titular', 'confirm_shared_address']));
+        $result = $this->padron->register($request->user(), $request->only(['vivienda_id', 'vivienda', 'familia', 'titular', 'otros_titulares', 'confirm_shared_address']));
 
         if ($result['vivienda_created']) {
             $this->publisher->publish($result['vivienda'], 'create');
         }
         $this->publisher->publish($result['familia'], 'create');
         $this->publisher->publish($result['titular'], 'create');
+        foreach ($result['otros'] as $otro) {
+            $this->publisher->publish($otro['familia'], 'create');
+            $this->publisher->publish($otro['titular'], 'create');
+        }
 
         return ApiResponse::ok([
             'vivienda' => PadronService::present($result['vivienda']->fresh()),
             'familia' => PadronService::present($result['familia']->fresh()),
             'titular' => PadronService::present($result['titular']->fresh()),
+            'otros' => array_map(fn ($o) => [
+                'familia' => PadronService::present($o['familia']->fresh()),
+                'titular' => PadronService::present($o['titular']->fresh()),
+            ], $result['otros']),
         ], 201);
     }
 

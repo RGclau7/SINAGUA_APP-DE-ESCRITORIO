@@ -31,16 +31,18 @@ public record HabitanteRow(LocalHabitante Habitante, string FamiliaName, string 
 
 public record PadronPage<T>(IReadOnlyList<T> Rows, int Page, int TotalPages, int Total);
 
-/// <summary>Opción para listas desplegables (viviendas, familias, integrantes).</summary>
-/// <summary>Un paquete para elegir en un formulario (Id null = dejar el que ya tiene la casa).</summary>
-public record PaqueteOption(string? Id, string Label)
+/// <summary>Un paquete para elegir en un formulario: cuántas familias caben y su cuota.</summary>
+public record PaqueteOption(string? Id, string Label, int Familias = 1, long? CuotaCents = null)
 {
-    public static PaqueteOption Keep { get; } = new(null, "El que ya tiene la casa");
-
     public static PaqueteOption From(Paquete p)
-        => new(p.Id, $"{p.Name} · hasta {p.Familias} {(p.Familias == 1 ? "familia" : "familias")} · {(p.CuotaCents is { } c ? $"{PadronDirectory.Money(c)} al mes" : "sin cuota todavía")}");
+        => new(p.Id, $"{p.Name} · hasta {p.Familias} {(p.Familias == 1 ? "familia" : "familias")} · {(p.CuotaCents is { } c ? $"{PadronDirectory.Money(c)} al mes" : "sin cuota todavía")}",
+            p.Familias, p.CuotaCents);
 }
 
+/// <summary>Una casa registrada: su paquete y los titulares que ya viven ahí.</summary>
+public record CasaInfo(Guid Id, string Label, string? PaqueteId, IReadOnlyList<string> Titulares);
+
+/// <summary>Opción para listas desplegables (viviendas, familias, integrantes).</summary>
 public record PadronOption(Guid Id, string Label)
 {
     /// <summary>Lo que se escribe y se busca en las listas con búsqueda.</summary>
@@ -55,10 +57,12 @@ public record HabitanteForm(string GivenNames, string PaternalSurname, string? M
 
 /// <summary>
 /// CDU3: alta de una familia con su titular. Si <see cref="ViviendaId"/> es null se usa el domicilio
-/// escrito (y si ya existe, la misma vivienda).
+/// escrito (y si ya existe, la misma vivienda). <see cref="OtrosTitulares"/> registra una familia más
+/// por cada titular, en la misma casa, hasta las familias que permite el paquete.
 /// </summary>
 public record FamilyRegistration(Guid? ViviendaId, string Address, string? Neighborhood, string? Reference,
-    string? FamilyName, HabitanteForm Titular, bool ConfirmSharedAddress = false, string? CuotaEspecial = null, string? PaqueteId = null);
+    string? FamilyName, HabitanteForm Titular, bool ConfirmSharedAddress = false, string? CuotaEspecial = null, string? PaqueteId = null,
+    IReadOnlyList<HabitanteForm>? OtrosTitulares = null);
 
 public enum ConfirmationKind
 {
@@ -200,6 +204,21 @@ public class PadronDirectory(IDbContextFactory<SinaguaDbContext> dbFactory, IDeb
             .ToList();
     }
 
+    /// <summary>Paquete y titulares de una casa activa (null si no existe o está de baja).</summary>
+    public async Task<CasaInfo?> CasaInfoAsync(Guid viviendaId, CancellationToken ct = default)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
+        if (await db.Set<LocalVivienda>().AsNoTracking().FirstOrDefaultAsync(v => v.Id == viviendaId && v.IsActive, ct) is not { } v)
+        {
+            return null;
+        }
+        var titulares = (await db.Set<LocalFamilia>().AsNoTracking().Where(f => f.ViviendaId == viviendaId && f.IsActive).Select(f => f.Name).ToListAsync(ct))
+            .Order(StringComparer.CurrentCultureIgnoreCase)
+            .ToList();
+
+        return new CasaInfo(v.Id, v.Label, v.PaqueteId, titulares);
+    }
+
     /// <summary>
     /// Para avisar mientras se escribe: si el domicilio ya existe y tiene familias activas, el aviso
     /// "En … ya vive: …". Null si es un domicilio nuevo o sin familias.
@@ -218,9 +237,14 @@ public class PadronDirectory(IDbContextFactory<SinaguaDbContext> dbFactory, IDeb
         EnsureAdmin(session);
         var titular = NormalizeHabitante(form.Titular);
         var familyName = Clean(form.FamilyName) ?? Clean($"{titular.PaternalSurname} {titular.MaternalSurname}");
+        var otros = (form.OtrosTitulares ?? []).Select(NormalizeHabitante).ToList();
 
         var especialError = ValidateCuotaEspecial(form.CuotaEspecial, out var especial);
         var error = ValidateHabitante(titular) ?? ValidateFamilyName(familyName) ?? especialError;
+        for (var i = 0; error is null && i < otros.Count; i++)
+        {
+            error = ValidateHabitante(otros[i]) is { } e ? $"Titular {i + 2}: {e}" : null;
+        }
         if (error is not null)
         {
             return PadronResult.Fail(error);
@@ -236,21 +260,31 @@ public class PadronDirectory(IDbContextFactory<SinaguaDbContext> dbFactory, IDeb
         }
 
         var paquetes = await PaquetesAsync(db, ct);
-        if (form.PaqueteId is not null && paquetes.FirstOrDefault(p => p.Id == form.PaqueteId) is not { Activo: true })
+        var elegido = form.PaqueteId is null ? null : paquetes.FirstOrDefault(p => p.Id == form.PaqueteId);
+        if (form.PaqueteId is not null && elegido is not { Activo: true } && form.PaqueteId != vivienda?.PaqueteId)
         {
             return PadronResult.Fail("Elija un paquete de la lista.");
         }
 
-        if (vivienda is not null)
-        {
-            if (!form.ConfirmSharedAddress && await SharedAddressMessageAsync(db, vivienda, ct) is { } message)
-            {
-                return PadronResult.Confirm(ConfirmationKind.SharedAddress, message);
-            }
-        }
-        else if (ValidateVivienda(address) is { } addressError)
+        if (vivienda is null && ValidateVivienda(address) is { } addressError)
         {
             return PadronResult.Fail(addressError);
+        }
+
+        // Primero si caben (así no se pide confirmar algo que no se puede guardar).
+        var paquete = elegido ?? paquetes.FirstOrDefault(p => p.Id == (vivienda?.PaqueteId ?? Paquete.Default(paquetes)?.Id));
+        var viven = vivienda is null ? 0 : await db.Set<LocalFamilia>().CountAsync(f => f.ViviendaId == vivienda.Id && f.IsActive, ct);
+        if (paquete is not null && viven + 1 + otros.Count > paquete.Familias)
+        {
+            var quedan = Math.Max(0, paquete.Familias - viven);
+            return PadronResult.Fail(otros.Count > 0 && quedan > 0
+                ? $"El {paquete.Name} permite hasta {paquete.Familias} familia(s) y en esta casa solo queda lugar para {quedan}. Elija un paquete con más familias."
+                : $"{vivienda?.Label} tiene el {paquete.Name}, que permite hasta {paquete.Familias} familia(s). Elija un paquete con más familias para registrar otra.");
+        }
+
+        if (vivienda is not null && !form.ConfirmSharedAddress && await SharedAddressMessageAsync(db, vivienda, ct) is { } message)
+        {
+            return PadronResult.Confirm(ConfirmationKind.SharedAddress, message);
         }
 
         await using var tx = await db.Database.BeginTransactionAsync(ct);
@@ -260,32 +294,36 @@ public class PadronDirectory(IDbContextFactory<SinaguaDbContext> dbFactory, IDeb
             vivienda.PaqueteId = form.PaqueteId ?? Paquete.Default(paquetes)?.Id;
             db.Record(vivienda, SyncOp.Create);
         }
-        else
+        else if (form.PaqueteId is not null && form.PaqueteId != vivienda.PaqueteId)
         {
-            if (form.PaqueteId is not null && form.PaqueteId != vivienda.PaqueteId)
-            {
-                vivienda.PaqueteId = form.PaqueteId;
-                db.Record(vivienda, SyncOp.Update);
-            }
-            if (await FitsErrorAsync(db, vivienda, paquetes, ct) is { } full)
-            {
-                return PadronResult.Fail(full);
-            }
+            vivienda.PaqueteId = form.PaqueteId;
+            db.Record(vivienda, SyncOp.Update);
         }
 
-        var familia = new LocalFamilia { ViviendaId = vivienda.Id, Name = familyName!, CuotaEspecialCents = especial };
+        var familia = await AddTitularAsync(db, vivienda, titular, familyName!, especial, ct);
+        foreach (var otro in otros)
+        {
+            await AddTitularAsync(db, vivienda, otro, Clean($"{otro.PaternalSurname} {otro.MaternalSurname}")!, null, ct);
+        }
+        await tx.CommitAsync(ct);
+
+        return new PadronResult(true, Id: familia.Id);
+    }
+
+    /// <summary>Una familia con su titular; el titular se fija cuando ya es integrante, igual que en el servidor.</summary>
+    private static async Task<LocalFamilia> AddTitularAsync(SinaguaDbContext db, LocalVivienda vivienda, HabitanteForm titular, string familyName, long? especial, CancellationToken ct)
+    {
+        var familia = new LocalFamilia { ViviendaId = vivienda.Id, Name = familyName, CuotaEspecialCents = especial };
         db.Record(familia, SyncOp.Create);
         var person = NewHabitante(familia.Id, titular);
         db.Record(person, SyncOp.Create);
         await db.SaveChangesAsync(ct);
 
-        // El titular se fija cuando ya es integrante, igual que en el servidor.
         familia.HeadId = person.Id;
         db.Record(familia, SyncOp.Update);
         await db.SaveChangesAsync(ct);
-        await tx.CommitAsync(ct);
 
-        return new PadronResult(true, Id: familia.Id);
+        return familia;
     }
 
     // ---- Viviendas -----------------------------------------------------------------------
@@ -555,6 +593,11 @@ public class PadronDirectory(IDbContextFactory<SinaguaDbContext> dbFactory, IDeb
         if (record is LocalHabitante h && await db.Set<LocalFamilia>().FindAsync([h.FamiliaId], ct) is not { IsActive: true })
         {
             return PadronResult.Fail("Primero reactive la familia de este habitante.");
+        }
+        if (record is LocalFamilia familia && await db.Set<LocalVivienda>().FindAsync([familia.ViviendaId], ct) is { } casa
+            && await FitsErrorAsync(db, casa, await PaquetesAsync(db, ct), ct) is { } full)
+        {
+            return PadronResult.Fail(full);
         }
 
         MarkActive(record);
