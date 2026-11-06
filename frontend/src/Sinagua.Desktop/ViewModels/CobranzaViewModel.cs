@@ -10,6 +10,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Sinagua.Core.Auth;
 using Sinagua.Core.Cobranza;
+using Sinagua.Core.Cuotas;
 using Sinagua.Core.Movements;
 using Sinagua.Core.Padron;
 using Sinagua.Core.Sync;
@@ -161,23 +162,44 @@ public class CobroRowViewModel(CobroRow row)
     }
 }
 
-/// <summary>Una celda de la cuadrícula: un mes o una multa. Se marca entera (sin pagos parciales).</summary>
-public partial class CellViewModel(CargoCell cell) : ObservableObject
+/// <summary>
+/// Una celda de la cuadrícula: un mes con sus multas en el mismo recuadro (o una multa suelta si su
+/// mes ya se pagó). Se marca entera (sin pagos parciales): al marcar el mes se paga también su multa.
+/// </summary>
+public partial class CellViewModel(CargoCell cell, IReadOnlyList<CargoCell>? multas = null) : ObservableObject
 {
+    private readonly IReadOnlyList<CargoCell> _multas = multas ?? [];
+
     [ObservableProperty]
     private bool _isChecked;
 
     public Guid Id => cell.Cargo.Id;
 
-    public long Cents => cell.Cargo.AmountCents;
+    /// <summary>Lo que se paga al marcarla: el mes y sus multas.</summary>
+    public IEnumerable<Guid> Ids => _multas.Select(m => m.Cargo.Id).Prepend(cell.Cargo.Id);
+
+    public long Cents => cell.Cargo.AmountCents + MultaCents;
+
+    private long MultaCents => _multas.Sum(m => m.Cargo.AmountCents);
 
     public string Title => cell.ShortLabel;
 
-    public string Detail => cell.Cargo.IsMulta ? cell.Cargo.Description ?? "Multa" : "Cuota";
+    public string Detail => cell.Cargo.IsMulta
+        ? cell.Cargo.Description ?? "Multa"
+        : HasMulta
+            ? $"Cuota {PadronDirectory.Money(cell.Cargo.AmountCents)} + multa {PadronDirectory.Money(MultaCents)}"
+              + (string.Join(", ", _multas.Select(m => m.Cargo.Description).OfType<string>()) is { Length: > 0 } motivo ? $" ({motivo})" : "")
+            : "Cuota";
 
-    public string Amount => PadronDirectory.Money(cell.Cargo.AmountCents);
+    public string Amount => PadronDirectory.Money(Cents);
 
-    public bool IsMulta => cell.Cargo.IsMulta;
+    /// <summary>El mes trae multa: "+ multa $50.00".</summary>
+    public bool HasMulta => _multas.Count > 0;
+
+    public string MultaLabel => $"+ multa {PadronDirectory.Money(MultaCents)}";
+
+    /// <summary>Una multa sola o un mes con multa: se pinta como multa.</summary>
+    public bool IsMulta => cell.Cargo.IsMulta || HasMulta;
 
     public bool CanPay => cell.Status == CellStatus.PorPagar;
 
@@ -192,6 +214,43 @@ public partial class CellViewModel(CargoCell cell) : ObservableObject
         CellStatus.Anulado => "Anulado",
         _ => "Por pagar",
     };
+
+    /// <summary>
+    /// Junta cada multa con el mes al que pertenece cuando están igual (las dos por pagar, o pagadas
+    /// en el mismo recibo); si no, la multa queda en su propio recuadro.
+    /// </summary>
+    public static List<CellViewModel> Group(IEnumerable<CargoCell> cells)
+    {
+        var list = cells.Where(c => c.Status != CellStatus.Anulado).ToList();
+        var months = list.Where(c => !c.Cargo.IsMulta && !c.IsAdvance).ToList();
+        var byMonth = months.ToDictionary(c => c, _ => new List<CargoCell>());
+        var sueltas = new HashSet<CargoCell>();
+        foreach (var multa in list.Where(c => c.Cargo.IsMulta))
+        {
+            var mes = months.FirstOrDefault(m => Covers(m.Cargo, multa.Cargo) && m.Status == multa.Status && m.Folio == multa.Folio);
+            if (mes is null)
+            {
+                sueltas.Add(multa);
+            }
+            else
+            {
+                byMonth[mes].Add(multa);
+            }
+        }
+
+        return list
+            .Where(c => !c.Cargo.IsMulta || sueltas.Contains(c))
+            .Select(c => new CellViewModel(c, byMonth.GetValueOrDefault(c)))
+            .ToList();
+    }
+
+    /// <summary>El periodo de la cuota (uno o varios meses) incluye el mes de la multa.</summary>
+    private static bool Covers(LocalCargo cuota, LocalCargo multa)
+    {
+        var start = cuota.Year * 12 + cuota.Month;
+        var month = multa.Year * 12 + multa.Month;
+        return month >= start && month < start + Math.Max(1, cuota.Meses);
+    }
 }
 
 public partial class CobrarViewModel : ViewModelBase
@@ -384,13 +443,8 @@ public partial class CobrarViewModel : ViewModelBase
         Cells.Clear();
         if (Selected is { } row)
         {
-            foreach (var cell in await _cobranza.CellsAsync(_session, row.Row.Familia.Id))
+            foreach (var vm in CellViewModel.Group(await _cobranza.CellsAsync(_session, row.Row.Familia.Id)))
             {
-                if (cell.Status == CellStatus.Anulado)
-                {
-                    continue;
-                }
-                var vm = new CellViewModel(cell);
                 vm.PropertyChanged += OnCellChanged;
                 Cells.Add(vm);
             }
@@ -439,7 +493,7 @@ public partial class CobrarViewModel : ViewModelBase
             return;
         }
 
-        var result = await _cobranza.PayAsync(_session, row.Row.Familia.Id, [.. Cells.Where(c => c.IsChecked).Select(c => c.Id)]);
+        var result = await _cobranza.PayAsync(_session, row.Row.Familia.Id, [.. Cells.Where(c => c.IsChecked).SelectMany(c => c.Ids)]);
         if (!result.Success)
         {
             Message = result.Error;

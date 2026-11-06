@@ -374,8 +374,9 @@ Primero actualiza el servidor (una vez): `docker compose exec api php artisan mi
       cuota la pone el paquete y la familia se llama como los apellidos del titular.
 - [ ] Elige **Casa ya registrada** y una casa llena: dice en rojo "Aquí ya vive: … Ya no cabe otra
       familia" y no deja guardar hasta elegir un paquete con más familias.
-- [ ] **Cobranza:** busca el nombre; en la cuadrícula están los periodos atrasados con su multa y,
-      en azul claro, los que se pueden adelantar. Cada uno se paga completo.
+- [ ] **Cobranza:** busca el nombre; en la cuadrícula están los periodos atrasados y, en azul
+      claro, los que se pueden adelantar. Si un mes tiene multa va en el **mismo recuadro**
+      ("Nov 2026 · $350.00 · + multa $200.00") y al marcarlo se pagan los dos. Cada uno se paga completo.
 - [ ] **Deben:** en **Cobranza**, el filtro **Deben** muestra quién debe, cuánto, cuántos periodos
       y multas y desde cuándo, del que más debe al que menos; **Al corriente**, quien ya pagó. El
       botón **Deudores** de Inicio abre Cobranza con ese filtro. Clic en un titular = cobrarle.

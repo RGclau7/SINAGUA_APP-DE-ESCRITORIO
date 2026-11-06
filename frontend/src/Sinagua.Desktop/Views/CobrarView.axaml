@@ -93,7 +93,7 @@
                 <StackPanel Spacing="8" IsVisible="{Binding IsGrid}">
                     <Grid ColumnDefinitions="*,Auto">
                         <TextBlock Classes="muted small" TextWrapping="Wrap" VerticalAlignment="Center"
-                                   Text="Marque los meses y multas que paga, también meses por adelantado. Cada uno se paga completo." />
+                                   Text="Marque los meses que paga. Si un mes tiene multa, va en el mismo recuadro y se paga junto." />
                         <Button Grid.Column="1" Classes="ghost" Content="Marcar todo lo pendiente" Command="{Binding ToggleAllCommand}" IsVisible="{Binding HasPending}" />
                     </Grid>
                     <ItemsControl ItemsSource="{Binding Cells}">
@@ -109,6 +109,7 @@
                                     <StackPanel Spacing="2">
                                         <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
                                         <TextBlock Text="{Binding Amount}" Classes="mono" />
+                                        <TextBlock Text="{Binding MultaLabel}" Classes="small" IsVisible="{Binding HasMulta}" TextTrimming="CharacterEllipsis" />
                                         <TextBlock Text="{Binding Status}" Classes="small status" TextTrimming="CharacterEllipsis" />
                                     </StackPanel>
                                 </ToggleButton>

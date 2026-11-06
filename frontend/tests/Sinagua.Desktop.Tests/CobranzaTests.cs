@@ -69,16 +69,20 @@ public class CobranzaTests
         Assert.StartsWith("2 periodos y 1 multa · desde ", torres.Detalle);
 
         vm.Cobrar.Selected = torres;
-        // Dos meses, la multa y 3 meses que se pueden adelantar.
-        await Wait(() => vm.Cobrar.Cells.Count == 6);
+        // Dos meses (el actual con su multa en el mismo recuadro) y 3 meses que se pueden adelantar.
+        await Wait(() => vm.Cobrar.Cells.Count == 5);
         Assert.Equal("Cobrar a Ramón Torres", vm.Cobrar.FormTitle);
         Assert.False(vm.Cobrar.PayCommand.CanExecute(null));
-        Assert.True(vm.Cobrar.Cells[2].IsMulta);
-        Assert.All(vm.Cobrar.Cells.Skip(3), c => Assert.True(c.IsAdvance));
+        Assert.False(vm.Cobrar.Cells[0].HasMulta);
+        var conMulta = vm.Cobrar.Cells[1];
+        Assert.True(conMulta.HasMulta);
+        Assert.Equal("$250.00", conMulta.Amount);
+        Assert.Equal("+ multa $100.00", conMulta.MultaLabel);
+        Assert.Equal("Cuota $150.00 + multa $100.00 (No asistió a la faena)", conMulta.Detail);
+        Assert.All(vm.Cobrar.Cells.Skip(2), c => Assert.True(c.IsAdvance));
 
-        // Sin pagos parciales: cada celda suma su monto completo.
-        vm.Cobrar.Cells[0].IsChecked = true;
-        vm.Cobrar.Cells[2].IsChecked = true;
+        // Sin pagos parciales: al marcar el mes se paga también su multa.
+        conMulta.IsChecked = true;
         Assert.Equal("Cobrar $250.00", vm.Cobrar.PayLabel);
         await vm.Cobrar.PayCommand.ExecuteAsync(null);
 
@@ -88,12 +92,13 @@ public class CobranzaTests
         Assert.Equal(2, vm.Cobrar.Recibo.Lines.Count);
         Assert.Equal("Debe $150.00", vm.Cobrar.Rows[0].Adeudo);
 
-        // Al volver a abrirla, lo pagado aparece con su folio y no se puede marcar.
+        // Al volver a abrirla, lo pagado aparece con su folio (mes y multa juntos) y no se puede marcar.
         vm.Cobrar.CloseFormCommand.Execute(null);
         vm.Cobrar.Selected = vm.Cobrar.Rows[0];
-        await Wait(() => vm.Cobrar.Cells.Count == 6);
-        Assert.False(vm.Cobrar.Cells[0].CanPay);
-        Assert.Equal("Pagado · E01-000001", vm.Cobrar.Cells[0].Status);
+        await Wait(() => vm.Cobrar.Cells.Count == 5);
+        Assert.False(vm.Cobrar.Cells[1].CanPay);
+        Assert.True(vm.Cobrar.Cells[1].HasMulta);
+        Assert.Equal("Pagado · E01-000001", vm.Cobrar.Cells[1].Status);
         vm.Cobrar.ToggleAllCommand.Execute(null);
         Assert.Equal("Cobrar $150.00", vm.Cobrar.PayLabel);
 
@@ -150,9 +155,9 @@ public class CobranzaTests
         var window = new Window { Content = new CobranzaView { DataContext = vm }, Width = 1300, Height = 760 };
         window.Show();
         vm.Cobrar.Selected = vm.Cobrar.Rows.First(r => r.Familia == "Torres");
-        await Wait(() => vm.Cobrar.Cells.Count == 6);
+        await Wait(() => vm.Cobrar.Cells.Count == 5);
         Dispatcher.UIThread.RunJobs();
-        Assert.Equal(6, window.GetVisualDescendants().OfType<Avalonia.Controls.Primitives.ToggleButton>().Count(t => t.Classes.Contains("cell")));
+        Assert.Equal(5, window.GetVisualDescendants().OfType<Avalonia.Controls.Primitives.ToggleButton>().Count(t => t.Classes.Contains("cell")));
     }
 
     private static async Task Wait(Func<bool> condition)
