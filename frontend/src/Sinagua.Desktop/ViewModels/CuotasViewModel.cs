@@ -953,7 +953,10 @@ public partial class PaqueteRowViewModel(string id, bool isNew) : ObservableObje
     private string _cuota = "";
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsInactive))]
     private bool _activo = true;
+
+    public bool IsInactive => !Activo;
 
     public string Id { get; } = id;
 

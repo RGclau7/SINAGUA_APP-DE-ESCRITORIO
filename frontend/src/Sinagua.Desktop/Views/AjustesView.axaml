@@ -5,149 +5,211 @@
              x:Class="Sinagua.Desktop.Views.AjustesView"
              x:DataType="vm:AjustesViewModel">
 
-    <!-- "Cómo se cobra": preguntas sencillas que la comunidad responde una vez. -->
-    <ScrollViewer>
-        <StackPanel Margin="28,24" Spacing="14" MaxWidth="820" HorizontalAlignment="Left">
-            <Border Classes="okbox" IsVisible="{Binding Notice, Converter={x:Static ObjectConverters.IsNotNull}}">
-                <TextBlock Text="{Binding Notice}" TextWrapping="Wrap" />
-            </Border>
+    <!--
+      "Cómo se cobra": a la izquierda las preguntas en secciones y los paquetes de casa como
+      tarjetas; a la derecha, siempre a la vista, el resumen "Así quedará" con el botón Guardar.
+    -->
+    <Grid ColumnDefinitions="*,336">
+        <ScrollViewer>
+            <StackPanel Margin="28,24,8,24" Spacing="16">
+                <Border Classes="okbox" IsVisible="{Binding Notice, Converter={x:Static ObjectConverters.IsNotNull}}">
+                    <TextBlock Text="{Binding Notice}" TextWrapping="Wrap" />
+                </Border>
 
-            <Border Classes="card">
-                <StackPanel Spacing="18">
-                    <StackPanel Spacing="4">
-                        <TextBlock Classes="h2" Text="Cómo se cobra en la comunidad" FontSize="18" />
-                        <TextBlock Classes="muted" TextWrapping="Wrap" Text="Responda una vez. Las cuotas y las multas se cargan solas a cada casa. La cuota de cada casa sale de su paquete (abajo)." />
+                <!-- Cuándo se cobra -->
+                <Border Classes="card">
+                    <StackPanel Spacing="16">
+                        <Grid ColumnDefinitions="Auto,*">
+                            <Border Classes="sectionicon">
+                                <PathIcon Data="{StaticResource IconCalendar}" Width="16" Height="16" />
+                            </Border>
+                            <StackPanel Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Center">
+                                <TextBlock Classes="h2" Text="Cuándo se cobra" FontSize="16" />
+                                <TextBlock Classes="muted small" Text="Las cuotas se cargan solas a cada casa." />
+                            </StackPanel>
+                        </Grid>
+
+                        <WrapPanel>
+                            <StackPanel Spacing="6" Margin="0,0,32,8">
+                                <TextBlock Classes="label" Text="Cada cuándo" />
+                                <ComboBox ItemsSource="{x:Static vm:AjustesViewModel.Periodicidades}" SelectedItem="{Binding FormPeriodicidad}" Width="200" IsEnabled="{Binding CanEdit}">
+                                    <ComboBox.ItemTemplate>
+                                        <DataTemplate x:DataType="vm:PeriodicidadOption">
+                                            <TextBlock Text="{Binding Label}" />
+                                        </DataTemplate>
+                                    </ComboBox.ItemTemplate>
+                                </ComboBox>
+                            </StackPanel>
+                            <StackPanel Spacing="6" Margin="0,0,0,8">
+                                <TextBlock Classes="label" Text="¿Se puede cobrar fuera de los días de pago?" />
+                                <Border Classes="segmented tabs" HorizontalAlignment="Left" IsEnabled="{Binding CanEdit}">
+                                    <StackPanel Orientation="Horizontal" Spacing="2">
+                                        <ToggleButton IsChecked="{Binding FueraSi}" Content="Sí, cualquier día" />
+                                        <ToggleButton IsChecked="{Binding FueraNo}" Content="No, solo esos días" />
+                                    </StackPanel>
+                                </Border>
+                            </StackPanel>
+                        </WrapPanel>
+
+                        <StackPanel Spacing="8">
+                            <TextBlock Classes="label" Text="Días de pago del mes" />
+                            <Grid ColumnDefinitions="Auto,24,Auto">
+                                <ItemsControl ItemsSource="{Binding Days}" IsEnabled="{Binding CanEdit}">
+                                    <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate>
+                                            <UniformGrid Columns="7" HorizontalAlignment="Left" />
+                                        </ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate x:DataType="vm:PayDayViewModel">
+                                            <ToggleButton Classes="payday" IsChecked="{Binding IsChecked}" Content="{Binding Day}" />
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                                <StackPanel Grid.Column="2" Spacing="8" VerticalAlignment="Top" IsVisible="{Binding CanEdit}">
+                                    <TextBlock Classes="muted small" Text="Rápido:" />
+                                    <Button Classes="outline" Content="Del 1 al 10" Command="{Binding Days1To10Command}" HorizontalAlignment="Stretch" />
+                                    <Button Classes="outline" Content="Todo el mes" Command="{Binding AllMonthCommand}" HorizontalAlignment="Stretch" />
+                                    <Button Classes="ghost" Content="Quitar todos" Command="{Binding NoDaysCommand}" HorizontalAlignment="Stretch" />
+                                </StackPanel>
+                            </Grid>
+                        </StackPanel>
                     </StackPanel>
+                </Border>
 
-                    <!-- 2 -->
-                    <StackPanel Spacing="6">
-                        <TextBlock Classes="question" Text="1. ¿Cada cuándo se cobra?" />
-                        <ComboBox ItemsSource="{x:Static vm:AjustesViewModel.Periodicidades}" SelectedItem="{Binding FormPeriodicidad}" Width="220" IsEnabled="{Binding CanEdit}">
-                            <ComboBox.ItemTemplate>
-                                <DataTemplate x:DataType="vm:PeriodicidadOption">
-                                    <TextBlock Text="{Binding Label}" />
-                                </DataTemplate>
-                            </ComboBox.ItemTemplate>
-                        </ComboBox>
+                <!-- Multa y adelantos -->
+                <Border Classes="card">
+                    <StackPanel Spacing="16">
+                        <Grid ColumnDefinitions="Auto,*">
+                            <Border Classes="sectionicon">
+                                <PathIcon Data="{StaticResource IconWarning}" Width="16" Height="16" />
+                            </Border>
+                            <StackPanel Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Center">
+                                <TextBlock Classes="h2" Text="Multa y pagos adelantados" FontSize="16" />
+                                <TextBlock Classes="muted small" Text="La multa se suma sola cuando pasa el último día de pago." />
+                            </StackPanel>
+                        </Grid>
+                        <WrapPanel>
+                            <StackPanel Spacing="6" Margin="0,0,32,0" Width="240">
+                                <TextBlock Classes="label" Text="Multa por periodo atrasado" />
+                                <TextBox Text="{Binding FormMulta}" Watermark="0 = sin multa" IsEnabled="{Binding CanEdit}">
+                                    <TextBox.InnerLeftContent>
+                                        <TextBlock Text="$" Classes="muted" VerticalAlignment="Center" Margin="10,0,0,0" />
+                                    </TextBox.InnerLeftContent>
+                                </TextBox>
+                            </StackPanel>
+                            <StackPanel Spacing="6" Width="240">
+                                <TextBlock Classes="label" Text="Periodos que se pueden adelantar" />
+                                <ComboBox ItemsSource="{x:Static vm:AjustesViewModel.Adelantos}" SelectedItem="{Binding FormAdelanto}" Width="120" IsEnabled="{Binding CanEdit}" />
+                            </StackPanel>
+                        </WrapPanel>
                     </StackPanel>
+                </Border>
 
-                    <!-- 3 -->
-                    <StackPanel Spacing="8">
-                        <TextBlock Classes="question" Text="2. ¿Qué días del mes se recibe el pago?" />
-                        <ItemsControl ItemsSource="{Binding Days}" IsEnabled="{Binding CanEdit}">
+                <!-- Paquetes de casa -->
+                <Border Classes="card">
+                    <StackPanel Spacing="16">
+                        <Grid ColumnDefinitions="Auto,*,Auto">
+                            <Border Classes="sectionicon">
+                                <PathIcon Data="{StaticResource IconHouse}" Width="16" Height="16" />
+                            </Border>
+                            <StackPanel Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Center">
+                                <TextBlock Classes="h2" Text="Paquetes de casa" FontSize="16" />
+                                <TextBlock Classes="muted small" TextWrapping="Wrap"
+                                           Text="Cuántas familias caben y cuánto paga la casa al mes. Un paquete que ya se usa no se borra: se desactiva." />
+                            </StackPanel>
+                            <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" IsVisible="{Binding CanEdit}" VerticalAlignment="Center">
+                                <Button Classes="outline" Command="{Binding AddPaqueteCommand}">
+                                    <StackPanel Orientation="Horizontal" Spacing="6">
+                                        <PathIcon Data="{StaticResource IconPlus}" Width="13" Height="13" />
+                                        <TextBlock Text="Agregar paquete" />
+                                    </StackPanel>
+                                </Button>
+                                <Button Classes="primary" Command="{Binding SavePaquetesCommand}" Padding="18,8">
+                                    <TextBlock Text="Guardar paquetes" FontWeight="SemiBold" />
+                                </Button>
+                            </StackPanel>
+                        </Grid>
+
+                        <ItemsControl ItemsSource="{Binding Paquetes}">
                             <ItemsControl.ItemsPanel>
                                 <ItemsPanelTemplate>
-                                    <UniformGrid Columns="7" HorizontalAlignment="Left" />
+                                    <WrapPanel />
                                 </ItemsPanelTemplate>
                             </ItemsControl.ItemsPanel>
                             <ItemsControl.ItemTemplate>
-                                <DataTemplate x:DataType="vm:PayDayViewModel">
-                                    <ToggleButton Classes="payday" IsChecked="{Binding IsChecked}" Content="{Binding Day}" />
+                                <DataTemplate x:DataType="vm:PaqueteRowViewModel">
+                                    <Border Classes="paquete" Classes.inactive="{Binding IsInactive}" Width="214" Margin="0,0,12,12">
+                                        <StackPanel Spacing="10">
+                                            <Grid ColumnDefinitions="*,Auto">
+                                                <TextBox Text="{Binding Name}" Watermark="Nombre del paquete" FontWeight="SemiBold"
+                                                         IsEnabled="{Binding $parent[ItemsControl].((vm:AjustesViewModel)DataContext).CanEdit}" />
+                                                <Border Grid.Column="1" Classes="pill" Classes.success="{Binding Activo}" Margin="8,0,0,0" VerticalAlignment="Center">
+                                                    <Panel>
+                                                        <TextBlock Text="Activo" IsVisible="{Binding Activo}" />
+                                                        <TextBlock Text="Inactivo" IsVisible="{Binding IsInactive}" />
+                                                    </Panel>
+                                                </Border>
+                                            </Grid>
+
+                                            <StackPanel Spacing="4">
+                                                <TextBlock Classes="label" Text="Cuota al mes" />
+                                                <TextBox Classes="bigamount" Text="{Binding Cuota}" Watermark="0.00"
+                                                         IsEnabled="{Binding $parent[ItemsControl].((vm:AjustesViewModel)DataContext).CanEdit}">
+                                                    <TextBox.InnerLeftContent>
+                                                        <TextBlock Text="$" Classes="muted" FontSize="20" VerticalAlignment="Center" Margin="10,0,0,0" />
+                                                    </TextBox.InnerLeftContent>
+                                                </TextBox>
+                                            </StackPanel>
+
+                                            <Grid ColumnDefinitions="Auto,Auto,*">
+                                                <TextBlock Text="Caben" Classes="muted" VerticalAlignment="Center" Margin="0,0,8,0" />
+                                                <ComboBox Grid.Column="1" ItemsSource="{x:Static vm:AjustesViewModel.FamiliasOpciones}" SelectedItem="{Binding Familias}" Width="72"
+                                                          IsEnabled="{Binding $parent[ItemsControl].((vm:AjustesViewModel)DataContext).CanEdit}" ToolTip.Tip="Familias que caben en la casa" />
+                                                <TextBlock Grid.Column="2" Text="familias" Classes="muted" VerticalAlignment="Center" Margin="8,0,0,0" />
+                                            </Grid>
+
+                                            <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding $parent[ItemsControl].((vm:AjustesViewModel)DataContext).CanEdit}">
+                                                <CheckBox IsChecked="{Binding Activo}" Content="Se puede elegir" VerticalAlignment="Center" />
+                                                <Button Grid.Column="1" Classes="ghost" Content="Quitar" IsVisible="{Binding IsNew}"
+                                                        Command="{Binding $parent[ItemsControl].((vm:AjustesViewModel)DataContext).RemovePaqueteCommand}" CommandParameter="{Binding}" />
+                                            </Grid>
+                                        </StackPanel>
+                                    </Border>
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
-                        <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding CanEdit}">
-                            <Button Classes="outline" Content="Del 1 al 10" Command="{Binding Days1To10Command}" />
-                            <Button Classes="outline" Content="Todo el mes" Command="{Binding AllMonthCommand}" />
-                            <Button Classes="ghost" Content="Quitar todos" Command="{Binding NoDaysCommand}" />
-                        </StackPanel>
                     </StackPanel>
+                </Border>
+            </StackPanel>
+        </ScrollViewer>
 
-                    <!-- 4 -->
-                    <StackPanel Spacing="6">
-                        <TextBlock Classes="question" Text="3. ¿Se puede cobrar fuera de esos días?" />
-                        <Border Classes="segmented tabs" HorizontalAlignment="Left" IsEnabled="{Binding CanEdit}">
-                            <StackPanel Orientation="Horizontal" Spacing="2">
-                                <ToggleButton IsChecked="{Binding FueraSi}" Content="Sí, cualquier día" />
-                                <ToggleButton IsChecked="{Binding FueraNo}" Content="No, solo esos días" />
-                            </StackPanel>
+        <!-- Resumen y guardar: no se desplaza con las preguntas -->
+        <ScrollViewer Grid.Column="1">
+            <StackPanel Margin="8,24,28,24" Spacing="16">
+                <Border Classes="card summary">
+                    <StackPanel Spacing="12">
+                        <TextBlock Classes="label" Text="ASÍ QUEDARÁ" />
+                        <TextBlock Text="{Binding Preview}" TextWrapping="Wrap" FontSize="15" LineHeight="22" />
+                        <Border IsVisible="{Binding HasMessage}" Classes="okbox errorbox">
+                            <TextBlock Text="{Binding Message}" TextWrapping="Wrap" />
                         </Border>
-                    </StackPanel>
-
-                    <!-- 5 -->
-                    <StackPanel Spacing="6">
-                        <TextBlock Classes="question" Text="4. ¿Cuánto es la multa si no paga a tiempo?" />
-                        <TextBox Text="{Binding FormMulta}" Watermark="0 = sin multa" Width="220" HorizontalAlignment="Left" IsEnabled="{Binding CanEdit}">
-                            <TextBox.InnerLeftContent>
-                                <TextBlock Text="$" Classes="muted" VerticalAlignment="Center" Margin="10,0,0,0" />
-                            </TextBox.InnerLeftContent>
-                        </TextBox>
-                        <TextBlock Classes="muted small" TextWrapping="Wrap" Text="Se suma sola cuando pasa el último día de pago sin pagar. Cada periodo atrasado lleva su propia multa." />
-                    </StackPanel>
-
-                    <!-- 6 -->
-                    <StackPanel Spacing="6">
-                        <TextBlock Classes="question" Text="5. ¿Cuántos periodos se pueden pagar por adelantado?" />
-                        <ComboBox ItemsSource="{x:Static vm:AjustesViewModel.Adelantos}" SelectedItem="{Binding FormAdelanto}" Width="120" IsEnabled="{Binding CanEdit}" />
-                    </StackPanel>
-
-                    <Border Classes="listbox" Padding="16,12">
-                        <StackPanel Spacing="4">
-                            <TextBlock Classes="label" Text="ASÍ QUEDARÁ" />
-                            <TextBlock Text="{Binding Preview}" TextWrapping="Wrap" />
-                        </StackPanel>
-                    </Border>
-
-                    <Border IsVisible="{Binding HasMessage}" Classes="okbox errorbox">
-                        <TextBlock Text="{Binding Message}" TextWrapping="Wrap" />
-                    </Border>
-                    <Button Classes="primary" Command="{Binding SaveCommand}" IsVisible="{Binding CanEdit}" HorizontalAlignment="Right" Padding="26,10">
-                        <TextBlock Text="Guardar" FontWeight="SemiBold" />
-                    </Button>
-                </StackPanel>
-            </Border>
-
-            <!-- Paquetes de casa -->
-            <Border Classes="card">
-                <StackPanel Spacing="12">
-                    <StackPanel Spacing="4">
-                        <TextBlock Classes="h2" Text="Paquetes de casa" FontSize="18" />
-                        <TextBlock Classes="muted" TextWrapping="Wrap"
-                                   Text="Toda casa escoge un paquete: cuántas familias caben y cuánto se paga al mes por toda la casa. Cada paquete lleva su cuota. Un paquete que ya existe no se borra, se desactiva." />
-                    </StackPanel>
-
-                    <ItemsControl ItemsSource="{Binding Paquetes}">
-                        <ItemsControl.ItemTemplate>
-                            <DataTemplate x:DataType="vm:PaqueteRowViewModel">
-                                <Grid ColumnDefinitions="*,Auto,Auto,Auto,Auto" Margin="0,4">
-                                    <TextBox Text="{Binding Name}" Watermark="Nombre" Margin="0,0,8,0" IsEnabled="{Binding $parent[ItemsControl].((vm:AjustesViewModel)DataContext).CanEdit}" />
-                                    <ComboBox Grid.Column="1" ItemsSource="{x:Static vm:AjustesViewModel.FamiliasOpciones}" SelectedItem="{Binding Familias}" Width="80" Margin="0,0,4,0"
-                                              IsEnabled="{Binding $parent[ItemsControl].((vm:AjustesViewModel)DataContext).CanEdit}" ToolTip.Tip="Familias que caben" />
-                                    <TextBlock Grid.Column="2" Text="familias" Classes="muted" VerticalAlignment="Center" Margin="0,0,10,0" />
-                                    <TextBox Grid.Column="3" Text="{Binding Cuota}" Watermark="Cuota al mes" Width="130" Margin="0,0,10,0"
-                                             IsEnabled="{Binding $parent[ItemsControl].((vm:AjustesViewModel)DataContext).CanEdit}">
-                                        <TextBox.InnerLeftContent>
-                                            <TextBlock Text="$" Classes="muted" VerticalAlignment="Center" Margin="10,0,0,0" />
-                                        </TextBox.InnerLeftContent>
-                                    </TextBox>
-                                    <StackPanel Grid.Column="4" Orientation="Horizontal" Spacing="6">
-                                        <CheckBox IsChecked="{Binding Activo}" Content="Activo" VerticalAlignment="Center"
-                                                  IsEnabled="{Binding $parent[ItemsControl].((vm:AjustesViewModel)DataContext).CanEdit}" />
-                                        <Button Classes="ghost" Content="Quitar" IsVisible="{Binding IsNew}"
-                                                Command="{Binding $parent[ItemsControl].((vm:AjustesViewModel)DataContext).RemovePaqueteCommand}" CommandParameter="{Binding}" />
-                                    </StackPanel>
-                                </Grid>
-                            </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                    </ItemsControl>
-
-                    <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding CanEdit}" HorizontalAlignment="Right">
-                        <Button Classes="outline" Content="Agregar paquete" Command="{Binding AddPaqueteCommand}" />
-                        <Button Classes="primary" Command="{Binding SavePaquetesCommand}" Padding="22,9">
-                            <TextBlock Text="Guardar paquetes" FontWeight="SemiBold" />
+                        <Button Classes="primary" Command="{Binding SaveCommand}" IsVisible="{Binding CanEdit}" HorizontalAlignment="Stretch"
+                                HorizontalContentAlignment="Center" Padding="0,10">
+                            <TextBlock Text="Guardar cómo se cobra" FontWeight="SemiBold" />
                         </Button>
                     </StackPanel>
-                </StackPanel>
-            </Border>
+                </Border>
 
-            <Border Classes="card">
-                <StackPanel Spacing="6">
-                    <TextBlock Classes="h2" Text="Cobradores que aparecen en los recibos" FontSize="16" />
-                    <TextBlock Text="{Binding Cobradores}" TextWrapping="Wrap" />
-                    <TextBlock Classes="muted small" TextWrapping="Wrap" Text="Se registran en Usuarios y permisos con el rol Cobrador. Cualquiera puede firmar el recibo." />
-                </StackPanel>
-            </Border>
-        </StackPanel>
-    </ScrollViewer>
+                <Border Classes="card">
+                    <StackPanel Spacing="6">
+                        <TextBlock Classes="label" Text="COBRADORES EN LOS RECIBOS" />
+                        <TextBlock Text="{Binding Cobradores}" TextWrapping="Wrap" />
+                        <TextBlock Classes="muted small" TextWrapping="Wrap" Text="Se agregan en Usuarios y permisos con el rol Cobrador." />
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+        </ScrollViewer>
+    </Grid>
 
 </UserControl>

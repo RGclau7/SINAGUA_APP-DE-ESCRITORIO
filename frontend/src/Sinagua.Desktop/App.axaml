@@ -599,6 +599,36 @@
         </Style>
 
         <!-- Preguntas de "Cómo se cobra" y calendario de días de pago -->
+        <!-- Cómo se cobra: ícono de cada sección, resumen y tarjetas de paquete -->
+        <Style Selector="Border.sectionicon">
+            <Setter Property="Width" Value="34" />
+            <Setter Property="Height" Value="34" />
+            <Setter Property="CornerRadius" Value="8" />
+            <Setter Property="Background" Value="{DynamicResource AccentSoft}" />
+        </Style>
+        <Style Selector="Border.sectionicon PathIcon">
+            <Setter Property="Foreground" Value="{DynamicResource AccentText}" />
+        </Style>
+        <Style Selector="Border.card.summary">
+            <Setter Property="Background" Value="{DynamicResource AccentSoft}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource Accent}" />
+        </Style>
+        <Style Selector="Border.paquete">
+            <Setter Property="Background" Value="{DynamicResource SurfaceAlt}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource Line}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="10" />
+            <Setter Property="Padding" Value="16" />
+        </Style>
+        <Style Selector="Border.paquete.inactive">
+            <Setter Property="Opacity" Value="0.6" />
+        </Style>
+        <Style Selector="TextBox.bigamount">
+            <Setter Property="FontSize" Value="22" />
+            <Setter Property="FontWeight" Value="Bold" />
+            <Setter Property="FontFeatures" Value="+tnum" />
+        </Style>
+
         <Style Selector="TextBlock.question">
             <Setter Property="FontSize" Value="15" />
             <Setter Property="FontWeight" Value="SemiBold" />

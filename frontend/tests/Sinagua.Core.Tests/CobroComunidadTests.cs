@@ -102,7 +102,7 @@ public sealed class CobroComunidadTests : IDisposable
     public async Task Admin_answers_how_to_collect_and_it_comes_back_from_the_server()
     {
         var directory = new AjustesDirectory(_db);
-        Assert.Equal("Se cobra cada mes, del 1 al 10 de cada mes. Si no paga a tiempo, multa de $50.00. Se pueden adelantar hasta 2 periodo(s).",
+        Assert.Equal("Se cobra cada mes, del 1 al 10 de cada mes. Si no paga a tiempo, multa de $50.00. Se pueden adelantar hasta 2 periodos.",
             AjustesDirectory.Describe(await directory.GetAsync()));
 
         Assert.Equal("Marque al menos un día en que se recibe el pago.", (await directory.UpdateAsync(_admin, "150", 1, [], true, "50", 3)).Error);
@@ -111,7 +111,7 @@ public sealed class CobroComunidadTests : IDisposable
         Assert.True((await directory.UpdateAsync(_admin, "280", 2, [20, 5], false, "80", 1)).Success);
 
         var saved = await directory.GetAsync();
-        Assert.Equal("Se cobra cada 2 meses, los días 5 y 20 de cada mes. Fuera de esos días no se cobra. Si no paga a tiempo, multa de $80.00. Se pueden adelantar hasta 1 periodo(s).",
+        Assert.Equal("Se cobra cada 2 meses, los días 5 y 20 de cada mes. Fuera de esos días no se cobra. Si no paga a tiempo, multa de $80.00. Se puede adelantar 1 periodo.",
             AjustesDirectory.Describe(saved));
         await using (var db = _db.CreateDbContext())
         {
@@ -133,7 +133,7 @@ public sealed class CobroComunidadTests : IDisposable
         await sync.RunOnceAsync();
 
         var ajustes = await directory.GetAsync();
-        Assert.Equal("Se cobra cada mes, del 1 al 3 de cada mes. Sin multa por atraso. Se pueden adelantar hasta 1 periodo(s).", AjustesDirectory.Describe(ajustes));
+        Assert.Equal("Se cobra cada mes, del 1 al 3 de cada mes. Sin multa por atraso. Se puede adelantar 1 periodo.", AjustesDirectory.Describe(ajustes));
         Assert.Equal(["Rosa"], ajustes.Cobradores);
         Assert.Equal(20000, AjustesDirectory.CuotaFor(ajustes, 2026, 10));
     }

@@ -247,7 +247,7 @@ public class CuotasTests
         a.Days[4].IsChecked = true;   // 5
         a.Days[19].IsChecked = true;  // 20
         a.FueraNo = true;
-        Assert.Equal("Se cobra cada 2 meses, los días 5 y 20 de cada mes. Fuera de esos días no se cobra. Si no paga a tiempo, multa de $50.00. Se pueden adelantar hasta 3 periodo(s).", a.Preview);
+        Assert.Equal("Se cobra cada 2 meses, los días 5 y 20 de cada mes. Fuera de esos días no se cobra. Si no paga a tiempo, multa de $50.00. Se pueden adelantar hasta 3 periodos.", a.Preview);
 
         await a.SaveCommand.ExecuteAsync(null);
         Assert.StartsWith("Listo: así se cobrará en la comunidad.", a.Notice);
