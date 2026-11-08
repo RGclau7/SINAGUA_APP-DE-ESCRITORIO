@@ -53,6 +53,16 @@ superusuario `postgres` (`DB_ROOT_PASSWORD`, solo administración) y el rol de l
 `docker/postgres/init-app-role.sh` al crear el volumen por primera vez. La imagen oficial `minio/minio`
 ya no se publica en Docker Hub, por eso se usa `cgr.dev/chainguard/minio`.
 
+Documentación de la API (con el backend levantado):
+
+| Qué | Dónde |
+|---|---|
+| Swagger UI (probar endpoints con el JWT) | http://localhost:8081/docs |
+| Redoc (lectura) | http://localhost:8081/docs/redoc |
+| Contrato OpenAPI 3.1 | `backend/docs/api/openapi.yaml` |
+| Colección y entorno de Postman | `backend/docs/postman/` |
+| Seguridad, concurrencia y memoria | [backend/docs/API-SEGURIDAD-CONCURRENCIA.md](backend/docs/API-SEGURIDAD-CONCURRENCIA.md) |
+
 Pruebas:
 
 ```bash
@@ -80,11 +90,12 @@ Códigos: `invalid_credentials` (401), `account_locked` (423, con `details.retry
 |---|---|---|---|
 | GET | `/api/v1/health` | no | Estado de la API y de la base |
 | POST | `/api/v1/auth/login` | no | `{email, password, device_id?}` → token, expiración, usuario, roles, panel y comunidad |
-| GET | `/api/v1/auth/me` | Sanctum | Usuario actual |
-| POST | `/api/v1/auth/logout` | Sanctum | Invalida el token de la sesión |
-| POST | `/api/v1/devices` | Sanctum | Registra el equipo `{id, name}` y devuelve su `receipt_prefix` (E01, E02...) |
-| POST | `/api/v1/sync/push` | Sanctum | Envía la cola de salida |
-| GET | `/api/v1/sync/pull` | Sanctum | Descarga cambios de su comunidad desde un cursor |
+| GET | `/api/v1/auth/me` | JWT | Usuario actual |
+| POST | `/api/v1/auth/refresh` | JWT | Cambia el JWT por uno nuevo y revoca el anterior |
+| POST | `/api/v1/auth/logout` | JWT | Revoca la sesión del JWT |
+| POST | `/api/v1/devices` | JWT | Registra el equipo `{id, name}` y devuelve su `receipt_prefix` (E01, E02...) |
+| POST | `/api/v1/sync/push` | JWT | Envía la cola de salida |
+| GET | `/api/v1/sync/pull` | JWT | Descarga cambios de su comunidad desde un cursor |
 | GET | `/api/v1/users?search=&active=&page=` | `usuarios.gestionar` | Usuarios de la comunidad, de 20 en 20 |
 | POST | `/api/v1/users` | `usuarios.gestionar` | Alta `{name, email, role, password}` |
 | GET / PATCH | `/api/v1/users/{id}` | `usuarios.gestionar` | Consulta / edita datos, rol o contraseña |
@@ -118,7 +129,10 @@ Códigos: `invalid_credentials` (401), `account_locked` (423, con `details.retry
 
 - **Bloqueo:** 5 intentos fallidos bloquean la cuenta 15 minutos (`423 account_locked`). Un correo
   inexistente responde igual y también se bloquea, para no revelar qué correos existen.
-- **Token:** expira tras **30 minutos sin usarse** y, en todo caso, a las 12 horas.
+- **Token:** JWT firmado con HS256 (`Authorization: Bearer`); su `jti` apunta a una sesión en
+  `auth_sessions`, así expira tras **30 minutos sin usarse** y, en todo caso, a las 12 horas, y se
+  puede revocar al cerrar sesión. Contraseñas con bcrypt (costo 12). Detalle en
+  [backend/docs/API-SEGURIDAD-CONCURRENCIA.md](backend/docs/API-SEGURIDAD-CONCURRENCIA.md).
 - **Desactivación:** un usuario desactivado no puede entrar y, si tenía sesión, su siguiente
   petición (por ejemplo, al sincronizar) responde `account_inactive` y se revocan sus tokens.
   Lo mismo ocurre con una comunidad desactivada (`community_inactive`).

@@ -109,7 +109,7 @@ class UserService
 
             // Con contraseña nueva, las sesiones abiertas se cierran.
             if ($passwordChanged) {
-                $user->tokens()->delete();
+                $user->revokeAllSessions();
             }
 
             if ($changes !== []) {
@@ -152,7 +152,7 @@ class UserService
 
         DB::transaction(function () use ($actor, $user) {
             $user->forceFill(['is_active' => false])->save();
-            $user->tokens()->delete();
+            $user->revokeAllSessions();
             $this->audit($actor, $user, 'user.deactivated', ['name' => $user->name]);
         });
 

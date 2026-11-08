@@ -10,9 +10,9 @@ use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
-use Laravel\Sanctum\HasApiTokens;
 use Spatie\Permission\Traits\HasRoles;
 
 #[Fillable(['name', 'given_names', 'paternal_surname', 'maternal_surname', 'phone', 'address', 'email', 'password', 'is_active'])]
@@ -20,7 +20,13 @@ use Spatie\Permission\Traits\HasRoles;
 class User extends Authenticatable
 {
     /** @use HasFactory<UserFactory> */
-    use HasApiTokens, HasFactory, HasRoles, HasUuids, Notifiable;
+    use HasFactory, HasRoles, HasUuids, Notifiable;
+
+    /**
+     * Roles y permisos (spatie) viven en el guard "web" aunque la API autentique con el
+     * guard "api" (JWT): así la matriz de permisos es una sola.
+     */
+    protected string $guard_name = 'web';
 
     /** Iguales a los defaults de las columnas, para que un usuario recién creado no los tenga en null. */
     protected $attributes = ['is_active' => true, 'failed_login_attempts' => 0];
@@ -73,5 +79,17 @@ class User extends Authenticatable
     public function isSuperAdmin(): bool
     {
         return $this->hasRole(Roles::SUPERADMIN);
+    }
+
+    /** Sesiones JWT de la API (una por inicio de sesión). */
+    public function authSessions(): HasMany
+    {
+        return $this->hasMany(AuthSession::class);
+    }
+
+    /** Cierra todas las sesiones: sus JWT dejan de servir en la siguiente petición. */
+    public function revokeAllSessions(): void
+    {
+        $this->authSessions()->whereNull('revoked_at')->update(['revoked_at' => now()]);
     }
 }

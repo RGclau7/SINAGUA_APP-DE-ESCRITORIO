@@ -19,7 +19,6 @@ use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Str;
-use Laravel\Sanctum\Sanctum;
 use LogicException;
 use Tests\Support\TestMovimiento;
 use Tests\TestCase;
@@ -45,7 +44,7 @@ class VoidMovementTest extends TestCase
 
         $this->community = Community::factory()->create();
         $this->admin = User::factory()->forCommunity($this->community)->create()->assignRole(Roles::ADMIN);
-        Sanctum::actingAs($this->admin);
+        $this->actingAs($this->admin, 'api');
         $this->useCommunity($this->community);
         $this->deviceId = (string) Str::uuid();
         Device::create(['id' => $this->deviceId, 'name' => 'Caja', 'receipt_prefix' => 'E01']);
@@ -118,7 +117,7 @@ class VoidMovementTest extends TestCase
     public function test_only_admins_can_void(): void
     {
         $m = $this->movimiento();
-        Sanctum::actingAs(User::factory()->forCommunity($this->community)->create()->assignRole(Roles::COBRADOR));
+        $this->actingAs(User::factory()->forCommunity($this->community)->create()->assignRole(Roles::COBRADOR), 'api');
 
         $this->postJson("/api/v1/movements/pruebas/{$m->id}/void", ['reason' => 'Lo quiero quitar'])->assertForbidden();
         $this->assertFalse($m->fresh()->isVoided());

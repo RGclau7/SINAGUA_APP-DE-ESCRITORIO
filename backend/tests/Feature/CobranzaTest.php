@@ -15,7 +15,6 @@ use App\Models\User;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
-use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
 
 /**
@@ -51,7 +50,7 @@ class CobranzaTest extends TestCase
         $this->useCommunity($this->community);
         $this->deviceId = (string) Str::uuid();
         Device::create(['id' => $this->deviceId, 'name' => 'Caja', 'receipt_prefix' => 'E01']);
-        Sanctum::actingAs($this->admin);
+        $this->actingAs($this->admin, 'api');
 
         $this->ana = $this->family('Ana', 'Calle 1');
         $this->beto = $this->family('Beto', 'Calle 2');
@@ -128,7 +127,7 @@ class CobranzaTest extends TestCase
 
     public function test_cobrador_collects_any_titular_offline(): void
     {
-        Sanctum::actingAs($this->cobrador);
+        $this->actingAs($this->cobrador, 'api');
         $anaCargos = $this->cargos($this->ana['familia']);
         $push = fn (string $familia, array $cargos, string $folio, ?string $id = null) => $this->postJson('/api/v1/sync/push', ['device_id' => $this->deviceId, 'mutations' => [[
             'mutation_id' => (string) Str::uuid(), 'entity' => 'pagos', 'entity_id' => $id ?? (string) Str::uuid(), 'op' => 'create',
@@ -158,7 +157,7 @@ class CobranzaTest extends TestCase
 
         // Solo el administrador anula; los cargos vuelven a quedar por pagar.
         $this->postJson("/api/v1/movements/pagos/{$id}/void", ['reason' => 'Billete falso'])->assertForbidden();
-        Sanctum::actingAs($this->admin);
+        $this->actingAs($this->admin, 'api');
         $this->postJson("/api/v1/movements/pagos/{$id}/void", ['reason' => 'Billete falso'])->assertOk();
         $this->assertSame(['por_pagar', 'por_pagar', 'por_pagar'], array_column($this->getJson("/api/v1/cobranza/familias/{$this->ana['familia']}")->json('data'), 'status'));
         $this->assertSame('void', SyncChange::where('entity', 'pagos')->latest('id')->value('op'));

@@ -15,7 +15,6 @@ use App\Sync\SyncRegistry;
 use App\Tenancy\CurrentCommunity;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
-use Laravel\Sanctum\Sanctum;
 use LogicException;
 use Tests\TestCase;
 
@@ -59,7 +58,7 @@ class CommunityIsolationTest extends TestCase
 
     private function registerDevice(User $user, string $name = 'Caja'): string
     {
-        Sanctum::actingAs($user);
+        $this->actingAs($user, 'api');
         $id = (string) Str::uuid();
         $this->postJson('/api/v1/devices', ['id' => $id, 'name' => $name])->assertCreated();
 
@@ -79,11 +78,11 @@ class CommunityIsolationTest extends TestCase
 
     public function test_receipt_prefixes_are_unique_per_community(): void
     {
-        Sanctum::actingAs($this->userA);
+        $this->actingAs($this->userA, 'api');
         $this->postJson('/api/v1/devices', ['id' => (string) Str::uuid(), 'name' => 'A1'])->assertJsonPath('data.receipt_prefix', 'E01');
         $this->postJson('/api/v1/devices', ['id' => (string) Str::uuid(), 'name' => 'A2'])->assertJsonPath('data.receipt_prefix', 'E02');
 
-        Sanctum::actingAs($this->userB);
+        $this->actingAs($this->userB, 'api');
         $this->postJson('/api/v1/devices', ['id' => (string) Str::uuid(), 'name' => 'B1'])
             ->assertJsonPath('data.receipt_prefix', 'E01')
             ->assertJsonPath('data.community_id', $this->b->id);
@@ -91,7 +90,7 @@ class CommunityIsolationTest extends TestCase
 
     public function test_community_comes_from_user_not_from_request(): void
     {
-        Sanctum::actingAs($this->userA);
+        $this->actingAs($this->userA, 'api');
         $id = (string) Str::uuid();
 
         $this->postJson('/api/v1/devices', ['id' => $id, 'name' => 'Caja', 'community_id' => $this->b->id])
@@ -103,7 +102,7 @@ class CommunityIsolationTest extends TestCase
     {
         $deviceA = $this->registerDevice($this->userA);
 
-        Sanctum::actingAs($this->userB);
+        $this->actingAs($this->userB, 'api');
         $this->postJson('/api/v1/sync/push', ['device_id' => $deviceA, 'mutations' => [$this->pago()]])
             ->assertForbidden()
             ->assertJsonPath('error.code', 'device_other_community');
@@ -122,12 +121,12 @@ class CommunityIsolationTest extends TestCase
         $deviceA = $this->registerDevice($this->userA);
         $deviceB = $this->registerDevice($this->userB);
 
-        Sanctum::actingAs($this->userA);
+        $this->actingAs($this->userA, 'api');
         $pagoA = $this->pago(['monto' => '150.00']);
         $this->postJson('/api/v1/sync/push', ['device_id' => $deviceA, 'mutations' => [$pagoA]])
             ->assertJsonPath('data.results.0.status', 'accepted');
 
-        Sanctum::actingAs($this->userB);
+        $this->actingAs($this->userB, 'api');
         $this->postJson('/api/v1/sync/push', ['device_id' => $deviceB, 'mutations' => [$this->pago(['monto' => '999.00'])]])
             ->assertJsonPath('data.results.0.status', 'accepted');
 
@@ -135,7 +134,7 @@ class CommunityIsolationTest extends TestCase
         $this->assertCount(1, $pullB->json('data.changes'));
         $this->assertSame('999.00', $pullB->json('data.changes.0.payload.monto'));
 
-        Sanctum::actingAs($this->userA);
+        $this->actingAs($this->userA, 'api');
         $pullA = $this->getJson("/api/v1/sync/pull?device_id={$deviceA}&cursor=0")->assertOk();
         $this->assertCount(1, $pullA->json('data.changes'));
         $this->assertSame($pagoA['entity_id'], $pullA->json('data.changes.0.entity_id'));
@@ -147,10 +146,10 @@ class CommunityIsolationTest extends TestCase
         $deviceB = $this->registerDevice($this->userB);
         $pago = $this->pago(['monto' => '150.00']);
 
-        Sanctum::actingAs($this->userA);
+        $this->actingAs($this->userA, 'api');
         $this->postJson('/api/v1/sync/push', ['device_id' => $deviceA, 'mutations' => [$pago]]);
 
-        Sanctum::actingAs($this->userB);
+        $this->actingAs($this->userB, 'api');
         $this->postJson('/api/v1/sync/push', ['device_id' => $deviceB, 'mutations' => [$pago]])
             ->assertJsonPath('data.results.0.status', 'rejected')
             ->assertJsonPath('data.results.0.code', 'duplicate_mutation_id')
@@ -205,7 +204,7 @@ class CommunityIsolationTest extends TestCase
     public function test_inactive_community_is_blocked(): void
     {
         $this->a->update(['is_active' => false]);
-        Sanctum::actingAs($this->userA);
+        $this->actingAs($this->userA, 'api');
 
         $this->postJson('/api/v1/devices', ['id' => (string) Str::uuid(), 'name' => 'Caja'])
             ->assertForbidden()

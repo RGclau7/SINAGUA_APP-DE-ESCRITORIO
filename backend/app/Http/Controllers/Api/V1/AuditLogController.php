@@ -6,11 +6,13 @@ use App\Audit\AuditChain;
 use App\Audit\AuditFeed;
 use App\Audit\AuditLabels;
 use App\Http\Controllers\Controller;
+use App\Jobs\VerificarBitacora;
 use App\Models\AuditLog;
 use App\Support\ApiResponse;
 use App\Tenancy\CurrentCommunity;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Validation\Rule;
 
 /**
@@ -57,5 +59,24 @@ class AuditLogController extends Controller
     public function verify(CurrentCommunity $context): JsonResponse
     {
         return ApiResponse::ok(AuditChain::verify($context->id()));
+    }
+
+    /**
+     * Pide la verificación en segundo plano: responde 202 y un worker de la cola la hace.
+     * Pedirla varias veces seguidas no duplica el trabajo (VerificarBitacora es único).
+     */
+    public function verifyAsync(CurrentCommunity $context): JsonResponse
+    {
+        $communityId = $context->id();
+        Cache::put(VerificarBitacora::cacheKey($communityId), ['status' => 'queued', 'queued_at' => now()->toIso8601String()], now()->addDay());
+        VerificarBitacora::dispatch($communityId);
+
+        return ApiResponse::ok(['status' => 'queued'], 202);
+    }
+
+    /** Resultado de la última verificación en segundo plano (queued, done o none). */
+    public function verifyStatus(CurrentCommunity $context): JsonResponse
+    {
+        return ApiResponse::ok(Cache::get(VerificarBitacora::cacheKey($context->id()), ['status' => 'none']));
     }
 }

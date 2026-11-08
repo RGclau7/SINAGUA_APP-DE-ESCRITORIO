@@ -15,7 +15,6 @@ use App\Models\User;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
-use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
 
 /**
@@ -38,7 +37,7 @@ class CuotasTest extends TestCase
         $this->community = Community::factory()->create();
         $this->admin = User::factory()->forCommunity($this->community)->create()->assignRole(Roles::ADMIN);
         $this->useCommunity($this->community);
-        Sanctum::actingAs($this->admin);
+        $this->actingAs($this->admin, 'api');
     }
 
     private function family(string $given, string $address): string
@@ -189,7 +188,7 @@ class CuotasTest extends TestCase
         $this->assertSame('Familia exenta por acuerdo', Cargo::find($cargoId)->void_reason);
 
         // El cobrador descarga los cargos (para cobrar), pero no las cuotas ni los meses.
-        Sanctum::actingAs(User::factory()->forCommunity($this->community)->create()->assignRole(Roles::COBRADOR));
+        $this->actingAs(User::factory()->forCommunity($this->community)->create()->assignRole(Roles::COBRADOR), 'api');
         $entities = collect($this->getJson("/api/v1/sync/pull?device_id={$deviceId}")->json('data.changes'))->pluck('entity')->unique();
         $this->assertContains('cargos', $entities);
         $this->assertNotContains('cuotas', $entities);
@@ -203,7 +202,7 @@ class CuotasTest extends TestCase
         $this->postJson('/api/v1/periodos/generar', ['year' => 2026, 'month' => 10])->assertCreated();
 
         $other = Community::factory()->create();
-        Sanctum::actingAs(User::factory()->forCommunity($other)->create()->assignRole(Roles::ADMIN));
+        $this->actingAs(User::factory()->forCommunity($other)->create()->assignRole(Roles::ADMIN), 'api');
         $this->useCommunity(null);
         $this->getJson('/api/v1/cuotas')->assertOk()->assertJsonCount(0, 'data');
         $this->getJson('/api/v1/periodos')->assertJsonPath('meta.total', 0);

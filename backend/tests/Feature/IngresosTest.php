@@ -13,7 +13,6 @@ use App\Models\User;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
-use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
 
 /**
@@ -40,7 +39,7 @@ class IngresosTest extends TestCase
         $this->useCommunity($this->community);
         $this->deviceId = (string) Str::uuid();
         Device::create(['id' => $this->deviceId, 'name' => 'Caja', 'receipt_prefix' => 'E01']);
-        Sanctum::actingAs($this->admin);
+        $this->actingAs($this->admin, 'api');
     }
 
     /** @param list<array> $mutations */
@@ -128,7 +127,7 @@ class IngresosTest extends TestCase
     {
         $this->categoria();
         $cobrador = User::factory()->forCommunity($this->community)->create()->assignRole(Roles::COBRADOR);
-        Sanctum::actingAs($cobrador);
+        $this->actingAs($cobrador, 'api');
 
         $this->getJson('/api/v1/ingresos/categorias')->assertForbidden();
         $pull = $this->getJson("/api/v1/sync/pull?device_id={$this->deviceId}")->assertOk();

@@ -4,6 +4,8 @@ namespace App\Providers;
 
 use App\Auth\AccessRules;
 use App\Auth\Assignments;
+use App\Auth\Jwt\JwtGuard;
+use App\Auth\Jwt\JwtService;
 use App\Cobradores\DbAssignments;
 use App\Cobranza\CobranzaService;
 use App\Cuotas\CargoDebts;
@@ -24,11 +26,10 @@ use App\Tenancy\CurrentCommunity;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
-use Laravel\Sanctum\PersonalAccessToken;
-use Laravel\Sanctum\Sanctum;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -38,6 +39,7 @@ class AppServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->singleton(CurrentCommunity::class);
+        $this->app->singleton(JwtService::class);
         // Viviendas asignadas a cada cobrador (M6).
         $this->app->bind(Assignments::class, DbAssignments::class);
         $this->app->singleton(MovementRegistry::class);
@@ -53,12 +55,8 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        // El token expira tras N minutos sin usarse (además de su vida máxima, expires_at).
-        Sanctum::authenticateAccessTokensUsing(function (PersonalAccessToken $token, bool $isValid) {
-            $lastActivity = $token->last_used_at ?? $token->created_at;
-
-            return $isValid && $lastActivity->gt(now()->subMinutes(config('sinagua.auth.idle_minutes')));
-        });
+        // Guard "jwt": valida el Bearer JWT y su sesión (vida máxima e inactividad de 30 min).
+        Auth::viaRequest('jwt', fn (Request $request) => app(JwtGuard::class)($request));
 
         AccessRules::register();
 

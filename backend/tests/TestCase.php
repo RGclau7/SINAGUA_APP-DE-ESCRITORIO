@@ -6,7 +6,6 @@ use App\Models\Community;
 use App\Models\User;
 use App\Tenancy\CurrentCommunity;
 use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
-use Laravel\Sanctum\Sanctum;
 
 abstract class TestCase extends BaseTestCase
 {
@@ -18,7 +17,7 @@ abstract class TestCase extends BaseTestCase
     {
         $community ??= Community::factory()->create();
         $user = User::factory()->forCommunity($community)->create();
-        Sanctum::actingAs($user);
+        $this->actingAs($user, 'api');
         $this->useCommunity($community);
 
         return $user;

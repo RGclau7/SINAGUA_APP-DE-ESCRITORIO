@@ -47,6 +47,26 @@ jobs:
           DB_DATABASE: sinagua_test
           DB_USERNAME: sinagua
           DB_PASSWORD: sinagua
+      - name: Contrato OpenAPI válido
+        run: npx -y @redocly/cli@1.34.5 lint docs/api/openapi.yaml
+      # La colección de Postman corre completa contra la API real (datos de DemoSeeder).
+      - name: Colección de Postman (Newman)
+        env:
+          DB_CONNECTION: pgsql
+          DB_HOST: 127.0.0.1
+          DB_DATABASE: sinagua_test
+          DB_USERNAME: sinagua
+          DB_PASSWORD: sinagua
+          SINAGUA_COMPROBANTES_DISK: local
+          PHP_CLI_SERVER_WORKERS: 4
+        run: |
+          php artisan migrate:fresh --seed --seeder=DemoSeeder --force
+          php artisan serve --host=127.0.0.1 --port=8081 > /tmp/serve.log 2>&1 &
+          sleep 3
+          npx -y newman@6.2.1 run docs/postman/SINAGUA.postman_collection.json \
+            -e docs/postman/SINAGUA-local.postman_environment.json \
+            --env-var baseUrl=http://127.0.0.1:8081/api/v1
+          php artisan sinagua:demo-concurrencia --url=http://127.0.0.1:8081 --solicitudes=10
 
   frontend:
     runs-on: ubuntu-latest

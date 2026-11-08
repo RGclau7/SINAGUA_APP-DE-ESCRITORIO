@@ -2,9 +2,11 @@
 
 namespace App\Http\Controllers\Api\V1;
 
+use App\Auth\Jwt\JwtService;
 use App\Auth\LoginService;
 use App\Http\Controllers\Controller;
 use App\Models\AuditLog;
+use App\Models\AuthSession;
 use App\Models\User;
 use App\Support\ApiResponse;
 use App\Tenancy\CurrentCommunity;
@@ -16,6 +18,7 @@ class AuthController extends Controller
     public function __construct(
         private readonly LoginService $login,
         private readonly CurrentCommunity $context,
+        private readonly JwtService $jwt,
     ) {}
 
     /**
@@ -29,15 +32,24 @@ class AuthController extends Controller
             'device_id' => ['nullable', 'uuid'],
         ]);
 
-        [$user, $token] = $this->login->attempt($data['email'], $data['password'], $data['device_id'] ?? null, $request->ip());
+        [$user, $issued] = $this->login->attempt($data['email'], $data['password'], $data['device_id'] ?? null, $request->ip(), $request->userAgent());
 
-        return ApiResponse::ok([
-            'token' => $token->plainTextToken,
-            'token_type' => 'Bearer',
-            'expires_at' => $token->accessToken->expires_at?->toIso8601String(),
-            'idle_timeout_minutes' => config('sinagua.auth.idle_minutes'),
-            'user' => $this->present($user),
-        ]);
+        return ApiResponse::ok($this->tokenResponse($user, $issued->token, $issued->session));
+    }
+
+    /**
+     * POST /api/v1/auth/refresh — cambia el JWT vigente por uno nuevo (rotación): la sesión
+     * anterior queda revocada, así un token robado deja de servir en cuanto el dueño renueva.
+     */
+    public function refresh(Request $request): JsonResponse
+    {
+        $user = $request->user();
+        $current = $request->attributes->get(AuthSession::class);
+
+        $issued = $this->jwt->issue($user, $current?->device_id, $request->ip(), $request->userAgent());
+        $current?->revoke();
+
+        return ApiResponse::ok($this->tokenResponse($user, $issued->token, $issued->session));
     }
 
     /**
@@ -49,12 +61,12 @@ class AuthController extends Controller
     }
 
     /**
-     * POST /api/v1/auth/logout — invalida el token de esta sesión.
+     * POST /api/v1/auth/logout — revoca la sesión de este JWT (deja de servir al instante).
      */
     public function logout(Request $request): JsonResponse
     {
         $user = $request->user();
-        $user->currentAccessToken()->delete();
+        $request->attributes->get(AuthSession::class)?->revoke();
 
         $this->context->runAsSystem(fn () => AuditLog::record('auth.logout', [
             'community_id' => $user->community_id,
@@ -64,6 +76,17 @@ class AuthController extends Controller
         ]));
 
         return ApiResponse::ok(['logged_out' => true]);
+    }
+
+    private function tokenResponse(User $user, string $token, AuthSession $session): array
+    {
+        return [
+            'token' => $token,
+            'token_type' => 'Bearer',
+            'expires_at' => $session->expires_at->toIso8601String(),
+            'idle_timeout_minutes' => config('sinagua.auth.idle_minutes'),
+            'user' => $this->present($user),
+        ];
     }
 
     private function present(User $user): array

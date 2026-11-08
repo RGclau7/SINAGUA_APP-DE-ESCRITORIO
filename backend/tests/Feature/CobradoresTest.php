@@ -11,7 +11,6 @@ use App\Models\User;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
-use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
 
 /**
@@ -43,7 +42,7 @@ class CobradoresTest extends TestCase
         $this->useCommunity($this->community);
         $this->deviceId = (string) Str::uuid();
         Device::create(['id' => $this->deviceId, 'name' => 'Caja', 'receipt_prefix' => 'E01']);
-        Sanctum::actingAs($this->admin);
+        $this->actingAs($this->admin, 'api');
     }
 
     /** @return array{vivienda: string, familia: string, titular: string} */
@@ -65,9 +64,9 @@ class CobradoresTest extends TestCase
 
     private function pullAs(User $user): array
     {
-        Sanctum::actingAs($user);
+        $this->actingAs($user, 'api');
         $data = $this->getJson("/api/v1/sync/pull?device_id={$this->deviceId}")->assertOk()->json('data');
-        Sanctum::actingAs($this->admin);
+        $this->actingAs($this->admin, 'api');
 
         return $data;
     }
@@ -127,7 +126,7 @@ class CobradoresTest extends TestCase
         $this->assertArrayNotHasKey('bitacora', $ids->all());
 
         // Consulta, pero no modifica el padrón ni las asignaciones.
-        Sanctum::actingAs($this->jose);
+        $this->actingAs($this->jose, 'api');
         $this->postJson('/api/v1/sync/push', ['device_id' => $this->deviceId, 'mutations' => [[
             'mutation_id' => (string) Str::uuid(), 'entity' => 'viviendas', 'entity_id' => $ana['vivienda'], 'op' => 'update',
             'payload' => ['address' => 'Cambiada'],
@@ -157,7 +156,7 @@ class CobradoresTest extends TestCase
         $this->postJson("/api/v1/users/{$this->jose->id}/deactivate")->assertOk()
             ->assertJsonPath('notices.0.code', 'reassign_viviendas');
 
-        Sanctum::actingAs($this->rosa);
+        $this->actingAs($this->rosa, 'api');
         $push(['entity_id' => (string) Str::uuid(), 'op' => 'create', 'payload' => ['cobrador_id' => $this->rosa->id, 'vivienda_id' => $a['vivienda']]])
             ->assertJsonPath('data.results.0.code', 'forbidden');
     }

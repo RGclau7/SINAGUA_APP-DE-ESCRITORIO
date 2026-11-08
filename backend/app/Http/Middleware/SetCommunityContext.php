@@ -10,7 +10,7 @@ use Symfony\Component\HttpFoundation\Response;
 
 /**
  * Fija la comunidad de la petición a partir del usuario autenticado.
- * Va después de auth:sanctum en toda ruta que toque datos de una comunidad.
+ * Va después de auth:api en toda ruta que toque datos de una comunidad.
  */
 class SetCommunityContext
 {

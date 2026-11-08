@@ -11,7 +11,6 @@ use App\Models\User;
 use App\Models\Vivienda;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
 
 /**
@@ -32,7 +31,7 @@ class PaquetesTest extends TestCase
         $this->community = Community::factory()->create();
         $admin = User::factory()->forCommunity($this->community)->create()->assignRole(Roles::ADMIN);
         $this->useCommunity($this->community);
-        Sanctum::actingAs($admin);
+        $this->actingAs($admin, 'api');
     }
 
     private function register(string $address, string $given, ?string $paquete = null, bool $confirm = false)

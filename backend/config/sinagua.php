@@ -16,6 +16,15 @@ return [
         'token_lifetime_hours' => (int) env('AUTH_TOKEN_LIFETIME_HOURS', 12),
     ],
 
+    // JWT de la API (HS256). Sin JWT_SECRET, la llave se deriva de APP_KEY.
+    'jwt' => [
+        'secret' => env('JWT_SECRET', ''),
+        'issuer' => env('JWT_ISSUER', env('APP_URL', 'http://localhost')),
+        'audience' => env('JWT_AUDIENCE', 'sinagua-api'),
+        // Tolerancia de reloj entre servidor y equipos al revisar exp/nbf/iat.
+        'leeway_seconds' => (int) env('JWT_LEEWAY_SECONDS', 30),
+    ],
+
     // Disco donde se guardan las fotos y PDF de los comprobantes de gasto (MinIO en desarrollo).
     'comprobantes_disk' => env('SINAGUA_COMPROBANTES_DISK', 's3'),
 

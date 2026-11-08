@@ -16,6 +16,7 @@ use App\Models\Vivienda;
 use App\Padron\PadronService;
 use App\Tenancy\CurrentCommunity;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Ramsey\Uuid\Uuid;
@@ -207,7 +208,7 @@ class CuotasService
      * casas sin paquete, una por familia. Una casa que ya tiene cargo en el periodo se omite.
      *
      * @param  list<string>  $charged  Familias que ya tienen la cuota del periodo.
-     * @return \Illuminate\Support\Collection<int, Familia>
+     * @return Collection<int, Familia>
      */
     private function familiasACobrar(string $communityId, array $charged)
     {

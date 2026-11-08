@@ -47,30 +47,42 @@ final class AuditChain
             ->value('hash'));
     }
 
+    /** Registros que se traen de la base por vuelta al recorrer la cadena. */
+    public const CHUNK = 500;
+
     /**
      * Recorre la cadena de una comunidad (null = eventos del sistema).
+     *
+     * Memoria constante: lazyById() trae los registros de CHUNK en CHUNK (WHERE id > último
+     * ORDER BY id LIMIT 500) y solo guarda la huella anterior, así que verificar 1,000 o
+     * 1,000,000 de registros usa casi la misma memoria. Con ->get() se cargaba toda la
+     * bitácora en un arreglo y la memoria crecía con cada registro (ver
+     * `php artisan sinagua:demo-memoria`).
      *
      * @return array{ok: bool, checked: int, broken_at: ?int}
      */
     public static function verify(?string $communityId): array
     {
-        $previous = null;
-        $checked = 0;
+        // Todo el recorrido va dentro de runAsSystem: las vueltas de lazyById() consultan
+        // la base mientras se itera y deben ver la misma comunidad (RLS).
+        return app(CurrentCommunity::class)->runAsSystem(function () use ($communityId) {
+            $previous = null;
+            $checked = 0;
 
-        $query = app(CurrentCommunity::class)->runAsSystem(fn () => AuditLog::query()
-            ->when($communityId === null, fn ($q) => $q->whereNull('community_id'), fn ($q) => $q->where('community_id', $communityId))
-            ->orderBy('id')
-            ->get());
+            $logs = AuditLog::query()
+                ->when($communityId === null, fn ($q) => $q->whereNull('community_id'), fn ($q) => $q->where('community_id', $communityId))
+                ->lazyById(self::CHUNK);
 
-        foreach ($query as $log) {
-            $checked++;
-            if ($log->prev_hash !== $previous || $log->hash !== self::hash($log, $previous)) {
-                return ['ok' => false, 'checked' => $checked, 'broken_at' => $log->id];
+            foreach ($logs as $log) {
+                $checked++;
+                if ($log->prev_hash !== $previous || $log->hash !== self::hash($log, $previous)) {
+                    return ['ok' => false, 'checked' => $checked, 'broken_at' => $log->id];
+                }
+                $previous = $log->hash;
             }
-            $previous = $log->hash;
-        }
 
-        return ['ok' => true, 'checked' => $checked, 'broken_at' => null];
+            return ['ok' => true, 'checked' => $checked, 'broken_at' => null];
+        });
     }
 
     /** Ordena las llaves para que la huella no dependa del orden en que se guardaron. */

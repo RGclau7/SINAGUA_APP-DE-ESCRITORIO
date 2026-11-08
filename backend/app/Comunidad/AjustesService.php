@@ -12,10 +12,12 @@ use App\Models\Periodo;
 use App\Models\Roles;
 use App\Models\SyncChange;
 use App\Models\User;
+use App\Models\Vivienda;
 use App\Padron\PadronService;
 use App\Tenancy\CurrentCommunity;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\ValidationException;
 
 /**
  * Ajustes de cobro de la comunidad: multa fija por mes no pagado, día límite y meses que se
@@ -79,10 +81,10 @@ class AjustesService
             $normalized = Paquetes::normalize($data['paquetes']);
             // Un paquete que ya tiene casas no se quita: se desactiva.
             $kept = array_column($normalized, 'id');
-            $inUse = \App\Models\Vivienda::where('is_active', true)->whereNotNull('paquete_id')->pluck('paquete_id')->unique()->all();
+            $inUse = Vivienda::where('is_active', true)->whereNotNull('paquete_id')->pluck('paquete_id')->unique()->all();
             $lost = array_diff($inUse, $kept);
             if ($lost !== []) {
-                throw \Illuminate\Validation\ValidationException::withMessages(['paquetes' => ['Hay casas con un paquete que no puede quitarse; desactívelo en lugar de borrarlo.']]);
+                throw ValidationException::withMessages(['paquetes' => ['Hay casas con un paquete que no puede quitarse; desactívelo en lugar de borrarlo.']]);
             }
             $data['paquetes'] = json_encode($normalized, JSON_UNESCAPED_UNICODE);
 

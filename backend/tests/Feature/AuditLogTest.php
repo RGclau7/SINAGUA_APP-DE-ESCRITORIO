@@ -14,7 +14,6 @@ use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
-use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
 
 /**
@@ -34,7 +33,7 @@ class AuditLogTest extends TestCase
         $this->seed(RoleSeeder::class);
         $this->community = Community::factory()->create();
         $this->admin = User::factory()->forCommunity($this->community)->create(['name' => 'Ana López'])->assignRole(Roles::ADMIN);
-        Sanctum::actingAs($this->admin);
+        $this->actingAs($this->admin, 'api');
         $this->useCommunity($this->community);
     }
 
@@ -124,7 +123,7 @@ class AuditLogTest extends TestCase
 
         $this->getJson('/api/v1/audit-logs')->assertJsonPath('meta.total', 1);
 
-        Sanctum::actingAs(User::factory()->forCommunity($this->community)->create()->assignRole(Roles::COBRADOR));
+        $this->actingAs(User::factory()->forCommunity($this->community)->create()->assignRole(Roles::COBRADOR), 'api');
         $this->getJson('/api/v1/audit-logs')->assertForbidden();
     }
 
