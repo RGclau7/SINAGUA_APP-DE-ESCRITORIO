@@ -16,6 +16,23 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        FormAlertViewModel.Current.IsOpen = false;
+        void OnAlertChanged(object? _, System.ComponentModel.PropertyChangedEventArgs e)
+        {
+            if (e.PropertyName == nameof(FormAlertViewModel.IsOpen) && FormAlertViewModel.Current.IsOpen)
+            {
+                Dispatcher.UIThread.Post(() => this.FindControl<Button>("FormAlertOk")?.Focus());
+            }
+        }
+        void OnAlertClosed(System.Collections.Generic.IReadOnlyList<string> fields)
+            => Dispatcher.UIThread.Post(() => FormFieldHighlighter.Mark(this, fields));
+        FormAlertViewModel.Current.PropertyChanged += OnAlertChanged;
+        FormAlertViewModel.Current.Closed += OnAlertClosed;
+        Closed += (_, _) =>
+        {
+            FormAlertViewModel.Current.PropertyChanged -= OnAlertChanged;
+            FormAlertViewModel.Current.Closed -= OnAlertClosed;
+        };
 #if DEBUG
         this.AttachDevTools();
 #endif

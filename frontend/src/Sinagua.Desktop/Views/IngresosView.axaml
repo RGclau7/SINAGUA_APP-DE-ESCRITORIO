@@ -121,7 +121,7 @@
                 <!-- Registrar ingreso -->
                 <StackPanel Spacing="5" IsVisible="{Binding IsNuevoIngreso}">
                     <TextBlock Classes="label" Text="Categoría *" />
-                    <ComboBox ItemsSource="{Binding ActiveCategorias}" SelectedItem="{Binding FormCategoria}" HorizontalAlignment="Stretch"
+                    <ComboBox Name="FormCategoria" ItemsSource="{Binding ActiveCategorias}" SelectedItem="{Binding FormCategoria}" HorizontalAlignment="Stretch"
                               PlaceholderText="¿A qué fondo entra?" Margin="0,0,0,8">
                         <ComboBox.ItemTemplate>
                             <DataTemplate x:DataType="padron:PadronOption">
@@ -133,7 +133,7 @@
                     <Grid ColumnDefinitions="*,10,*" Margin="0,0,0,8">
                         <StackPanel Spacing="5">
                             <TextBlock Classes="label" Text="Monto *" />
-                            <TextBox Text="{Binding FormAmount}" Watermark="250.00">
+                            <TextBox Name="FormAmount" Text="{Binding FormAmount}" Watermark="250.00">
                                 <TextBox.InnerLeftContent>
                                     <TextBlock Text="$" Classes="muted" VerticalAlignment="Center" Margin="10,0,0,0" />
                                 </TextBox.InnerLeftContent>
@@ -141,7 +141,7 @@
                         </StackPanel>
                         <StackPanel Grid.Column="2" Spacing="5">
                             <TextBlock Classes="label" Text="Fecha *" />
-                            <c:DateField From="{Binding FormDate}" />
+                            <c:DateField Name="FormDate" From="{Binding FormDate}" />
                         </StackPanel>
                     </Grid>
 
@@ -184,7 +184,7 @@
                 <!-- Categoría nueva o editar -->
                 <StackPanel Spacing="5" IsVisible="{Binding IsCategoria}">
                     <TextBlock Classes="label" Text="Nombre *" />
-                    <TextBox Text="{Binding FormName}" Watermark="Ej. Baños comunitarios" MaxLength="80" Margin="0,0,0,8" />
+                    <TextBox Name="FormName" Text="{Binding FormName}" Watermark="Ej. Baños comunitarios" MaxLength="80" Margin="0,0,0,8" />
                     <TextBlock Classes="label" Text="Descripción (opcional)" />
                     <TextBox Text="{Binding FormDescription}" Watermark="Ej. Lo que se cobra por usar los baños" MaxLength="255" Margin="0,0,0,8" />
                     <StackPanel Spacing="8" IsVisible="{Binding !IsNewCategoria}">

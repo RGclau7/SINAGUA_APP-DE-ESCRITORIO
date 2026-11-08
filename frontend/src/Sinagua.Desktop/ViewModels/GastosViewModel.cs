@@ -367,10 +367,22 @@ public partial class GastosViewModel : ViewModelBase
     [RelayCommand]
     private async Task SaveAsync()
     {
+        var check = FormCheck.New()
+            .When(FormFondo is null, "FormFondo", "Elija de qué fondo sale el gasto.")
+            .Text(FormConcepto, "FormConcepto", "Escriba en qué se gastó.")
+            .Money(FormAmount, "FormAmount", "Escriba el monto")
+            .When(FormDate is null, "FormDate", "Elija la fecha del gasto.");
+        if (check.Warn())
+        {
+            Message = check.First;
+            return;
+        }
+
         var result = await _gastos.RegisterAsync(_session, FormFondo?.Id, FormConcepto, FormAmount, FormDate, FormNote, FormComprobante);
         if (!result.Success)
         {
             Message = result.Error;
+            FormAlertViewModel.Current.ShowError(result.Error);
             return;
         }
 

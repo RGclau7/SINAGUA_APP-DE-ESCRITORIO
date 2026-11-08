@@ -146,9 +146,14 @@ public partial class HabitantesViewModel : PadronListViewModel
 
     protected override async Task SaveCoreAsync()
     {
-        if (FormFamilia is null)
+        var check = FormCheck.New()
+            .Text(FormGivenNames, "FormGivenNames", "Escriba el nombre o nombres.")
+            .Text(FormPaternalSurname, "FormPaternalSurname", "Escriba el apellido paterno.")
+            .Phone(FormPhone, "FormPhone", false, "", "El teléfono debe tener 10 dígitos (o déjelo vacío).")
+            .When(FormFamilia is null, "FormFamilia", "Elija la familia del habitante.");
+        if (check.Warn())
         {
-            Message = "Elija la familia del habitante.";
+            Message = check.First;
             return;
         }
 

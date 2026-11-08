@@ -101,15 +101,20 @@ public class AlertasDirectory(IDbContextFactory<SinaguaDbContext> dbFactory, Tim
         }
 
         // Cambios que el servidor no aceptó en los últimos 30 días.
-        var rechazados = (await db.Outbox.AsNoTracking().Where(o => o.Status == OutboxStatus.Rejected).ToListAsync(ct))
+        // Un rechazo ya corregido (después se aceptó otro cambio del mismo registro) no se cuenta.
+        var outbox = await db.Outbox.AsNoTracking().Where(o => o.Status == OutboxStatus.Rejected || o.Status == OutboxStatus.Accepted).ToListAsync(ct);
+        var corregidos = outbox.Where(o => o.Status == OutboxStatus.Accepted)
+            .GroupBy(o => (o.Entity, o.EntityId)).ToDictionary(g => g.Key, g => g.Max(o => o.Sequence));
+        var rechazados = outbox.Where(o => o.Status == OutboxStatus.Rejected)
+            .Where(o => !(corregidos.TryGetValue((o.Entity, o.EntityId), out var ultimo) && ultimo > o.Sequence))
             .Where(o => (o.ProcessedAt ?? o.OccurredAt) > now.AddDays(-30))
             .OrderByDescending(o => o.Sequence)
             .ToList();
         if (rechazados.Count > 0)
         {
             alertas.Add(new Alerta(AlertaNivel.Grave,
-                rechazados.Count == 1 ? "El servidor no aceptó 1 cambio" : $"El servidor no aceptó {rechazados.Count} cambios",
-                $"El último: «{rechazados[0].RejectionMessage ?? "sin motivo"}». Están marcados como «No aceptado» en su pantalla.",
+                rechazados.Count == 1 ? "Un cambio no se guardó en el servidor" : $"{rechazados.Count} cambios no se guardaron en el servidor",
+                $"Motivo: «{rechazados[0].RejectionMessage ?? "sin motivo"}». Ese cambio solo quedó en este equipo. Abra la pantalla donde lo hizo (aparece como «No aceptado»), corrija lo que dice el motivo y vuelva a guardar.",
                 rechazados[0].ProcessedAt ?? rechazados[0].OccurredAt, AlertaDestino.Sincronizacion));
         }
 

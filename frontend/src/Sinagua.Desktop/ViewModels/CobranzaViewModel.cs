@@ -497,6 +497,7 @@ public partial class CobrarViewModel : ViewModelBase
         if (!result.Success)
         {
             Message = result.Error;
+            FormAlertViewModel.Current.ShowError(result.Error);
             return;
         }
 

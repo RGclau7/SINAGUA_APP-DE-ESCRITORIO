@@ -77,12 +77,12 @@
         <c:ListPageLayout.Form>
             <StackPanel Spacing="5">
                 <TextBlock Classes="label" Text="Nombre(s) *" />
-                <TextBox Text="{Binding FormGivenNames}" Margin="0,0,0,8" />
+                <TextBox Name="FormGivenNames" Text="{Binding FormGivenNames}" Margin="0,0,0,8" />
 
                 <Grid ColumnDefinitions="*,10,*" Margin="0,0,0,8">
                     <StackPanel Spacing="6">
                         <TextBlock Classes="label" Text="Apellido paterno *" />
-                        <TextBox Text="{Binding FormPaternalSurname}" />
+                        <TextBox Name="FormPaternalSurname" Text="{Binding FormPaternalSurname}" />
                     </StackPanel>
                     <StackPanel Grid.Column="2" Spacing="6">
                         <TextBlock Classes="label" Text="Apellido materno" />
@@ -91,10 +91,10 @@
                 </Grid>
 
                 <TextBlock Classes="label" Text="Teléfono (opcional, 10 dígitos)" />
-                <TextBox Text="{Binding FormPhone}" Watermark="415 123 4567" Margin="0,0,0,8" />
+                <TextBox Name="FormPhone" Text="{Binding FormPhone}" Watermark="415 123 4567" Margin="0,0,0,8" />
 
                 <TextBlock Classes="label" Text="Familia *" />
-                <c:SearchPicker ItemsSource="{Binding Familias}" SelectedItem="{Binding FormFamilia}" HorizontalAlignment="Stretch"
+                <c:SearchPicker Name="FormFamilia" ItemsSource="{Binding Familias}" SelectedItem="{Binding FormFamilia}" HorizontalAlignment="Stretch"
                                 Watermark="Escriba el nombre de la familia o el domicilio" Margin="0,0,0,8" />
                 <TextBlock Classes="muted small" TextWrapping="Wrap" Margin="0,0,0,8"
                            Text="Para registrar una familia nueva con su titular, use la pestaña Familias." />

@@ -600,6 +600,39 @@
 
         <!-- Preguntas de "Cómo se cobra" y calendario de días de pago -->
         <!-- Cómo se cobra: ícono de cada sección, resumen y tarjetas de paquete -->
+        <!-- Aviso emergente "Falta completar" y campos resaltados -->
+        <Style Selector="Border.formalert-scrim">
+            <Setter Property="Background" Value="{DynamicResource Scrim}" />
+        </Style>
+        <Style Selector="Border.formalert">
+            <Setter Property="Background" Value="{DynamicResource Surface}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource Line}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="12" />
+            <Setter Property="Padding" Value="24" />
+            <Setter Property="BoxShadow" Value="0 12 32 0 #33000000" />
+        </Style>
+        <Style Selector="Border.formalert-icon">
+            <Setter Property="Width" Value="38" />
+            <Setter Property="Height" Value="38" />
+            <Setter Property="CornerRadius" Value="19" />
+            <Setter Property="Background" Value="{DynamicResource WarningSoft}" />
+        </Style>
+        <Style Selector="Border.formalert-icon PathIcon">
+            <Setter Property="Foreground" Value="{DynamicResource WarningText}" />
+        </Style>
+        <Style Selector="Ellipse.formalert-dot">
+            <Setter Property="Fill" Value="{DynamicResource WarningLine}" />
+        </Style>
+        <Style Selector="TextBox.missing /template/ Border#PART_BorderElement, TextBox.missing:focus /template/ Border#PART_BorderElement, TextBox.missing:pointerover /template/ Border#PART_BorderElement">
+            <Setter Property="BorderBrush" Value="{DynamicResource DangerText}" />
+            <Setter Property="BorderThickness" Value="2" />
+        </Style>
+        <Style Selector="ComboBox.missing /template/ Border#Background, ComboBox.missing:pointerover /template/ Border#Background, ComboBox.missing:focus /template/ Border#Background">
+            <Setter Property="BorderBrush" Value="{DynamicResource DangerText}" />
+            <Setter Property="BorderThickness" Value="2" />
+        </Style>
+
         <Style Selector="Border.sectionicon">
             <Setter Property="Width" Value="34" />
             <Setter Property="Height" Value="34" />

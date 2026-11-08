@@ -156,4 +156,32 @@ class PaquetesTest extends TestCase
             ['id' => 'p3', 'name' => 'Triple', 'familias' => 3, 'cuota_cents' => 30000, 'activo' => false],
         ]])->assertOk()->assertJsonPath('data.cuota_cents', 17500);
     }
+
+    public function test_a_new_device_gets_how_to_collect_after_the_sync_history_was_cleared(): void
+    {
+        // Ajustes con precio guardados en la comunidad, pero el historial se borró.
+        $this->community->forceFill([
+            'multa_cents' => 5000,
+            'meses_adelanto' => 3,
+            'paquetes' => json_encode([['id' => 'p1', 'name' => 'Paquete 1', 'familias' => 1, 'cuota_cents' => 15000, 'activo' => true]]),
+        ])->save();
+        \App\Models\SyncChange::query()->delete();
+        $device = (string) \Illuminate\Support\Str::uuid();
+        \App\Models\Device::create(['id' => $device, 'name' => 'Caja', 'receipt_prefix' => 'E09']);
+        $this->assertSame([], $this->getJson("/api/v1/sync/pull?device_id={$device}")->assertOk()->json('data.changes'));
+
+        (require database_path('migrations/2026_11_08_020000_republish_missing_sync_changes.php'))->up();
+
+        $changes = collect($this->getJson("/api/v1/sync/pull?device_id={$device}")->assertOk()->json('data.changes'));
+        $ajustes = $changes->firstWhere('entity', 'ajustes');
+        $this->assertSame(5000, $ajustes['payload']['multa_cents']);
+        $this->assertSame(3, $ajustes['payload']['meses_adelanto']);
+        $this->assertSame(15000, $ajustes['payload']['paquetes'][0]['cuota_cents']);
+        $this->assertNotNull($changes->firstWhere('entity', 'usuarios'));
+
+        // Correrla otra vez no repite nada.
+        $before = \App\Models\SyncChange::count();
+        (require database_path('migrations/2026_11_08_020000_republish_missing_sync_changes.php'))->up();
+        $this->assertSame($before, \App\Models\SyncChange::count());
+    }
 }

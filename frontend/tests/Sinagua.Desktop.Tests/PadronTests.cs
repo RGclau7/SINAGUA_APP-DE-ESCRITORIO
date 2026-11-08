@@ -75,6 +75,12 @@ public class PadronTests
         await familias.SaveCommand.ExecuteAsync(null);
         Assert.True(familias.IsFormOpen);
         Assert.Equal("Elija el paquete de la casa.", familias.Message);
+        // Aviso emergente con todo lo que falta, sin perder lo escrito.
+        Assert.True(FormAlertViewModel.Current.IsOpen);
+        Assert.Equal("Falta completar", FormAlertViewModel.Current.Title);
+        Assert.Equal(["FormPaquete", "GivenNames", "PaternalSurname", "FormAddress"], FormAlertViewModel.Current.Issues.Select(i => i.Field));
+        FormAlertViewModel.Current.CloseCommand.Execute(null);
+        Assert.False(FormAlertViewModel.Current.IsOpen);
 
         await WaitAsync(() => familias.Paquetes.Count == 3);
         familias.FormPaquete = familias.Paquetes[0];

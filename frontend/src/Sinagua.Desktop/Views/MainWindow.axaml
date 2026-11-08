@@ -11,6 +11,39 @@
         WindowStartupLocation="CenterScreen"
         Title="SINAGUA">
 
-    <ContentControl Content="{Binding CurrentPage}" />
+    <Panel>
+        <ContentControl Content="{Binding CurrentPage}" />
+
+        <!-- Aviso emergente de "falta completar", el mismo para todos los formularios -->
+        <Border Classes="formalert-scrim" DataContext="{x:Static vm:FormAlertViewModel.Current}" x:DataType="vm:FormAlertViewModel"
+                IsVisible="{Binding IsOpen}">
+            <Border Classes="formalert" Width="440" HorizontalAlignment="Center" VerticalAlignment="Center">
+                <StackPanel Spacing="16">
+                    <Grid ColumnDefinitions="Auto,*">
+                        <Border Classes="formalert-icon">
+                            <PathIcon Data="{StaticResource IconWarning}" Width="18" Height="18" />
+                        </Border>
+                        <StackPanel Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Center" Spacing="2">
+                            <TextBlock Classes="h2" Text="{Binding Title}" FontSize="17" />
+                            <TextBlock Classes="muted" Text="{Binding Intro}" TextWrapping="Wrap" />
+                        </StackPanel>
+                    </Grid>
+                    <ItemsControl ItemsSource="{Binding Issues}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="vm:FormIssue">
+                                <Grid ColumnDefinitions="Auto,*" Margin="0,3">
+                                    <Ellipse Classes="formalert-dot" Width="7" Height="7" VerticalAlignment="Top" Margin="2,7,10,0" />
+                                    <TextBlock Grid.Column="1" Text="{Binding Text}" TextWrapping="Wrap" FontSize="14" />
+                                </Grid>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <Button Name="FormAlertOk" Classes="primary" Command="{Binding CloseCommand}" HorizontalAlignment="Right" Padding="24,9">
+                        <TextBlock Text="Entendido, lo completo" FontWeight="SemiBold" />
+                    </Button>
+                </StackPanel>
+            </Border>
+        </Border>
+    </Panel>
 
 </Window>

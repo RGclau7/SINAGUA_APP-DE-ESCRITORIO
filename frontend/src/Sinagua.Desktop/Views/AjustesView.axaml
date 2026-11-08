@@ -142,7 +142,7 @@
                                     <Border Classes="paquete" Classes.inactive="{Binding IsInactive}" Width="214" Margin="0,0,12,12">
                                         <StackPanel Spacing="10">
                                             <Grid ColumnDefinitions="*,Auto">
-                                                <TextBox Text="{Binding Name}" Watermark="Nombre del paquete" FontWeight="SemiBold"
+                                                <TextBox Tag="{Binding NameField}" Text="{Binding Name}" Watermark="Nombre del paquete" FontWeight="SemiBold"
                                                          IsEnabled="{Binding $parent[ItemsControl].((vm:AjustesViewModel)DataContext).CanEdit}" />
                                                 <Border Grid.Column="1" Classes="pill" Classes.success="{Binding Activo}" Margin="8,0,0,0" VerticalAlignment="Center">
                                                     <Panel>
@@ -154,7 +154,7 @@
 
                                             <StackPanel Spacing="4">
                                                 <TextBlock Classes="label" Text="Cuota al mes" />
-                                                <TextBox Classes="bigamount" Text="{Binding Cuota}" Watermark="0.00"
+                                                <TextBox Classes="bigamount" Tag="{Binding CuotaField}" Text="{Binding Cuota}" Watermark="0.00"
                                                          IsEnabled="{Binding $parent[ItemsControl].((vm:AjustesViewModel)DataContext).CanEdit}">
                                                     <TextBox.InnerLeftContent>
                                                         <TextBlock Text="$" Classes="muted" FontSize="20" VerticalAlignment="Center" Margin="10,0,0,0" />

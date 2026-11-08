@@ -355,6 +355,7 @@ public abstract partial class PadronListViewModel : ViewModelBase
         if (!result.Success)
         {
             Message = result.Error ?? result.ConfirmationMessage;
+            FormAlertViewModel.Current.ShowError(Message);
             return false;
         }
 

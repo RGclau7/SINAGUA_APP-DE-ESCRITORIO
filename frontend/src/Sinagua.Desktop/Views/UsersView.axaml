@@ -78,12 +78,12 @@
         <c:ListPageLayout.Form>
             <StackPanel Spacing="5">
                 <TextBlock Classes="label" Text="Nombre(s) *" />
-                <TextBox Text="{Binding FormGivenNames}" Margin="0,0,0,8" />
+                <TextBox Name="FormGivenNames" Text="{Binding FormGivenNames}" Margin="0,0,0,8" />
 
                 <Grid ColumnDefinitions="*,10,*" Margin="0,0,0,8">
                     <StackPanel Spacing="6">
                         <TextBlock Classes="label" Text="Apellido paterno *" />
-                        <TextBox Text="{Binding FormPaternalSurname}" />
+                        <TextBox Name="FormPaternalSurname" Text="{Binding FormPaternalSurname}" />
                     </StackPanel>
                     <StackPanel Grid.Column="2" Spacing="6">
                         <TextBlock Classes="label" Text="Apellido materno" />
@@ -94,11 +94,11 @@
                 <Grid ColumnDefinitions="*,10,*" Margin="0,0,0,8">
                     <StackPanel Spacing="6">
                         <TextBlock Classes="label" Text="Teléfono (10 dígitos) *" />
-                        <TextBox Text="{Binding FormPhone}" Watermark="415 123 4567" />
+                        <TextBox Name="FormPhone" Text="{Binding FormPhone}" Watermark="415 123 4567" />
                     </StackPanel>
                     <StackPanel Grid.Column="2" Spacing="6">
                         <TextBlock Classes="label" Text="Rol *" />
-                        <ComboBox ItemsSource="{Binding Roles}" SelectedItem="{Binding FormRole}" HorizontalAlignment="Stretch">
+                        <ComboBox Name="FormRole" ItemsSource="{Binding Roles}" SelectedItem="{Binding FormRole}" HorizontalAlignment="Stretch">
                             <ComboBox.ItemTemplate>
                                 <DataTemplate x:DataType="vm:RoleOption">
                                     <TextBlock Text="{Binding Label}" />
@@ -109,13 +109,13 @@
                 </Grid>
 
                 <TextBlock Classes="label" Text="Dirección *" />
-                <TextBox Text="{Binding FormAddress}" Watermark="Calle, número y localidad" Margin="0,0,0,8" />
+                <TextBox Name="FormAddress" Text="{Binding FormAddress}" Watermark="Calle, número y localidad" Margin="0,0,0,8" />
 
                 <TextBlock Classes="label" Text="Correo electrónico *" />
-                <TextBox Text="{Binding FormEmail}" Margin="0,0,0,8" />
+                <TextBox Name="FormEmail" Text="{Binding FormEmail}" Margin="0,0,0,8" />
 
                 <TextBlock Classes="label" Text="{Binding PasswordHint}" />
-                <TextBox Text="{Binding FormPassword}" PasswordChar="•" Margin="0,0,0,8" />
+                <TextBox Name="FormPassword" Text="{Binding FormPassword}" PasswordChar="•" Margin="0,0,0,8" />
 
                 <Border Classes="notice" IsVisible="{Binding SelectedMessage, Converter={x:Static ObjectConverters.IsNotNull}}"
                         Classes.errorbox="{Binding SelectedIsRejected}">

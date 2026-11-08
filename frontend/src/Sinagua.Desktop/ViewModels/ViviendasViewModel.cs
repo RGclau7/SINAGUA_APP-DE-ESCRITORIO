@@ -143,9 +143,12 @@ public partial class ViviendasViewModel : PadronListViewModel
 
     protected override async Task SaveCoreAsync()
     {
-        if (FormPaquete is null)
+        var check = FormCheck.New()
+            .When(FormPaquete is null, "FormPaquete", "Elija el paquete de la casa.")
+            .Text(FormAddress, "FormAddress", "Escriba la dirección de la casa.");
+        if (check.Warn())
         {
-            Message = "Elija el paquete de la casa.";
+            Message = check.First;
             return;
         }
 

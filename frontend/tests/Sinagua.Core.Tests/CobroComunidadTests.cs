@@ -108,6 +108,15 @@ public sealed class CobroComunidadTests : IDisposable
         Assert.Equal("Marque al menos un día en que se recibe el pago.", (await directory.UpdateAsync(_admin, "150", 1, [], true, "50", 3)).Error);
         Assert.Equal("Escriba la cuota en pesos, por ejemplo 150.", (await directory.UpdateAsync(_admin, "mucho", 1, [5], true, "50", 3)).Error);
         Assert.Equal("Solo el administrador cambia cómo se cobra.", (await directory.UpdateAsync(_cobrador, "150", 1, [5], true, "50", 3)).Error);
+        // Con los paquetes de fábrica (sin precio) no se guarda: el servidor lo rechazaría.
+        Assert.StartsWith("Antes de guardar, complete los paquetes de casa (abajo): Ponga la cuota al mes de «Paquete 1».",
+            (await directory.UpdateAsync(_admin, "280", 2, [20, 5], false, "80", 1)).Error);
+        await using (var db = _db.CreateDbContext())
+        {
+            var a = await db.Set<LocalAjustes>().SingleAsync();
+            a.Paquetes = [new Paquete("p1", "Paquete 1", 1, 28000), new Paquete("p2", "Paquete 2", 2, 40000)];
+            await db.SaveChangesAsync();
+        }
         Assert.True((await directory.UpdateAsync(_admin, "280", 2, [20, 5], false, "80", 1)).Success);
 
         var saved = await directory.GetAsync();

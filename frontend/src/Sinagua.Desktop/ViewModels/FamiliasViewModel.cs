@@ -359,15 +359,16 @@ public partial class FamiliasViewModel : PadronListViewModel
     {
         if (Selected is null)
         {
-            if (FormPaquete is null)
+            var check = FormCheck.New()
+                .When(FormPaquete is null, "FormPaquete", "Elija el paquete de la casa.")
+                .Text(Titular.GivenNames, "GivenNames", "Escriba el nombre o nombres del titular.")
+                .Text(Titular.PaternalSurname, "PaternalSurname", "Escriba el apellido paterno del titular.")
+                .Phone(Titular.Phone, "Phone", false, "", "El teléfono debe tener 10 dígitos (o déjelo vacío).")
+                .When(UsesExistingVivienda && FormVivienda is null, "FormVivienda", "Elija la casa de la lista.")
+                .When(UsesNewAddress && string.IsNullOrWhiteSpace(FormAddress), "FormAddress", "Escriba la dirección de la casa.");
+            if (check.Warn())
             {
-                Message = "Elija el paquete de la casa.";
-                return;
-            }
-
-            if (UsesExistingVivienda && FormVivienda is null)
-            {
-                Message = "Elija la casa.";
+                Message = check.First;
                 return;
             }
 
@@ -389,9 +390,12 @@ public partial class FamiliasViewModel : PadronListViewModel
             return;
         }
 
-        if (FormVivienda is null)
+        var edit = FormCheck.New()
+            .Text(FormFamilyName, "FormFamilyName", "Escriba el nombre de la familia.")
+            .When(FormVivienda is null, "FormViviendaEdit", "Elija la vivienda de la familia.");
+        if (edit.Warn())
         {
-            Message = "Elija la vivienda de la familia.";
+            Message = edit.First;
             return;
         }
 

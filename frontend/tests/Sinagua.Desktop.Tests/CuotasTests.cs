@@ -227,7 +227,11 @@ public class CuotasTests
         using var db = new TestDb();
         await using (var ctx = db.CreateDbContext())
         {
-            ctx.Ajustes.Add(new Sinagua.Core.Comunidad.LocalAjustes { Id = Admin.CommunityId!.Value, CuotaCents = 15000, MultaCents = 5000 });
+            ctx.Ajustes.Add(new Sinagua.Core.Comunidad.LocalAjustes
+            {
+                Id = Admin.CommunityId!.Value, CuotaCents = 15000, MultaCents = 5000,
+                Paquetes = [new("p1", "Paquete 1", 1, 15000), new("p2", "Paquete 2", 2, 25000)],
+            });
             await ctx.SaveChangesAsync();
         }
         var api = new FakeApi { Offline = true };

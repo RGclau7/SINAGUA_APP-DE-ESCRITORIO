@@ -393,6 +393,18 @@ public partial class IngresosViewModel : ViewModelBase
     {
         IngresoResult result;
         string notice;
+        var check = Form == IngresosForm.NuevoIngreso
+            ? FormCheck.New()
+                .When(FormCategoria is null, "FormCategoria", "Elija la categoría del ingreso.")
+                .Money(FormAmount, "FormAmount", "Escriba el monto")
+                .When(FormDate is null, "FormDate", "Elija la fecha en que se recibió.")
+            : FormCheck.New().Text(FormName, "FormName", "Escriba el nombre de la categoría.");
+        if (check.Warn())
+        {
+            Message = check.First;
+            return;
+        }
+
         if (Form == IngresosForm.NuevoIngreso)
         {
             result = await _ingresos.RegisterAsync(_session, FormCategoria?.Id, FormAmount, FormDate, FormNote);
@@ -414,6 +426,7 @@ public partial class IngresosViewModel : ViewModelBase
         if (!result.Success)
         {
             Message = result.Error;
+            FormAlertViewModel.Current.ShowError(result.Error);
             return;
         }
 

@@ -109,7 +109,7 @@
                 <!-- Registrar gasto -->
                 <StackPanel Spacing="5" IsVisible="{Binding IsNuevo}">
                     <TextBlock Classes="label" Text="¿De qué fondo sale? *" />
-                    <ComboBox ItemsSource="{Binding FondoOptions}" SelectedItem="{Binding FormFondo}" HorizontalAlignment="Stretch" Margin="0,0,0,8">
+                    <ComboBox Name="FormFondo" ItemsSource="{Binding FondoOptions}" SelectedItem="{Binding FormFondo}" HorizontalAlignment="Stretch" Margin="0,0,0,8">
                         <ComboBox.ItemTemplate>
                             <DataTemplate x:DataType="vm:FondoOption">
                                 <TextBlock Text="{Binding Label}" />
@@ -118,12 +118,12 @@
                     </ComboBox>
 
                     <TextBlock Classes="label" Text="¿En qué se gastó? *" />
-                    <TextBox Text="{Binding FormConcepto}" Watermark="Ej. Recibo de luz de la bomba" MaxLength="160" Margin="0,0,0,8" />
+                    <TextBox Name="FormConcepto" Text="{Binding FormConcepto}" Watermark="Ej. Recibo de luz de la bomba" MaxLength="160" Margin="0,0,0,8" />
 
                     <Grid ColumnDefinitions="*,10,*" Margin="0,0,0,8">
                         <StackPanel Spacing="5">
                             <TextBlock Classes="label" Text="Monto *" />
-                            <TextBox Text="{Binding FormAmount}" Watermark="850.00">
+                            <TextBox Name="FormAmount" Text="{Binding FormAmount}" Watermark="850.00">
                                 <TextBox.InnerLeftContent>
                                     <TextBlock Text="$" Classes="muted" VerticalAlignment="Center" Margin="10,0,0,0" />
                                 </TextBox.InnerLeftContent>
@@ -131,7 +131,7 @@
                         </StackPanel>
                         <StackPanel Grid.Column="2" Spacing="5">
                             <TextBlock Classes="label" Text="Fecha *" />
-                            <c:DateField From="{Binding FormDate}" />
+                            <c:DateField Name="FormDate" From="{Binding FormDate}" />
                         </StackPanel>
                     </Grid>
 

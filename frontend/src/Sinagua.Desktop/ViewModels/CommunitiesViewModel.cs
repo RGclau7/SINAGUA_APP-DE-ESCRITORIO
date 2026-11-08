@@ -106,6 +106,7 @@ public partial class CommunitiesViewModel : ViewModelBase
         if (error is not null)
         {
             Show(error, isError: true);
+            FormAlertViewModel.Current.ShowError(error);
             return;
         }
 

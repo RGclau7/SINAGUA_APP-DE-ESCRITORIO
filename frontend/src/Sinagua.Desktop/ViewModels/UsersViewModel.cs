@@ -240,6 +240,24 @@ public partial class UsersViewModel : ViewModelBase
     [RelayCommand]
     private async Task SaveAsync()
     {
+        var check = FormCheck.New()
+            .Text(FormGivenNames, "FormGivenNames", "Escriba el nombre o nombres.")
+            .Text(FormPaternalSurname, "FormPaternalSurname", "Escriba el apellido paterno.")
+            .Phone(FormPhone, "FormPhone", true, "Escriba el teléfono (10 dígitos).", "El teléfono debe tener 10 dígitos.")
+            .When(FormRole is null, "FormRole", "Elija el rol.")
+            .Text(FormAddress, "FormAddress", "Escriba la dirección.")
+            .When(string.IsNullOrWhiteSpace(FormEmail) || !Sinagua.Core.Users.Registration.IsEmail(FormEmail.Trim()), "FormEmail",
+                string.IsNullOrWhiteSpace(FormEmail) ? "Escriba el correo con el que va a entrar." : "Revise el correo: debe ser como nombre@correo.com.")
+            .When(Selected is null && string.IsNullOrEmpty(FormPassword), "FormPassword",
+                $"Escriba una contraseña (mínimo {Sinagua.Core.Users.UserDirectory.MinPasswordLength} caracteres).")
+            .When(!string.IsNullOrEmpty(FormPassword) && FormPassword.Length < Sinagua.Core.Users.UserDirectory.MinPasswordLength, "FormPassword",
+                $"La contraseña debe tener al menos {Sinagua.Core.Users.UserDirectory.MinPasswordLength} caracteres.");
+        if (check.Warn())
+        {
+            Message = check.First;
+            return;
+        }
+
         var person = new PersonForm(FormGivenNames, FormPaternalSurname, FormMaternalSurname, FormPhone, FormAddress);
         var result = Selected is null
             ? await _directory.CreateAsync(_session, person, FormEmail, FormRole.Value, FormPassword)

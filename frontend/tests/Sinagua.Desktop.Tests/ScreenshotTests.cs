@@ -82,6 +82,13 @@ public class ScreenshotTests
 
         await padron.Familias.NewCommand.ExecuteAsync(null);
         await Task.Delay(300);
+        // Guardar con datos faltantes: aviso emergente y, al cerrarlo, campos resaltados.
+        padron.Familias.Titular.GivenNames = "Rosa";
+        await padron.Familias.SaveCommand.ExecuteAsync(null);
+        Save(window, $"aviso-falta-completar-{suffix}");
+        FormAlertViewModel.Current.CloseCommand.Execute(null);
+        Dispatcher.UIThread.RunJobs();
+        Save(window, $"aviso-campos-resaltados-{suffix}");
         padron.Familias.FormPaquete = padron.Familias.Paquetes.FirstOrDefault(p => p.Familias == 2) ?? padron.Familias.Paquetes.FirstOrDefault();
         padron.Familias.Titular.GivenNames = "Rosa";
         padron.Familias.Titular.PaternalSurname = "Martínez";

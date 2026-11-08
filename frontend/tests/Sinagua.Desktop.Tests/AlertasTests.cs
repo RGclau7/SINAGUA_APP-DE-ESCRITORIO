@@ -49,4 +49,30 @@ public class AlertasTests
         Assert.Equal("Todo en orden: no hay nada que revisar.", vm.EmptyMessage);
         await Assert.ThrowsAsync<UnauthorizedAccessException>(() => new AlertasDirectory(db).ListAsync(EntregasTests.Jose));
     }
+
+    [AvaloniaFact]
+    public async Task A_rejected_change_that_was_fixed_later_is_not_an_alert()
+    {
+        using var db = new TestDb();
+        var id = Guid.NewGuid();
+        var now = DateTimeOffset.UtcNow;
+        await using (var ctx = db.CreateDbContext())
+        {
+            ctx.Outbox.Add(new Sinagua.Core.Data.OutboxMessage { Sequence = 1, Entity = "ajustes", EntityId = id, Op = Sinagua.Core.Data.SyncOp.Update, PayloadJson = "{}",
+                OccurredAt = now, Status = Sinagua.Core.Data.OutboxStatus.Rejected, RejectionMessage = "Ponga la cuota al mes de «Paquete 1».", ProcessedAt = now });
+            await ctx.SaveChangesAsync();
+        }
+        var directory = new AlertasDirectory(db);
+        var grave = Assert.Single(await directory.ListAsync(Admin));
+        Assert.Equal("Un cambio no se guardó en el servidor", grave.Titulo);
+        Assert.Contains("corrija lo que dice el motivo y vuelva a guardar", grave.Detalle);
+
+        await using (var ctx = db.CreateDbContext())
+        {
+            ctx.Outbox.Add(new Sinagua.Core.Data.OutboxMessage { Sequence = 2, Entity = "ajustes", EntityId = id, Op = Sinagua.Core.Data.SyncOp.Update, PayloadJson = "{}",
+                OccurredAt = now, Status = Sinagua.Core.Data.OutboxStatus.Accepted, ProcessedAt = now });
+            await ctx.SaveChangesAsync();
+        }
+        Assert.Empty(await directory.ListAsync(Admin));
+    }
 }

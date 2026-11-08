@@ -195,6 +195,13 @@ public class AjustesDirectory(IDbContextFactory<SinaguaDbContext> dbFactory)
             await db.SaveChangesAsync(ct);
         }
 
+        // El servidor recibe también los paquetes: si a uno activo le falta el precio, el cambio
+        // se rechazaría. Se avisa aquí, antes de guardar, para que se complete primero.
+        if (Paquete.Validate(ajustes.Paquetes) is { } paqueteError)
+        {
+            return AjustesResult.Fail($"Antes de guardar, complete los paquetes de casa (abajo): {paqueteError}");
+        }
+
         ajustes.CuotaCents = cuotaCents ?? ajustes.CuotaCents;
         ajustes.PeriodicidadMeses = periodicidad;
         ajustes.DiasPago = [.. dias];

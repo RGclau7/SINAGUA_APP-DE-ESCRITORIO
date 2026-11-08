@@ -138,6 +138,7 @@ public abstract partial class CuotasPageViewModel(CuotasViewModel owner, Connect
         if (!success)
         {
             Message = error;
+            FormAlertViewModel.Current.ShowError(error);
             return false;
         }
 
@@ -902,6 +903,16 @@ public partial class MultasViewModel : CuotasPageViewModel
     [RelayCommand]
     private async Task SaveAsync()
     {
+        var check = FormCheck.New()
+            .When(_checked.Count == 0, "FamiliaSearch", "Elija al menos una familia.")
+            .Text(FormDescription, "FormDescription", "Escriba el motivo de la multa.")
+            .Money(FormAmount, "FormAmount", "Escriba el monto de la multa");
+        if (check.Warn())
+        {
+            Message = check.First;
+            return;
+        }
+
         var result = await _cuotas.CreateMultasAsync(_session, [.. _checked], FormDescription, FormAmount, FormYear, FormMonth.Value);
         await DoneAsync(result.Success, result.Error, result.Notice ?? "");
     }
@@ -959,6 +970,11 @@ public partial class PaqueteRowViewModel(string id, bool isNew) : ObservableObje
     public bool IsInactive => !Activo;
 
     public string Id { get; } = id;
+
+    /// <summary>Claves de sus campos para el aviso "Falta completar".</summary>
+    public string NameField => $"paquete-nombre-{Id}";
+
+    public string CuotaField => $"paquete-cuota-{Id}";
 
     /// <summary>Un paquete que ya existe no se borra (las casas lo guardan): se desactiva.</summary>
     public bool IsNew { get; } = isNew;
@@ -1129,6 +1145,22 @@ public partial class AjustesViewModel : CuotasPageViewModel
     {
         if (_ajustes is null)
         {
+            return;
+        }
+
+        var check = FormCheck.New();
+        foreach (var row in Paquetes)
+        {
+            var label = string.IsNullOrWhiteSpace(row.Name) ? "un paquete sin nombre" : $"«{row.Name.Trim()}»";
+            check.Text(row.Name, row.NameField, "Escriba el nombre de cada paquete.");
+            if (row.Activo)
+            {
+                check.Money(row.Cuota, row.CuotaField, $"Ponga la cuota al mes de {label}");
+            }
+        }
+        if (check.Warn())
+        {
+            Message = check.First;
             return;
         }
 

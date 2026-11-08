@@ -82,11 +82,11 @@
                 <!-- Nueva multa -->
                 <StackPanel Spacing="6" IsVisible="{Binding IsNew}">
                     <TextBlock Classes="label" Text="Motivo *" />
-                    <TextBox Text="{Binding FormDescription}" Watermark="Ej. No asistió a la faena" MaxLength="190" />
+                    <TextBox Name="FormDescription" Text="{Binding FormDescription}" Watermark="Ej. No asistió a la faena" MaxLength="190" />
                     <Grid ColumnDefinitions="*,10,*,10,100" Margin="0,4,0,4">
                         <StackPanel Spacing="6">
                             <TextBlock Classes="label" Text="Monto (pesos) *" />
-                            <TextBox Text="{Binding FormAmount}" Watermark="100.00">
+                            <TextBox Name="FormAmount" Text="{Binding FormAmount}" Watermark="100.00">
                                 <TextBox.InnerLeftContent>
                                     <TextBlock Text="$" Classes="muted" VerticalAlignment="Center" Margin="10,0,0,0" />
                                 </TextBox.InnerLeftContent>
@@ -109,7 +109,7 @@
                     </Grid>
 
                     <TextBlock Classes="label" Text="FAMILIAS *" Margin="0,6,0,0" />
-                    <TextBox Text="{Binding FamiliaSearch}" Watermark="Buscar familia o domicilio">
+                    <TextBox Name="FamiliaSearch" Text="{Binding FamiliaSearch}" Watermark="Buscar familia o domicilio">
                         <TextBox.InnerLeftContent>
                             <PathIcon Data="{StaticResource IconSearch}" Width="15" Height="15" Margin="10,0,0,0" />
                         </TextBox.InnerLeftContent>
