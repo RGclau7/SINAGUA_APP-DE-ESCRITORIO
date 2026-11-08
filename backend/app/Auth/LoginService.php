@@ -2,6 +2,8 @@
 
 namespace App\Auth;
 
+use App\Auth\Jwt\IssuedToken;
+use App\Auth\Jwt\JwtService;
 use App\Exceptions\ApiException;
 use App\Models\AuditLog;
 use App\Models\Device;
@@ -10,7 +12,6 @@ use App\Tenancy\CurrentCommunity;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
-use Laravel\Sanctum\NewAccessToken;
 
 /**
  * Inicio de sesión con bloqueo tras N intentos fallidos.
@@ -20,14 +21,17 @@ use Laravel\Sanctum\NewAccessToken;
  */
 class LoginService
 {
-    public function __construct(private readonly CurrentCommunity $context) {}
+    public function __construct(
+        private readonly CurrentCommunity $context,
+        private readonly JwtService $jwt,
+    ) {}
 
     /**
-     * @return array{0: User, 1: NewAccessToken}
+     * @return array{0: User, 1: IssuedToken}
      *
      * @throws ApiException
      */
-    public function attempt(string $email, string $password, ?string $deviceId, ?string $ip): array
+    public function attempt(string $email, string $password, ?string $deviceId, ?string $ip, ?string $userAgent = null): array
     {
         $email = mb_strtolower(trim($email));
         $user = User::where('email', $email)->first();
@@ -65,10 +69,7 @@ class LoginService
         // El acceso no cuenta como edición del usuario (updated_at es su versión para sincronizar).
         User::withoutTimestamps(fn () => $user->save());
 
-        $token = $user->createToken(
-            name: $deviceId !== null ? "device:{$deviceId}" : 'api',
-            expiresAt: now()->addHours(config('sinagua.auth.token_lifetime_hours')),
-        );
+        $token = $this->jwt->issue($user, $deviceId, $ip, $userAgent);
 
         $this->audit($user, 'auth.login', ['ip' => $ip, 'device_id' => $deviceId]);
 

@@ -13,7 +13,6 @@ use App\Models\Vivienda;
 use App\Padron\Debts;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
 
 /**
@@ -36,7 +35,7 @@ class PadronTest extends TestCase
         $this->community = Community::factory()->create(['name' => 'San Isidro']);
         $this->admin = User::factory()->forCommunity($this->community)->create(['name' => 'Ana Admin'])->assignRole(Roles::ADMIN);
         $this->useCommunity($this->community);
-        Sanctum::actingAs($this->admin);
+        $this->actingAs($this->admin, 'api');
     }
 
     private function register(array $overrides = [])
@@ -221,12 +220,12 @@ class PadronTest extends TestCase
         $familiaId = $this->register()->json('data.familia.id');
 
         $cobrador = User::factory()->forCommunity($this->community)->create()->assignRole(Roles::COBRADOR);
-        Sanctum::actingAs($cobrador);
+        $this->actingAs($cobrador, 'api');
         $this->getJson('/api/v1/padron/familias')->assertForbidden();
 
         $other = Community::factory()->create();
         $otherAdmin = User::factory()->forCommunity($other)->create()->assignRole(Roles::ADMIN);
-        Sanctum::actingAs($otherAdmin);
+        $this->actingAs($otherAdmin, 'api');
         $this->useCommunity(null);
         $this->getJson('/api/v1/padron/familias')->assertOk()->assertJsonPath('meta.total', 0);
         $this->getJson("/api/v1/padron/familias/{$familiaId}")->assertNotFound();

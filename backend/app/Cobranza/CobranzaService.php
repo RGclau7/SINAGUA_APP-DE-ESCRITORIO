@@ -20,6 +20,7 @@ use App\Models\Periodo;
 use App\Models\SyncChange;
 use App\Models\User;
 use App\Padron\PadronService;
+use App\Support\TransactionLock;
 use App\Tenancy\CurrentCommunity;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
@@ -272,8 +273,14 @@ class CobranzaService
         return $folio;
     }
 
+    /**
+     * Siguiente folio web. El candado por comunidad hace que dos cobros simultáneos no lean
+     * el mismo último folio (con solo FOR UPDATE ambos obtenían W-000001 y uno fallaba con
+     * error 500 por la llave única; ver tests/Feature/ConcurrencyTest.php).
+     */
     private function nextWebFolio(): string
     {
+        TransactionLock::acquire('folio-web:'.$this->communityId());
         $last = Pago::where('folio', 'like', self::WEB_PREFIX.'-%')->lockForUpdate()->orderByDesc('folio')->value('folio');
         $next = $last === null ? 1 : ((int) substr($last, strlen(self::WEB_PREFIX) + 1)) + 1;
 

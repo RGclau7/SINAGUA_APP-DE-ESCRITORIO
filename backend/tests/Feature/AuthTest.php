@@ -142,7 +142,7 @@ class AuthTest extends TestCase
         $this->bearer($token)->getJson('/api/v1/sync/pull?device_id='.Str::uuid())
             ->assertForbidden()
             ->assertJsonPath('error.code', 'account_inactive');
-        $this->assertSame(0, $this->user->tokens()->count());
+        $this->assertSame(0, $this->user->authSessions()->active()->count());
     }
 
     public function test_inactive_community_cannot_log_in(): void

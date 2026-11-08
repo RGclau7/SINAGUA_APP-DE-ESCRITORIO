@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Auth\Assignments;
+use App\Auth\Jwt\JwtService;
 use App\Exceptions\ApiException;
 use App\Models\AuditLog;
 use App\Models\Community;
@@ -13,7 +14,6 @@ use App\Users\UserService;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
-use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
 
 /**
@@ -34,7 +34,7 @@ class UserManagementTest extends TestCase
 
         $this->community = Community::factory()->create();
         $this->admin = User::factory()->forCommunity($this->community)->create()->assignRole(Roles::ADMIN);
-        Sanctum::actingAs($this->admin);
+        $this->actingAs($this->admin, 'api');
         $this->useCommunity($this->community);
     }
 
@@ -132,7 +132,7 @@ class UserManagementTest extends TestCase
     public function test_only_users_with_permission_manage_users(): void
     {
         $cobrador = User::factory()->forCommunity($this->community)->create()->assignRole(Roles::COBRADOR);
-        Sanctum::actingAs($cobrador);
+        $this->actingAs($cobrador, 'api');
 
         $this->getJson('/api/v1/users')->assertForbidden()->assertJsonPath('error.code', 'forbidden');
         $this->newUser()->assertForbidden();
@@ -176,11 +176,11 @@ class UserManagementTest extends TestCase
     {
         $id = $this->newUser()->json('data.id');
         $user = User::findOrFail($id);
-        $user->createToken('escritorio');
+        app(JwtService::class)->issue($user);
 
         $this->patchJson("/api/v1/users/{$id}", ['password' => 'otra-clave-segura'])->assertOk();
 
-        $this->assertSame(0, $user->tokens()->count());
+        $this->assertSame(0, $user->authSessions()->active()->count());
         $this->assertTrue(AuditLog::where('action', 'user.updated')->latest('id')->first()->data['changes']['password_changed']);
     }
 
@@ -215,13 +215,13 @@ class UserManagementTest extends TestCase
     {
         $id = $this->newUser()->json('data.id');
         $user = User::findOrFail($id);
-        $user->createToken('escritorio');
+        app(JwtService::class)->issue($user);
 
         $this->postJson("/api/v1/users/{$id}/deactivate")
             ->assertOk()
             ->assertJsonPath('data.is_active', false)
             ->assertJsonPath('notices', []);
-        $this->assertSame(0, $user->tokens()->count());
+        $this->assertSame(0, $user->authSessions()->active()->count());
 
         $this->postJson("/api/v1/users/{$id}/deactivate")->assertStatus(409)->assertJsonPath('error.code', 'already_inactive');
 
@@ -229,7 +229,7 @@ class UserManagementTest extends TestCase
         $this->postJson('/api/v1/auth/login', ['email' => 'juan@sanisidro.mx', 'password' => 'clave-segura-123'])
             ->assertJsonPath('error.code', 'account_inactive');
 
-        Sanctum::actingAs($this->admin);
+        $this->actingAs($this->admin, 'api');
         $this->postJson("/api/v1/users/{$id}/activate")->assertOk()->assertJsonPath('data.is_active', true);
         $this->postJson("/api/v1/users/{$id}/activate")->assertStatus(409)->assertJsonPath('error.code', 'already_active');
 
@@ -258,7 +258,7 @@ class UserManagementTest extends TestCase
 
     public function test_new_community_admin_is_published_to_feed(): void
     {
-        Sanctum::actingAs(User::factory()->superAdmin()->create());
+        $this->actingAs(User::factory()->superAdmin()->create(), 'api');
         $communityId = $this->postJson('/api/v1/admin/communities', [
             'name' => 'El Salto',
             'state' => 'Guanajuato',

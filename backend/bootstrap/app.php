@@ -4,6 +4,7 @@ use App\Exceptions\ApiException;
 use App\Http\Middleware\EnsurePermission;
 use App\Http\Middleware\EnsureSuperAdmin;
 use App\Http\Middleware\EnsureUserIsActive;
+use App\Http\Middleware\SecurityHeaders;
 use App\Http\Middleware\SetCommunityContext;
 use App\Support\ApiResponse;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -31,6 +32,8 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware): void {
         // La API no tiene pantalla de login: sin token responde 401 en JSON, nunca redirige.
         $middleware->redirectGuestsTo(fn (Request $request) => $request->is('api/*') ? null : '/');
+
+        $middleware->api(append: [SecurityHeaders::class]);
 
         $middleware->alias([
             'community' => SetCommunityContext::class,

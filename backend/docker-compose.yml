@@ -15,6 +15,18 @@ services:
       minio:
         condition: service_started
 
+  # Worker de la cola "database": trabajos en segundo plano (por ejemplo, verificar la bitácora).
+  # Se reinicia solo tras 500 trabajos, 1 hora o 128 MB: así una fuga de memoria nunca se acumula.
+  queue:
+    build: .
+    volumes:
+      - ./:/var/www/html
+    command: ["php", "artisan", "queue:work", "--tries=3", "--max-jobs=500", "--max-time=3600", "--memory=128", "--sleep=3"]
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+
   nginx:
     image: nginx:1.27-alpine
     ports:

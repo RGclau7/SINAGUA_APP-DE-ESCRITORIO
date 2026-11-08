@@ -14,7 +14,6 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
-use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
 
 /**
@@ -42,7 +41,7 @@ class GastosTest extends TestCase
         $this->useCommunity($this->community);
         $this->deviceId = (string) Str::uuid();
         Device::create(['id' => $this->deviceId, 'name' => 'Caja', 'receipt_prefix' => 'E01']);
-        Sanctum::actingAs($this->admin);
+        $this->actingAs($this->admin, 'api');
     }
 
     private function banos(int $cents): string
@@ -108,7 +107,7 @@ class GastosTest extends TestCase
 
     public function test_cobrador_cannot_see_or_register_expenses(): void
     {
-        Sanctum::actingAs(User::factory()->forCommunity($this->community)->create()->assignRole(Roles::COBRADOR));
+        $this->actingAs(User::factory()->forCommunity($this->community)->create()->assignRole(Roles::COBRADOR), 'api');
 
         $this->getJson('/api/v1/fondos')->assertForbidden();
         $this->postJson('/api/v1/gastos', ['concepto' => 'X', 'amount_cents' => 1, 'spent_on' => now()->toDateString()])->assertForbidden();

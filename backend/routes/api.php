@@ -26,8 +26,10 @@ Route::get('/health', HealthController::class)->name('health');
 
 Route::post('/auth/login', [AuthController::class, 'login'])->middleware('throttle:login')->name('auth.login');
 
-Route::middleware(['auth:sanctum', 'active'])->group(function () {
+// auth:api = middleware JWT (App\Auth\Jwt\JwtGuard); active = el usuario sigue activo.
+Route::middleware(['auth:api', 'active'])->group(function () {
     Route::get('/auth/me', [AuthController::class, 'me'])->name('auth.me');
+    Route::post('/auth/refresh', [AuthController::class, 'refresh'])->name('auth.refresh');
     Route::post('/auth/logout', [AuthController::class, 'logout'])->name('auth.logout');
 
     // Datos de una comunidad: la comunidad sale siempre del usuario autenticado.
@@ -41,6 +43,9 @@ Route::middleware(['auth:sanctum', 'active'])->group(function () {
         Route::middleware('perm:'.Permissions::BITACORA_CONSULTAR)->group(function () {
             Route::get('/audit-logs', [AuditLogController::class, 'index'])->name('audit-logs.index');
             Route::get('/audit-logs/verify', [AuditLogController::class, 'verify'])->name('audit-logs.verify');
+            // Verificación en segundo plano (cola + worker): 202 al pedirla, luego se consulta.
+            Route::post('/audit-logs/verify-async', [AuditLogController::class, 'verifyAsync'])->name('audit-logs.verify-async');
+            Route::get('/audit-logs/verify-async', [AuditLogController::class, 'verifyStatus'])->name('audit-logs.verify-status');
         });
 
         // Anulación de movimientos (M3): solo quien tiene movimientos.anular.

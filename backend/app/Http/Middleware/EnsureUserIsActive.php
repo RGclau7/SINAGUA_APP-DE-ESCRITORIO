@@ -9,7 +9,7 @@ use Symfony\Component\HttpFoundation\Response;
 
 /**
  * Un usuario desactivado pierde el acceso en su siguiente petición (por ejemplo, al
- * sincronizar): se revoca el token y el cliente cierra la sesión.
+ * sincronizar): se revocan sus sesiones JWT y el cliente cierra la sesión.
  */
 class EnsureUserIsActive
 {
@@ -18,7 +18,7 @@ class EnsureUserIsActive
         $user = $request->user();
 
         if (! $user->is_active) {
-            $user->tokens()->delete();
+            $user->revokeAllSessions();
             throw new ApiException('account_inactive', 'La cuenta está desactivada. Consulte al administrador.', 403);
         }
 

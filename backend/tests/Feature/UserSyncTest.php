@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Auth\Assignments;
+use App\Auth\Jwt\JwtService;
 use App\Models\Community;
 use App\Models\Device;
 use App\Models\Roles;
@@ -10,7 +11,6 @@ use App\Models\User;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
-use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
 
 /**
@@ -36,7 +36,7 @@ class UserSyncTest extends TestCase
         $this->useCommunity($this->community);
         $this->deviceId = (string) Str::uuid();
         Device::create(['id' => $this->deviceId, 'name' => 'Caja', 'receipt_prefix' => 'E01']);
-        Sanctum::actingAs($this->admin);
+        $this->actingAs($this->admin, 'api');
     }
 
     private function push(array $mutation)
@@ -104,7 +104,7 @@ class UserSyncTest extends TestCase
         $this->assertSame($id, $userChange['entity_id']);
         $this->assertArrayNotHasKey('password_hash', $userChange['payload']);
 
-        Sanctum::actingAs(User::findOrFail($id));
+        $this->actingAs(User::findOrFail($id), 'api');
         $cobrador = $this->getJson("/api/v1/sync/pull?device_id={$this->deviceId}")->assertOk();
         // Solo los ajustes de cobro (con los nombres de los cobradores para el recibo); ningún usuario.
         $this->assertSame(['ajustes'], collect($cobrador->json('data.changes'))->pluck('entity')->unique()->values()->all());
@@ -115,7 +115,7 @@ class UserSyncTest extends TestCase
     public function test_cobrador_cannot_manage_users_via_sync(): void
     {
         $cobrador = User::factory()->forCommunity($this->community)->create()->assignRole(Roles::COBRADOR);
-        Sanctum::actingAs($cobrador);
+        $this->actingAs($cobrador, 'api');
 
         $this->push([
             'entity_id' => $this->admin->id,
@@ -182,14 +182,14 @@ class UserSyncTest extends TestCase
             }
         });
         $id = $this->createViaSync();
-        User::findOrFail($id)->createToken('escritorio');
+        app(JwtService::class)->issue(User::findOrFail($id));
 
         $this->push(['entity_id' => $id, 'op' => 'update', 'payload' => ['is_active' => false]])
             ->assertJsonPath('data.results.0.status', 'accepted')
             ->assertJsonPath('data.results.0.notices.0.code', 'reassign_viviendas');
 
         $this->assertFalse(User::findOrFail($id)->is_active);
-        $this->assertSame(0, User::findOrFail($id)->tokens()->count());
+        $this->assertSame(0, User::findOrFail($id)->authSessions()->active()->count());
     }
 
     public function test_offline_registration_requires_full_personal_data(): void

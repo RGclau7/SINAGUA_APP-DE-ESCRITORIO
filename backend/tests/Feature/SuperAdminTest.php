@@ -10,7 +10,6 @@ use App\Tenancy\CurrentCommunity;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
-use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
 
 class SuperAdminTest extends TestCase
@@ -26,7 +25,7 @@ class SuperAdminTest extends TestCase
     public function test_superadmin_creates_community_with_first_admin(): void
     {
         $super = User::factory()->superAdmin()->create();
-        Sanctum::actingAs($super);
+        $this->actingAs($super, 'api');
 
         $response = $this->postJson('/api/v1/admin/communities', [
             'name' => 'El Salto',
@@ -61,7 +60,7 @@ class SuperAdminTest extends TestCase
         $this->assertSame($super->id, $log->user_id);
 
         // El nuevo administrador trabaja dentro de su comunidad.
-        Sanctum::actingAs($admin);
+        $this->actingAs($admin, 'api');
         $this->postJson('/api/v1/devices', ['id' => (string) Str::uuid(), 'name' => 'Caja'])
             ->assertCreated()
             ->assertJsonPath('data.community_id', $community->id);
@@ -69,7 +68,7 @@ class SuperAdminTest extends TestCase
 
     public function test_community_requires_its_data_and_a_complete_admin(): void
     {
-        Sanctum::actingAs(User::factory()->superAdmin()->create());
+        $this->actingAs(User::factory()->superAdmin()->create(), 'api');
 
         $details = $this->postJson('/api/v1/admin/communities', ['admin' => ['email' => 'x@x.mx']])
             ->assertUnprocessable()
@@ -91,7 +90,7 @@ class SuperAdminTest extends TestCase
 
     public function test_superadmin_cannot_access_community_data(): void
     {
-        Sanctum::actingAs(User::factory()->superAdmin()->create());
+        $this->actingAs(User::factory()->superAdmin()->create(), 'api');
 
         $this->getJson('/api/v1/sync/pull?device_id='.Str::uuid())
             ->assertForbidden()
@@ -104,7 +103,7 @@ class SuperAdminTest extends TestCase
     public function test_superadmin_list_shows_communities_without_movements(): void
     {
         Community::factory()->count(2)->create();
-        Sanctum::actingAs(User::factory()->superAdmin()->create());
+        $this->actingAs(User::factory()->superAdmin()->create(), 'api');
 
         $this->getJson('/api/v1/admin/communities')
             ->assertOk()
@@ -116,7 +115,7 @@ class SuperAdminTest extends TestCase
     {
         $admin = User::factory()->create();
         $admin->assignRole(Roles::ADMIN);
-        Sanctum::actingAs($admin);
+        $this->actingAs($admin, 'api');
 
         $this->getJson('/api/v1/admin/communities')->assertForbidden()->assertJsonPath('error.code', 'forbidden');
         $this->postJson('/api/v1/admin/communities', ['name' => 'X'])->assertForbidden();
