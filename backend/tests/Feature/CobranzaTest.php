@@ -67,7 +67,7 @@ class CobranzaTest extends TestCase
         $data = $this->postJson('/api/v1/padron/registro', [
             'vivienda' => ['address' => $address],
             'titular' => ['given_names' => $given, 'paternal_surname' => 'López'],
-            'familia' => ['name' => "Familia {$given}"],
+            'familia' => ['name' => "Familia {$given}", 'email' => "{$given}@correo.mx"],
         ])->assertCreated()->json('data');
 
         return ['vivienda' => $data['vivienda']['id'], 'familia' => $data['familia']['id']];
@@ -245,7 +245,8 @@ class CobranzaTest extends TestCase
         $martin = $this->postJson('/api/v1/padron/registro', [
             'vivienda' => ['address' => 'Privada de San Miguelito', 'paquete_id' => 'p2'],
             'titular' => ['given_names' => 'Martín', 'paternal_surname' => 'Ramírez', 'maternal_surname' => 'Méndez'],
-            'otros_titulares' => [['given_names' => 'Rosa', 'paternal_surname' => 'Peña']],
+            'familia' => ['email' => 'martin@correo.mx'],
+            'otros_titulares' => [['given_names' => 'Rosa', 'paternal_surname' => 'Peña', 'email' => 'rosa@correo.mx']],
         ])->assertCreated()->json('data');
 
         $familias = Familia::where('vivienda_id', $martin['vivienda']['id'])->orderBy('name')->get();

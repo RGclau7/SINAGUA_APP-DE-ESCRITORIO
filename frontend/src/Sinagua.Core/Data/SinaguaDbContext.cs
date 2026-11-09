@@ -130,6 +130,7 @@ public class SinaguaDbContext(DbContextOptions<SinaguaDbContext> options) : DbCo
             b.HasKey(f => f.Id);
             b.HasIndex(f => f.ViviendaId);
             b.Ignore(f => f.ConfirmDebt);
+            b.Ignore(f => f.ResendPin);
         });
         modelBuilder.Entity<LocalHabitante>(b =>
         {

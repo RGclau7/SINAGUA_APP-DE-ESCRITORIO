@@ -61,6 +61,7 @@ Route::middleware(['auth:api', 'active'])->group(function () {
         Route::middleware('perm:'.Permissions::PADRON_GESTIONAR)->prefix('padron')->name('padron.')->group(function () {
             $entity = 'viviendas|familias|habitantes';
             Route::post('/registro', [PadronController::class, 'register'])->name('register');
+            Route::post('/familias/{id}/pin', [PadronController::class, 'resendPin'])->whereUuid('id')->middleware('throttle:pin')->name('familias.pin');
             Route::get('/{entity}', [PadronController::class, 'index'])->where('entity', $entity)->name('index');
             Route::post('/{entity}', [PadronController::class, 'store'])->where('entity', $entity)->name('store');
             Route::get('/{entity}/{id}', [PadronController::class, 'show'])->where('entity', $entity)->whereUuid('id')->name('show');

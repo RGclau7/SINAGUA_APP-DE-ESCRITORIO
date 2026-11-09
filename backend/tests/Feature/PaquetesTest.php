@@ -39,6 +39,7 @@ class PaquetesTest extends TestCase
         return $this->postJson('/api/v1/padron/registro', [
             'vivienda' => array_filter(['address' => $address, 'paquete_id' => $paquete]),
             'titular' => ['given_names' => $given, 'paternal_surname' => 'López'],
+            'familia' => ['email' => mb_strtolower($given).'@correo.mx'],
             'confirm_shared_address' => $confirm,
         ]);
     }
@@ -68,7 +69,7 @@ class PaquetesTest extends TestCase
 
     public function test_registers_one_titular_per_family_of_the_package_and_no_more(): void
     {
-        $otro = fn (string $given) => ['given_names' => $given, 'paternal_surname' => 'Ruiz'];
+        $otro = fn (string $given) => ['given_names' => $given, 'paternal_surname' => 'Ruiz', 'email' => mb_strtolower($given).'@correo.mx'];
 
         $this->postJson('/api/v1/padron/registro', [
             'vivienda' => ['address' => 'Calle Dos 2', 'paquete_id' => 'p2'],
@@ -81,6 +82,7 @@ class PaquetesTest extends TestCase
         $res = $this->postJson('/api/v1/padron/registro', [
             'vivienda' => ['address' => 'Calle Dos 2', 'paquete_id' => 'p2'],
             'titular' => ['given_names' => 'Ana', 'paternal_surname' => 'López'],
+            'familia' => ['email' => 'ana@correo.mx'],
             'otros_titulares' => [$otro('Beto')],
         ])->assertCreated();
         $this->assertSame('Ruiz', $res->json('data.otros.0.familia.name'));

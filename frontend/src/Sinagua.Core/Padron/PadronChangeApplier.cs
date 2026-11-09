@@ -44,7 +44,7 @@ public abstract class PadronChangeApplier<T> : IChangeApplier where T : PadronRe
     protected static Guid? Id(JsonElement payload, string property)
         => Guid.TryParse(Text(payload, property), out var id) ? id : null;
 
-    private static DateTimeOffset? Date(JsonElement payload, string property)
+    protected static DateTimeOffset? Date(JsonElement payload, string property)
         => DateTimeOffset.TryParse(Text(payload, property), System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var date) ? date : null;
 }
 
@@ -72,6 +72,8 @@ public class FamiliasChangeApplier : PadronChangeApplier<LocalFamilia>
         record.Name = Text(payload, "name") ?? "";
         record.HeadId = Id(payload, "head_id");
         record.CuotaEspecialCents = payload.TryGetProperty("cuota_especial_cents", out var c) && c.ValueKind == JsonValueKind.Number ? c.GetInt64() : null;
+        record.Email = Text(payload, "email");
+        record.PinSentAt = Date(payload, "pin_sent_at");
     }
 }
 

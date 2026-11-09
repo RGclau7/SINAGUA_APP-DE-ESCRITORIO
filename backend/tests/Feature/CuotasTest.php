@@ -45,7 +45,7 @@ class CuotasTest extends TestCase
         return $this->postJson('/api/v1/padron/registro', [
             'vivienda' => ['address' => $address],
             'titular' => ['given_names' => $given, 'paternal_surname' => 'López'],
-            'familia' => ['name' => "Familia {$given}"],
+            'familia' => ['name' => "Familia {$given}", 'email' => "{$given}@correo.mx"],
         ])->assertCreated()->json('data.familia.id');
     }
 

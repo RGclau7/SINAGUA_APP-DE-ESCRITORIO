@@ -69,6 +69,22 @@ public class LocalFamilia : PadronRecord
 
     /// <summary>Cuota mensual de este titular si es distinta de la normal (casas que pagan más).</summary>
     public long? CuotaEspecialCents { get; set; }
+
+    /// <summary>
+    /// Correo de la familia. Al sincronizar, el servidor le envía ahí su PIN (único por familia),
+    /// que con este correo será su entrada en la app móvil. El PIN nunca llega al escritorio.
+    /// </summary>
+    public string? Email { get; set; }
+
+    /// <summary>Cuándo salió por correo su PIN (lo dice el servidor; null = todavía no).</summary>
+    [JsonIgnore]
+    public DateTimeOffset? PinSentAt { get; set; }
+
+    /// <summary>Pedir al servidor que le envíe de nuevo su PIN (uno nuevo); solo viaja en la mutación.</summary>
+    [NotMapped]
+    [JsonPropertyName("resend_pin")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool ResendPin { get; set; }
 }
 
 /// <summary>Persona de la comunidad, integrante de una familia. El teléfono es opcional.</summary>

@@ -37,6 +37,9 @@ public class FamiliaRowViewModel(FamiliaRow row) : PadronRowViewModel(row.Famili
     public string PaqueteLabel => row.PaqueteLabel ?? "Sin paquete";
 
     public bool HasNoPaquete => row.PaqueteLabel is null && Familia.IsActive;
+
+    /// <summary>Familias de antes, sin correo: todavía no pueden recibir su PIN para la app.</summary>
+    public bool HasNoEmail => string.IsNullOrWhiteSpace(Familia.Email) && Familia.IsActive;
 }
 
 /// <summary>El titular de la familia que se registra: quien paga el agua.</summary>
@@ -54,7 +57,11 @@ public partial class TitularBlockViewModel : ObservableObject
     [ObservableProperty]
     private string _phone = "";
 
-    public HabitanteForm ToForm() => new(GivenNames, PaternalSurname, MaternalSurname, Phone);
+    /// <summary>Correo de la familia: ahí le llega su PIN para entrar en la app móvil.</summary>
+    [ObservableProperty]
+    private string _email = "";
+
+    public HabitanteForm ToForm() => new(GivenNames, PaternalSurname, MaternalSurname, Phone, Email);
 
     /// <summary>"Titular 2", "Titular 3"… (para los que se agregan a la misma casa).</summary>
     [ObservableProperty]
@@ -65,6 +72,8 @@ public partial class TitularBlockViewModel : ObservableObject
     public string GivenField => $"titular-nombre-{_key}";
 
     public string PaternalField => $"titular-paterno-{_key}";
+
+    public string EmailField => $"titular-correo-{_key}";
 }
 
 /// <summary>
@@ -398,6 +407,10 @@ public partial class FamiliasViewModel : PadronListViewModel
             Phone = _editHead?.Phone ?? "",
         };
         HasEditHead = _editHead is not null;
+        _editOriginalEmail = row.Familia.Email;
+        EditEmail = row.Familia.Email ?? "";
+        PinStatus = PinStatusFor(row.Familia, row.State);
+        CanResendPin = row.Familia.IsActive && !string.IsNullOrWhiteSpace(row.Familia.Email);
         CasaFamilias.Clear();
         foreach (var f in await Padron.CasaFamiliasAsync(row.Familia.ViviendaId))
         {
@@ -414,6 +427,41 @@ public partial class FamiliasViewModel : PadronListViewModel
     }
 
     private Sinagua.Core.Padron.LocalHabitante? _editHead;
+
+    private string? _editOriginalEmail;
+
+    /// <summary>Correo de la familia que se está viendo (si cambia, le llega un PIN nuevo).</summary>
+    [ObservableProperty]
+    private string _editEmail = "";
+
+    /// <summary>"PIN enviado el 9 nov 2026" o lo que falta para enviarlo.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasPinStatus))]
+    private string? _pinStatus;
+
+    public bool HasPinStatus => PinStatus is not null;
+
+    /// <summary>Solo a una familia activa que ya tiene correo guardado.</summary>
+    [ObservableProperty]
+    private bool _canResendPin;
+
+    private static string PinStatusFor(LocalFamilia familia, RowState state) => familia switch
+    {
+        { Email: null or "" } => "Sin correo: escríbalo y guarde para enviarle su PIN de la app.",
+        { PinSentAt: { } sent } => $"PIN enviado a {familia.Email} el {sent.ToLocalTime():d MMM yyyy}.",
+        _ when state == RowState.Pending => $"El PIN se enviará a {familia.Email} al sincronizar.",
+        _ => $"PIN pendiente de envío a {familia.Email}. Si no le llegó, use «Reenviar PIN».",
+    };
+
+    /// <summary>Un PIN nuevo al correo de la familia (sale al sincronizar; el anterior deja de servir).</summary>
+    [RelayCommand]
+    private async Task ResendPinAsync()
+    {
+        if (Selected is { } row)
+        {
+            await AfterChangeAsync(await Padron.ResendPinAsync(Session, row.Familia.Id), "Listo.");
+        }
+    }
 
     /// <summary>Datos del titular de la familia que se está viendo.</summary>
     [ObservableProperty]
@@ -543,12 +591,16 @@ public partial class FamiliasViewModel : PadronListViewModel
                 .Text(Titular.GivenNames, "GivenNames", "Escriba el nombre o nombres del titular.")
                 .Text(Titular.PaternalSurname, "PaternalSurname", "Escriba el apellido paterno del titular.")
                 .Phone(Titular.Phone, "Phone", false, "", "El teléfono debe tener 10 dígitos (o déjelo vacío).")
+                .Text(Titular.Email, "Email", "Escriba el correo de la familia: ahí le llega su PIN para la app.")
+                .When(!string.IsNullOrWhiteSpace(Titular.Email) && PadronDirectory.ValidateEmail(Titular.Email) is not null, "Email", "Escriba un correo válido, por ejemplo familia@gmail.com.")
                 .When(UsesExistingVivienda && FormVivienda is null, "FormVivienda", "Elija la casa de la lista.")
                 .When(UsesNewAddress && string.IsNullOrWhiteSpace(FormAddress), "FormAddress", "Escriba la dirección de la casa.");
             foreach (var otro in OtrosTitulares)
             {
                 check.Text(otro.GivenNames, otro.GivenField, $"{otro.Title}: escriba el nombre o nombres.")
-                    .Text(otro.PaternalSurname, otro.PaternalField, $"{otro.Title}: escriba el apellido paterno.");
+                    .Text(otro.PaternalSurname, otro.PaternalField, $"{otro.Title}: escriba el apellido paterno.")
+                    .Text(otro.Email, otro.EmailField, $"{otro.Title}: escriba el correo de su familia.")
+                    .When(!string.IsNullOrWhiteSpace(otro.Email) && PadronDirectory.ValidateEmail(otro.Email) is not null, otro.EmailField, $"{otro.Title}: escriba un correo válido.");
             }
             if (check.Warn())
             {
@@ -577,7 +629,8 @@ public partial class FamiliasViewModel : PadronListViewModel
                 return;
             }
 
-            await AfterChangeAsync(result, "Familia registrada.");
+            var correos = OtrosTitulares.Count == 0 ? "Su PIN para la app llegará a su correo." : "Cada familia recibirá su PIN para la app en su correo.";
+            await AfterChangeAsync(result, $"Familia registrada. {correos}");
             return;
         }
 
@@ -586,7 +639,9 @@ public partial class FamiliasViewModel : PadronListViewModel
             .When(FormVivienda is null, "FormViviendaEdit", "Elija la vivienda de la familia.")
             .When(_editHead is not null && string.IsNullOrWhiteSpace(EditTitular.GivenNames), "EditGivenNames", "Escriba el nombre o nombres del titular.")
             .When(_editHead is not null && string.IsNullOrWhiteSpace(EditTitular.PaternalSurname), "EditPaternalSurname", "Escriba el apellido paterno del titular.")
-            .Phone(EditTitular.Phone, "EditPhone", false, "", "El teléfono debe tener 10 dígitos (o déjelo vacío).");
+            .Phone(EditTitular.Phone, "EditPhone", false, "", "El teléfono debe tener 10 dígitos (o déjelo vacío).")
+            .When(!string.IsNullOrEmpty(_editOriginalEmail) && string.IsNullOrWhiteSpace(EditEmail), "EditEmail", "Escriba el correo de la familia: ahí le llega su PIN para la app.")
+            .When(!string.IsNullOrWhiteSpace(EditEmail) && PadronDirectory.ValidateEmail(EditEmail) is not null, "EditEmail", "Escriba un correo válido, por ejemplo familia@gmail.com.");
         if (edit.Warn())
         {
             Message = edit.First;
@@ -609,8 +664,12 @@ public partial class FamiliasViewModel : PadronListViewModel
             }
         }
 
-        var updated = await Padron.UpdateFamiliaAsync(Session, Selected.Familia.Id, FormFamilyName, FormVivienda.Id, Selected.Familia.HeadId, ShowCuotaEspecial ? FormCuotaEspecial : null);
-        await AfterChangeAsync(updated, "Cambios guardados.");
+        // Correo: si no cambió se deja igual; si cambió, el servidor envía un PIN nuevo al correo nuevo.
+        var email = PadronDirectory.NormalizeEmail(EditEmail);
+        var emailChanged = email != PadronDirectory.NormalizeEmail(_editOriginalEmail);
+        var updated = await Padron.UpdateFamiliaAsync(Session, Selected.Familia.Id, FormFamilyName, FormVivienda.Id, Selected.Familia.HeadId,
+            ShowCuotaEspecial ? FormCuotaEspecial : null, emailChanged ? EditEmail : null);
+        await AfterChangeAsync(updated, emailChanged ? $"Cambios guardados: el PIN nuevo llegará a {email}." : "Cambios guardados.");
     }
 
     [RelayCommand]

@@ -26,7 +26,7 @@ class PadronController extends Controller
 
     private const FIELDS = [
         PadronService::VIVIENDAS => ['address', 'neighborhood', 'reference', 'paquete_id'],
-        PadronService::FAMILIAS => ['vivienda_id', 'name', 'head_id', 'cuota_especial_cents'],
+        PadronService::FAMILIAS => ['vivienda_id', 'name', 'head_id', 'cuota_especial_cents', 'email'],
         PadronService::HABITANTES => ['familia_id', 'given_names', 'paternal_surname', 'maternal_surname', 'phone'],
     ];
 
@@ -105,6 +105,7 @@ class PadronController extends Controller
      * Si el domicilio ya tiene familias responde 409 address_has_family; con
      * confirm_shared_address=true la registra en el mismo domicilio. otros_titulares registra
      * una familia más por titular, hasta las familias que permite el paquete de la casa.
+     * Cada familia lleva su correo (familia.email y otros_titulares[].email): ahí le llega su PIN.
      */
     public function register(Request $request): JsonResponse
     {
@@ -181,6 +182,17 @@ class PadronController extends Controller
         $this->publisher->publish($record, 'update');
 
         return ApiResponse::ok(PadronService::present($record->fresh()));
+    }
+
+    /**
+     * Envía de nuevo el PIN de la familia a su correo. Es un PIN nuevo: el anterior deja de servir.
+     */
+    public function resendPin(Request $request, string $id): JsonResponse
+    {
+        $familia = $this->padron->resendPin($request->user(), $this->padron->find(PadronService::FAMILIAS, $id));
+        $this->publisher->publish($familia, 'update');
+
+        return ApiResponse::ok(PadronService::present($familia->fresh()));
     }
 
     /** Forma de lista: el registro más lo necesario para mostrarlo sin otra consulta. */

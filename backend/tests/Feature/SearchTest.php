@@ -30,10 +30,12 @@ class SearchTest extends TestCase
         $this->postJson('/api/v1/padron/registro', [
             'vivienda' => ['address' => 'Calle Juárez 5'],
             'titular' => ['given_names' => 'Marta', 'paternal_surname' => 'González', 'maternal_surname' => 'Peña'],
+            'familia' => ['email' => 'marta@correo.mx'],
         ])->assertCreated();
         $this->postJson('/api/v1/padron/registro', [
             'vivienda' => ['address' => 'Calle Hidalgo 9'],
             'titular' => ['given_names' => 'Beto', 'paternal_surname' => 'Ruiz'],
+            'familia' => ['email' => 'beto@correo.mx'],
         ])->assertCreated();
     }
 

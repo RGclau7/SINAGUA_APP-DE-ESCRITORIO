@@ -233,6 +233,16 @@ RF3 a RF5, CDU3 a CDU5. Tablas `viviendas` (domicilios), `familias` y `habitante
 - **Alta completa (CDU3):** familia + titular (quien responde por la cuota) + vivienda en un paso.
   El nombre de la familia, si no se escribe, son los apellidos del titular. El teléfono es
   opcional (si se escribe, de 10 dígitos).
+- **Correo y PIN de la familia (para la app móvil):** al registrar se pide el correo de cada
+  familia (también el de los otros titulares de la casa). Cuando el registro llega al servidor
+  (en línea o al sincronizar), `App\Padron\FamilyPins` genera un PIN de 6 números, distinto al de
+  cualquier otra familia de cualquier comunidad, y lo envía con `FamilyPinMail`. Solo se guarda
+  su huella HMAC (`familias.pin_lookup`, única); el PIN no aparece en la API, la bitácora ni el
+  escritorio. `pin_sent_at` dice cuándo salió el correo; si el envío falla, la familia queda
+  registrada y se puede reenviar. Cambiar el correo o pulsar «Reenviar PIN» (escritorio, viaja
+  como `resend_pin` en la sincronización; o `POST /padron/familias/{id}/pin`) genera un PIN nuevo
+  y el anterior deja de servir. Correo + PIN serán la entrada en la app móvil
+  (`FamilyPins::authenticate`). Las familias de antes quedan con la etiqueta «Sin correo».
 - **Varias familias por domicilio:** el domicilio se normaliza (sin acentos, signos ni espacios de
   más). Si ya tiene familias activas, la API responde `409 address_has_family` con sus nombres y,
   con `confirm_shared_address`, registra la familia en esa misma vivienda. El escritorio avisa

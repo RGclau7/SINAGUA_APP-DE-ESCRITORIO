@@ -49,6 +49,7 @@ class PadronService
         private readonly CurrentCommunity $context,
         private readonly Debts $debts,
         private readonly PadronPublisher $publisher,
+        private readonly FamilyPins $pins,
     ) {}
 
     public static function entityOf(Model $record): string
@@ -97,6 +98,8 @@ class PadronService
 
             // Primero si caben (así no se pide confirmar algo que no se puede guardar).
             $this->ensureFits($vivienda, 1 + count($otros));
+            // Cada familia da su correo: ahí le llega el PIN para la app móvil.
+            $this->ensureEmails($data['familia'] ?? [], $otros);
             if (! $viviendaCreated) {
                 $this->ensureSharedAddressConfirmed($vivienda, $confirm);
             }
@@ -104,7 +107,7 @@ class PadronService
             [$familia, $titular] = $this->registerTitular($actor, $vivienda, $data['titular'] ?? [], $data['familia'] ?? []);
             $extra = [];
             foreach ($otros as $otro) {
-                [$f, $t] = $this->registerTitular($actor, $vivienda, $otro);
+                [$f, $t] = $this->registerTitular($actor, $vivienda, $otro, ['email' => $otro['email'] ?? null]);
                 $extra[] = ['familia' => $f, 'titular' => $t];
             }
 
@@ -115,6 +118,7 @@ class PadronService
     /** Una familia con su titular en la casa; sin nombre, la familia se llama como sus apellidos. */
     private function registerTitular(User $actor, Vivienda $vivienda, array $titular, array $familiaData = []): array
     {
+        unset($titular['email']);
         if (blank($familiaData['name'] ?? null)) {
             $familiaData['name'] = self::familyNameFor($titular);
         }
@@ -179,13 +183,15 @@ class PadronService
 
         $familia = new Familia(['name' => $data['name']]);
         $familia->cuota_especial_cents = $data['cuota_especial_cents'] ?? null;
+        $familia->email = $data['email'] ?? null;
         if ($id !== null) {
             $familia->id = $id;
         }
         $familia->vivienda_id = $vivienda->id;
         $familia->save();
 
-        $this->audit($actor, $familia, 'familia.created', ['name' => $familia->name, 'address' => $vivienda->label()]);
+        $this->audit($actor, $familia, 'familia.created', array_filter(['name' => $familia->name, 'address' => $vivienda->label(), 'email' => $familia->email]));
+        $this->pins->issue($actor, $familia);
 
         // El titular se fija después, cuando ya existe como habitante de la familia.
         if (! empty($data['head_id'])) {
@@ -198,7 +204,7 @@ class PadronService
     public function updateFamilia(User $actor, Familia $familia, array $data): Familia
     {
         $data = $this->validateFamilia($data, false);
-        $changes = $this->fill($familia, $data, ['name', 'cuota_especial_cents']);
+        $changes = $this->fill($familia, $data, ['name', 'cuota_especial_cents', 'email']);
 
         if (array_key_exists('vivienda_id', $data) && $data['vivienda_id'] !== $familia->vivienda_id) {
             $to = $this->activeParent(self::VIVIENDAS, $data['vivienda_id'], 'No se puede mover la familia a una vivienda dada de baja.');
@@ -225,6 +231,25 @@ class PadronService
             $familia->save();
             $this->audit($actor, $familia, 'familia.updated', ['name' => $familia->name, 'changes' => $changes]);
         }
+
+        // Correo nuevo: PIN nuevo a ese correo (el anterior deja de servir).
+        if (isset($changes['email']) && $familia->email !== null) {
+            $this->pins->issue($actor, $familia);
+        }
+
+        return $familia;
+    }
+
+    /** El administrador vuelve a enviar el PIN (uno nuevo) al correo de la familia. */
+    public function resendPin(User $actor, Familia $familia): Familia
+    {
+        if (! $familia->is_active) {
+            throw new ApiException('parent_inactive', 'La familia está dada de baja; reactívela antes de enviarle su PIN.', 422);
+        }
+        if (blank($familia->email)) {
+            throw new ApiException('validation_error', 'La familia no tiene correo. Escriba su correo para enviarle el PIN.', 422, ['email' => ['Escriba el correo de la familia.']]);
+        }
+        $this->pins->issue($actor, $familia, resend: true);
 
         return $familia;
     }
@@ -377,6 +402,8 @@ class PadronService
                 'name' => $record->name,
                 'head_id' => $record->head_id,
                 'cuota_especial_cents' => $record->cuota_especial_cents,
+                'email' => $record->email,
+                'pin_sent_at' => $record->pin_sent_at?->toIso8601String(),
             ],
             $record instanceof Habitante => [
                 ...$common,
@@ -425,15 +452,21 @@ class PadronService
     private function validateFamilia(array $data, bool $creating): array
     {
         $data = $this->clean($data, ['name']);
+        if (array_key_exists('email', $data)) {
+            $data['email'] = is_string($data['email']) ? FamilyPins::normalizeEmail($data['email']) : $data['email'];
+        }
         $req = $creating ? 'required' : 'sometimes';
 
         return Validator::make($data, [
             'name' => [$req, 'string', 'min:2', 'max:120'],
+            'email' => ['sometimes', 'nullable', 'string', 'max:190', 'email:rfc'],
             'vivienda_id' => [$req, 'uuid'],
             'head_id' => ['sometimes', 'nullable', 'uuid'],
             'cuota_especial_cents' => ['sometimes', 'nullable', 'integer', 'min:1', 'max:10000000'],
         ], [
             'cuota_especial_cents.min' => 'La cuota especial debe ser mayor a cero (o déjela vacía).',
+            'email.email' => 'Escriba un correo válido, por ejemplo familia@gmail.com.',
+            'email.max' => 'El correo es demasiado largo.',
             'name.required' => 'El nombre de la familia es obligatorio.',
             'name.min' => 'Escriba el nombre de la familia.',
             'vivienda_id.required' => 'Elija la vivienda de la familia.',
@@ -511,6 +544,23 @@ class PadronService
         }
 
         return $parent;
+    }
+
+    /** Al registrar, cada familia (la principal y las de otros titulares) necesita su correo. */
+    private function ensureEmails(array $familia, array $otros): void
+    {
+        $errors = [];
+        if (FamilyPins::normalizeEmail(is_string($familia['email'] ?? null) ? $familia['email'] : null) === null) {
+            $errors['familia.email'] = ['Escriba el correo de la familia: ahí le llegará su PIN para la app.'];
+        }
+        foreach ($otros as $i => $otro) {
+            if (FamilyPins::normalizeEmail(is_string($otro['email'] ?? null) ? $otro['email'] : null) === null) {
+                $errors["otros_titulares.{$i}.email"] = ['Titular '.($i + 2).': escriba el correo de su familia.'];
+            }
+        }
+        if ($errors !== []) {
+            throw ValidationException::withMessages($errors);
+        }
     }
 
     private function ensureSharedAddressConfirmed(Vivienda $vivienda, bool $confirmed): void

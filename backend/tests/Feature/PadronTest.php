@@ -43,6 +43,7 @@ class PadronTest extends TestCase
         return $this->postJson('/api/v1/padron/registro', array_replace_recursive([
             'vivienda' => ['address' => 'Calle Hidalgo 10', 'neighborhood' => 'Barrio Alto'],
             'titular' => ['given_names' => 'José', 'paternal_surname' => 'López', 'maternal_surname' => 'Ruiz', 'phone' => '415 123 4567'],
+            'familia' => ['email' => 'lopez.ruiz@correo.mx'],
         ], $overrides));
     }
 
@@ -61,10 +62,11 @@ class PadronTest extends TestCase
 
         // Bitácora en lenguaje de la API y feed para los equipos.
         $this->assertEqualsCanonicalizing(
-            ['vivienda.created', 'familia.created', 'habitante.created', 'familia.updated'],
+            ['vivienda.created', 'familia.created', 'familia.pin_issued', 'habitante.created', 'familia.updated'],
             AuditLog::pluck('action')->unique()->values()->all(),
         );
-        $this->assertSame(3, SyncChange::whereIn('entity', ['viviendas', 'familias', 'habitantes'])->count());
+        // Vivienda, familia y titular, más la familia otra vez cuando su PIN salió por correo.
+        $this->assertSame(4, SyncChange::whereIn('entity', ['viviendas', 'familias', 'habitantes'])->count());
     }
 
     public function test_titular_phone_is_optional_but_must_have_ten_digits(): void

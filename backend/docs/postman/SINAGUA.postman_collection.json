@@ -765,7 +765,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"vivienda\": {\n    \"address\": \"Calle Postman {{$randomInt}}-{{$timestamp}}\",\n    \"neighborhood\": \"Centro\",\n    \"paquete_id\": \"{{paquete_id}}\"\n  },\n  \"familia\": {\n    \"name\": \"Familia {{$randomLastName}}\"\n  },\n  \"titular\": {\n    \"given_names\": \"{{$randomFirstName}}\",\n    \"paternal_surname\": \"{{$randomLastName}}\",\n    \"phone\": \"7221234567\"\n  }\n}",
+              "raw": "{\n  \"vivienda\": {\n    \"address\": \"Calle Postman {{$randomInt}}-{{$timestamp}}\",\n    \"neighborhood\": \"Centro\",\n    \"paquete_id\": \"{{paquete_id}}\"\n  },\n  \"familia\": {\n    \"name\": \"Familia {{$randomLastName}}\",\n    \"email\": \"familia.{{$timestamp}}@prueba.local\"\n  },\n  \"titular\": {\n    \"given_names\": \"{{$randomFirstName}}\",\n    \"paternal_surname\": \"{{$randomLastName}}\",\n    \"phone\": \"7221234567\"\n  }\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -849,6 +849,44 @@
                 "{{familia_id}}"
               ]
             }
+          }
+        },
+        {
+          "name": "Reenviar PIN de la familia",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('La familia tiene correo', () => pm.expect(pm.response.json().data.email).to.be.a('string'));",
+                  "pm.test('Nunca devuelve el PIN', () => { const d = pm.response.json().data; pm.expect(d).to.not.have.property('pin'); pm.expect(d).to.not.have.property('pin_lookup'); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/padron/familias/{{familia_id}}/pin",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "padron",
+                "familias",
+                "{{familia_id}}",
+                "pin"
+              ]
+            },
+            "description": "Envía un PIN nuevo al correo de la familia (el anterior deja de servir). El PIN llega a Mailpit en desarrollo."
           }
         },
         {

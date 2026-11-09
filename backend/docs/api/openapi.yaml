@@ -445,7 +445,10 @@ paths:
     post:
       tags: [Padrón]
       summary: Registrar familia con su titular (y vivienda si hace falta)
-      description: Si el domicilio ya tiene familias responde `409 address_has_family`; con `confirm_shared_address=true` la registra ahí.
+      description: |
+        Si el domicilio ya tiene familias responde `409 address_has_family`; con `confirm_shared_address=true` la registra ahí.
+        Cada familia lleva su correo (`familia.email` y `otros_titulares[].email`): el servidor le envía ahí un PIN de 6 números,
+        distinto al de cualquier otra familia, que será su entrada en la app móvil junto con el correo.
       operationId: registerFamily
       requestBody:
         required: true
@@ -460,12 +463,24 @@ paths:
                   type: object
                   properties:
                     name: { type: string, example: Familia López }
+                    email: { type: string, format: email, maxLength: 190, description: Obligatorio. Ahí llega el PIN de la familia. }
                     cuota_especial_cents: { type: [integer, 'null'] }
+                  required: [email]
                 titular: { $ref: '#/components/schemas/HabitanteInput' }
+                otros_titulares:
+                  type: array
+                  description: Una familia más por titular en la misma casa, hasta lo que permite el paquete; cada una con su correo.
+                  items:
+                    allOf:
+                      - $ref: '#/components/schemas/HabitanteInput'
+                      - type: object
+                        required: [email]
+                        properties:
+                          email: { type: string, format: email, maxLength: 190 }
                 confirm_shared_address: { type: boolean }
             example:
               vivienda: { address: Calle Hidalgo 12, neighborhood: Centro, paquete_id: p1 }
-              familia: { name: Familia López }
+              familia: { name: Familia López, email: lopez@correo.mx }
               titular: { given_names: Ana, paternal_surname: López, phone: '7221234567' }
       responses:
         '201':
@@ -485,6 +500,29 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '409': { $ref: '#/components/responses/Conflict' }
         '422': { $ref: '#/components/responses/ValidationError' }
+
+  /padron/familias/{id}/pin:
+    post:
+      tags: [Padrón]
+      summary: Enviar de nuevo el PIN de la familia a su correo
+      description: Genera un PIN nuevo (el anterior deja de servir) y lo envía al correo de la familia. La familia debe estar activa y tener correo.
+      operationId: resendFamilyPin
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: PIN enviado. `pin_sent_at` se actualiza cuando el correo sale.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/Familia' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
 
   /padron/{entity}:
     parameters:
@@ -2144,6 +2182,8 @@ components:
             name: { type: string }
             head_id: { type: [string, 'null'], format: uuid }
             cuota_especial_cents: { type: [integer, 'null'] }
+            email: { type: [string, 'null'], format: email, description: Correo de la familia (ahí le llega su PIN). }
+            pin_sent_at: { type: [string, 'null'], format: date-time, description: Cuándo salió por correo su PIN (null = todavía no). El PIN nunca se devuelve. }
     Habitante:
       allOf:
         - $ref: '#/components/schemas/Base'
@@ -2169,6 +2209,7 @@ components:
         name: { type: string }
         head_id: { type: [string, 'null'], format: uuid }
         cuota_especial_cents: { type: [integer, 'null'] }
+        email: { type: [string, 'null'], format: email, maxLength: 190, description: 'Si cambia, se envía un PIN nuevo al correo nuevo.' }
     HabitanteInput:
       type: object
       properties:

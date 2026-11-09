@@ -78,7 +78,7 @@ public class PadronTests
         // Aviso emergente con todo lo que falta, sin perder lo escrito.
         Assert.True(FormAlertViewModel.Current.IsOpen);
         Assert.Equal("Falta completar", FormAlertViewModel.Current.Title);
-        Assert.Equal(["FormPaquete", "GivenNames", "PaternalSurname", "FormAddress"], FormAlertViewModel.Current.Issues.Select(i => i.Field));
+        Assert.Equal(["FormPaquete", "GivenNames", "PaternalSurname", "Email", "FormAddress"], FormAlertViewModel.Current.Issues.Select(i => i.Field));
         FormAlertViewModel.Current.CloseCommand.Execute(null);
         Assert.False(FormAlertViewModel.Current.IsOpen);
 
@@ -91,16 +91,33 @@ public class PadronTests
         titular.PaternalSurname = "López";
         titular.MaternalSurname = "Ruiz";
         familias.FormAddress = "Calle Hidalgo 10";
+
+        // Correo mal escrito: se pide uno válido.
+        titular.Email = "jose@correo";
+        await familias.SaveCommand.ExecuteAsync(null);
+        Assert.True(familias.IsFormOpen);
+        Assert.Equal("Escriba un correo válido, por ejemplo familia@gmail.com.", familias.Message);
+        FormAlertViewModel.Current.CloseCommand.Execute(null);
+
+        titular.Email = "Jose.Lopez@Correo.mx";
         await familias.SaveCommand.ExecuteAsync(null);
 
         Assert.False(familias.IsFormOpen);
-        Assert.StartsWith("Familia registrada.", familias.Notice);
+        Assert.StartsWith("Familia registrada. Su PIN para la app llegará a su correo.", familias.Notice);
         var row = Assert.Single(familias.Rows);
         Assert.Equal("López Ruiz", row.Name);
         Assert.Equal("Paquete 1", row.PaqueteLabel);
         Assert.Equal("Titular: José López Ruiz", row.Detail);
         Assert.Equal("Titular: José López Ruiz", row.HeadLabel);
         Assert.True(row.IsPending);
+        Assert.False(row.HasNoEmail);
+
+        // Al verla: su correo y que el PIN sale cuando el equipo sincronice.
+        familias.Selected = row;
+        await WaitAsync(() => familias.HasPinStatus);
+        Assert.Equal("jose.lopez@correo.mx", familias.EditEmail);
+        Assert.Equal("El PIN se enviará a jose.lopez@correo.mx al sincronizar.", familias.PinStatus);
+        familias.CloseFormCommand.Execute(null);
         Assert.Single(vm.Habitantes.Rows);
         Assert.True(vm.Habitantes.Rows[0].IsHead);
         Assert.Single(vm.Viviendas.Rows);
@@ -119,6 +136,7 @@ public class PadronTests
         Assert.Equal("1 de 2 familias", familias.Cupo);
         familias.Titular.GivenNames = "Ana";
         familias.Titular.PaternalSurname = "Álvarez";
+        familias.Titular.Email = "ana@correo.mx";
         familias.FormAddress = "Calle del Pozo 3";
 
         familias.AddTitularCommand.Execute(null);
@@ -128,6 +146,7 @@ public class PadronTests
         Assert.False(familias.CabeOtro);
         familias.OtrosTitulares[0].GivenNames = "Rosa";
         familias.OtrosTitulares[0].PaternalSurname = "Peña";
+        familias.OtrosTitulares[0].Email = "rosa@correo.mx";
 
         // El tercero no cabe: aviso con la opción de ampliar el paquete, sin perder lo escrito.
         familias.AddTitularCommand.Execute(null);
@@ -142,16 +161,19 @@ public class PadronTests
         Assert.Equal("Rosa", familias.OtrosTitulares[0].GivenNames);
         Assert.Equal("3 de 3 familias", familias.Cupo);
 
-        // Falta el nombre del tercero: aviso que lo señala.
+        // Falta el nombre del tercero (y el correo de su familia): aviso que lo señala.
         await familias.SaveCommand.ExecuteAsync(null);
         Assert.Equal("Titular 3: escriba el nombre o nombres.", FormAlertViewModel.Current.Issues[0].Text);
+        Assert.Contains(FormAlertViewModel.Current.Issues, i => i.Text == "Titular 3: escriba el correo de su familia.");
         FormAlertViewModel.Current.CloseCommand.Execute(null);
         familias.OtrosTitulares[1].GivenNames = "Luis";
         familias.OtrosTitulares[1].PaternalSurname = "González";
+        familias.OtrosTitulares[1].Email = "luis@correo.mx";
         await familias.SaveCommand.ExecuteAsync(null);
 
         Assert.False(familias.IsFormOpen);
         Assert.Equal(3, familias.Rows.Count);
+        Assert.All(familias.Rows, r => Assert.False(r.HasNoEmail));
         Assert.Single(vm.Viviendas.Rows);
     }
 
@@ -194,6 +216,7 @@ public class PadronTests
         familias.FormPaquete = familias.Paquetes.Single(p => p.Id == "p1");
         familias.Titular.GivenNames = "Rosa";
         familias.Titular.PaternalSurname = "Martínez";
+        familias.Titular.Email = "rosa@correo.mx";
         familias.FormAddress = "calle hidalgo 10";
         familias.FormNeighborhood = "centro";
         await WaitAsync(() => familias.HasSharedWarning);
@@ -227,6 +250,7 @@ public class PadronTests
         await WaitAsync(() => familias.Paquetes.Count == 3);
         familias.Titular.GivenNames = "Ana";
         familias.Titular.PaternalSurname = "López";
+        familias.Titular.Email = "ana@correo.mx";
         familias.FormPaquete = familias.Paquetes.Single(p => p.Id == "p1");
         familias.FormAddress = "Calle Uno 1";
         await familias.SaveCommand.ExecuteAsync(null);
@@ -240,6 +264,7 @@ public class PadronTests
         Assert.Contains("Aquí ya vive: López.", familias.PaqueteInfo);
         familias.Titular.GivenNames = "Beto";
         familias.Titular.PaternalSurname = "Ruiz";
+        familias.Titular.Email = "beto@correo.mx";
         await familias.SaveCommand.ExecuteAsync(null);
         Assert.Contains("no alcanza", familias.Message);
         Assert.Equal("Ya no caben más familias", FormAlertViewModel.Current.Title);

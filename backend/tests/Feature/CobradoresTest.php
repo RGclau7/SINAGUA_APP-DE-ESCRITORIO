@@ -51,7 +51,7 @@ class CobradoresTest extends TestCase
         $data = $this->postJson('/api/v1/padron/registro', [
             'vivienda' => ['address' => $address],
             'titular' => ['given_names' => $given, 'paternal_surname' => 'López', 'phone' => '4151112233'],
-            'familia' => ['name' => "Familia {$given}"],
+            'familia' => ['name' => "Familia {$given}", 'email' => "{$given}@correo.mx"],
         ])->assertCreated()->json('data');
 
         return ['vivienda' => $data['vivienda']['id'], 'familia' => $data['familia']['id'], 'titular' => $data['titular']['id']];

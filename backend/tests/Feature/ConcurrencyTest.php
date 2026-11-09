@@ -50,7 +50,7 @@ class ConcurrencyTest extends TestCase
         return $this->postJson('/api/v1/padron/registro', [
             'vivienda' => ['address' => "Calle {$name}"],
             'titular' => ['given_names' => $name, 'paternal_surname' => 'Pérez'],
-            'familia' => ['name' => "Familia {$name}"],
+            'familia' => ['name' => "Familia {$name}", 'email' => "{$name}@correo.mx"],
         ])->assertCreated()->json('data.familia.id');
     }
 

@@ -695,6 +695,9 @@ namespace Sinagua.Core.Data.Migrations
                     b.Property<string>("DeactivationReason")
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("Email")
+                        .HasColumnType("TEXT");
+
                     b.Property<Guid?>("HeadId")
                         .HasColumnType("TEXT");
 
@@ -703,6 +706,9 @@ namespace Sinagua.Core.Data.Migrations
 
                     b.Property<string>("Name")
                         .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTimeOffset?>("PinSentAt")
                         .HasColumnType("TEXT");
 
                     b.Property<string>("ServerUpdatedAt")

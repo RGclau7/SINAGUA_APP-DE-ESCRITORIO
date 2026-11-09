@@ -4,6 +4,7 @@ namespace App\Sync\Handlers;
 
 use App\Cobradores\DbAssignments;
 use App\Exceptions\ApiException;
+use App\Models\Familia;
 use App\Models\Permissions;
 use App\Models\SyncChange;
 use App\Models\User;
@@ -25,7 +26,8 @@ use Illuminate\Validation\ValidationException;
  * Catálogo: gana el servidor. Una edición basada en una versión vieja se rechaza.
  *
  * Payload: los campos del registro (ver PadronService::present) más is_active,
- * deactivation_reason, confirm_debt (la persona aceptó dar de baja con adeudo) y base_updated_at.
+ * deactivation_reason, confirm_debt (la persona aceptó dar de baja con adeudo), resend_pin (una
+ * familia: enviarle de nuevo su PIN) y base_updated_at.
  * Nunca se borra: la baja es is_active = false.
  *
  * Lo descarga completo quien gestiona el padrón o cobra a todos (administrador y cobradores).
@@ -34,7 +36,7 @@ class PadronSyncHandler implements RestrictsRecords, RestrictsVisibility, SyncHa
 {
     private const FIELDS = [
         PadronService::VIVIENDAS => ['address', 'neighborhood', 'reference', 'paquete_id'],
-        PadronService::FAMILIAS => ['vivienda_id', 'name', 'head_id', 'cuota_especial_cents'],
+        PadronService::FAMILIAS => ['vivienda_id', 'name', 'head_id', 'cuota_especial_cents', 'email'],
         PadronService::HABITANTES => ['familia_id', 'given_names', 'paternal_surname', 'maternal_surname', 'phone'],
     ];
 
@@ -119,6 +121,10 @@ class PadronSyncHandler implements RestrictsRecords, RestrictsVisibility, SyncHa
             PadronService::FAMILIAS => $this->padron->updateFamilia($actor, $record, $fields),
             PadronService::HABITANTES => $this->padron->updateHabitante($actor, $record, $fields),
         };
+
+        if ($record instanceof Familia && ($m->payload['resend_pin'] ?? false) === true && $record->is_active) {
+            $this->padron->resendPin($actor, $record);
+        }
 
         if (! $wantsActive && $record->is_active) {
             $notices = $this->padron->deactivate($actor, $record, $m->payload['deactivation_reason'] ?? null, (bool) ($m->payload['confirm_debt'] ?? false));

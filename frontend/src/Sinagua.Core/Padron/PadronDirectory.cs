@@ -49,8 +49,11 @@ public record PadronOption(Guid Id, string Label)
     public override string ToString() => Label;
 }
 
-/// <summary>Datos de una persona del padrón; el teléfono es opcional.</summary>
-public record HabitanteForm(string GivenNames, string PaternalSurname, string? MaternalSurname, string? Phone)
+/// <summary>
+/// Datos de una persona del padrón; el teléfono es opcional. Al registrar a un titular,
+/// <see cref="Email"/> es el correo de su familia (ahí le llega su PIN para la app móvil).
+/// </summary>
+public record HabitanteForm(string GivenNames, string PaternalSurname, string? MaternalSurname, string? Phone, string? Email = null)
 {
     public string FullName => Registration.FullName(GivenNames, PaternalSurname, MaternalSurname);
 }
@@ -263,10 +266,10 @@ public class PadronDirectory(IDbContextFactory<SinaguaDbContext> dbFactory, IDeb
         var otros = (form.OtrosTitulares ?? []).Select(NormalizeHabitante).ToList();
 
         var especialError = ValidateCuotaEspecial(form.CuotaEspecial, out var especial);
-        var error = ValidateHabitante(titular) ?? ValidateFamilyName(familyName) ?? especialError;
+        var error = ValidateHabitante(titular) ?? ValidateFamilyName(familyName) ?? especialError ?? ValidateEmail(titular.Email);
         for (var i = 0; error is null && i < otros.Count; i++)
         {
-            error = ValidateHabitante(otros[i]) is { } e ? $"Titular {i + 2}: {e}" : null;
+            error = (ValidateHabitante(otros[i]) ?? ValidateEmail(otros[i].Email)) is { } e ? $"Titular {i + 2}: {e}" : null;
         }
         if (error is not null)
         {
@@ -336,7 +339,7 @@ public class PadronDirectory(IDbContextFactory<SinaguaDbContext> dbFactory, IDeb
     /// <summary>Una familia con su titular; el titular se fija cuando ya es integrante, igual que en el servidor.</summary>
     private static async Task<LocalFamilia> AddTitularAsync(SinaguaDbContext db, LocalVivienda vivienda, HabitanteForm titular, string familyName, long? especial, CancellationToken ct)
     {
-        var familia = new LocalFamilia { ViviendaId = vivienda.Id, Name = familyName, CuotaEspecialCents = especial };
+        var familia = new LocalFamilia { ViviendaId = vivienda.Id, Name = familyName, CuotaEspecialCents = especial, Email = NormalizeEmail(titular.Email) };
         db.Record(familia, SyncOp.Create);
         var person = NewHabitante(familia.Id, titular);
         db.Record(person, SyncOp.Create);
@@ -419,12 +422,14 @@ public class PadronDirectory(IDbContextFactory<SinaguaDbContext> dbFactory, IDeb
     // ---- Familias ------------------------------------------------------------------------
 
     /// <param name="cuotaEspecial">null deja la que tenga; "" la quita; "300" la fija.</param>
-    public async Task<PadronResult> UpdateFamiliaAsync(UserSession session, Guid id, string name, Guid viviendaId, Guid? headId, string? cuotaEspecial = null, CancellationToken ct = default)
+    /// <param name="email">null deja el que tenga; si cambia, el servidor envía un PIN nuevo al correo nuevo.</param>
+    public async Task<PadronResult> UpdateFamiliaAsync(UserSession session, Guid id, string name, Guid viviendaId, Guid? headId, string? cuotaEspecial = null, string? email = null, CancellationToken ct = default)
     {
         EnsureAdmin(session);
         var clean = Clean(name);
         var especialError = ValidateCuotaEspecial(cuotaEspecial, out var especial);
-        if ((ValidateFamilyName(clean) ?? especialError) is { } error)
+        var emailError = email is null ? null : NormalizeEmail(email) is null ? "Escriba el correo de la familia: ahí le llega su PIN para la app." : ValidateEmail(email);
+        if ((ValidateFamilyName(clean) ?? especialError ?? emailError) is { } error)
         {
             return PadronResult.Fail(error);
         }
@@ -462,10 +467,44 @@ public class PadronDirectory(IDbContextFactory<SinaguaDbContext> dbFactory, IDeb
         {
             familia.CuotaEspecialCents = especial;
         }
+        if (email is not null)
+        {
+            familia.Email = NormalizeEmail(email);
+        }
         db.Record(familia, SyncOp.Update);
         await db.SaveChangesAsync(ct);
 
         return new PadronResult(true, Id: id);
+    }
+
+    /// <summary>
+    /// Pide al servidor que envíe de nuevo el PIN de la familia (uno nuevo; el anterior deja de
+    /// servir). Funciona sin internet: sale cuando el equipo sincroniza.
+    /// </summary>
+    public async Task<PadronResult> ResendPinAsync(UserSession session, Guid id, CancellationToken ct = default)
+    {
+        EnsureAdmin(session);
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
+        var familia = await db.Set<LocalFamilia>().FindAsync([id], ct);
+        if (familia is null)
+        {
+            return PadronResult.Fail("Familia no encontrada.");
+        }
+        if (!familia.IsActive)
+        {
+            return PadronResult.Fail("La familia está dada de baja; reactívela antes de enviarle su PIN.");
+        }
+        if (string.IsNullOrWhiteSpace(familia.Email))
+        {
+            return PadronResult.Fail("La familia no tiene correo. Escríbalo y guarde para enviarle su PIN.");
+        }
+
+        familia.ResendPin = true;
+        familia.PinSentAt = null;
+        db.Record(familia, SyncOp.Update);
+        await db.SaveChangesAsync(ct);
+
+        return new PadronResult(true, Id: id, Notice: $"El PIN nuevo se enviará a {familia.Email}.");
     }
 
     // ---- Habitantes ----------------------------------------------------------------------
@@ -751,6 +790,25 @@ public class PadronDirectory(IDbContextFactory<SinaguaDbContext> dbFactory, IDeb
         _ => null,
     };
 
+    /// <summary>Correo de la familia: vacío se permite aquí (lo pide el formulario de alta); si se escribe, válido.</summary>
+    public static string? ValidateEmail(string? email)
+    {
+        var clean = NormalizeEmail(email);
+        return clean switch
+        {
+            null => null,
+            { Length: > 190 } => "El correo es demasiado largo.",
+            _ when !Registration.IsEmail(clean) || !clean.Contains('.', StringComparison.Ordinal) => "Escriba un correo válido, por ejemplo familia@gmail.com.",
+            _ => null,
+        };
+    }
+
+    public static string? NormalizeEmail(string? email)
+    {
+        var clean = email?.Trim().ToLowerInvariant();
+        return string.IsNullOrEmpty(clean) ? null : clean;
+    }
+
     public static string? ValidateFamilyName(string? name) => (name?.Length ?? 0) switch
     {
         0 => "El nombre de la familia es obligatorio.",
@@ -796,7 +854,8 @@ public class PadronDirectory(IDbContextFactory<SinaguaDbContext> dbFactory, IDeb
             Registration.Clean(form.GivenNames),
             Registration.Clean(form.PaternalSurname),
             Clean(form.MaternalSurname),
-            phone.Length == 0 ? null : phone);
+            phone.Length == 0 ? null : phone,
+            NormalizeEmail(form.Email));
     }
 
     // ---- Apoyo ---------------------------------------------------------------------------
