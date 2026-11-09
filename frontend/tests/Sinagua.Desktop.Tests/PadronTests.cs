@@ -156,6 +156,28 @@ public class PadronTests
     }
 
     [AvaloniaFact]
+    public async Task Viewing_a_family_shows_the_house_room_and_warns_when_full()
+    {
+        using var db = new TestDb();
+        var (vm, padron) = Create(db);
+        Assert.True((await padron.RegisterFamilyAsync(Admin, new FamilyRegistration(null, "Privada de San Miguelito", null, null, null,
+            new HabitanteForm("Martín", "Ramírez", "Méndez", null), PaqueteId: "p2", OtrosTitulares: [new HabitanteForm("Rosa", "Peña", null, null)]))).Success);
+        await vm.RefreshAsync();
+        var familias = vm.Familias;
+        familias.Selected = familias.Rows.First(r => r.Name == "Ramírez Méndez");
+        await WaitAsync(() => familias.EditCupo.Length > 0);
+        Assert.Equal("2 de 2 familias en la casa · Paquete 2", familias.EditCupo);
+        Assert.False(familias.EditCabeOtra);
+
+        await familias.AddFamilyHereCommand.ExecuteAsync(null);
+        Assert.True(familias.IsNew);
+        Assert.True(FormAlertViewModel.Current.IsOpen);
+        Assert.Equal("Ya no caben más familias", FormAlertViewModel.Current.Title);
+        Assert.Equal("Cambiar al Paquete 3", FormAlertViewModel.Current.ActionText);
+        FormAlertViewModel.Current.CloseCommand.Execute(null);
+    }
+
+    [AvaloniaFact]
     public async Task Same_address_shows_a_warning_that_must_be_confirmed()
     {
         using var db = new TestDb();

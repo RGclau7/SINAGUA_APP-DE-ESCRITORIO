@@ -8,6 +8,7 @@ use App\Models\AuditLog;
 use App\Models\Cargo;
 use App\Models\Community;
 use App\Models\Device;
+use App\Models\Familia;
 use App\Models\Pago;
 use App\Models\Roles;
 use App\Models\SyncChange;
@@ -232,6 +233,28 @@ class CobranzaTest extends TestCase
         $this->assertSame(1, Cargo::where('familia_id', $this->beto['familia'])->where('month', 11)->where('concept', 'cuota')->count());
         $this->assertSame('pagado', collect($this->getJson("/api/v1/cobranza/familias/{$this->beto['familia']}")->json('data'))
             ->firstWhere('month', 11)['status']);
+    }
+
+    public function test_paying_ahead_charges_the_package_price_and_only_to_the_family_that_pays_for_the_house(): void
+    {
+        // Como lo dejó abis: Paquete 1 $50, Paquete 2 $100; la cuota general del mes es otra.
+        $this->patchJson('/api/v1/ajustes', ['meses_adelanto' => 2, 'paquetes' => [
+            ['id' => 'p1', 'name' => 'Paquete 1', 'familias' => 1, 'cuota_cents' => 5000, 'activo' => true],
+            ['id' => 'p2', 'name' => 'Paquete 2', 'familias' => 2, 'cuota_cents' => 10000, 'activo' => true],
+        ]])->assertOk();
+        $martin = $this->postJson('/api/v1/padron/registro', [
+            'vivienda' => ['address' => 'Privada de San Miguelito', 'paquete_id' => 'p2'],
+            'titular' => ['given_names' => 'Martín', 'paternal_surname' => 'Ramírez', 'maternal_surname' => 'Méndez'],
+            'otros_titulares' => [['given_names' => 'Rosa', 'paternal_surname' => 'Peña']],
+        ])->assertCreated()->json('data');
+
+        $familias = Familia::where('vivienda_id', $martin['vivienda']['id'])->orderBy('name')->get();
+        [$paga, $otra] = [$familias[0], $familias[1]];
+
+        $this->postJson('/api/v1/pagos', ['familia_id' => $paga->id, 'cargo_ids' => [], 'advance' => [['year' => 2026, 'month' => 11]]])
+            ->assertCreated()->assertJsonPath('data.total_cents', 10000);
+        $this->postJson('/api/v1/pagos', ['familia_id' => $otra->id, 'cargo_ids' => [], 'advance' => [['year' => 2026, 'month' => 12]]])
+            ->assertStatus(422)->assertJsonPath('error.code', 'casa_paga_junta');
     }
 
     public function test_receipt_keeps_the_names_of_the_cobradores_of_that_moment(): void

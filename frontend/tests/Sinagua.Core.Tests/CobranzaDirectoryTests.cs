@@ -94,6 +94,33 @@ public sealed class CobranzaDirectoryTests : IDisposable
     }
 
     [Fact]
+    public async Task Martin_with_paquete_2_owes_the_package_price_not_the_general_cuota()
+    {
+        // Como lo dejó abis: Paquete 1 $50, Paquete 2 $100, Paquete 3 $150; la cuota general queda en $50.
+        await using (var db = _db.CreateDbContext())
+        {
+            db.Add(new Sinagua.Core.Comunidad.LocalAjustes
+            {
+                Id = _admin.CommunityId!.Value, CuotaCents = 5000, MesesAdelanto = 2,
+                CuotasJson = "[{\"valid_from\":\"2026-01-01\",\"amount_cents\":5000}]",
+                Paquetes = [new("p1", "Paquete 1", 1, 5000), new("p2", "Paquete 2", 2, 10000), new("p3", "Paquete 3", 3, 15000)],
+            });
+            await db.SaveChangesAsync();
+        }
+        var martin = (await _padron.RegisterFamilyAsync(_admin, new FamilyRegistration(null, "Privada de San Miguelito", "Atotonilco", null, null,
+            new HabitanteForm("Martín", "Ramírez", "Méndez", "4151111737"), PaqueteId: "p2"))).Id!.Value;
+        await _padron.CreateHabitanteAsync(_admin, martin, new HabitanteForm("Gabriel", "Aparicio", null, null));
+
+        // Sin mes generado todavía: el mes actual y los adelantos salen con el precio del Paquete 2.
+        var cells = await _cobranza.CellsAsync(_admin, martin);
+        Assert.NotEmpty(cells);
+        Assert.All(cells, c => Assert.Equal(10000, c.Cargo.AmountCents));
+        var paid = await _cobranza.PayAsync(_admin, martin, [cells[0].Cargo.Id]);
+        Assert.True(paid.Success, paid.Error);
+        Assert.Equal(10000, paid.Recibo!.TotalCents);
+    }
+
+    [Fact]
     public async Task Grid_shows_months_and_multas_and_payment_creates_a_receipt_with_folio()
     {
         await SeedAsync();

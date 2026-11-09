@@ -254,6 +254,19 @@ public class CobranzaDirectory(IDbContextFactory<SinaguaDbContext> dbFactory, Fo
             return [];
         }
 
+        // Casa con paquete: se paga una cuota por casa, a nombre de su familia titular, y con el precio
+        // del paquete (no la cuota general de la comunidad).
+        var vivienda = await db.Viviendas.AsNoTracking().FirstOrDefaultAsync(v => v.Id == familia.ViviendaId, ct);
+        var paquete = vivienda?.PaqueteId is { } pid ? ajustes.Paquetes.FirstOrDefault(p => p.Id == pid) : null;
+        if (paquete is not null)
+        {
+            var casa = await db.Familias.AsNoTracking().Where(f => f.ViviendaId == familia.ViviendaId && f.IsActive).ToListAsync(ct);
+            if (casa.Count > 1 && CuotasDirectory.FamiliaTitular(casa).Id != familia.Id)
+            {
+                return [];
+            }
+        }
+
         var now = _time.GetLocalNow();
         var meses = Math.Max(1, ajustes.PeriodicidadMeses);
         var currentStart = new DateTime(now.Year, Comunidad.Calendario.Inicio(now.Month, meses), 1);
@@ -268,6 +281,7 @@ public class CobranzaDirectory(IDbContextFactory<SinaguaDbContext> dbFactory, Fo
 
             var periodoId = CuotaIds.Periodo(community, month.Year, month.Month);
             var amount = familia.CuotaEspecialCents
+                ?? paquete?.CuotaCents
                 ?? (await db.Periodos.AsNoTracking().FirstOrDefaultAsync(p => p.Id == periodoId, ct))?.AmountCents
                 ?? Comunidad.AjustesDirectory.CuotaFor(ajustes, month.Year, month.Month)
                 ?? (await CuotasDirectory.CuotaForAsync(db, month.Year, month.Month, ct))?.AmountCents;

@@ -2,6 +2,8 @@
 
 namespace App\Cobranza;
 
+use App\Comunidad\Paquetes;
+use App\Models\Vivienda;
 use App\Auth\AccessRules;
 use App\Comunidad\AjustesService;
 use App\Comunidad\Calendario;
@@ -164,6 +166,17 @@ class CobranzaService
             throw new ApiException('too_far_ahead', "Solo se pueden pagar {$community->meses_adelanto} periodo(s) por adelantado.", 422);
         }
 
+        // Casa con paquete: una cuota por casa, a nombre de su familia titular y con el precio del paquete.
+        $vivienda = Vivienda::find($familia->vivienda_id);
+        $paquete = $vivienda?->paquete_id !== null ? Paquetes::find($community, $vivienda->paquete_id) : null;
+        if ($paquete !== null) {
+            $casa = Familia::where('vivienda_id', $familia->vivienda_id)->where('is_active', true)->get()->all();
+            usort($casa, fn ($x, $y) => strcmp($x->name, $y->name) ?: strcmp($x->id, $y->id));
+            if (count($casa) > 1 && $casa[0]->id !== $familia->id) {
+                throw new ApiException('casa_paga_junta', "La cuota de esta casa se paga a nombre de la familia {$casa[0]->name}.", 422);
+            }
+        }
+
         $periodoId = CuotasService::periodoId($familia->community_id, $year, $month);
         $cargoId = CuotasService::cargoId($periodoId, $familia->id);
         if (Cargo::whereKey($cargoId)->exists()) {
@@ -188,7 +201,7 @@ class CobranzaService
             'year' => $year,
             'month' => $month,
             'meses' => $periodo->meses ?? $meses,
-            'amount_cents' => $familia->cuota_especial_cents ?? $periodo->amount_cents,
+            'amount_cents' => $familia->cuota_especial_cents ?? $paquete['cuota_cents'] ?? $periodo->amount_cents,
         ])->save();
         app(CuotasPublisher::class)->publish($cargo, 'create');
     }

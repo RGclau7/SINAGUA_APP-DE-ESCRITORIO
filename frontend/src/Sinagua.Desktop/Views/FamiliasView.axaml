@@ -228,8 +228,27 @@
                         </ComboBox.ItemTemplate>
                     </ComboBox>
 
+                    <!-- Familias (titulares) en la casa: las que cuenta el paquete -->
+                    <Border Classes="listbox" Padding="12" Margin="0,6,0,8">
+                        <StackPanel Spacing="8">
+                            <Grid ColumnDefinitions="*,Auto">
+                                <TextBlock Classes="label" Text="FAMILIAS EN LA CASA" VerticalAlignment="Center" />
+                                <Border Grid.Column="1" Classes="pill" Classes.success="{Binding EditCabeOtra}" Classes.warning="{Binding !EditCabeOtra}">
+                                    <TextBlock Text="{Binding EditCupo}" />
+                                </Border>
+                            </Grid>
+                            <Button Classes="outline" Command="{Binding AddFamilyHereCommand}" IsVisible="{Binding SelectedIsActive}" HorizontalAlignment="Left">
+                                <StackPanel Orientation="Horizontal" Spacing="6">
+                                    <PathIcon Data="{StaticResource IconPlus}" Width="13" Height="13" />
+                                    <TextBlock Text="Agregar otra familia (otro titular) en esta casa" />
+                                </StackPanel>
+                            </Button>
+                            <TextBlock Classes="muted small" TextWrapping="Wrap" Text="El paquete cuenta familias (titulares). Los integrantes de abajo son las personas de esta familia y no cuentan para el paquete." />
+                        </StackPanel>
+                    </Border>
+
                     <Grid ColumnDefinitions="*,Auto" Margin="0,6,0,4">
-                        <TextBlock Classes="label" Text="INTEGRANTES" VerticalAlignment="Center" />
+                        <TextBlock Classes="label" Text="INTEGRANTES DE ESTA FAMILIA" VerticalAlignment="Center" />
                         <Button Grid.Column="1" Classes="ghost" Command="{Binding AddMemberCommand}" IsVisible="{Binding SelectedIsActive}">
                             <StackPanel Orientation="Horizontal" Spacing="6">
                                 <PathIcon Data="{StaticResource IconPersonAdd}" Width="14" Height="14" />

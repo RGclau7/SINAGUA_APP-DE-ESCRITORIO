@@ -277,7 +277,7 @@ public partial class FamiliasViewModel : PadronListViewModel
     {
         if (Selected is null)
         {
-            _ = LoadCasaAsync();
+            _casaLoad = LoadCasaAsync();
         }
     }
 
@@ -286,7 +286,7 @@ public partial class FamiliasViewModel : PadronListViewModel
         if (Selected is null)
         {
             _ = CheckSharedAddressAsync();
-            _ = LoadCasaAsync();
+            _casaLoad = LoadCasaAsync();
         }
     }
 
@@ -364,6 +364,43 @@ public partial class FamiliasViewModel : PadronListViewModel
         }
         FormHead = Members.FirstOrDefault(m => m.Id == row.Familia.HeadId);
         SharedWarning = null;
+
+        // Cuántas familias (titulares) hay en la casa y cuántas permite su paquete.
+        var casa = await Padron.CasaInfoAsync(row.Familia.ViviendaId);
+        var paquete = casa?.PaqueteId is { } pid ? (await Padron.ActivePaquetesAsync(pid)).FirstOrDefault(p => p.Id == pid) : null;
+        var viven = casa?.Titulares.Count ?? 1;
+        EditCupo = paquete is null ? $"{viven} {(viven == 1 ? "familia" : "familias")} en la casa"
+            : $"{viven} de {paquete.Familias} {(paquete.Familias == 1 ? "familia" : "familias")} en la casa · {paquete.Label.Split(" · ")[0]}";
+        EditCabeOtra = paquete is null || viven < paquete.Familias;
+    }
+
+    /// <summary>"1 de 2 familias en la casa · Paquete 2" (al ver una familia).</summary>
+    [ObservableProperty]
+    private string _editCupo = "";
+
+    [ObservableProperty]
+    private bool _editCabeOtra = true;
+
+    private Task _casaLoad = Task.CompletedTask;
+
+    /// <summary>
+    /// Otra familia (otro titular) en la casa de la familia que se está viendo. Si el paquete ya no
+    /// alcanza, se avisa y se ofrece ampliarlo.
+    /// </summary>
+    [RelayCommand]
+    private async Task AddFamilyHereAsync()
+    {
+        if (Selected is not { } row)
+        {
+            return;
+        }
+
+        await NewAtViviendaAsync(row.Familia.ViviendaId);
+        await _casaLoad;
+        if (FormPaquete is not null && IsFull)
+        {
+            WarnFull(null);
+        }
     }
 
     /// <summary>Viviendas activas para elegir (más la actual, aunque esté de baja).</summary>
@@ -419,6 +456,7 @@ public partial class FamiliasViewModel : PadronListViewModel
 
     private void ClearForm()
     {
+        OtrosTitulares.Clear();
         UsesNewAddress = true;
         FormAddress = "";
         FormNeighborhood = "";
@@ -433,7 +471,7 @@ public partial class FamiliasViewModel : PadronListViewModel
         Members.Clear();
         Titular = new TitularBlockViewModel();
         OtrosTitulares.Clear();
-        _ = LoadCasaAsync();
+        _casaLoad = LoadCasaAsync();
     }
 
     protected override void CloseForm()

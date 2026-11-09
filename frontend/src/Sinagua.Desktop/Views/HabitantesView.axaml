@@ -94,6 +94,7 @@
                 <TextBox Name="FormPhone" Text="{Binding FormPhone}" Watermark="415 123 4567" Margin="0,0,0,8" />
 
                 <TextBlock Classes="label" Text="Familia *" />
+                <TextBlock Classes="muted small" TextWrapping="Wrap" Text="Los integrantes son las personas de una familia; no cuentan para el paquete. Para otra familia en la misma casa, use Registrar familia." />
                 <c:SearchPicker Name="FormFamilia" ItemsSource="{Binding Familias}" SelectedItem="{Binding FormFamilia}" HorizontalAlignment="Stretch"
                                 Watermark="Escriba el nombre de la familia o el domicilio" Margin="0,0,0,8" />
                 <TextBlock Classes="muted small" TextWrapping="Wrap" Margin="0,0,0,8"
