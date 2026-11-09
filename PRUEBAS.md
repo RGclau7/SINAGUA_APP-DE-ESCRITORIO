@@ -499,3 +499,31 @@ pídeme que lo genere.)
 cd ~/Desktop/SINAGUA_ESCRITORIO/backend
 docker compose exec postgres psql -U postgres -d sinagua -c "select created_at, action, entity from audit_logs order by id desc limit 20"
 ```
+
+---
+
+## Perfiles y seguridad (rama perfiles-seguridad)
+
+Los correos de prueba (PIN de activación y códigos) se ven en **http://localhost:8025** (Mailpit);
+no salen a internet.
+
+**Superadministrador** (`superadmin@sinagua.test`), pantalla **Comunidades**:
+1. Botón **Mi PIN**: crea tu PIN de seguridad de 6 números (pide tu contraseña).
+2. Menú **⋮** de una comunidad › **Cambiar administrador**: elige a la persona, escribe tu PIN y
+   decide si el administrador anterior se desactiva o queda como cobrador. Prueba un PIN equivocado:
+   te dice cuántos intentos quedan; al quinto se bloquea 15 minutos.
+3. Menú **⋮** › **Activar / Desactivar comunidad**: desactivada, nadie de ella entra ni sincroniza.
+4. Menú **⋮** › **Dar de alta por correo**: nombre, correo y si será administrador o cobrador.
+   Abre Mailpit, copia el PIN y en la pantalla de entrar pulsa **Activar mi cuenta** (o abre el
+   enlace del correo). Pide contraseña nueva y una foto JPG o PNG.
+
+**Administrador**: la primera vez que entra en un equipo le llega un código al correo (Mailpit).
+En **Cuotas y paquetes › Cómo se cobra › Salidas del cobrador** pone el tope. En
+**Autorizaciones** genera el código para una salida grande del cobrador.
+
+**Cobrador**: en **Dinero › Salidas**, una salida mayor al tope pide el código del administrador
+(con internet). Menor al tope se guarda aunque no haya internet.
+
+Si el superadministrador olvida su PIN: `docker compose exec api php artisan sinagua:borrar-pin superadmin@sinagua.test`.
+
+Para la nube, ver [DESPLIEGUE-NUBE.md](DESPLIEGUE-NUBE.md).

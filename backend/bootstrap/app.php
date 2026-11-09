@@ -35,6 +35,12 @@ return Application::configure(basePath: dirname(__DIR__))
 
         $middleware->api(append: [SecurityHeaders::class]);
 
+        // En la nube la app va detrás del proxy de la plataforma (que pone HTTPS): se confía en él
+        // para que los enlaces y las cookies salgan con https. TRUSTED_PROXIES=* en producción.
+        if ($proxies = env('TRUSTED_PROXIES')) {
+            $middleware->trustProxies(at: $proxies === '*' ? '*' : explode(',', $proxies));
+        }
+
         $middleware->alias([
             'community' => SetCommunityContext::class,
             'superadmin' => EnsureSuperAdmin::class,
