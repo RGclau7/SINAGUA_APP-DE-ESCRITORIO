@@ -151,7 +151,7 @@
       "description": "Login con bcrypt + JWT HS256, renovación y casos de rechazo.",
       "item": [
         {
-          "name": "Login administrador sin código → pide código por correo",
+          "name": "Login administrador sin código (pide código por correo)",
           "event": [
             {
               "listen": "test",
@@ -307,7 +307,7 @@
           }
         },
         {
-          "name": "Login con contraseña incorrecta → 401",
+          "name": "Login con contraseña incorrecta (401)",
           "event": [
             {
               "listen": "test",
@@ -358,7 +358,7 @@
           }
         },
         {
-          "name": "Login sin datos → 422",
+          "name": "Login sin datos (422)",
           "event": [
             {
               "listen": "test",
@@ -409,7 +409,7 @@
           }
         },
         {
-          "name": "Sin token → 401",
+          "name": "Sin token (401)",
           "event": [
             {
               "listen": "test",
@@ -446,7 +446,7 @@
           }
         },
         {
-          "name": "Token alterado → 401",
+          "name": "Token alterado (401)",
           "event": [
             {
               "listen": "prerequest",
@@ -503,7 +503,7 @@
           }
         },
         {
-          "name": "Token con alg none → 401",
+          "name": "Token con alg none (401)",
           "event": [
             {
               "listen": "prerequest",
@@ -633,7 +633,7 @@
           }
         },
         {
-          "name": "Token viejo ya no sirve → 401",
+          "name": "Token viejo ya no sirve (401)",
           "event": [
             {
               "listen": "test",
@@ -900,7 +900,7 @@
           }
         },
         {
-          "name": "Familia inexistente → 404",
+          "name": "Familia inexistente (404)",
           "event": [
             {
               "listen": "test",
@@ -1234,7 +1234,7 @@
           }
         },
         {
-          "name": "Cobrar el mismo mes otra vez → 409",
+          "name": "Cobrar el mismo mes otra vez (409)",
           "event": [
             {
               "listen": "test",
@@ -1630,7 +1630,7 @@
           }
         },
         {
-          "name": "Entregar el mismo recibo otra vez → 409/422",
+          "name": "Entregar el mismo recibo otra vez (409/422)",
           "event": [
             {
               "listen": "test",
@@ -1714,7 +1714,7 @@
       "description": "Los movimientos de dinero no se borran: se anulan con motivo.",
       "item": [
         {
-          "name": "Anular ingreso sin motivo → 422",
+          "name": "Anular ingreso sin motivo (422)",
           "event": [
             {
               "listen": "test",
@@ -1884,7 +1884,7 @@
           }
         },
         {
-          "name": "Pedir verificación en segundo plano → 202",
+          "name": "Pedir verificación en segundo plano (202)",
           "event": [
             {
               "listen": "test",
@@ -1918,7 +1918,7 @@
           }
         },
         {
-          "name": "Pedirla otra vez (no duplica el trabajo) → 202",
+          "name": "Pedirla otra vez (no duplica el trabajo) (202)",
           "event": [
             {
               "listen": "test",
@@ -2072,7 +2072,7 @@
           }
         },
         {
-          "name": "Contraseña corta → 422",
+          "name": "Contraseña corta (422)",
           "event": [
             {
               "listen": "test",
@@ -2365,7 +2365,7 @@
           }
         },
         {
-          "name": "Superadmin no ve padrón → 403",
+          "name": "Superadmin no ve padrón (403)",
           "event": [
             {
               "listen": "test",
@@ -2408,7 +2408,7 @@
           }
         },
         {
-          "name": "Administrador no entra a /admin → 403",
+          "name": "Administrador no entra a /admin (403)",
           "event": [
             {
               "listen": "test",
@@ -2482,7 +2482,7 @@
           }
         },
         {
-          "name": "Token tras cerrar sesión → 401",
+          "name": "Token tras cerrar sesión (401)",
           "event": [
             {
               "listen": "test",

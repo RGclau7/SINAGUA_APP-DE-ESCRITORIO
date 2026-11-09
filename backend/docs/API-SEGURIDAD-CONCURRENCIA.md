@@ -24,7 +24,7 @@ Este documento explica cómo el backend de SINAGUA cumple tres requisitos y cóm
 
 ### Usar la colección
 
-1. En Postman: **Import** → arrastre los dos archivos de `docs/postman/`.
+1. En Postman: pulse **Import** y arrastre los dos archivos de `docs/postman/`.
 2. Elija el entorno **SINAGUA-local** (arriba a la derecha).
 3. Con el backend levantado y los datos de prueba cargados
    (`docker compose exec api php artisan db:seed --class=DemoSeeder`), abra la colección y pulse
