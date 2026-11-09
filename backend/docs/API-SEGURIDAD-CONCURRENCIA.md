@@ -139,6 +139,25 @@ docker compose exec -e DB_CONNECTION=pgsql -e DB_HOST=postgres -e DB_DATABASE=si
 
 En PostgreSQL corren las 210 pruebas, incluidas las de concurrencia real y Row-Level Security.
 
+### En GitHub Actions
+
+Como el administrador entra con un código por correo, el paso de Newman necesita Mailpit. En
+`.github/workflows/ci.yml`, dentro de `services:` (junto a `postgres`):
+
+```yaml
+      mailpit:
+        image: axllent/mailpit:latest
+        ports: ["1025:1025", "8025:8025"]
+```
+
+Y en el paso *Colección de Postman (Newman)*, dentro de `env:`:
+
+```yaml
+          MAIL_MAILER: smtp
+          MAIL_HOST: 127.0.0.1
+          MAIL_PORT: 1025
+```
+
 ## Después de bajar esta rama
 
 ```bash
