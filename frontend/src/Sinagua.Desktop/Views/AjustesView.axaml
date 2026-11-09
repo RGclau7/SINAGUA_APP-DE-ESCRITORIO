@@ -12,6 +12,17 @@
     <Grid ColumnDefinitions="*,336">
         <ScrollViewer>
             <StackPanel Margin="28,24,8,24" Spacing="16">
+                <!-- Empezar desde cero: los pasos en orden -->
+                <Border Classes="card summary" IsVisible="{Binding NeedsSetup}">
+                    <StackPanel Spacing="8">
+                        <TextBlock Classes="h2" Text="Empiece aquí: todavía no se ha configurado cómo se cobra" FontSize="16" TextWrapping="Wrap" />
+                        <TextBlock TextWrapping="Wrap" Text="1. Abajo, en Paquetes de casa, ponga cuánto paga al mes cada paquete." />
+                        <TextBlock TextWrapping="Wrap" Text="2. Marque los días del mes en que se recibe el pago y, si hay, la multa y los pagos adelantados." />
+                        <TextBlock TextWrapping="Wrap" Text="3. Revise «Así quedará» a la derecha y pulse Guardar cómo se cobra (también guarda los paquetes)." />
+                        <TextBlock Classes="muted small" TextWrapping="Wrap" Text="Si falta algo, la app le dirá qué es antes de guardar." />
+                    </StackPanel>
+                </Border>
+
                 <Border Classes="okbox" IsVisible="{Binding Notice, Converter={x:Static ObjectConverters.IsNotNull}}">
                     <TextBlock Text="{Binding Notice}" TextWrapping="Wrap" />
                 </Border>
@@ -54,7 +65,7 @@
                         <StackPanel Spacing="8">
                             <TextBlock Classes="label" Text="Días de pago del mes" />
                             <Grid ColumnDefinitions="Auto,24,Auto">
-                                <ItemsControl ItemsSource="{Binding Days}" IsEnabled="{Binding CanEdit}">
+                                <ItemsControl Name="PayDays" ItemsSource="{Binding Days}" IsEnabled="{Binding CanEdit}">
                                     <ItemsControl.ItemsPanel>
                                         <ItemsPanelTemplate>
                                             <UniformGrid Columns="7" HorizontalAlignment="Left" />

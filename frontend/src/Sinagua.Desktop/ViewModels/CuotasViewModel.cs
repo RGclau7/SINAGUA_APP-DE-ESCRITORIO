@@ -1023,6 +1023,10 @@ public partial class AjustesViewModel : CuotasPageViewModel
     [ObservableProperty]
     private string _summary = "";
 
+    /// <summary>Todavía no se configura: sin días de pago o con paquetes sin precio.</summary>
+    [ObservableProperty]
+    private bool _needsSetup;
+
     [ObservableProperty]
     private string _cobradores = "";
 
@@ -1112,6 +1116,7 @@ public partial class AjustesViewModel : CuotasPageViewModel
         FormMulta = a.MultaCents == 0 ? "0" : (a.MultaCents / 100m).ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
         FormAdelanto = Math.Clamp(a.MesesAdelanto, 0, 12);
         Summary = Sinagua.Core.Comunidad.AjustesDirectory.Describe(a);
+        NeedsSetup = a.DiasPago.Count == 0 || a.Paquetes.Any(p => p.Activo && p.CuotaCents is null);
         Paquetes.Clear();
         foreach (var p in a.Paquetes)
         {
@@ -1180,10 +1185,14 @@ public partial class AjustesViewModel : CuotasPageViewModel
             list.Add(new Sinagua.Core.Comunidad.Paquete(row.Id, row.Name, row.Familias, cuota, row.Activo));
         }
 
+        // Lo que no se guardó de arriba (días, multa…) no se pierde al recargar.
+        var keep = (FormPeriodicidad, Days.Where(d => d.IsChecked).Select(d => d.Day).ToList(), FueraSi, FormMulta, FormAdelanto);
         var result = await _ajustes.UpdatePaquetesAsync(_session, list);
         if (await DoneAsync(result.Success, result.Error, "Listo: paquetes guardados.", close: false))
         {
             await RefreshAsync();
+            (FormPeriodicidad, var dias, FueraSi, FormMulta, FormAdelanto) = keep;
+            SetDays(d => dias.Contains(d));
         }
     }
 
@@ -1193,6 +1202,31 @@ public partial class AjustesViewModel : CuotasPageViewModel
         if (_ajustes is null)
         {
             return;
+        }
+
+        var check = FormCheck.New()
+            .When(!Days.Any(d => d.IsChecked), "PayDays", "Marque los días del mes en que se recibe el pago.");
+        foreach (var row in Paquetes.Where(r => r.Activo && string.IsNullOrWhiteSpace(r.Cuota)))
+        {
+            check.When(true, row.CuotaField, $"Ponga la cuota al mes de «{row.Name.Trim()}» (abajo, en Paquetes de casa).");
+        }
+        if (check.Warn())
+        {
+            Message = check.First;
+            return;
+        }
+
+        // Si cambió los paquetes y no pulsó "Guardar paquetes", se guardan primero.
+        var stored = (await _ajustes.GetAsync()).Paquetes;
+        var unsaved = Paquetes.Count != stored.Count || Paquetes.Any(r => stored.FirstOrDefault(p => p.Id == r.Id) is not { } sp
+            || sp.Name != r.Name.Trim() || sp.Familias != r.Familias || sp.Activo != r.Activo || sp.CuotaCents != CuotasDirectory.ParseMoney(r.Cuota));
+        if (unsaved)
+        {
+            await SavePaquetesAsync();
+            if (Message is not null)
+            {
+                return;
+            }
         }
 
         var result = await _ajustes.UpdateAsync(_session, "", FormPeriodicidad.Meses, [.. Days.Where(d => d.IsChecked).Select(d => d.Day)],

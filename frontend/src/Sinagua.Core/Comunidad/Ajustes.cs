@@ -272,6 +272,10 @@ public class AjustesDirectory(IDbContextFactory<SinaguaDbContext> dbFactory)
         var multa = a.MultaCents > 0 ? $"Si no paga a tiempo, multa de {PadronDirectory.Money(a.MultaCents)}." : "Sin multa por atraso.";
         var fuera = a.CobroFueraDeDias ? "" : " Fuera de esos días no se cobra.";
         var adelanto = a.MesesAdelanto == 0 ? "No se paga por adelantado." : a.MesesAdelanto == 1 ? "Se puede adelantar 1 periodo." : $"Se pueden adelantar hasta {a.MesesAdelanto} periodos.";
+        if (a.DiasPago.Count == 0)
+        {
+            return $"Se cobra {cada}. Todavía no hay días de pago marcados. {multa} {adelanto}";
+        }
         return $"Se cobra {cada}, {dias} de cada mes.{fuera} {multa} {adelanto}";
     }
 

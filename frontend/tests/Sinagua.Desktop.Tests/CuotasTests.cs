@@ -259,4 +259,57 @@ public class CuotasTests
         Assert.Equal([5, 20], saved.DiasPago);
         Assert.False(saved.CobroFueraDeDias);
     }
+
+    [AvaloniaFact]
+    public async Task Starting_from_zero_guides_and_saves_packages_and_how_to_collect_together()
+    {
+        using var db = new TestDb();
+        await using (var ctx = db.CreateDbContext())
+        {
+            ctx.Ajustes.Add(new Sinagua.Core.Comunidad.LocalAjustes { Id = Admin.CommunityId!.Value, DiasPago = [], MesesAdelanto = 0 });
+            await ctx.SaveChangesAsync();
+        }
+        var api = new FakeApi { Offline = true };
+        var connectivity = new ConnectivityMonitor(api);
+        var sync = new SyncService(db, api, []);
+        var connection = new ConnectionStatusViewModel(connectivity, sync, new SyncScheduler(sync, connectivity));
+        var vm = new CuotasViewModel(new CuotasDirectory(db), new MovementVoider(db), new PadronDirectory(db, new NoDebts()), Admin, connection, sync,
+            new Sinagua.Core.Comunidad.AjustesDirectory(db));
+        await vm.RefreshAsync();
+        var a = vm.Ajustes;
+        Assert.True(a.NeedsSetup);
+        Assert.Equal("Se cobra cada mes. Todavía no hay días de pago marcados. Sin multa por atraso. No se paga por adelantado.", a.Preview);
+        if (Environment.GetEnvironmentVariable("SINAGUA_SNAPSHOTS") is { } dir)
+        {
+            foreach (var (mode, suffix) in new[] { (Avalonia.Styling.ThemeVariant.Light, "claro"), (Avalonia.Styling.ThemeVariant.Dark, "oscuro") })
+            {
+                Avalonia.Application.Current!.RequestedThemeVariant = mode;
+                var w = new Avalonia.Controls.Window { Content = new Sinagua.Desktop.Views.AjustesView { DataContext = a }, Width = 1366, Height = 768 };
+                w.Show();
+                Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                Avalonia.Headless.AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+                Directory.CreateDirectory(dir);
+                Avalonia.Headless.HeadlessWindowExtensions.CaptureRenderedFrame(w)?.Save(Path.Combine(dir, $"cuotas-desde-cero-{suffix}.png"));
+                w.Close();
+            }
+            Avalonia.Application.Current!.RequestedThemeVariant = Avalonia.Styling.ThemeVariant.Light;
+        }
+
+        await a.SaveCommand.ExecuteAsync(null);
+        Assert.True(FormAlertViewModel.Current.IsOpen);
+        Assert.Equal(["PayDays", a.Paquetes[0].CuotaField, a.Paquetes[1].CuotaField, a.Paquetes[2].CuotaField],
+            FormAlertViewModel.Current.Issues.Select(i => i.Field));
+        FormAlertViewModel.Current.CloseCommand.Execute(null);
+
+        a.Days1To10Command.Execute(null);
+        a.Paquetes[0].Cuota = "150";
+        a.Paquetes[1].Cuota = "250";
+        a.Paquetes[2].Activo = false;
+        await a.SaveCommand.ExecuteAsync(null);
+        Assert.Null(a.Message);
+        Assert.False(a.NeedsSetup);
+        var saved = await new Sinagua.Core.Comunidad.AjustesDirectory(db).GetAsync();
+        Assert.Equal(10, saved.DiasPago.Count);
+        Assert.Equal([15000L, 25000L], saved.Paquetes.Where(p => p.Activo).Select(p => p.CuotaCents!.Value));
+    }
 }
