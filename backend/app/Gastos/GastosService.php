@@ -2,6 +2,7 @@
 
 namespace App\Gastos;
 
+use App\Autorizaciones\AutorizacionesService;
 use App\Exceptions\ApiException;
 use App\Models\AuditLog;
 use App\Models\CategoriaIngreso;
@@ -13,6 +14,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Support\Str;
 
 /**
  * Gastos (M9): el administrador registra lo que sale y elige de qué fondo. La usan la API REST y
@@ -51,6 +53,7 @@ class GastosService
             'amount_cents' => ['required', 'integer', 'min:1', 'max:'.self::MAX_AMOUNT_CENTS],
             'spent_on' => ['required', 'date_format:Y-m-d'],
             'note' => ['nullable', 'string', 'max:255'],
+            'autorizacion_id' => ['nullable', 'uuid'],
         ], [
             'concepto.required' => 'Escriba en qué se gastó.',
             'concepto.min' => 'Escriba en qué se gastó.',
@@ -73,9 +76,11 @@ class GastosService
         }
 
         $gasto = new Gasto;
-        if ($id !== null) {
-            $gasto->id = $id;
-        }
+        $gasto->id = $id ?? (string) Str::uuid();
+
+        // Fase 3: un gasto del cobrador que pasa el tope necesita una autorización ya canjeada.
+        $autorizacion = app(AutorizacionesService::class)->paraGasto($actor, $gasto->id, (int) $v['amount_cents'], $v['autorizacion_id'] ?? null);
+
         $note = trim(preg_replace('/\s+/', ' ', (string) ($v['note'] ?? '')));
         $gasto->forceFill([
             'fondo_id' => $fondo?->id,
@@ -85,6 +90,7 @@ class GastosService
             'note' => $note === '' ? null : $note,
             'recorded_by' => $actor->id,
             'device_id' => $deviceId,
+            'autorizacion_id' => $autorizacion?->id,
         ])->save();
 
         $fondoName = $fondo?->name ?? Fondos::CUOTAS;
@@ -93,8 +99,19 @@ class GastosService
             'device_id' => $deviceId,
             'entity' => Gasto::ENTITY,
             'entity_id' => $gasto->id,
-            'data' => ['concepto' => $gasto->concepto, 'fondo' => $fondoName, 'amount_cents' => $gasto->amount_cents, 'spent_on' => $v['spent_on']],
+            'data' => ['concepto' => $gasto->concepto, 'fondo' => $fondoName, 'amount_cents' => $gasto->amount_cents, 'spent_on' => $v['spent_on'],
+                ...($autorizacion === null ? [] : ['autorizacion_id' => $autorizacion->id, 'autorizado_por' => $autorizacion->autor?->name])],
         ]);
+        if ($autorizacion !== null) {
+            AuditLog::record('autorizacion.used', [
+                'user_id' => $actor->id,
+                'device_id' => $deviceId,
+                'entity' => 'autorizaciones_egreso',
+                'entity_id' => $autorizacion->id,
+                'data' => ['gasto_id' => $gasto->id, 'concepto' => $gasto->concepto, 'amount_cents' => $gasto->amount_cents,
+                    'autorizado_por' => $autorizacion->autor?->name, 'cobrador' => $actor->name],
+            ]);
+        }
 
         // Sin conexión no se puede impedir: se registra y se avisa si el fondo quedó en negativo.
         $saldo = Fondos::saldoCents($fondo?->id);
@@ -166,6 +183,7 @@ class GastosService
             'has_comprobante' => $g->comprobante_path !== null,
             'comprobante_mime' => $g->comprobante_mime,
             'recorded_by' => $g->recorded_by,
+            'autorizacion_id' => $g->autorizacion_id,
             'voided_at' => $g->voided_at?->toIso8601String(),
             'voided_by' => $g->voided_by,
             'void_reason' => $g->void_reason,

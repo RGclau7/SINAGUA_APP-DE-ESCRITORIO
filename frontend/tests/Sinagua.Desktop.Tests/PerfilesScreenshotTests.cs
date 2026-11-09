@@ -184,6 +184,64 @@ public class PerfilesScreenshotTests
         Save(app.Window, "perfiles-registrar-comunidad-claro");
     }
 
+    [AvaloniaFact]
+    public async Task Cobrador_expense_over_the_limit_and_admin_authorizations()
+    {
+        using var app = Start();
+        app.Theme.SetModeCommand.Execute(ThemeMode.Light);
+        var admin = new UserSession(Guid.NewGuid(), "Guadalupe Martínez", "lupita@sanisidro.mx", Panels.Admin, [Panels.Admin], app.Api.CommunityId, "San Isidro", false);
+        await IngresosTests.SeedAsync(app.Db, admin);
+        await using (var ctx = app.Db.CreateDbContext())
+        {
+            ctx.Add(new Sinagua.Core.Comunidad.LocalAjustes { Id = app.Api.CommunityId, CommunityName = "San Isidro", TopeEgresoCents = 50000, DiasPago = [1, 2, 3, 4, 5],
+                Paquetes = [new Sinagua.Core.Comunidad.Paquete("p1", "Paquete 1", 1, 15000)] });
+            await ctx.SaveChangesAsync();
+        }
+
+        // Cobrador: salida de más del tope.
+        var shell = await LoginAsync(app, "juan@sanisidro.mx", "cobrador");
+        shell.SelectedModule = shell.Modules.First(m => m.Title == ModuleViewModel.DineroKey);
+        var dinero = Assert.IsType<DineroViewModel>(shell.CurrentContent);
+        dinero.IsSalidas = true;
+        await dinero.Salidas.RefreshAsync();
+        dinero.Salidas.NewGastoCommand.Execute(null);
+        dinero.Salidas.FormFondo = dinero.Salidas.FondoOptions.First(f => f.Name == "Renta del salón");
+        dinero.Salidas.FormConcepto = "Refacción de la bomba";
+        dinero.Salidas.FormAmount = "750";
+        dinero.Salidas.FormCodigo = "482913";
+        await Task.Delay(300);
+        Save(app.Window, "perfiles-cobrador-salida-sobre-tope-claro");
+        await shell.LogoutCommand.ExecuteAsync(null);
+        Dispatcher.UIThread.RunJobs();
+
+        // Administrador: Autorizaciones y el tope en Cómo se cobra.
+        var adminShell = await LoginAsync(app, "admin@sanisidro.mx", "administrador");
+        adminShell.SelectedModule = adminShell.Modules.First(m => m.Title == ModuleViewModel.AutorizacionesKey);
+        var autorizaciones = Assert.IsType<AutorizacionesViewModel>(adminShell.CurrentContent);
+        app.Api.Autorizaciones.Add(new AutorizacionInfo(Guid.NewGuid(), Guid.NewGuid(), "Juan Pérez Gómez", 120000, "Refacción de la bomba", "usada",
+            DateTimeOffset.Now.AddHours(-2), DateTimeOffset.Now.AddHours(-3), "Guadalupe Martínez", DateTimeOffset.Now.AddHours(-2.5), 98000, Guid.NewGuid()));
+        app.Api.Autorizaciones.Add(new AutorizacionInfo(Guid.NewGuid(), Guid.NewGuid(), "Juan Pérez Gómez", 60000, "Cloro", "vencida",
+            DateTimeOffset.Now.AddDays(-1), DateTimeOffset.Now.AddDays(-1).AddMinutes(-30), "Guadalupe Martínez", null, null, null));
+        await autorizaciones.RefreshAsync();
+        Save(app.Window, "perfiles-autorizaciones-claro");
+        autorizaciones.NewCommand.Execute(null);
+        autorizaciones.FormMonto = "1200";
+        autorizaciones.FormMotivo = "Refacción de la bomba";
+        await autorizaciones.GenerateCommand.ExecuteAsync(null);
+        await Task.Delay(300);
+        Save(app.Window, "perfiles-autorizacion-codigo-claro");
+        autorizaciones.CloseFormCommand.Execute(null);
+
+        adminShell.SelectedModule = adminShell.Modules.First(m => m.Title == ModuleViewModel.CuotasKey);
+        var cuotas = Assert.IsType<CuotasViewModel>(adminShell.CurrentContent);
+        cuotas.IsAjustes = true;
+        await cuotas.Ajustes.RefreshAsync();
+        Dispatcher.UIThread.RunJobs();
+        var scroll = app.Window.GetVisualDescendants().OfType<TextBox>().FirstOrDefault(t => t.Name == "FormTope");
+        scroll?.BringIntoView();
+        Save(app.Window, "perfiles-ajustes-tope-claro");
+    }
+
     internal static void Save(Window window, string name, TopLevel? popup = null)
     {
         var dir = Environment.GetEnvironmentVariable("SINAGUA_SNAPSHOTS");

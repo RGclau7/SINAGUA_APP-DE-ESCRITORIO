@@ -58,12 +58,15 @@ class PermissionsTest extends TestCase
         $this->assertTrue($this->admin->can(Permissions::BITACORA_CONSULTAR));
         $this->assertFalse($this->admin->can(Permissions::COMUNIDADES_GESTIONAR));
 
-        foreach ([Permissions::USUARIOS_GESTIONAR, Permissions::DINERO_CONFIRMAR, Permissions::INGRESOS_GASTOS_REGISTRAR,
+        foreach ([Permissions::USUARIOS_GESTIONAR, Permissions::DINERO_CONFIRMAR, Permissions::EGRESOS_AUTORIZAR,
             Permissions::MOVIMIENTOS_ANULAR, Permissions::BITACORA_CONSULTAR, Permissions::PADRON_GESTIONAR] as $permission) {
             $this->assertFalse($this->cobrador->can($permission), "El cobrador no debe tener {$permission}");
         }
         // La gente va con el cobrador a pagar: cobra a cualquier titular.
         $this->assertTrue($this->cobrador->can(Permissions::COBROS_REGISTRAR));
+        // Fase 3: registra entradas y salidas (las que pasan el tope, con código del administrador).
+        $this->assertTrue($this->cobrador->can(Permissions::INGRESOS_GASTOS_REGISTRAR));
+        $this->assertTrue($this->admin->can(Permissions::EGRESOS_AUTORIZAR));
 
         $this->assertSame([], $this->habitante->getAllPermissions()->pluck('name')->all());
     }

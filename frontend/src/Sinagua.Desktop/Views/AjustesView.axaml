@@ -117,6 +117,29 @@
                     </StackPanel>
                 </Border>
 
+                <!-- Tope de salidas del cobrador -->
+                <Border Classes="card">
+                    <StackPanel Spacing="16">
+                        <Grid ColumnDefinitions="Auto,*">
+                            <Border Classes="sectionicon">
+                                <PathIcon Data="{StaticResource IconShieldCheck}" Width="16" Height="16" />
+                            </Border>
+                            <StackPanel Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Center">
+                                <TextBlock Classes="h2" Text="Salidas del cobrador" FontSize="16" />
+                                <TextBlock Classes="muted small" TextWrapping="Wrap" Text="{Binding TopeHint}" />
+                            </StackPanel>
+                        </Grid>
+                        <StackPanel Spacing="6" Width="240" HorizontalAlignment="Left">
+                            <TextBlock Classes="label" Text="Tope sin autorización" />
+                            <TextBox Name="FormTope" Text="{Binding FormTope}" Watermark="Vacío = sin tope" IsEnabled="{Binding CanEdit}">
+                                <TextBox.InnerLeftContent>
+                                    <TextBlock Text="$" Classes="muted" VerticalAlignment="Center" Margin="10,0,0,0" />
+                                </TextBox.InnerLeftContent>
+                            </TextBox>
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
+
                 <!-- Paquetes de casa -->
                 <Border Classes="card">
                     <StackPanel Spacing="16">

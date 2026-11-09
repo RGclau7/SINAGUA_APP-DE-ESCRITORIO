@@ -39,6 +39,9 @@ public class LocalGasto : VoidableMovement
 
     public Guid RecordedBy { get; set; }
 
+    /// <summary>Autorización del administrador (gasto del cobrador que pasó el tope).</summary>
+    public Guid? AutorizacionId { get; set; }
+
     /// <summary>El servidor ya tiene el comprobante.</summary>
     [JsonIgnore]
     public bool HasComprobante { get; set; }
@@ -148,8 +151,10 @@ public class GastosDirectory(IDbContextFactory<SinaguaDbContext> dbFactory, Comp
     }
 
     /// <summary>Registra un gasto; el comprobante (foto o PDF) es opcional y se puede agregar después.</summary>
+    /// <param name="gastoId">Id del gasto (si ya se canjeó una autorización para él).</param>
+    /// <param name="autorizacionId">Autorización del administrador ya canjeada (gasto del cobrador que pasa el tope).</param>
     public async Task<GastoResult> RegisterAsync(UserSession session, Guid? fondoId, string? concepto, string? amount, DateOnly? spentOn,
-        string? note, string? comprobante = null, CancellationToken ct = default)
+        string? note, string? comprobante = null, CancellationToken ct = default, Guid? gastoId = null, Guid? autorizacionId = null)
     {
         EnsureAdmin(session);
         var cleanConcepto = Registration.Clean(concepto);
@@ -198,9 +203,16 @@ public class GastosDirectory(IDbContextFactory<SinaguaDbContext> dbFactory, Comp
         {
             return GastoResult.Fail($"En {fondo.Name} solo hay {PadronDirectory.Money(fondo.SaldoCents)}; no alcanza para este gasto.");
         }
+        var tope = (await db.Set<Comunidad.LocalAjustes>().AsNoTracking().FirstOrDefaultAsync(ct))?.TopeEgresoCents;
+        if (NeedsAuthorization(session, tope, cents.Value) && autorizacionId is null)
+        {
+            return GastoResult.Fail($"Este gasto pasa del tope de {PadronDirectory.Money(tope!.Value)}: necesita el código de autorización del administrador.");
+        }
 
         var gasto = new LocalGasto
         {
+            Id = gastoId ?? Guid.NewGuid(),
+            AutorizacionId = autorizacionId,
             FondoId = fondoId,
             Concepto = cleanConcepto,
             AmountCents = cents.Value,
@@ -271,13 +283,25 @@ public class GastosDirectory(IDbContextFactory<SinaguaDbContext> dbFactory, Comp
     /// <summary>"2026-10-07" → "07/10/2026".</summary>
     public static string DateLabel(string date) => IngresosDirectory.DateLabel(date);
 
+    /// <summary>El administrador y el cobrador registran salidas (el cobrador, con tope).</summary>
     private static void EnsureAdmin(UserSession session)
     {
-        if (session.Panel != Panels.Admin)
+        if (session.Panel is not (Panels.Admin or Panels.Cobrador))
         {
-            throw new UnauthorizedAccessException("Solo el administrador registra gastos.");
+            throw new UnauthorizedAccessException("Solo el administrador o el cobrador registran gastos.");
         }
     }
+
+    /// <summary>Tope de salidas del cobrador sin autorización (null = sin tope).</summary>
+    public async Task<long?> TopeEgresoAsync(CancellationToken ct = default)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
+        return (await db.Set<Comunidad.LocalAjustes>().AsNoTracking().FirstOrDefaultAsync(ct))?.TopeEgresoCents;
+    }
+
+    /// <summary>¿Este monto necesita el código del administrador? Solo para el cobrador y sobre el tope.</summary>
+    public static bool NeedsAuthorization(UserSession session, long? tope, long cents)
+        => session.Panel == Panels.Cobrador && tope is { } t && cents > t;
 }
 
 /// <summary>Carpeta del equipo donde se guardan las fotos y PDF de los comprobantes.</summary>

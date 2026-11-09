@@ -34,6 +34,7 @@ public class UsersChangeApplier : IChangeApplier
         user.Email = payload.GetProperty("email").GetString() ?? "";
         user.Role = payload.GetProperty("role").GetString() ?? "";
         user.IsActive = payload.GetProperty("is_active").GetBoolean();
+        user.IsPending = payload.TryGetProperty("status", out var status) && status.ValueKind == System.Text.Json.JsonValueKind.String && status.GetString() == "pending";
         user.LastLoginAt = payload.TryGetProperty("last_login_at", out var last) && last.ValueKind == JsonValueKind.String
             ? last.GetDateTimeOffset()
             : null;

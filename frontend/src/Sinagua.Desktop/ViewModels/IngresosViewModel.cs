@@ -202,6 +202,13 @@ public partial class IngresosViewModel : ViewModelBase
 
     public bool HasNoCategorias => !HasCategorias;
 
+    /// <summary>Los fondos (categorías) los crea y cambia solo el administrador.</summary>
+    public bool IsAdmin => _session.Panel == Panels.Admin;
+
+    public bool CanCreateFirstCategoria => IsAdmin && HasNoCategorias;
+
+    public bool CanEditCategoria => IsAdmin && SelectedCategoria?.CanEdit == true;
+
     public bool IsFormOpen
     {
         get => Form != IngresosForm.None;
@@ -221,7 +228,7 @@ public partial class IngresosViewModel : ViewModelBase
 
     public bool HasMessage => Message is not null;
 
-    public bool CanVoid => Form == IngresosForm.Ingreso && Selected is { IsVoided: false };
+    public bool CanVoid => Form == IngresosForm.Ingreso && Selected is { IsVoided: false } && IsAdmin;
 
     public string? EditingSaldo => EditingCategoria is { } c ? $"En este fondo hay {c.Saldo} ({c.Detalle})." : null;
 
@@ -245,6 +252,7 @@ public partial class IngresosViewModel : ViewModelBase
 
     partial void OnSelectedCategoriaChanged(CategoriaCardViewModel? value)
     {
+        OnPropertyChanged(nameof(CanEditCategoria));
         if (_refreshing)
         {
             return;
@@ -315,6 +323,7 @@ public partial class IngresosViewModel : ViewModelBase
         _refreshing = false;
         OnPropertyChanged(nameof(HasCategorias));
         OnPropertyChanged(nameof(HasNoCategorias));
+        OnPropertyChanged(nameof(CanCreateFirstCategoria));
 
         var page = await _ingresos.ListAsync(_session, SelectedCategoria?.Id, Search, Page);
         var selectedId = Selected?.Row.Ingreso.Id;

@@ -1030,6 +1030,15 @@ public partial class AjustesViewModel : CuotasPageViewModel
     [ObservableProperty]
     private string _cobradores = "";
 
+    /// <summary>Tope de salidas del cobrador sin autorización (vacío = sin tope).</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(TopeHint))]
+    private string _formTope = "";
+
+    public string TopeHint => CuotasDirectory.ParseMoney(FormTope) is { } t
+        ? $"Si un cobrador registra una salida de más de {PadronDirectory.Money(t)}, necesitará un código que usted genera en Autorizaciones."
+        : "Sin tope: los cobradores registran salidas de cualquier monto.";
+
     /// <summary>Paquetes de casa: cuántas familias caben y cuánto se paga al mes.</summary>
     public ObservableCollection<PaqueteRowViewModel> Paquetes { get; } = [];
 
@@ -1115,6 +1124,7 @@ public partial class AjustesViewModel : CuotasPageViewModel
         FueraSi = a.CobroFueraDeDias;
         FormMulta = a.MultaCents == 0 ? "0" : (a.MultaCents / 100m).ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
         FormAdelanto = Math.Clamp(a.MesesAdelanto, 0, 12);
+        FormTope = a.TopeEgresoCents is { } t ? (t / 100m).ToString("0.##", System.Globalization.CultureInfo.InvariantCulture) : "";
         Summary = Sinagua.Core.Comunidad.AjustesDirectory.Describe(a);
         NeedsSetup = a.DiasPago.Count == 0 || a.Paquetes.Any(p => p.Activo && p.CuotaCents is null);
         Paquetes.Clear();
@@ -1230,7 +1240,7 @@ public partial class AjustesViewModel : CuotasPageViewModel
         }
 
         var result = await _ajustes.UpdateAsync(_session, "", FormPeriodicidad.Meses, [.. Days.Where(d => d.IsChecked).Select(d => d.Day)],
-            FueraSi, FormMulta, FormAdelanto);
+            FueraSi, FormMulta, FormAdelanto, FormTope);
         if (await DoneAsync(result.Success, result.Error, "Listo: así se cobrará en la comunidad.", close: false))
         {
             Summary = Preview;

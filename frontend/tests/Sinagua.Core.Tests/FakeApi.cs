@@ -113,6 +113,46 @@ public class FakeApi : ISinaguaApi
         return Task.FromResult(new ActivateAccountResponse(true, request.Email, "Usuario " + request.Email));
     }
 
+    // Autorizaciones de salidas del cobrador (Fase 3).
+    public string? AutorizacionCodigo { get; set; }
+
+    public long AutorizacionMax { get; set; } = 100_000;
+
+    public List<RedeemAutorizacionRequest> Redeemed { get; } = [];
+
+    public List<CreateAutorizacionRequest> AutorizacionesCreadas { get; } = [];
+
+    public Task<AutorizacionInfo> RedeemAutorizacionAsync(RedeemAutorizacionRequest request, CancellationToken ct = default)
+    {
+        ThrowIfOffline();
+        if (request.Codigo != AutorizacionCodigo)
+        {
+            throw new ApiException(System.Net.HttpStatusCode.UnprocessableEntity, "autorizacion_invalida", "El código de autorización no es correcto o ya se usó.");
+        }
+        AutorizacionCodigo = null;
+        Redeemed.Add(request);
+        return Task.FromResult(new AutorizacionInfo(Guid.NewGuid(), Guid.NewGuid(), "Juan", AutorizacionMax, null, "usada",
+            DateTimeOffset.UtcNow.AddMinutes(30), DateTimeOffset.UtcNow, "Lupita Admin", DateTimeOffset.UtcNow, request.AmountCents, request.GastoId));
+    }
+
+    public Task<AutorizacionesResponse> GetAutorizacionesAsync(CancellationToken ct = default)
+    {
+        ThrowIfOffline();
+        return Task.FromResult(new AutorizacionesResponse(50_000, [new CobradorOption(Guid.Parse("11111111-1111-1111-1111-111111111111"), "Juan Pérez Gómez")], Autorizaciones.ToList()));
+    }
+
+    public List<AutorizacionInfo> Autorizaciones { get; } = [];
+
+    public Task<AutorizacionInfo> CreateAutorizacionAsync(CreateAutorizacionRequest request, CancellationToken ct = default)
+    {
+        ThrowIfOffline();
+        AutorizacionesCreadas.Add(request);
+        var a = new AutorizacionInfo(Guid.NewGuid(), request.CobradorId, "Juan Pérez Gómez", request.MaxAmountCents, request.Motivo, "vigente",
+            DateTimeOffset.Now.AddMinutes(30), DateTimeOffset.Now, "Usuario admin", null, null, null, "482913");
+        Autorizaciones.Insert(0, a with { Codigo = null });
+        return Task.FromResult(a);
+    }
+
     public Task LogoutAsync(CancellationToken ct = default)
     {
         ThrowIfOffline();

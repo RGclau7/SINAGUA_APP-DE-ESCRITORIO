@@ -59,6 +59,8 @@ final class AuditLabels
         'categoria_ingreso.updated' => ['Modificó una categoría de ingresos', 'ingresos'],
         'ingreso.created' => ['Registró un ingreso extra', 'ingresos'],
         'gasto.created' => ['Registró un gasto', 'gastos'],
+        'autorizacion.created' => ['Generó un código para un gasto del cobrador', 'gastos'],
+        'autorizacion.used' => ['Usó un código de autorización en un gasto', 'gastos'],
         'gasto.comprobante' => ['Adjuntó el comprobante de un gasto', 'gastos'],
         'entrega.created' => ['Recibió una entrega de dinero', 'entregas'],
     ];

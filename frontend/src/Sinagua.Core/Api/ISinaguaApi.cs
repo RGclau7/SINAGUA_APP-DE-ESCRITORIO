@@ -46,4 +46,13 @@ public interface ISinaguaApi
 
     /// <summary>Sin sesión: activa una cuenta con el PIN del correo, la contraseña nueva y la foto.</summary>
     Task<ActivateAccountResponse> ActivateAccountAsync(ActivateAccountRequest request, CancellationToken ct = default) => throw new NotSupportedException();
+
+    /// <summary>Administrador: autorizaciones recientes, tope y cobradores.</summary>
+    Task<AutorizacionesResponse> GetAutorizacionesAsync(CancellationToken ct = default) => throw new NotSupportedException();
+
+    /// <summary>Administrador: genera el código (se ve una sola vez).</summary>
+    Task<AutorizacionInfo> CreateAutorizacionAsync(CreateAutorizacionRequest request, CancellationToken ct = default) => throw new NotSupportedException();
+
+    /// <summary>Cobrador: canjea el código para un gasto que pasa el tope (antes de guardarlo).</summary>
+    Task<AutorizacionInfo> RedeemAutorizacionAsync(RedeemAutorizacionRequest request, CancellationToken ct = default) => throw new NotSupportedException();
 }

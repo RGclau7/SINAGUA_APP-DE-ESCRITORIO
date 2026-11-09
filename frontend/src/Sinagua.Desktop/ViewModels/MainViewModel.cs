@@ -99,6 +99,7 @@ public partial class MainViewModel : ViewModelBase
             ModuleViewModel.AlertasKey when _alertas is not null => new AlertasViewModel(_alertas, s, _sync, key => Go(key, key == ModuleViewModel.DineroKey ? "salidas" : null)),
             ModuleViewModel.UsersKey => new UsersViewModel(_users, s, _connection, _sync),
             ModuleViewModel.CommunitiesKey => new CommunitiesViewModel(_api),
+            ModuleViewModel.AutorizacionesKey => new AutorizacionesViewModel(_api),
             ModuleViewModel.AuditKey => new BitacoraViewModel(_audit, s, _sync),
             ModuleViewModel.PadronKey => new PadronViewModel(_padron, s, _connection, _sync),
             ModuleViewModel.CuotasKey => new CuotasViewModel(_cuotas, _voider, _padron, s, _connection, _sync, _ajustes),

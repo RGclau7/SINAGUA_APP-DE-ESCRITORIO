@@ -32,6 +32,9 @@ public class ModuleViewModel(string title, string milestone, string description,
 
     public const string CobranzaKey = "Cobranza";
 
+    /// <summary>Códigos para gastos del cobrador que pasan el tope (Fase 3).</summary>
+    public const string AutorizacionesKey = "Autorizaciones";
+
     public string Title { get; } = title;
 
     public string Milestone { get; } = milestone;
@@ -62,5 +65,6 @@ public static class ModuleIcons
     public const string Chart = "M3,3H5V19H21V21H3V3M7,13H10V17H7V13M12,9H15V17H12V9M17,5H20V17H17V5Z";
     public const string History = "M13,3A9,9 0 0,0 4,12H1L5,16L9,12H6A7,7 0 0,1 13,5A7,7 0 0,1 20,12A7,7 0 0,1 13,19C11.1,19 9.3,18.2 8.1,16.9L6.6,18.3C8.3,20 10.5,21 13,21A9,9 0 0,0 22,12A9,9 0 0,0 13,3M12,8V13L16.3,15.5L17,14.3L13.5,12.2V8H12Z";
     public const string Shield = "M12,1L3,5V11C3,16.5 6.8,21.7 12,23C17.2,21.7 21,16.5 21,11V5L12,1M12,11.9H19C18.5,16 15.7,19.7 12,20.9V12H5V6.3L12,3.2V11.9Z";
+    public const string Key = "M7,14A2,2 0 0,1 5,12A2,2 0 0,1 7,10A2,2 0 0,1 9,12A2,2 0 0,1 7,14M12.6,10C11.8,7.7 9.6,6 7,6A6,6 0 0,0 1,12A6,6 0 0,0 7,18C9.6,18 11.8,16.3 12.6,14H16V18H20V14H23V10H12.6Z";
     public const string Building = "M12,3L2,8V10H22V8L12,3M4,12V18H7V12H4M10.5,12V18H13.5V12H10.5M17,12V18H20V12H17M2,20V22H22V20H2Z";
 }

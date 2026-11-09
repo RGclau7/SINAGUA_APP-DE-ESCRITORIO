@@ -4,6 +4,7 @@ use App\Http\Controllers\Api\V1\ActivationController;
 use App\Http\Controllers\Api\V1\Admin\CommunityController;
 use App\Http\Controllers\Api\V1\AjustesController;
 use App\Http\Controllers\Api\V1\AuditLogController;
+use App\Http\Controllers\Api\V1\AutorizacionesController;
 use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\CobradoresController;
 use App\Http\Controllers\Api\V1\CobranzaController;
@@ -108,8 +109,12 @@ Route::middleware(['auth:api', 'active'])->group(function () {
         // Ingresos extras (M8) y gastos (M9): categorías (fondos), lo que entra y lo que sale.
         Route::middleware('perm:'.Permissions::INGRESOS_GASTOS_REGISTRAR)->group(function () {
             Route::get('/ingresos/categorias', [IngresosController::class, 'categorias'])->name('ingresos.categorias.index');
-            Route::post('/ingresos/categorias', [IngresosController::class, 'storeCategoria'])->name('ingresos.categorias.store');
-            Route::patch('/ingresos/categorias/{id}', [IngresosController::class, 'updateCategoria'])->whereUuid('id')->name('ingresos.categorias.update');
+            // Los fondos (categorías) los crea y cambia solo el administrador.
+            Route::post('/ingresos/categorias', [IngresosController::class, 'storeCategoria'])->middleware('perm:'.Permissions::PADRON_GESTIONAR)->name('ingresos.categorias.store');
+            Route::patch('/ingresos/categorias/{id}', [IngresosController::class, 'updateCategoria'])->middleware('perm:'.Permissions::PADRON_GESTIONAR)->whereUuid('id')->name('ingresos.categorias.update');
+
+            // El cobrador canjea el código del administrador para un gasto que pasa el tope.
+            Route::post('/autorizaciones/canjear', [AutorizacionesController::class, 'redeem'])->middleware('throttle:pin')->name('autorizaciones.redeem');
             Route::get('/ingresos', [IngresosController::class, 'index'])->name('ingresos.index');
             Route::post('/ingresos', [IngresosController::class, 'store'])->name('ingresos.store');
 
@@ -119,6 +124,12 @@ Route::middleware(['auth:api', 'active'])->group(function () {
             Route::post('/gastos', [GastosController::class, 'store'])->name('gastos.store');
             Route::post('/gastos/{id}/comprobante', [GastosController::class, 'uploadComprobante'])->whereUuid('id')->name('gastos.comprobante.store');
             Route::get('/gastos/{id}/comprobante', [GastosController::class, 'downloadComprobante'])->whereUuid('id')->name('gastos.comprobante.show');
+        });
+
+        // Autorizaciones de gastos del cobrador (Fase 3): las genera el administrador.
+        Route::middleware('perm:'.Permissions::EGRESOS_AUTORIZAR)->group(function () {
+            Route::get('/autorizaciones', [AutorizacionesController::class, 'index'])->name('autorizaciones.index');
+            Route::post('/autorizaciones', [AutorizacionesController::class, 'store'])->name('autorizaciones.store');
         });
 
         // Entregas y cortes (M10): cada quien ve su corte; quien confirma dinero, todos.

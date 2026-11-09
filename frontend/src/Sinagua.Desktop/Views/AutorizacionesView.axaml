@@ -1,0 +1,115 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Sinagua.Desktop.ViewModels"
+             xmlns:api="using:Sinagua.Core.Api"
+             xmlns:c="using:Sinagua.Desktop.Controls"
+             x:Class="Sinagua.Desktop.Views.AutorizacionesView"
+             x:DataType="vm:AutorizacionesViewModel">
+
+    <c:ListPageLayout IsFormOpen="{Binding IsFormOpen}" FormTitle="Autorizar una salida del cobrador"
+                      AddCommand="{Binding NewCommand}" AddLabel="Generar código" CloseCommand="{Binding CloseFormCommand}"
+                      Notice="{Binding Notice}" FormWidth="420">
+
+        <c:ListPageLayout.Toolbar>
+            <Grid ColumnDefinitions="*,Auto">
+                <TextBlock Text="{Binding TopeLabel}" Classes="muted" VerticalAlignment="Center" TextWrapping="Wrap" />
+                <Button Grid.Column="1" Classes="outline icon" Command="{Binding RefreshCommand}" ToolTip.Tip="Actualizar lista">
+                    <PathIcon Data="{StaticResource IconSync}" Width="16" Height="16" />
+                </Button>
+            </Grid>
+        </c:ListPageLayout.Toolbar>
+
+        <c:ListPageLayout.Table>
+            <Border Classes="card" Padding="0">
+                <Grid RowDefinitions="Auto,*,Auto">
+                    <Border Background="{DynamicResource SurfaceAlt}" Padding="28,10" CornerRadius="8,8,0,0"
+                            BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1">
+                        <Grid ColumnDefinitions="*,150,*,110">
+                            <TextBlock Classes="label" Text="COBRADOR" />
+                            <TextBlock Grid.Column="1" Classes="label" Text="MONTO" />
+                            <TextBlock Grid.Column="2" Classes="label" Text="MOTIVO" />
+                            <TextBlock Grid.Column="3" Classes="label" Text="ESTADO" />
+                        </Grid>
+                    </Border>
+                    <ListBox Grid.Row="1" Classes="rows" ItemsSource="{Binding Rows}" Margin="8,8,8,80">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate x:DataType="vm:AutorizacionRowViewModel">
+                                <Grid ColumnDefinitions="*,150,*,110">
+                                    <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                                        <TextBlock Text="{Binding Cobrador}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                        <TextBlock Text="{Binding Detalle}" Classes="muted small" TextTrimming="CharacterEllipsis" />
+                                    </StackPanel>
+                                    <TextBlock Grid.Column="1" Text="{Binding Monto}" Classes="mono" VerticalAlignment="Center" />
+                                    <StackPanel Grid.Column="2" VerticalAlignment="Center" Margin="0,0,12,0">
+                                        <TextBlock Text="{Binding Motivo}" TextTrimming="CharacterEllipsis" />
+                                        <TextBlock Text="{Binding AutorizadoPor}" Classes="muted small" TextTrimming="CharacterEllipsis" />
+                                    </StackPanel>
+                                    <Border Grid.Column="3" Classes="pill" Classes.success="{Binding IsUsada}" Classes.accent="{Binding IsVigente}"
+                                            HorizontalAlignment="Left" VerticalAlignment="Center">
+                                        <TextBlock Text="{Binding EstadoLabel}" />
+                                    </Border>
+                                </Grid>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                    <TextBlock Grid.Row="2" Text="{Binding ListStatus}" Classes="muted small" Margin="28,0,0,16" />
+                </Grid>
+            </Border>
+        </c:ListPageLayout.Table>
+
+        <c:ListPageLayout.Form>
+            <StackPanel Spacing="6">
+                <StackPanel Spacing="6" IsVisible="{Binding IsAsking}">
+                    <TextBlock Classes="muted" TextWrapping="Wrap" Margin="0,0,0,6"
+                               Text="El código sirve una sola vez, solo para ese cobrador y hasta el monto que escriba. Vence en 30 minutos." />
+                    <TextBlock Classes="label" Text="Cobrador *" />
+                    <ComboBox Name="FormCobrador" ItemsSource="{Binding Cobradores}" SelectedItem="{Binding FormCobrador}" HorizontalAlignment="Stretch"
+                              PlaceholderText="Elija al cobrador" Margin="0,0,0,6">
+                        <ComboBox.ItemTemplate>
+                            <DataTemplate x:DataType="api:CobradorOption">
+                                <TextBlock Text="{Binding Name}" />
+                            </DataTemplate>
+                        </ComboBox.ItemTemplate>
+                    </ComboBox>
+                    <TextBlock Classes="label" Text="Hasta cuánto autoriza *" />
+                    <TextBox Name="FormMonto" Text="{Binding FormMonto}" Watermark="1200.00" Margin="0,0,0,6">
+                        <TextBox.InnerLeftContent>
+                            <TextBlock Text="$" Classes="muted" VerticalAlignment="Center" Margin="10,0,0,0" />
+                        </TextBox.InnerLeftContent>
+                    </TextBox>
+                    <TextBlock Classes="label" Text="¿Para qué? (opcional)" />
+                    <TextBox Text="{Binding FormMotivo}" Watermark="Ej. Refacción de la bomba" MaxLength="160" />
+                </StackPanel>
+
+                <!-- Código generado -->
+                <StackPanel Spacing="12" IsVisible="{Binding HasCode}">
+                    <TextBlock Classes="label" Text="CÓDIGO DE AUTORIZACIÓN" HorizontalAlignment="Center" />
+                    <Border Classes="card" Padding="16" HorizontalAlignment="Stretch">
+                        <SelectableTextBlock Text="{Binding CodeText}" FontSize="40" FontWeight="Bold" LetterSpacing="6"
+                                             HorizontalAlignment="Center" Classes="mono" />
+                    </Border>
+                    <TextBlock Text="{Binding CodeHelp}" TextWrapping="Wrap" TextAlignment="Center" />
+                    <TextBlock Classes="muted small" TextWrapping="Wrap" TextAlignment="Center"
+                               Text="Por seguridad, el código no se vuelve a mostrar." />
+                </StackPanel>
+
+                <Border IsVisible="{Binding HasError}" Classes="okbox errorbox">
+                    <TextBlock Text="{Binding Error}" TextWrapping="Wrap" />
+                </Border>
+            </StackPanel>
+        </c:ListPageLayout.Form>
+
+        <c:ListPageLayout.FormFooter>
+            <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
+                <Button Classes="ghost" Content="Cancelar" Command="{Binding CloseFormCommand}" IsVisible="{Binding IsAsking}" />
+                <Button Classes="primary" Command="{Binding GenerateCommand}" IsVisible="{Binding IsAsking}" Padding="22,8">
+                    <TextBlock Text="Generar código" FontWeight="SemiBold" />
+                </Button>
+                <Button Classes="primary" Command="{Binding CloseFormCommand}" IsVisible="{Binding HasCode}" Padding="22,8">
+                    <TextBlock Text="Listo" FontWeight="SemiBold" />
+                </Button>
+            </StackPanel>
+        </c:ListPageLayout.FormFooter>
+    </c:ListPageLayout>
+
+</UserControl>

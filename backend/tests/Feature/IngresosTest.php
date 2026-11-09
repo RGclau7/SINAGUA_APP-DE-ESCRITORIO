@@ -123,18 +123,22 @@ class IngresosTest extends TestCase
         $this->assertSame('Era de otra categoría', $pull->where('entity', 'ingresos')->last()['payload']['void_reason']);
     }
 
-    public function test_cobrador_neither_downloads_nor_registers_ingresos(): void
+    public function test_cobrador_registers_ingresos_but_does_not_manage_fondos(): void
     {
-        $this->categoria();
+        // Fase 3: el cobrador descarga y registra entradas; los fondos los maneja el administrador.
+        $categoria = $this->categoria();
         $cobrador = User::factory()->forCommunity($this->community)->create()->assignRole(Roles::COBRADOR);
         $this->actingAs($cobrador, 'api');
 
-        $this->getJson('/api/v1/ingresos/categorias')->assertForbidden();
+        $this->getJson('/api/v1/ingresos/categorias')->assertOk();
         $pull = $this->getJson("/api/v1/sync/pull?device_id={$this->deviceId}")->assertOk();
-        $this->assertNotContains('categorias_ingreso', collect($pull->json('data.changes'))->pluck('entity')->all());
-        $this->assertStringContainsString('categorias_ingreso', $pull->json('data.scope'));
+        $this->assertContains('categorias_ingreso', collect($pull->json('data.changes'))->pluck('entity')->all());
 
+        $this->postJson('/api/v1/ingresos/categorias', ['name' => 'Otra'])->assertForbidden();
         $this->push([['entity' => 'categorias_ingreso', 'entity_id' => (string) Str::uuid(), 'op' => 'create', 'payload' => ['name' => 'Otra']]])
             ->assertJsonPath('data.results.0.code', 'forbidden');
+        $this->push([['entity' => 'ingresos', 'entity_id' => (string) Str::uuid(), 'op' => 'create',
+            'payload' => ['categoria_id' => $categoria, 'amount_cents' => 5000, 'received_on' => now()->toDateString()]]])
+            ->assertJsonPath('data.results.0.status', 'accepted');
     }
 }

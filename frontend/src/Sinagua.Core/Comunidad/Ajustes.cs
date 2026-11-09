@@ -85,6 +85,9 @@ public class LocalAjustes : SyncableEntity
         set => PaquetesJson = JsonSerializer.Serialize(value);
     }
 
+    /// <summary>Hasta cuánto gasta un cobrador sin autorización del administrador (null = sin tope).</summary>
+    public long? TopeEgresoCents { get; set; }
+
     [JsonPropertyName("base_updated_at")]
     public string? ServerUpdatedAt { get; set; }
 
@@ -167,8 +170,9 @@ public class AjustesDirectory(IDbContextFactory<SinaguaDbContext> dbFactory)
     /// "Cómo se cobra": cuánto paga cada titular, cada cuántos meses, qué días se recibe el pago,
     /// si se puede cobrar fuera de esos días, la multa y cuántos periodos se pueden adelantar.
     /// </summary>
+    /// <param name="tope">Tope de salidas del cobrador en pesos: null no lo cambia, vacío = sin tope.</param>
     public async Task<AjustesResult> UpdateAsync(UserSession session, string cuota, int periodicidad, IReadOnlyCollection<int> dias,
-        bool fueraDeDias, string multa, int adelanto, CancellationToken ct = default)
+        bool fueraDeDias, string multa, int adelanto, string? tope = null, CancellationToken ct = default)
     {
         if (session.Panel != Panels.Admin)
         {
@@ -197,6 +201,11 @@ public class AjustesDirectory(IDbContextFactory<SinaguaDbContext> dbFactory)
         {
             return AjustesResult.Fail("Se pueden adelantar entre 0 y 12 periodos.");
         }
+        long? topeCents = null;
+        if (!string.IsNullOrWhiteSpace(tope) && (topeCents = CuotasDirectory.ParseMoney(tope)) is null or < 0)
+        {
+            return AjustesResult.Fail("Escriba el tope de salidas en pesos, por ejemplo 500 (o déjelo vacío si no hay tope).");
+        }
 
         await using var db = await dbFactory.CreateDbContextAsync(ct);
         var ajustes = await db.Set<LocalAjustes>().FirstOrDefaultAsync(ct);
@@ -224,6 +233,10 @@ public class AjustesDirectory(IDbContextFactory<SinaguaDbContext> dbFactory)
         ajustes.CobroFueraDeDias = fueraDeDias;
         ajustes.MultaCents = multaCents.Value;
         ajustes.MesesAdelanto = adelanto;
+        if (tope is not null)
+        {
+            ajustes.TopeEgresoCents = topeCents;
+        }
         db.Record(ajustes, SyncOp.Update);
         await db.SaveChangesAsync(ct);
         return new AjustesResult(true);
@@ -403,6 +416,7 @@ public class AjustesChangeApplier : IChangeApplier
         }
         ajustes.CobradoresJson = p.TryGetProperty("cobradores", out var c) && c.ValueKind == JsonValueKind.Array ? c.GetRawText() : "[]";
         ajustes.PaquetesJson = p.TryGetProperty("paquetes", out var pq) && pq.ValueKind == JsonValueKind.Array ? pq.GetRawText() : "";
+        ajustes.TopeEgresoCents = p.TryGetProperty("tope_egreso_cents", out var te) && te.ValueKind == JsonValueKind.Number ? te.GetInt64() : null;
         ajustes.CuotasJson = p.TryGetProperty("cuotas", out var q) && q.ValueKind == JsonValueKind.Array ? q.GetRawText() : "[]";
         ajustes.ServerUpdatedAt = p.TryGetProperty("updated_at", out var u) && u.ValueKind == JsonValueKind.String ? u.GetString() : null;
         ajustes.UpdatedAt = change.ChangedAt;

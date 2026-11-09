@@ -28,7 +28,7 @@ class AjustesService
 {
     public const ENTITY = 'ajustes';
 
-    public const FIELDS = ['cuota_cents', 'periodicidad_meses', 'dias_pago', 'cobro_fuera_de_dias', 'multa_cents', 'meses_adelanto', 'paquetes'];
+    public const FIELDS = ['cuota_cents', 'periodicidad_meses', 'dias_pago', 'cobro_fuera_de_dias', 'multa_cents', 'meses_adelanto', 'paquetes', 'tope_egreso_cents'];
 
     /** Equipo cuya mutación provocó el cambio (lo fija la sincronización). */
     public ?string $originDeviceId = null;
@@ -58,6 +58,8 @@ class AjustesService
             'multa_cents' => ['sometimes', 'integer', 'min:0', 'max:10000000'],
             'meses_adelanto' => ['sometimes', 'integer', 'min:0', 'max:12'],
             'paquetes' => ['sometimes', 'array', 'min:1', 'max:20'],
+            // Hasta cuánto gasta un cobrador sin autorización (null = sin tope).
+            'tope_egreso_cents' => ['sometimes', 'nullable', 'integer', 'min:0', 'max:100000000'],
         ], [
             'cuota_cents.min' => 'La cuota debe ser mayor a cero.',
             'periodicidad_meses.in' => 'Elija cada cuántos meses se cobra: 1, 2, 3, 4, 6 o 12.',
@@ -98,7 +100,7 @@ class AjustesService
 
         foreach ($data as $field => $value) {
             $before = $community->{$field};
-            $same = is_bool($value) ? (bool) $before === $value : (string) $before === (string) $value;
+            $same = is_bool($value) ? (bool) $before === $value : ($before === null) === ($value === null) && (string) $before === (string) $value;
             if (! $same) {
                 $changes[$field] = ['from' => $before, 'to' => $value];
                 $community->{$field} = $value;
@@ -176,6 +178,7 @@ class AjustesService
             // Montos de la cuota con su fecha, para calcular en el equipo los meses por adelantado.
             'cuotas' => Cuota::withoutGlobalScopes()->where('community_id', $community->id)->orderBy('valid_from')->get()
                 ->map(fn ($c) => ['valid_from' => $c->valid_from->format('Y-m-d'), 'amount_cents' => $c->amount_cents])->all(),
+            'tope_egreso_cents' => $community->tope_egreso_cents === null ? null : (int) $community->tope_egreso_cents,
             'multa_label' => (int) $community->multa_cents > 0 ? PadronService::money((int) $community->multa_cents) : null,
             'updated_at' => $community->updated_at?->toIso8601String(),
         ];

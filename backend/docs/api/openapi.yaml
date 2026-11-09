@@ -1713,6 +1713,67 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '422': { $ref: '#/components/responses/ValidationError' }
+  /autorizaciones:
+    get:
+      tags: [Gastos]
+      summary: Autorizaciones de gastos del cobrador (últimos 30 días), tope y cobradores
+      operationId: listAutorizaciones
+      responses:
+        '200': { description: '`{ tope_egreso_cents, cobradores[], autorizaciones[] }` (estado vigente, usada, vencida).' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      tags: [Gastos]
+      summary: Generar un código para un gasto del cobrador que pasa el tope
+      description: |
+        Solo el administrador. Devuelve `codigo` (6 números) una sola vez: se dicta por teléfono o se manda por
+        WhatsApp al cobrador. Vence en 30 minutos (AUTORIZACION_MINUTES), sirve una vez, solo para ese cobrador
+        y hasta `max_amount_cents`.
+      operationId: createAutorizacion
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [cobrador_id, max_amount_cents]
+              properties:
+                cobrador_id: { type: string, format: uuid }
+                max_amount_cents: { type: integer, minimum: 1 }
+                motivo: { type: [string, 'null'], maxLength: 160 }
+      responses:
+        '201': { description: 'Autorización con su código.' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+  /autorizaciones/canjear:
+    post:
+      tags: [Gastos]
+      summary: El cobrador canjea el código para un gasto que pasa el tope
+      description: |
+        Antes de guardar el gasto en el equipo (con internet). Queda ligado a `gasto_id`; el gasto se manda después
+        por /sync/push con `autorizacion_id`. Errores `autorizacion_invalida` (422), `autorizacion_monto` (422),
+        `autorizacion_vencida` (410) y, tras 5 intentos fallidos, `pin_locked` (423).
+      operationId: redeemAutorizacion
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [codigo, gasto_id, amount_cents]
+              properties:
+                codigo: { type: string }
+                gasto_id: { type: string, format: uuid }
+                amount_cents: { type: integer, minimum: 1 }
+      responses:
+        '200': { description: 'Autorización usada (con quién la autorizó).' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '410': { description: 'Código vencido.' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+        '423': { description: 'Demasiados códigos incorrectos.' }
   /activation:
     post:
       tags: [Autenticación]

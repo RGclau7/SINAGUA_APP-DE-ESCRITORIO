@@ -152,7 +152,17 @@ public partial class GastosViewModel : ViewModelBase
     private string _formConcepto = "";
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(NeedsAuthorization), nameof(AuthorizationHint))]
     private string _formAmount = "";
+
+    /// <summary>Código del administrador para una salida del cobrador que pasa el tope.</summary>
+    [ObservableProperty]
+    private string _formCodigo = "";
+
+    /// <summary>Tope de salidas del cobrador (de los ajustes de la comunidad).</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(NeedsAuthorization), nameof(AuthorizationHint))]
+    private long? _tope;
 
     [ObservableProperty]
     private DateOnly? _formDate;
@@ -192,11 +202,21 @@ public partial class GastosViewModel : ViewModelBase
 
     public bool HasMessage => Message is not null;
 
-    public bool CanVoid => IsDetalle && Selected is { IsVoided: false };
+    public bool CanVoid => IsDetalle && Selected is { IsVoided: false } && _session.Panel == Panels.Admin;
 
     public bool CanAttach => Selected is { IsVoided: false };
 
     public bool HasFormComprobante => FormComprobante is not null;
+
+    /// <summary>Solo el administrador anula salidas.</summary>
+    public bool IsAdmin => _session.Panel == Panels.Admin;
+
+    public bool NeedsAuthorization => GastosDirectory.NeedsAuthorization(_session,
+        Tope, Sinagua.Core.Cuotas.CuotasDirectory.ParseMoney(FormAmount) ?? 0);
+
+    public string AuthorizationHint => Tope is { } t
+        ? $"Pasa del tope de {PadronDirectory.Money(t)}. Pida al administrador un código (se lo dicta o se lo manda por WhatsApp). Se necesita internet."
+        : "";
 
     public string ComprobanteName => FormComprobante is { } path ? Path.GetFileName(path) : "Sin comprobante";
 
@@ -235,6 +255,7 @@ public partial class GastosViewModel : ViewModelBase
 
     public async Task RefreshAsync()
     {
+        Tope = await _gastos.TopeEgresoAsync();
         var fondos = await _gastos.FondosAsync(_session);
         var filter = SelectedFondo?.Filter;
 
@@ -300,6 +321,7 @@ public partial class GastosViewModel : ViewModelBase
             : FondoOptions.FirstOrDefault();
         FormConcepto = "";
         FormAmount = "";
+        FormCodigo = "";
         FormDate = _gastos.Today;
         FormNote = "";
         FormComprobante = null;
@@ -378,7 +400,47 @@ public partial class GastosViewModel : ViewModelBase
             return;
         }
 
-        var result = await _gastos.RegisterAsync(_session, FormFondo?.Id, FormConcepto, FormAmount, FormDate, FormNote, FormComprobante);
+        // Salida del cobrador que pasa el tope: primero se canjea el código del administrador.
+        Guid? gastoId = null;
+        Guid? autorizacionId = null;
+        string? autorizadoPor = null;
+        var cents = Sinagua.Core.Cuotas.CuotasDirectory.ParseMoney(FormAmount) ?? 0;
+        if (NeedsAuthorization)
+        {
+            var code = new string(FormCodigo.Where(char.IsDigit).ToArray());
+            if (FormCheck.New().When(code.Length != 6, "FormCodigo", "Escriba el código de 6 números que le dio el administrador.").Warn())
+            {
+                return;
+            }
+            if (_api is null)
+            {
+                FormAlertViewModel.Current.ShowError("Para un gasto mayor al tope se necesita internet.", "FormCodigo");
+                return;
+            }
+            gastoId = Guid.NewGuid();
+            try
+            {
+                var autorizacion = await _api.RedeemAutorizacionAsync(new RedeemAutorizacionRequest(code, gastoId.Value, cents));
+                autorizacionId = autorizacion.Id;
+                autorizadoPor = autorizacion.AutorizadoPor;
+            }
+            catch (ApiException ex)
+            {
+                Message = ex.Message;
+                FormCodigo = "";
+                FormAlertViewModel.Current.ShowError(ex.Message, "FormCodigo");
+                return;
+            }
+            catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or TaskCanceledException)
+            {
+                Message = "Sin conexión: para un gasto mayor al tope se necesita internet y el código del administrador.";
+                FormAlertViewModel.Current.ShowError(Message, "FormCodigo");
+                return;
+            }
+        }
+
+        var result = await _gastos.RegisterAsync(_session, FormFondo?.Id, FormConcepto, FormAmount, FormDate, FormNote, FormComprobante,
+            gastoId: gastoId, autorizacionId: autorizacionId);
         if (!result.Success)
         {
             Message = result.Error;
@@ -388,6 +450,7 @@ public partial class GastosViewModel : ViewModelBase
 
         var amount = Sinagua.Core.Cuotas.CuotasDirectory.ParseMoney(FormAmount) ?? 0;
         var notice = $"Se registró un gasto de {PadronDirectory.Money(amount)} del fondo {FormFondo?.Name}."
+            + (autorizadoPor is null ? "" : $" Lo autorizó {autorizadoPor}.")
             + (FormComprobante is null ? " Puede adjuntar el comprobante después." : "");
         Message = null;
         IsFormOpen = false;

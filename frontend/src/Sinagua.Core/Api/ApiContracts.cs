@@ -106,3 +106,27 @@ public record PullResponse(IReadOnlyList<ServerChange> Changes, long NextCursor,
 
 /// <summary>Comprobante descargado: contenido y extensión (jpg, png o pdf).</summary>
 public record ComprobanteFile(byte[] Content, string Extension);
+
+/// <summary>Autorización de un gasto del cobrador que pasa el tope (Fase 3).</summary>
+public record AutorizacionInfo(
+    Guid Id,
+    Guid CobradorId,
+    string? Cobrador,
+    long MaxAmountCents,
+    string? Motivo,
+    string Estado,
+    DateTimeOffset ExpiresAt,
+    DateTimeOffset? CreatedAt,
+    string? AutorizadoPor,
+    DateTimeOffset? UsedAt,
+    long? UsedAmountCents,
+    Guid? GastoId,
+    string? Codigo = null);
+
+public record CobradorOption(Guid Id, string Name);
+
+public record AutorizacionesResponse(long? TopeEgresoCents, IReadOnlyList<CobradorOption> Cobradores, IReadOnlyList<AutorizacionInfo> Autorizaciones);
+
+public record CreateAutorizacionRequest(Guid CobradorId, long MaxAmountCents, string? Motivo);
+
+public record RedeemAutorizacionRequest(string Codigo, Guid GastoId, long AmountCents);

@@ -105,12 +105,13 @@ class GastosTest extends TestCase
         $this->assertSame(0, Fondos::cuotasCents());
     }
 
-    public function test_cobrador_cannot_see_or_register_expenses(): void
+    public function test_cobrador_registers_expenses_without_a_limit(): void
     {
+        // Fase 3: el cobrador registra salidas; sin tope no necesita autorización.
         $this->actingAs(User::factory()->forCommunity($this->community)->create()->assignRole(Roles::COBRADOR), 'api');
 
-        $this->getJson('/api/v1/fondos')->assertForbidden();
-        $this->postJson('/api/v1/gastos', ['concepto' => 'X', 'amount_cents' => 1, 'spent_on' => now()->toDateString()])->assertForbidden();
-        $this->assertStringContainsString('gastos', $this->getJson("/api/v1/sync/pull?device_id={$this->deviceId}")->json('data.scope'));
+        $this->getJson('/api/v1/fondos')->assertOk();
+        $this->postJson('/api/v1/gastos', ['concepto' => 'Cloro', 'amount_cents' => 100, 'spent_on' => now()->toDateString()])->assertCreated();
+        $this->assertStringNotContainsString('gastos', (string) $this->getJson("/api/v1/sync/pull?device_id={$this->deviceId}")->json('data.scope'));
     }
 }

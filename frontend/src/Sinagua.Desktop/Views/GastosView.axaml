@@ -135,6 +135,15 @@
                         </StackPanel>
                     </Grid>
 
+                    <!-- Salida del cobrador que pasa el tope: código del administrador -->
+                    <Border Classes="notice" Margin="0,0,0,8" IsVisible="{Binding NeedsAuthorization}">
+                        <StackPanel Spacing="6">
+                            <TextBlock Text="{Binding AuthorizationHint}" TextWrapping="Wrap" />
+                            <TextBlock Classes="label" Text="Código de autorización *" />
+                            <TextBox Name="FormCodigo" Text="{Binding FormCodigo}" MaxLength="6" Watermark="000000" LetterSpacing="4" />
+                        </StackPanel>
+                    </Border>
+
                     <TextBlock Classes="label" Text="Nota (opcional)" />
                     <TextBox Text="{Binding FormNote}" Watermark="Ej. Pagado en la tienda de don Luis" MaxLength="255" Margin="0,0,0,8" />
 

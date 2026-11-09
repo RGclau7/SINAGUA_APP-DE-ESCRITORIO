@@ -51,7 +51,7 @@ class GastosSyncHandler implements RestrictsVisibility, SyncHandler
 
         try {
             $result = $this->service->create($actor,
-                array_intersect_key($mutation->payload, array_flip(['fondo_id', 'concepto', 'amount_cents', 'spent_on', 'note'])),
+                array_intersect_key($mutation->payload, array_flip(['fondo_id', 'concepto', 'amount_cents', 'spent_on', 'note', 'autorizacion_id'])),
                 $mutation->entityId, $mutation->deviceId);
         } catch (ValidationException $e) {
             throw new SyncRejected('validation_error', collect($e->errors())->flatten()->implode(' '));

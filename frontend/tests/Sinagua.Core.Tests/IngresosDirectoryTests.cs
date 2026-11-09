@@ -75,8 +75,9 @@ public sealed class IngresosDirectoryTests : IDisposable
         Assert.True((await _ingresos.UpdateCategoriaAsync(_admin, id, "Donativos", null, isActive: false)).Success);
         Assert.Equal("La categoría Donativos ya no se usa; actívela para registrar ingresos.",
             (await _ingresos.RegisterAsync(_admin, id, "10", _ingresos.Today, null)).Error);
-        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => _ingresos.CategoriasAsync(
-            new UserSession(Guid.NewGuid(), "José", "j@x.mx", Panels.Cobrador, [Panels.Cobrador], _admin.CommunityId, "San Isidro", false)));
+        // Fase 3: el cobrador ve y registra entradas, pero no crea fondos.
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => _ingresos.CreateCategoriaAsync(
+            new UserSession(Guid.NewGuid(), "José", "j@x.mx", Panels.Cobrador, [Panels.Cobrador], _admin.CommunityId, "San Isidro", false), "Otra", null));
     }
 
     [Fact]

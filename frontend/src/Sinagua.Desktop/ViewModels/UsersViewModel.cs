@@ -35,7 +35,7 @@ public class UserRowViewModel(UserRow row)
 
     public string Initials => Initial.Of(User.Name);
 
-    public string ActiveLabel => User.IsActive ? "Activo" : "Inactivo";
+    public string ActiveLabel => User.IsPending ? "Por activar" : User.IsActive ? "Activo" : "Inactivo";
 
     public bool IsPending => State == UserSyncState.Pending;
 

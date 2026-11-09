@@ -37,6 +37,11 @@ return [
         'trusted_days' => (int) env('TRUSTED_DEVICE_DAYS', 180),
     ],
 
+    // Códigos de autorización de gastos del cobrador que pasan el tope: minutos de vigencia.
+    'autorizaciones' => [
+        'minutes' => (int) env('AUTORIZACION_MINUTES', 30),
+    ],
+
     // Dirección pública del servidor para los enlaces de los correos (por ejemplo
     // https://sinagua.onrender.com). Sin ella se usa APP_URL.
     'public_url' => rtrim((string) env('SINAGUA_PUBLIC_URL', env('APP_URL', 'http://localhost:8081')), '/'),

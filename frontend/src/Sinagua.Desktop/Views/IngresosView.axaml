@@ -32,14 +32,15 @@
                         </ComboBox.ItemTemplate>
                     </ComboBox>
                     <Button Grid.Column="1" Classes="ghost" Margin="6,0,0,0" VerticalAlignment="Center"
-                            IsVisible="{Binding SelectedCategoria.CanEdit, FallbackValue=False}"
+                            IsVisible="{Binding CanEditCategoria}"
                             Command="{Binding EditCategoriaCommand}" CommandParameter="{Binding SelectedCategoria}">
                         <StackPanel Orientation="Horizontal" Spacing="6">
                             <PathIcon Data="{StaticResource IconEdit}" Width="13" Height="13" />
                             <TextBlock Text="Editar" />
                         </StackPanel>
                     </Button>
-                    <Button Grid.Column="2" Classes="ghost" Command="{Binding NewCategoriaCommand}" VerticalAlignment="Center" Margin="2,0,0,0">
+                    <Button Grid.Column="2" Classes="ghost" Command="{Binding NewCategoriaCommand}" VerticalAlignment="Center" Margin="2,0,0,0"
+                            IsVisible="{Binding IsAdmin}">
                         <StackPanel Orientation="Horizontal" Spacing="6">
                             <PathIcon Data="{StaticResource IconPlus}" Width="13" Height="13" />
                             <TextBlock Text="Nueva categoría" />
@@ -102,7 +103,7 @@
                                     IsVisible="{Binding EmptyMessage, Converter={x:Static ObjectConverters.IsNotNull}}">
                             <TextBlock Text="{Binding EmptyMessage}" Classes="muted" TextWrapping="Wrap" TextAlignment="Center" />
                             <Button Classes="primary" Content="Crear la primera categoría" HorizontalAlignment="Center"
-                                    Command="{Binding NewCategoriaCommand}" IsVisible="{Binding HasNoCategorias}" />
+                                    Command="{Binding NewCategoriaCommand}" IsVisible="{Binding CanCreateFirstCategoria}" />
                         </StackPanel>
                     </Panel>
 

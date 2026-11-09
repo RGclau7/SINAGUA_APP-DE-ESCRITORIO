@@ -145,6 +145,27 @@ public static class AuditDescriber
                 }
                 return new($"Se registró la comunidad «{Text(data, "name") ?? "nueva"}».", AuditKind.Created, changes, notes);
 
+            case "community.admin_changed":
+                notes.Add("Lo hizo el superadministrador con su PIN de seguridad.");
+                return new($"{who} cambió el administrador de la comunidad: ahora es {Text(data, "admin_name") ?? "otra persona"}.", AuditKind.Changed, changes, notes);
+
+            case "community.deactivated":
+                notes.Add("Mientras siga así, nadie de la comunidad entra ni sincroniza. No se borró nada.");
+                return new($"{who} desactivó la comunidad.", AuditKind.Disabled, changes, notes);
+
+            case "community.activated":
+                return new($"{who} volvió a activar la comunidad.", AuditKind.Created, changes, notes);
+
+            case "autorizacion.created":
+                if (Text(data, "motivo") is { } paraQue)
+                {
+                    notes.Add($"Para: {paraQue}.");
+                }
+                return new($"{who} generó un código para que {Text(data, "cobrador") ?? "un cobrador"} registre una salida de hasta {MoneyOf(data, "max_amount_cents")}.", AuditKind.Created, changes, notes);
+
+            case "autorizacion.used":
+                return new($"{who} usó el código de {Text(data, "autorizado_por") ?? "el administrador"} en el gasto «{Text(data, "concepto") ?? ""}» de {MoneyOf(data, "amount_cents")}.", AuditKind.Changed, changes, notes);
+
             case "movement.voided":
                 if (Text(data, "reason") is { } reason)
                 {
@@ -211,6 +232,10 @@ public static class AuditDescriber
                 if (Text(data, "spent_on") is { } dia)
                 {
                     notes.Add($"Fecha del gasto: {dia}.");
+                }
+                if (Text(data, "autorizado_por") is { } autorizo)
+                {
+                    notes.Add($"Pasó el tope de salidas; lo autorizó {autorizo} con un código.");
                 }
                 return new($"{who} registró un gasto de {MoneyOf(data, "amount_cents")} por «{Text(data, "concepto") ?? ""}», del fondo {Text(data, "fondo") ?? ""}.", AuditKind.Created, changes, notes);
 

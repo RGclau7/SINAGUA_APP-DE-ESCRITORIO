@@ -277,6 +277,9 @@ namespace Sinagua.Core.Data.Migrations
                     b.Property<string>("State")
                         .HasColumnType("TEXT");
 
+                    b.Property<long?>("TopeEgresoCents")
+                        .HasColumnType("INTEGER");
+
                     b.Property<DateTimeOffset>("UpdatedAt")
                         .HasColumnType("TEXT");
 
@@ -545,6 +548,9 @@ namespace Sinagua.Core.Data.Migrations
 
                     b.Property<long>("AmountCents")
                         .HasColumnType("INTEGER");
+
+                    b.Property<Guid?>("AutorizacionId")
+                        .HasColumnType("TEXT");
 
                     b.Property<string>("ComprobantePath")
                         .HasColumnType("TEXT");
@@ -840,6 +846,9 @@ namespace Sinagua.Core.Data.Migrations
                         .HasColumnType("TEXT");
 
                     b.Property<bool>("IsActive")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("IsPending")
                         .HasColumnType("INTEGER");
 
                     b.Property<DateTimeOffset?>("LastLoginAt")

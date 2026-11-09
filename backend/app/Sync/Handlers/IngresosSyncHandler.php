@@ -78,6 +78,10 @@ class IngresosSyncHandler implements RestrictsVisibility, SyncHandler
 
     private function categoria(User $actor, Mutation $m): CategoriaIngreso
     {
+        // Los fondos (categorías) los crea y cambia el administrador; el cobrador solo registra.
+        if (! $actor->can(Permissions::PADRON_GESTIONAR)) {
+            throw new SyncRejected('forbidden', 'Solo el administrador crea o cambia los fondos.');
+        }
         $fields = array_intersect_key($m->payload, array_flip(['name', 'description', 'is_active']));
 
         return match ($m->op) {

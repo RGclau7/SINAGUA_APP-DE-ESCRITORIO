@@ -33,6 +33,10 @@ public class LocalUser : SyncableEntity
 
     public bool IsActive { get; set; } = true;
 
+    /// <summary>Dado de alta por correo y todavía sin activar su cuenta con el PIN.</summary>
+    [JsonIgnore]
+    public bool IsPending { get; set; }
+
     public DateTimeOffset? LastLoginAt { get; set; }
 
     /// <summary>Versión del servidor sobre la que se hizo la edición (updated_at del servidor).</summary>

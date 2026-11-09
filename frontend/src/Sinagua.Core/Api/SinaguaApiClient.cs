@@ -74,6 +74,15 @@ public class SinaguaApiClient(HttpClient http, ITokenStore tokens) : ISinaguaApi
         return envelope?.Data ?? throw new ApiException(response.StatusCode, "empty_response", "No se pudo completar la operación en el servidor. Intenta de nuevo en unos minutos.");
     }
 
+    public Task<AutorizacionesResponse> GetAutorizacionesAsync(CancellationToken ct = default)
+        => SendAsync<AutorizacionesResponse>(HttpMethod.Get, "autorizaciones", null, ct);
+
+    public Task<AutorizacionInfo> CreateAutorizacionAsync(CreateAutorizacionRequest request, CancellationToken ct = default)
+        => SendAsync<AutorizacionInfo>(HttpMethod.Post, "autorizaciones", request, ct);
+
+    public Task<AutorizacionInfo> RedeemAutorizacionAsync(RedeemAutorizacionRequest request, CancellationToken ct = default)
+        => SendAsync<AutorizacionInfo>(HttpMethod.Post, "autorizaciones/canjear", request, ct);
+
     public async Task UploadComprobanteAsync(Guid gastoId, Guid deviceId, string filePath, CancellationToken ct = default)
     {
         await using var stream = File.OpenRead(filePath);

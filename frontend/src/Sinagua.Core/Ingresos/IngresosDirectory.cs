@@ -82,7 +82,7 @@ public class IngresosDirectory(IDbContextFactory<SinaguaDbContext> dbFactory, Ti
     /// <summary>Categorías (las que se usan primero) con su saldo.</summary>
     public async Task<IReadOnlyList<CategoriaRow>> CategoriasAsync(UserSession session, CancellationToken ct = default)
     {
-        EnsureAdmin(session);
+        EnsureMoney(session);
         await using var db = await dbFactory.CreateDbContextAsync(ct);
         var ingresos = (await db.Set<LocalIngreso>().AsNoTracking().Where(i => i.VoidedAt == null).ToListAsync(ct)).ToLookup(i => i.CategoriaId);
         var gastos = (await db.Set<Gastos.LocalGasto>().AsNoTracking().Where(g => g.VoidedAt == null && g.FondoId != null).ToListAsync(ct))
@@ -147,7 +147,7 @@ public class IngresosDirectory(IDbContextFactory<SinaguaDbContext> dbFactory, Ti
     /// <summary>Ingresos, el más reciente primero; null = de todas las categorías.</summary>
     public async Task<IngresosPage> ListAsync(UserSession session, Guid? categoriaId = null, string? search = null, int page = 1, CancellationToken ct = default)
     {
-        EnsureAdmin(session);
+        EnsureMoney(session);
         await using var db = await dbFactory.CreateDbContextAsync(ct);
         var categorias = await db.Set<LocalCategoriaIngreso>().AsNoTracking().ToDictionaryAsync(c => c.Id, c => c.Name, ct);
         var users = await db.Users.AsNoTracking().ToDictionaryAsync(u => u.Id, u => u.Name, ct);
@@ -175,7 +175,7 @@ public class IngresosDirectory(IDbContextFactory<SinaguaDbContext> dbFactory, Ti
     /// <summary>Registra dinero que entró a una categoría.</summary>
     public async Task<IngresoResult> RegisterAsync(UserSession session, Guid? categoriaId, string? amount, DateOnly? receivedOn, string? note, CancellationToken ct = default)
     {
-        EnsureAdmin(session);
+        EnsureMoney(session);
         if (categoriaId is null)
         {
             return IngresoResult.Fail("Elija la categoría del ingreso.");
@@ -260,11 +260,21 @@ public class IngresosDirectory(IDbContextFactory<SinaguaDbContext> dbFactory, Ti
 
     private static string? NullIfEmpty(string? text) => Registration.Clean(text) is { Length: > 0 } t ? t : null;
 
+    /// <summary>Crear o cambiar fondos: solo el administrador.</summary>
     private static void EnsureAdmin(UserSession session)
     {
         if (session.Panel != Panels.Admin)
         {
-            throw new UnauthorizedAccessException("Solo el administrador registra ingresos extras.");
+            throw new UnauthorizedAccessException("Solo el administrador crea o cambia los fondos.");
+        }
+    }
+
+    /// <summary>Ver y registrar entradas: el administrador y el cobrador.</summary>
+    private static void EnsureMoney(UserSession session)
+    {
+        if (session.Panel is not (Panels.Admin or Panels.Cobrador))
+        {
+            throw new UnauthorizedAccessException("Solo el administrador o el cobrador registran ingresos extras.");
         }
     }
 }

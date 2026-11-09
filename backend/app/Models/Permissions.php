@@ -35,6 +35,9 @@ final class Permissions
 
     public const COMUNIDADES_GESTIONAR = 'comunidades.gestionar';
 
+    /** Genera códigos para que el cobrador registre un gasto que pasa el tope. */
+    public const EGRESOS_AUTORIZAR = 'egresos.autorizar';
+
     /** @var array<string, list<string>> rol => permisos */
     public const MATRIX = [
         Roles::SUPERADMIN => [self::COMUNIDADES_GESTIONAR],
@@ -47,12 +50,15 @@ final class Permissions
             self::CORTES_GENERAR,
             self::MOVIMIENTOS_ANULAR,
             self::BITACORA_CONSULTAR,
+            self::EGRESOS_AUTORIZAR,
         ],
         // La gente va con el cobrador a pagar: puede consultar y cobrar a cualquier titular.
         Roles::COBRADOR => [
             self::PADRON_CONSULTAR_ASIGNADAS,
             self::COBROS_REGISTRAR,
             self::CORTES_GENERAR_PROPIO,
+            // Entradas y salidas; una salida que pasa el tope necesita código del administrador.
+            self::INGRESOS_GASTOS_REGISTRAR,
         ],
         // Sin acceso al escritorio; sus clientes llegan con móvil y web.
         Roles::HABITANTE => [],
