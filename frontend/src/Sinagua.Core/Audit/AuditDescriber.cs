@@ -346,10 +346,20 @@ public static class AuditDescriber
             case "activated":
                 return new($"{who} volvió a dar de alta {target}.", AuditKind.Created, changes, notes);
 
+            // PIN de la familia (el número nunca se guarda en la bitácora).
+            case "pin_issued" when kind == "familia":
+                return new($"{who} envió el PIN a {subject}{EmailSuffix(data)}.", AuditKind.Sent, changes, notes);
+
+            case "pin_resent" when kind == "familia":
+                notes.Add("El PIN anterior ya no sirve.");
+                return new($"{who} envió un PIN nuevo a {subject}{EmailSuffix(data)}.", AuditKind.Sent, changes, notes);
+
             default:
                 return null;
         }
     }
+
+    private static string EmailSuffix(JsonElement? data) => Text(data, "email") is { } email ? $" ({email})" : "";
 
     private static IEnumerable<AuditChange> Changes(JsonElement? raw)
     {

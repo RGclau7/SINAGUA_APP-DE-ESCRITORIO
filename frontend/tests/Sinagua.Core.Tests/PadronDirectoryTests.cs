@@ -298,6 +298,8 @@ public sealed class PadronDirectoryTests : IDisposable
     [InlineData("habitante.created", """{"name":"José López","familia":"López Ruiz"}""", "Ana registró a José López en la familia López Ruiz.")]
     [InlineData("vivienda.deactivated", """{"address":"Calle Hidalgo 10","reason":"Casa abandonada"}""", "Ana dio de baja la vivienda Calle Hidalgo 10.")]
     [InlineData("familia.activated", """{"name":"López Ruiz"}""", "Ana volvió a dar de alta a la familia López Ruiz.")]
+    [InlineData("familia.pin_issued", """{"name":"López Ruiz","email":"lopez@correo.mx"}""", "Ana envió el PIN a la familia López Ruiz (lopez@correo.mx).")]
+    [InlineData("familia.pin_resent", """{"name":"López Ruiz","email":"lopez@correo.mx"}""", "Ana envió un PIN nuevo a la familia López Ruiz (lopez@correo.mx).")]
     public void Padron_log_entries_read_as_plain_sentences(string action, string data, string sentence)
     {
         var entry = new AuditEntry { Id = 1, Action = action, UserName = "Ana", DataJson = data, CreatedAt = "2026-10-03T10:00:00Z", Label = action, Category = "padrón" };

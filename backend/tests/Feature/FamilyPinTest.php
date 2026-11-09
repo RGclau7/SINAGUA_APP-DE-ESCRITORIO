@@ -11,6 +11,7 @@ use App\Models\Roles;
 use App\Models\SyncChange;
 use App\Models\User;
 use App\Padron\FamilyPins;
+use Database\Seeders\DemoSeeder;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Mail;
@@ -226,5 +227,14 @@ class FamilyPinTest extends TestCase
         $familia = Familia::findOrFail($id);
         $this->assertNotNull($familia->pin_lookup);
         $this->assertNull($familia->pin_sent_at);
+    }
+
+    public function test_demo_data_families_have_an_email_and_get_their_pin(): void
+    {
+        $this->seed(DemoSeeder::class);
+
+        Mail::assertSent(FamilyPinMail::class, 5);
+        $pin = $this->pinSentTo('juana.perez@sanisidro.test');
+        $this->assertSame('Pérez Gómez', app(FamilyPins::class)->authenticate('juana.perez@sanisidro.test', $pin)?->name);
     }
 }

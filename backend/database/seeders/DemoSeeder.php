@@ -22,6 +22,7 @@ use App\Support\PersonData;
 use App\Tenancy\CurrentCommunity;
 use App\Users\UserChangePublisher;
 use Illuminate\Database\Seeder;
+use Illuminate\Support\Str;
 use RuntimeException;
 
 /**
@@ -125,7 +126,10 @@ class DemoSeeder extends Seeder
         }
     }
 
-    /** Las 5 familias de ejemplo, dos de ellas en el mismo domicilio. */
+    /**
+     * Las 5 familias de ejemplo, dos de ellas en el mismo domicilio. Cada una tiene correo
+     * (juana.perez@sanisidro.test, ...): su PIN para la app móvil llega a Mailpit.
+     */
     private function familias(): void
     {
         $admin = User::where('email', 'admin@sanisidro.test')->firstOrFail();
@@ -144,6 +148,7 @@ class DemoSeeder extends Seeder
                 // La casa con dos familias lleva el Paquete 2 (cabe una cuota para dos familias).
                 'vivienda' => ['address' => $address, 'neighborhood' => $neighborhood, 'reference' => $reference, 'paquete_id' => $address === 'Calle del Pozo 3' ? 'p2' : null],
                 'titular' => ['given_names' => $given, 'paternal_surname' => $paternal, 'maternal_surname' => $maternal, 'phone' => $phone],
+                'familia' => ['email' => Str::lower(Str::ascii("{$given}.{$paternal}")).'@sanisidro.test'],
                 'confirm_shared_address' => $shared,
             ]);
             if ($result['vivienda_created']) {
