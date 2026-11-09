@@ -13,7 +13,8 @@
                     <TextBlock Text="Familias" />
                 </StackPanel>
             </ToggleButton>
-            <ToggleButton IsChecked="{Binding IsHabitantes}" AutomationProperties.Name="Habitantes">
+            <!-- Ya no se registran integrantes: la pestaña Habitantes se oculta (los datos se conservan). -->
+            <ToggleButton IsChecked="{Binding IsHabitantes}" AutomationProperties.Name="Habitantes" IsVisible="False">
                 <StackPanel Orientation="Horizontal" Spacing="7">
                     <PathIcon Data="{StaticResource IconPerson}" Width="15" Height="15" />
                     <TextBlock Text="Habitantes" />

@@ -15,7 +15,7 @@ public partial class ShellViewModel : ViewModelBase
     private static readonly ModuleViewModel[] AllModules =
     [
         new(ModuleViewModel.HomeKey, "M7", "El mes en curso, los días de cobro y el dinero de la comunidad.", ModuleIcons.Home, Panels.Admin, Panels.Cobrador),
-        new(ModuleViewModel.PadronKey, "M4", "Titulares (quienes pagan el agua), sus casas e integrantes.", ModuleIcons.People, Panels.Admin),
+        new(ModuleViewModel.PadronKey, "M4", "Titulares (quienes pagan el agua) y sus casas.", ModuleIcons.People, Panels.Admin),
         new(ModuleViewModel.CuotasKey, "M5", "Cómo se cobra: días de pago, multa y paquetes de casa con su cuota.", ModuleIcons.Calendar, Panels.Admin),
         new(ModuleViewModel.CobranzaKey, "M7", "Busque al titular, vea quién debe, marque lo que paga y entregue el recibo.", ModuleIcons.Cash, Panels.Admin, Panels.Cobrador),
         new(ModuleViewModel.DineroKey, "M8", "Entradas además de las cuotas (baños, salón…) y salidas (gastos con su comprobante), cada fondo con su saldo.", ModuleIcons.Receipt, Panels.Admin),

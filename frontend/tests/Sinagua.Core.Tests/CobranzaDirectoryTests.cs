@@ -62,10 +62,8 @@ public sealed class CobranzaDirectoryTests : IDisposable
             await db.SaveChangesAsync();
         }
         var registro = await _padron.RegisterFamilyAsync(_admin, new FamilyRegistration(null, "Calle del Pozo 3", null, null, null,
-            new HabitanteForm("Ana", "Álvarez", null, null), PaqueteId: "p2", OtrosTitulares: [new HabitanteForm("Rosa", "Peña", null, null)]));
+            new HabitanteForm("Ana", "Álvarez", null, null), PaqueteId: "p2", OtrosTitulares: [new HabitanteForm("Luis", "González", "Peña", null)]));
         Assert.True(registro.Success, registro.Error);
-        var rosa = (await _padron.ListFamiliasAsync(_admin, "peña")).Rows.Single().Familia.Id;
-        Assert.True((await _padron.CreateHabitanteAsync(_admin, rosa, new HabitanteForm("Luis", "González", null, null))).Success);
         var today = DateTime.Today;
         Assert.True((await _cuotas.AssignMonthAsync(_admin, today.Year, today.Month, "150")).Success);
 
@@ -75,16 +73,14 @@ public sealed class CobranzaDirectoryTests : IDisposable
         Assert.Equal(25000, casa.Familia.OwedCents);
         Assert.NotNull(casa.Comparten);
 
-        foreach (var search in new[] { "gonzalez", "GONZALEZ", "González", "luis" })
+        // Se encuentra por cualquiera de los dos titulares, sin acentos ni mayúsculas (la ñ se respeta).
+        foreach (var search in new[] { "gonzalez", "GONZALEZ", "González", "luis", "peña", "alvarez", "ÁLVAREZ" })
         {
             var row = Assert.Single((await _cobranza.SearchAsync(_admin, search)).Rows);
             Assert.Equal(casa.Familia.Id, row.Familia.Id);
-            Assert.Equal("Luis González", row.Coincide);
             Assert.Equal(25000, row.Familia.OwedCents);
         }
         Assert.Empty((await _cobranza.SearchAsync(_admin, "pena")).Rows);
-        Assert.Equal(casa.Familia.Id, Assert.Single((await _cobranza.SearchAsync(_admin, "peña")).Rows).Familia.Id);
-        Assert.Equal(casa.Familia.Id, Assert.Single((await _cobranza.SearchAsync(_admin, "alvarez")).Rows).Familia.Id);
 
         // Se paga completo (no por persona): la única celda vale lo del paquete.
         var cell = Assert.Single((await _cobranza.CellsAsync(_admin, casa.Familia.Id)).Where(c => !c.IsAdvance));

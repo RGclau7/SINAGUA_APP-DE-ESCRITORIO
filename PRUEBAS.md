@@ -250,37 +250,33 @@ verá en pantalla cuando existan los primeros movimientos de dinero (cobros, gas
 
 ### Padrón (M4)
 
-Entra como `admin@sanisidro.test` y pulsa **Sincronizar**. Ve a **Padrón**: arriba hay tres
-pestañas, **Familias**, **Habitantes** y **Viviendas**.
+Entra como `admin@sanisidro.test` y pulsa **Sincronizar**. Ve a **Registro**: arriba hay dos
+pestañas, **Familias** y **Viviendas**. Ya no se registran integrantes (personas sueltas): cada
+familia es su **titular**, y el paquete de la casa dice cuántas familias caben.
 
-- [ ] En **Familias** ves las 5 familias de ejemplo con su titular, su domicilio y cuántos
-      integrantes tienen. Busca `perez` (sin acento): aparecen "Pérez Gómez" y "Ramírez Pérez".
-- [ ] Pulsa el **+** y registra una familia nueva: titular Nombre "Rosa", Apellido paterno
-      "Martínez", Apellido materno "Luna" (el teléfono es opcional), y en **Domicilio nuevo**
-      "Calle Morelos 5". Deja vacío el nombre de la familia: se llama "Martínez Luna".
-      **Guardar**: aparece en la tabla con la etiqueta **Pendiente** hasta que se sincroniza.
+- [ ] En **Familias** ves las familias de ejemplo con su titular y su domicilio. Busca `perez`
+      (sin acento): aparecen "Pérez Gómez" y "Ramírez Pérez". `GONZALEZ`, `gonzalez` y `González`
+      encuentran lo mismo; `peña` no es lo mismo que `pena`.
+- [ ] Pulsa el **+** y registra una familia nueva: titular "Rosa Martínez Luna" (el teléfono es
+      opcional), elige el **Paquete 2** y escribe la calle. Arriba del paquete se ve
+      "1 de 2 familias en la casa". Pulsa **Agregar otro titular** y escribe a "Luis González":
+      ahora dice "2 de 2". Pulsa otra vez **Agregar otro titular**: sale el aviso
+      **Ya no caben más familias** con el botón **Cambiar al Paquete 3** (lo escrito no se pierde).
+- [ ] Guarda sin escribir algo obligatorio: sale el aviso **Falta completar** con la lista y el
+      primer campo queda marcado en rojo.
 - [ ] Registra otra familia y escribe como domicilio `calle del pozo 3` y barrio `centro`
-      (en minúsculas): mientras escribes aparece el aviso "En Calle del Pozo 3, Centro ya vive:
-      Pérez Gómez, Ramírez Pérez. ¿Registrar otra familia en el mismo domicilio?". No deja
-      guardar hasta marcar **Sí, es otra familia en el mismo domicilio**. En **Viviendas** ese
-      domicilio aparece con 3 familias y la etiqueta **Compartida**.
+      (en minúsculas): aparece el aviso de que ahí ya viven familias y pide confirmar.
 - [ ] También puedes elegir **Casa ya registrada** y escoger la casa de la lista: viene su
-      paquete y dice quién vive ahí y cuántas familias más caben (no vuelve a preguntar si es otra familia).
-- [ ] Haz clic en la familia "Pérez Gómez": puedes cambiar su nombre, su domicilio y su
-      **titular** (lista de integrantes). La cuota especial solo aparece si la familia ya tenía
-      una guardada de antes (bórrela para que pague la de su paquete). Pulsa **Agregar integrante**: te lleva a
-      **Habitantes** con la familia ya elegida. Agrega a "Pedro Pérez" sin teléfono.
-      Con un teléfono de menos de 10 dígitos dice "El teléfono debe tener 10 dígitos (o déjelo vacío)."
-- [ ] En **Habitantes** el titular de cada familia tiene la etiqueta **Titular**. Busca por
-      nombre o por los últimos dígitos de un teléfono.
+      paquete y dice quién vive ahí y cuántas familias más caben.
+- [ ] Haz clic en una familia: puedes cambiar su nombre, su domicilio y **corregir los datos del
+      titular**. Abajo, **Familias en esta casa** muestra las familias con su titular y el cupo
+      ("2 de 2 familias en la casa · Paquete 2"). **Agregar familia (otro titular)** abre el alta en
+      esa casa; si ya no cabe, sale el aviso para ampliar el paquete.
 - [ ] **Baja:** abre una familia y pulsa **Dar de baja**. Aparece un recuadro que explica que
-      también se darán de baja sus integrantes y que nada se borra; escribe un motivo (opcional)
-      y **Confirmar baja**. Desaparece de la lista; con el filtro **Dados de baja** la ves con la
-      fecha y el motivo. Pulsa **Reactivar**: vuelve junto con sus integrantes.
-- [ ] Da de baja una **vivienda** con dos familias: se dan de baja también sus familias e
-      integrantes (lo dice el aviso de arriba). Reactívala y vuelven todos.
-- [ ] Si das de baja al **titular** de una familia, la familia aparece con la etiqueta
-      **Sin titular**; elige otro al editarla.
+      nada se borra; escribe un motivo (opcional) y **Confirmar baja**. Con el filtro
+      **Dados de baja** la ves con la fecha y el motivo. Pulsa **Reactivar**: vuelve.
+- [ ] Da de baja una **vivienda** con dos familias: se dan de baja también sus familias.
+      Reactívala y vuelven.
 - [ ] El aviso de **adeudo** ("La familia … tiene un adeudo de $… ¿Darla de baja de todos
       modos?") ya está listo, pero se verá cuando existan los cobros (M7); hoy nadie debe nada.
 - [ ] **Sin internet** (`docker compose stop nginx`): registra, edita y da de baja; todo queda

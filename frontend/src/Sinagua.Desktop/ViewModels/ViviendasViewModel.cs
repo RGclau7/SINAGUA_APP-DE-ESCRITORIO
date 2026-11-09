@@ -77,7 +77,7 @@ public partial class ViviendasViewModel : PadronListViewModel
 
     public IReadOnlyList<string> SelectedFamilias => Selected?.Familias ?? [];
 
-    public override string DeactivationHint => "También se darán de baja las familias que viven aquí y sus integrantes. No se borra nada y puede reactivarse.";
+    public override string DeactivationHint => "También se darán de baja las familias que viven aquí. No se borra nada y puede reactivarse.";
 
     protected override string EntityName => LocalVivienda.Entity;
 

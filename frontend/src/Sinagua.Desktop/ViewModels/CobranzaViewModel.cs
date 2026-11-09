@@ -152,7 +152,7 @@ public class CobroRowViewModel(CobroRow row)
 
     public bool HasComparten => row.Comparten is not null;
 
-    /// <summary>"Encontrado por: Luis (integrante)".</summary>
+    /// <summary>"Encontrado por: Rosa Peña" (otro titular de la casa).</summary>
     public string? Coincide => row.Coincide is { } c ? $"Encontrado por: {c}" : null;
 
     public bool HasCoincide => row.Coincide is not null;
@@ -360,7 +360,7 @@ public partial class CobrarViewModel : ViewModelBase
 
     public string PayLabel => SelectedCents == 0 ? "Marque lo que paga" : $"Cobrar {PadronDirectory.Money(SelectedCents)}";
 
-    public string SearchHint => "Buscar titular, integrante o domicilio";
+    public string SearchHint => "Buscar titular o domicilio";
 
     public bool IsTodos
     {

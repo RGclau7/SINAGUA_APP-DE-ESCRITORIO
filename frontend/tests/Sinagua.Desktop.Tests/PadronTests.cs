@@ -98,7 +98,7 @@ public class PadronTests
         var row = Assert.Single(familias.Rows);
         Assert.Equal("López Ruiz", row.Name);
         Assert.Equal("Paquete 1", row.PaqueteLabel);
-        Assert.Equal("Titular: José López Ruiz · 1 integrante", row.Detail);
+        Assert.Equal("Titular: José López Ruiz", row.Detail);
         Assert.Equal("Titular: José López Ruiz", row.HeadLabel);
         Assert.True(row.IsPending);
         Assert.Single(vm.Habitantes.Rows);
@@ -293,32 +293,28 @@ public class PadronTests
     }
 
     [AvaloniaFact]
-    public async Task Adding_a_member_from_the_family_opens_the_habitantes_tab()
+    public async Task Titular_data_is_fixed_from_the_family_and_the_house_lists_its_families()
     {
         using var db = new TestDb();
         var (vm, padron) = Create(db);
         await SeedAsync(padron);
         await vm.RefreshAsync();
-        var torres = vm.Familias.Rows.Single(r => r.Name == "Torres");
-        vm.Familias.Selected = torres;
+        var familias = vm.Familias;
+        familias.Selected = familias.Rows.Single(r => r.Name == "Torres");
+        await WaitAsync(() => familias.HasEditHead && familias.CasaFamilias.Count > 0);
+        Assert.Equal("Ramón", familias.EditTitular.GivenNames);
+        Assert.Equal("Titular: Ramón Torres", familias.Selected!.Detail);
+        Assert.Equal(["Torres · titular Ramón Torres"], familias.CasaFamilias);
 
-        await vm.Familias.AddMemberCommand.ExecuteAsync(null);
+        familias.EditTitular.GivenNames = "";
+        await familias.SaveCommand.ExecuteAsync(null);
+        Assert.Equal("Escriba el nombre o nombres del titular.", FormAlertViewModel.Current.Issues[0].Text);
+        FormAlertViewModel.Current.CloseCommand.Execute(null);
 
-        Assert.Equal(PadronTab.Habitantes, vm.Tab);
-        Assert.True(vm.IsHabitantes);
-        var habitantes = vm.Habitantes;
-        Assert.True(habitantes.IsFormOpen);
-        Assert.Equal("Nuevo integrante", habitantes.FormTitle);
-        Assert.Equal(torres.Familia.Id, habitantes.FormFamilia?.Id);
-        habitantes.FormGivenNames = "Lucía";
-        habitantes.FormPaternalSurname = "Torres";
-        habitantes.FormPhone = "123";
-        await habitantes.SaveCommand.ExecuteAsync(null);
-        Assert.Equal("El teléfono debe tener 10 dígitos (o déjelo vacío).", habitantes.Message);
-        habitantes.FormPhone = "";
-        await habitantes.SaveCommand.ExecuteAsync(null);
-        Assert.False(habitantes.IsFormOpen);
-        Assert.Equal("2 integrantes", vm.Familias.Rows.Single(r => r.Name == "Torres").MembersLabel);
+        familias.EditTitular.GivenNames = "Ramón Antonio";
+        await familias.SaveCommand.ExecuteAsync(null);
+        Assert.False(familias.IsFormOpen);
+        Assert.Equal("Titular: Ramón Antonio Torres", familias.Rows.Single(r => r.Name == "Torres").HeadLabel);
     }
 
     [AvaloniaFact]

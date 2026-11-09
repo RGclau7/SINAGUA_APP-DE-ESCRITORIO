@@ -30,10 +30,8 @@ public class FamiliaRowViewModel(FamiliaRow row) : PadronRowViewModel(row.Famili
 
     public string ViviendaLabel => row.ViviendaLabel;
 
-    public string MembersLabel => row.Members == 1 ? "1 integrante" : $"{row.Members} integrantes";
-
-    /// <summary>"Titular: José López · 3 integrantes".</summary>
-    public string Detail => $"{HeadLabel} · {MembersLabel}";
+    /// <summary>"Titular: José López".</summary>
+    public string Detail => HeadLabel;
 
     /// <summary>"Paquete 2 · $350.00 al mes" (el de su casa).</summary>
     public string PaqueteLabel => row.PaqueteLabel ?? "Sin paquete";
@@ -261,7 +259,7 @@ public partial class FamiliasViewModel : PadronListViewModel
         ? "Escriba quién paga el agua y elija el paquete."
         : Selected.ViviendaLabel;
 
-    public override string DeactivationHint => "También se darán de baja sus integrantes. No se borra nada: se conserva el historial y puede reactivarse.";
+    public override string DeactivationHint => "No se borra nada: se conserva el historial y puede reactivarse.";
 
     protected override string EntityName => LocalFamilia.Entity;
 
@@ -365,6 +363,22 @@ public partial class FamiliasViewModel : PadronListViewModel
         FormHead = Members.FirstOrDefault(m => m.Id == row.Familia.HeadId);
         SharedWarning = null;
 
+        // El titular, para corregir sus datos aquí.
+        _editHead = row.Familia.HeadId is { } hid ? await Padron.HabitanteAsync(hid) : null;
+        EditTitular = new TitularBlockViewModel
+        {
+            GivenNames = _editHead?.GivenNames ?? "",
+            PaternalSurname = _editHead?.PaternalSurname ?? "",
+            MaternalSurname = _editHead?.MaternalSurname ?? "",
+            Phone = _editHead?.Phone ?? "",
+        };
+        HasEditHead = _editHead is not null;
+        CasaFamilias.Clear();
+        foreach (var f in await Padron.CasaFamiliasAsync(row.Familia.ViviendaId))
+        {
+            CasaFamilias.Add(f);
+        }
+
         // Cuántas familias (titulares) hay en la casa y cuántas permite su paquete.
         var casa = await Padron.CasaInfoAsync(row.Familia.ViviendaId);
         var paquete = casa?.PaqueteId is { } pid ? (await Padron.ActivePaquetesAsync(pid)).FirstOrDefault(p => p.Id == pid) : null;
@@ -373,6 +387,18 @@ public partial class FamiliasViewModel : PadronListViewModel
             : $"{viven} de {paquete.Familias} {(paquete.Familias == 1 ? "familia" : "familias")} en la casa · {paquete.Label.Split(" · ")[0]}";
         EditCabeOtra = paquete is null || viven < paquete.Familias;
     }
+
+    private Sinagua.Core.Padron.LocalHabitante? _editHead;
+
+    /// <summary>Datos del titular de la familia que se está viendo.</summary>
+    [ObservableProperty]
+    private TitularBlockViewModel _editTitular = new();
+
+    [ObservableProperty]
+    private bool _hasEditHead;
+
+    /// <summary>Las familias de la casa (cada una con su titular).</summary>
+    public ObservableCollection<string> CasaFamilias { get; } = [];
 
     /// <summary>"1 de 2 familias en la casa · Paquete 2" (al ver una familia).</summary>
     [ObservableProperty]
@@ -529,14 +555,33 @@ public partial class FamiliasViewModel : PadronListViewModel
 
         var edit = FormCheck.New()
             .Text(FormFamilyName, "FormFamilyName", "Escriba el nombre de la familia.")
-            .When(FormVivienda is null, "FormViviendaEdit", "Elija la vivienda de la familia.");
+            .When(FormVivienda is null, "FormViviendaEdit", "Elija la vivienda de la familia.")
+            .When(_editHead is not null && string.IsNullOrWhiteSpace(EditTitular.GivenNames), "EditGivenNames", "Escriba el nombre o nombres del titular.")
+            .When(_editHead is not null && string.IsNullOrWhiteSpace(EditTitular.PaternalSurname), "EditPaternalSurname", "Escriba el apellido paterno del titular.")
+            .Phone(EditTitular.Phone, "EditPhone", false, "", "El teléfono debe tener 10 dígitos (o déjelo vacío).");
         if (edit.Warn())
         {
             Message = edit.First;
             return;
         }
 
-        var updated = await Padron.UpdateFamiliaAsync(Session, Selected.Familia.Id, FormFamilyName, FormVivienda.Id, FormHead?.Id, ShowCuotaEspecial ? FormCuotaEspecial : null);
+        // Los datos del titular se corrigen aquí mismo (ya no hay pestaña de integrantes).
+        if (_editHead is { } head)
+        {
+            var form = EditTitular.ToForm();
+            if (form.GivenNames.Trim() != head.GivenNames || form.PaternalSurname.Trim() != head.PaternalSurname
+                || (form.MaternalSurname ?? "").Trim() != (head.MaternalSurname ?? "") || Sinagua.Core.Users.Registration.NormalizePhone(form.Phone ?? "") != (head.Phone ?? ""))
+            {
+                var titular = await Padron.UpdateHabitanteAsync(Session, head.Id, Selected.Familia.Id, form);
+                if (!titular.Success)
+                {
+                    await AfterChangeAsync(titular, "");
+                    return;
+                }
+            }
+        }
+
+        var updated = await Padron.UpdateFamiliaAsync(Session, Selected.Familia.Id, FormFamilyName, FormVivienda.Id, Selected.Familia.HeadId, ShowCuotaEspecial ? FormCuotaEspecial : null);
         await AfterChangeAsync(updated, "Cambios guardados.");
     }
 

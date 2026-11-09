@@ -218,54 +218,48 @@
                     <c:SearchPicker Name="FormViviendaEdit" ItemsSource="{Binding Viviendas}" SelectedItem="{Binding FormVivienda}" HorizontalAlignment="Stretch"
                                     Watermark="Escriba calle, número o barrio" Margin="0,0,0,8" />
 
-                    <TextBlock Classes="label" Text="Titular (responde por la cuota)" />
-                    <ComboBox ItemsSource="{Binding Members}" SelectedItem="{Binding FormHead}" HorizontalAlignment="Stretch"
-                              PlaceholderText="Elija un integrante" Margin="0,0,0,8">
-                        <ComboBox.ItemTemplate>
-                            <DataTemplate x:DataType="padron:PadronOption">
-                                <TextBlock Text="{Binding Label}" />
-                            </DataTemplate>
-                        </ComboBox.ItemTemplate>
-                    </ComboBox>
+                    <!-- Titular: quien paga el agua; sus datos se corrigen aquí -->
+                    <StackPanel Spacing="5" IsVisible="{Binding HasEditHead}">
+                        <TextBlock Classes="h2" Text="Titular (quien paga el agua)" FontSize="14" Margin="0,4,0,4" />
+                        <TextBlock Classes="label" Text="Nombre(s) *" />
+                        <TextBox Name="EditGivenNames" Text="{Binding EditTitular.GivenNames}" Margin="0,0,0,8" />
+                        <Grid ColumnDefinitions="*,10,*" Margin="0,0,0,8">
+                            <StackPanel Spacing="6">
+                                <TextBlock Classes="label" Text="Apellido paterno *" />
+                                <TextBox Name="EditPaternalSurname" Text="{Binding EditTitular.PaternalSurname}" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="2" Spacing="6">
+                                <TextBlock Classes="label" Text="Apellido materno" />
+                                <TextBox Text="{Binding EditTitular.MaternalSurname}" />
+                            </StackPanel>
+                        </Grid>
+                        <TextBlock Classes="label" Text="Teléfono (opcional)" />
+                        <TextBox Name="EditPhone" Text="{Binding EditTitular.Phone}" Watermark="415 123 4567" Margin="0,0,0,8" />
+                    </StackPanel>
 
-                    <!-- Familias (titulares) en la casa: las que cuenta el paquete -->
+                    <!-- Familias de la casa (las que cuenta el paquete) y agregar otra -->
                     <Border Classes="listbox" Padding="12" Margin="0,6,0,8">
                         <StackPanel Spacing="8">
                             <Grid ColumnDefinitions="*,Auto">
-                                <TextBlock Classes="label" Text="FAMILIAS EN LA CASA" VerticalAlignment="Center" />
+                                <TextBlock Classes="label" Text="FAMILIAS EN ESTA CASA" VerticalAlignment="Center" />
                                 <Border Grid.Column="1" Classes="pill" Classes.success="{Binding EditCabeOtra}" Classes.warning="{Binding !EditCabeOtra}">
                                     <TextBlock Text="{Binding EditCupo}" />
                                 </Border>
                             </Grid>
-                            <Button Classes="outline" Command="{Binding AddFamilyHereCommand}" IsVisible="{Binding SelectedIsActive}" HorizontalAlignment="Left">
-                                <StackPanel Orientation="Horizontal" Spacing="6">
-                                    <PathIcon Data="{StaticResource IconPlus}" Width="13" Height="13" />
-                                    <TextBlock Text="Agregar otra familia (otro titular) en esta casa" />
-                                </StackPanel>
-                            </Button>
-                            <TextBlock Classes="muted small" TextWrapping="Wrap" Text="El paquete cuenta familias (titulares). Los integrantes de abajo son las personas de esta familia y no cuentan para el paquete." />
-                        </StackPanel>
-                    </Border>
-
-                    <Grid ColumnDefinitions="*,Auto" Margin="0,6,0,4">
-                        <TextBlock Classes="label" Text="INTEGRANTES DE ESTA FAMILIA" VerticalAlignment="Center" />
-                        <Button Grid.Column="1" Classes="ghost" Command="{Binding AddMemberCommand}" IsVisible="{Binding SelectedIsActive}">
-                            <StackPanel Orientation="Horizontal" Spacing="6">
-                                <PathIcon Data="{StaticResource IconPersonAdd}" Width="14" Height="14" />
-                                <TextBlock Text="Agregar integrante" />
-                            </StackPanel>
-                        </Button>
-                    </Grid>
-                    <Border Classes="listbox" Margin="0,0,0,8">
-                        <StackPanel Spacing="4">
-                            <ItemsControl ItemsSource="{Binding Members}">
+                            <ItemsControl ItemsSource="{Binding CasaFamilias}">
                                 <ItemsControl.ItemTemplate>
-                                    <DataTemplate x:DataType="padron:PadronOption">
-                                        <TextBlock Text="{Binding Label}" Margin="0,3" />
+                                    <DataTemplate x:DataType="x:String">
+                                        <TextBlock Text="{Binding}" Margin="0,2" TextWrapping="Wrap" />
                                     </DataTemplate>
                                 </ItemsControl.ItemTemplate>
                             </ItemsControl>
-                            <TextBlock Classes="muted small" Text="Sin integrantes activos." IsVisible="{Binding !Members.Count}" />
+                            <Button Classes="outline" Command="{Binding AddFamilyHereCommand}" IsVisible="{Binding SelectedIsActive}" HorizontalAlignment="Left">
+                                <StackPanel Orientation="Horizontal" Spacing="6">
+                                    <PathIcon Data="{StaticResource IconPlus}" Width="13" Height="13" />
+                                    <TextBlock Text="Agregar familia (otro titular)" />
+                                </StackPanel>
+                            </Button>
+                            <TextBlock Classes="muted small" TextWrapping="Wrap" Text="Todas las familias de la casa pagan juntas una sola cuota: la completa del paquete." />
                         </StackPanel>
                     </Border>
                 </StackPanel>

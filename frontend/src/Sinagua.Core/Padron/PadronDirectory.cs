@@ -117,7 +117,7 @@ public class PadronDirectory(IDbContextFactory<SinaguaDbContext> dbFactory, IDeb
         var filtered = familias
             .Where(f => Matches(status, f))
             .Where(f => SearchMatches(search,
-                $"{f.Name} {(viviendas.TryGetValue(f.ViviendaId, out var v) ? $"{v.Label} {v.Reference}" : "")} {string.Join(' ', byFamilia[f.Id].Select(h => h.Name))}"))
+                $"{f.Name} {(viviendas.TryGetValue(f.ViviendaId, out var v) ? $"{v.Label} {v.Reference}" : "")} {(f.HeadId is { } h && names.TryGetValue(h, out var hn) ? hn : "")}"))
             .OrderBy(f => f.Name, StringComparer.CurrentCultureIgnoreCase)
             .ToList();
 
@@ -196,6 +196,25 @@ public class PadronDirectory(IDbContextFactory<SinaguaDbContext> dbFactory, IDeb
             .OrderBy(f => f.Name, StringComparer.CurrentCultureIgnoreCase)
             .Select(f => new PadronOption(f.Id, viviendas.TryGetValue(f.ViviendaId, out var v) ? $"{f.Name} · {v.Label}" : f.Name))
             .ToList();
+    }
+
+    /// <summary>Las familias activas de una casa: "Ramírez Méndez · titular Martín Ramírez Méndez".</summary>
+    public async Task<IReadOnlyList<string>> CasaFamiliasAsync(Guid viviendaId, CancellationToken ct = default)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
+        var familias = await db.Set<LocalFamilia>().AsNoTracking().Where(f => f.ViviendaId == viviendaId && f.IsActive).ToListAsync(ct);
+        var heads = familias.Select(f => f.HeadId).OfType<Guid>().ToList();
+        var names = await db.Set<LocalHabitante>().AsNoTracking().Where(h => heads.Contains(h.Id)).ToDictionaryAsync(h => h.Id, h => h.Name, ct);
+        return familias.OrderBy(f => f.Name, StringComparer.CurrentCultureIgnoreCase)
+            .Select(f => f.HeadId is { } h && names.TryGetValue(h, out var n) ? $"{f.Name} · titular {n}" : f.Name)
+            .ToList();
+    }
+
+    /// <summary>Datos del titular (para corregirlos desde la ficha de la familia).</summary>
+    public async Task<LocalHabitante?> HabitanteAsync(Guid id, CancellationToken ct = default)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
+        return await db.Set<LocalHabitante>().AsNoTracking().FirstOrDefaultAsync(h => h.Id == id, ct);
     }
 
     /// <summary>Integrantes activos de una familia (para elegir titular).</summary>

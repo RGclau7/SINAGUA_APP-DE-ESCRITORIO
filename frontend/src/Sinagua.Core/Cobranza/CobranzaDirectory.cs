@@ -92,7 +92,7 @@ public record ViviendaCobro(LocalVivienda Vivienda, IReadOnlyList<FamiliaCobro> 
 
 /// <summary>Una familia en la lista de cobro (con su domicilio).</summary>
 /// <param name="Comparten">Otros titulares de la misma casa (pagan juntos la cuota del paquete).</param>
-/// <param name="Coincide">Si se encontró por un integrante que no es el titular, su nombre.</param>
+/// <param name="Coincide">Si se encontró por otro titular de la casa, su nombre.</param>
 public record CobroRow(LocalVivienda Vivienda, FamiliaCobro Familia, string? Comparten = null, string? Coincide = null);
 
 public record ReciboLine(string Concept, long AmountCents);
@@ -132,7 +132,9 @@ public class CobranzaDirectory(IDbContextFactory<SinaguaDbContext> dbFactory, Fo
             .Where(v => allowed is null || allowed.Contains(v.Id))
             .ToDictionary(v => v.Id);
         var habitantes = await db.Habitantes.AsNoTracking().ToDictionaryAsync(h => h.Id, ct);
-        var integrantes = habitantes.Values.Where(h => h.IsActive).ToLookup(h => h.FamiliaId);
+        // Ya no se registran integrantes: la casa se encuentra por sus titulares (uno por familia).
+        var titularDe = habitantes.Values.Where(h => h.IsActive).ToDictionary(h => h.Id);
+        IEnumerable<LocalHabitante> TitularesDe(LocalFamilia f) => f.HeadId is { } h && titularDe.TryGetValue(h, out var t) ? [t] : [];
         var pendientes = await PendientesAsync(db, ct);
         var paquetes = ((await db.Set<Comunidad.LocalAjustes>().AsNoTracking().FirstOrDefaultAsync(ct))?.Paquetes ?? Comunidad.Paquete.Defaults())
             .Select(p => p.Id).ToHashSet();
@@ -155,7 +157,7 @@ public class CobranzaDirectory(IDbContextFactory<SinaguaDbContext> dbFactory, Fo
                     continue;
                 }
                 habitantes.TryGetValue(f.HeadId ?? Guid.Empty, out var head);
-                var miembros = f.Id == pagadora?.Id ? casa.SelectMany(x => integrantes[x.Id]).ToList() : integrantes[f.Id].ToList();
+                var miembros = f.Id == pagadora?.Id ? casa.SelectMany(TitularesDe).ToList() : TitularesDe(f).ToList();
                 var otros = f.Id == pagadora?.Id ? string.Join(", ", casa.Where(x => x.Id != f.Id).Select(HeadOf)) : null;
                 var text = $"{vivienda.Label} {vivienda.Reference} {f.Name} {head?.Name} "
                     + string.Join(' ', (f.Id == pagadora?.Id ? casa.ToList() : new List<LocalFamilia> { f }).Select(x => x.Name)) + " " + string.Join(' ', miembros.Select(m => m.Name));
