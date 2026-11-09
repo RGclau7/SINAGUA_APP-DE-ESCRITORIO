@@ -20,12 +20,13 @@ public partial class CommunityDialogViewModel(ISinaguaApi api, CommunitiesViewMo
     public const string ModeAdmin = "admin";
     public const string ModePin = "pin";
     public const string ModeToggle = "toggle";
+    public const string ModeInvite = "invite";
 
     /// <summary>Si se abrió "crear PIN" antes de cambiar el administrador, después se sigue con eso.</summary>
     private CommunityRowViewModel? _afterPin;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsAdminMode), nameof(IsPinMode), nameof(IsToggleMode), nameof(Title))]
+    [NotifyPropertyChangedFor(nameof(IsAdminMode), nameof(IsPinMode), nameof(IsToggleMode), nameof(IsInviteMode), nameof(Title))]
     private string _mode = "";
 
     [ObservableProperty] private bool _isOpen;
@@ -35,7 +36,7 @@ public partial class CommunityDialogViewModel(ISinaguaApi api, CommunitiesViewMo
     private string? _error;
 
     [ObservableProperty]
-    [NotifyCanExecuteChangedFor(nameof(SaveAdminCommand), nameof(SavePinCommand), nameof(ConfirmToggleCommand))]
+    [NotifyCanExecuteChangedFor(nameof(SaveAdminCommand), nameof(SavePinCommand), nameof(ConfirmToggleCommand), nameof(SendInviteCommand))]
     private bool _isBusy;
 
     [ObservableProperty]
@@ -56,6 +57,23 @@ public partial class CommunityDialogViewModel(ISinaguaApi api, CommunitiesViewMo
     [ObservableProperty] private string _password = "";
     [ObservableProperty] private string _newPin = "";
     [ObservableProperty] private string _newPinConfirmation = "";
+
+    // Alta por correo
+    [ObservableProperty] private string _inviteName = "";
+    [ObservableProperty] private string _inviteEmail = "";
+    [ObservableProperty] private bool _inviteAsAdmin;
+
+    public bool InviteAsCobrador
+    {
+        get => !InviteAsAdmin;
+        set => InviteAsAdmin = !value;
+    }
+
+    partial void OnInviteAsAdminChanged(bool value) => OnPropertyChanged(nameof(InviteAsCobrador));
+
+    public bool IsInviteMode => Mode == ModeInvite;
+
+    public string InviteIntro => $"Le llegará un correo con un PIN de 6 números para activar su cuenta (vence en 48 horas). Mientras no la active, aparece como «pendiente».";
 
     public ObservableCollection<CommunityUser> Candidates { get; } = [];
 
@@ -82,6 +100,7 @@ public partial class CommunityDialogViewModel(ISinaguaApi api, CommunitiesViewMo
         ModeAdmin => $"Cambiar administrador de {Row?.Name}",
         ModePin => PinIsSet ? "Cambiar mi PIN de seguridad" : "Crear mi PIN de seguridad",
         ModeToggle => Row?.IsActive == true ? $"¿Desactivar {Row?.Name}?" : $"¿Activar {Row?.Name}?",
+        ModeInvite => $"Dar de alta por correo en {Row?.Name}",
         _ => "",
     };
 
@@ -171,6 +190,41 @@ public partial class CommunityDialogViewModel(ISinaguaApi api, CommunitiesViewMo
 
         Mode = ModePin;
         IsOpen = true;
+    }
+
+    public void OpenInvite(CommunityRowViewModel row)
+    {
+        Reset();
+        Row = row;
+        // Si la comunidad no tiene administrador, lo más probable es que sea para eso.
+        InviteAsAdmin = !row.HasAdmin;
+        Mode = ModeInvite;
+        IsOpen = true;
+    }
+
+    [RelayCommand(CanExecute = nameof(CanSave))]
+    private async Task SendInviteAsync()
+    {
+        if (Row is null)
+        {
+            return;
+        }
+        var email = InviteEmail.Trim().ToLowerInvariant();
+        var check = FormCheck.New()
+            .When(InviteName.Trim().Length < 3, "InviteName", "Escriba el nombre completo")
+            .When(!Sinagua.Core.Users.Registration.IsEmail(email), "InviteEmail", "Escriba un correo válido");
+        if (check.Warn())
+        {
+            return;
+        }
+
+        await RunAsync(async () =>
+        {
+            var role = InviteAsAdmin ? "administrador" : "cobrador";
+            var result = await api.InviteAsync(Row.Community.Id, new InviteRequest(InviteName.Trim(), email, role));
+            IsOpen = false;
+            await owner.AfterDialogAsync($"Le enviamos a {result.Email} un PIN para activar su cuenta de {role}. Vence en {result.ExpiresHours} horas.");
+        });
     }
 
     public void OpenToggleActive(CommunityRowViewModel row)
@@ -291,7 +345,7 @@ public partial class CommunityDialogViewModel(ISinaguaApi api, CommunitiesViewMo
     {
         Error = null;
         Candidate = null;
-        AdminPin = Password = NewPin = NewPinConfirmation = "";
+        AdminPin = Password = NewPin = NewPinConfirmation = InviteName = InviteEmail = "";
         PreviousDeactivate = true;
         _afterPin = null;
         CandidatesStatus = "";

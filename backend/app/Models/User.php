@@ -31,6 +31,16 @@ class User extends Authenticatable
     /** Iguales a los defaults de las columnas, para que un usuario recién creado no los tenga en null. */
     protected $attributes = ['is_active' => true, 'failed_login_attempts' => 0];
 
+    /** Las cuentas creadas directamente (no por invitación) nacen activas. */
+    protected static function booted(): void
+    {
+        static::creating(function (User $user) {
+            if ($user->invited_at === null && $user->activated_at === null) {
+                $user->activated_at = now();
+            }
+        });
+    }
+
     /**
      * Get the attributes that should be cast.
      *
@@ -45,6 +55,8 @@ class User extends Authenticatable
             'locked_until' => 'datetime',
             'last_login_at' => 'datetime',
             'pin_locked_until' => 'datetime',
+            'invited_at' => 'datetime',
+            'activated_at' => 'datetime',
         ];
     }
 
@@ -75,6 +87,12 @@ class User extends Authenticatable
     public function community(): BelongsTo
     {
         return $this->belongsTo(Community::class);
+    }
+
+    /** Dado de alta por correo y todavía sin activar su cuenta (sin contraseña ni foto). */
+    public function isPending(): bool
+    {
+        return $this->exists && $this->activated_at === null;
     }
 
     public function isSuperAdmin(): bool

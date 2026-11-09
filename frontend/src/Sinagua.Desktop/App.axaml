@@ -81,6 +81,7 @@
             <StreamGeometry x:Key="IconWarning">M13,14H11V9H13M13,18H11V16H13M1,21H23L12,2L1,21Z</StreamGeometry>
             <StreamGeometry x:Key="IconClose">M19,6.4L17.6,5L12,10.6L6.4,5L5,6.4L10.6,12L5,17.6L6.4,19L12,13.4L17.6,19L19,17.6L13.4,12L19,6.4Z</StreamGeometry>
             <StreamGeometry x:Key="IconDots">M12,16A2,2 0 0,1 14,18A2,2 0 0,1 12,20A2,2 0 0,1 10,18A2,2 0 0,1 12,16M12,10A2,2 0 0,1 14,12A2,2 0 0,1 12,14A2,2 0 0,1 10,12A2,2 0 0,1 12,10M12,4A2,2 0 0,1 14,6A2,2 0 0,1 12,8A2,2 0 0,1 10,6A2,2 0 0,1 12,4Z</StreamGeometry>
+            <StreamGeometry x:Key="IconMail">M20,8L12,13L4,8V6L12,11L20,6M20,4H4C2.9,4 2,4.9 2,6V18A2,2 0 0,0 4,20H20A2,2 0 0,0 22,18V6C22,4.9 21.1,4 20,4Z</StreamGeometry>
             <StreamGeometry x:Key="IconMenu">M3,6H21V8H3V6M3,11H21V13H3V11M3,16H21V18H3V16Z</StreamGeometry>
             <StreamGeometry x:Key="IconDrop">M12,2.5C12,2.5 5,10.2 5,14.8A7,7 0 0,0 19,14.8C19,10.2 12,2.5 12,2.5Z</StreamGeometry>
             <StreamGeometry x:Key="IconSun">M12,7A5,5 0 1,1 12,17A5,5 0 1,1 12,7Z M11,1H13V4H11Z M11,20H13V23H11Z M1,11H4V13H1Z M20,11H23V13H20Z M4.2,5.6L5.6,4.2L7.7,6.3L6.3,7.7Z M16.3,17.7L17.7,16.3L19.8,18.4L18.4,19.8Z M4.2,18.4L6.3,16.3L7.7,17.7L5.6,19.8Z M16.3,6.3L18.4,4.2L19.8,5.6L17.7,7.7Z</StreamGeometry>

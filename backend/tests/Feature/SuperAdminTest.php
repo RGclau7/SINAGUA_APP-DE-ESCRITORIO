@@ -83,7 +83,7 @@ class SuperAdminTest extends TestCase
         $this->assertSame('El apellido paterno es obligatorio.', $details['admin.paternal_surname'][0]);
         $this->assertSame('El teléfono es obligatorio.', $details['admin.phone'][0]);
         $this->assertSame('La dirección es obligatoria.', $details['admin.address'][0]);
-        $this->assertSame('La contraseña del administrador es obligatoria.', $details['admin.password'][0]);
+        $this->assertArrayNotHasKey('admin.password', $details, 'sin contraseña se invita por correo');
 
         $this->assertSame(0, Community::count());
     }

@@ -22,6 +22,28 @@ return [
         'lockout_minutes' => (int) env('SECURITY_PIN_LOCKOUT_MINUTES', 15),
     ],
 
+    // PIN de un solo uso por correo (activación de cuenta y entrada en un equipo nuevo).
+    'codes' => [
+        'max_attempts' => (int) env('PIN_MAX_ATTEMPTS', 5),
+        // Vigencia del PIN de activación: entre 24 y 48 horas.
+        'activation_hours' => max(24, min(48, (int) env('ACTIVATION_PIN_HOURS', 48))),
+        'login_minutes' => (int) env('LOGIN_PIN_MINUTES', 15),
+    ],
+
+    // Verificación en dos pasos del administrador: PIN al correo la primera vez que entra en un
+    // equipo (después ese equipo queda de confianza durante trusted_days días).
+    'two_factor' => [
+        'enabled' => (bool) env('ADMIN_TWO_FACTOR', true),
+        'trusted_days' => (int) env('TRUSTED_DEVICE_DAYS', 180),
+    ],
+
+    // Dirección pública del servidor para los enlaces de los correos (por ejemplo
+    // https://sinagua.onrender.com). Sin ella se usa APP_URL.
+    'public_url' => rtrim((string) env('SINAGUA_PUBLIC_URL', env('APP_URL', 'http://localhost:8081')), '/'),
+
+    // Disco de las fotos de perfil (MinIO en desarrollo, cualquier S3 compatible en la nube).
+    'fotos_disk' => env('SINAGUA_FOTOS_DISK', env('SINAGUA_COMPROBANTES_DISK', 's3')),
+
     // JWT de la API (HS256). Sin JWT_SECRET, la llave se deriva de APP_KEY.
     'jwt' => [
         'secret' => env('JWT_SECRET', ''),

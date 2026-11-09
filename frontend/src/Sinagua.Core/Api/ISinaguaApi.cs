@@ -40,4 +40,10 @@ public interface ISinaguaApi
     Task<SecurityPinStatus> GetSecurityPinStatusAsync(CancellationToken ct = default) => throw new NotSupportedException();
 
     Task<SecurityPinStatus> SetSecurityPinAsync(SetSecurityPinRequest request, CancellationToken ct = default) => throw new NotSupportedException();
+
+    /// <summary>Superadministrador: alta por correo de un administrador o cobrador (le llega un PIN).</summary>
+    Task<InviteResponse> InviteAsync(Guid communityId, InviteRequest request, CancellationToken ct = default) => throw new NotSupportedException();
+
+    /// <summary>Sin sesión: activa una cuenta con el PIN del correo, la contraseña nueva y la foto.</summary>
+    Task<ActivateAccountResponse> ActivateAccountAsync(ActivateAccountRequest request, CancellationToken ct = default) => throw new NotSupportedException();
 }

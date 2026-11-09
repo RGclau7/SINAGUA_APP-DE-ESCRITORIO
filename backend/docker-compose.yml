@@ -80,6 +80,14 @@ services:
     command: ["mb", "--ignore-existing", "local/${AWS_BUCKET}"]
     restart: on-failure
 
+  # Correo de prueba: los correos (PIN de activación, código de entrada) no salen a internet;
+  # se ven en http://localhost:8025. No necesita cuenta ni contraseña.
+  mailpit:
+    image: axllent/mailpit:latest
+    ports:
+      - "${MAILPIT_UI_PORT:-8025}:8025"
+      - "${MAILPIT_SMTP_PORT:-1025}:1025"
+
 volumes:
   pgdata:
   miniodata:

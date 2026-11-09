@@ -35,7 +35,7 @@ public class LoginInputTests
         window.Show();
         Dispatcher.UIThread.RunJobs();
 
-        var boxes = window.GetVisualDescendants().OfType<TextBox>().ToList();
+        var boxes = window.GetVisualDescendants().OfType<TextBox>().Where(b => b.IsEffectivelyVisible).ToList();
         Assert.Equal(2, boxes.Count);
 
         boxes[0].Focus();

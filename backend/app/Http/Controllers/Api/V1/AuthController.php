@@ -30,9 +30,10 @@ class AuthController extends Controller
             'email' => ['required', 'string', 'max:190'],
             'password' => ['required', 'string', 'max:255'],
             'device_id' => ['nullable', 'uuid'],
+            'two_factor_code' => ['nullable', 'string', 'max:20'],
         ]);
 
-        [$user, $issued] = $this->login->attempt($data['email'], $data['password'], $data['device_id'] ?? null, $request->ip(), $request->userAgent());
+        [$user, $issued] = $this->login->attempt($data['email'], $data['password'], $data['device_id'] ?? null, $request->ip(), $request->userAgent(), $data['two_factor_code'] ?? null);
 
         return ApiResponse::ok($this->tokenResponse($user, $issued->token, $issued->session));
     }

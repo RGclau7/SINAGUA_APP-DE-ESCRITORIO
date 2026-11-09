@@ -55,6 +55,9 @@ public partial class CommunityRowViewModel(CommunitySummary community, Communiti
     private void ChangeAdmin() => owner.OpenChangeAdmin(this);
 
     [RelayCommand]
+    private void Invite() => owner.OpenInvite(this);
+
+    [RelayCommand]
     private void ToggleActive() => owner.OpenToggleActive(this);
 
     public static string FormatPhone(string phone)

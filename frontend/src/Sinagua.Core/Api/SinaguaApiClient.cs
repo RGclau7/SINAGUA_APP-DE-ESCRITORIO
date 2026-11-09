@@ -51,6 +51,29 @@ public class SinaguaApiClient(HttpClient http, ITokenStore tokens) : ISinaguaApi
     public Task<SecurityPinStatus> SetSecurityPinAsync(SetSecurityPinRequest request, CancellationToken ct = default)
         => SendAsync<SecurityPinStatus>(HttpMethod.Put, "admin/security-pin", request, ct);
 
+    public Task<InviteResponse> InviteAsync(Guid communityId, InviteRequest request, CancellationToken ct = default)
+        => SendAsync<InviteResponse>(HttpMethod.Post, $"admin/communities/{communityId}/invitations", request, ct);
+
+    public async Task<ActivateAccountResponse> ActivateAccountAsync(ActivateAccountRequest request, CancellationToken ct = default)
+    {
+        await using var stream = File.OpenRead(request.PhotoPath);
+        using var file = new StreamContent(stream);
+        var ext = Path.GetExtension(request.PhotoPath).ToLowerInvariant();
+        file.Headers.ContentType = new MediaTypeHeaderValue(ext == ".png" ? "image/png" : "image/jpeg");
+        using var form = new MultipartFormDataContent
+        {
+            { new StringContent(request.Email), "email" },
+            { new StringContent(request.Pin), "pin" },
+            { new StringContent(request.Password), "password" },
+            { new StringContent(request.PasswordConfirmation), "password_confirmation" },
+            { file, "photo", Path.GetFileName(request.PhotoPath) },
+        };
+        using var message = new HttpRequestMessage(HttpMethod.Post, "activation") { Content = form };
+        using var response = await SendRawAsync(message, ct, withFieldErrors: true);
+        var envelope = await response.Content.ReadFromJsonAsync<ApiEnvelope<ActivateAccountResponse>>(JsonDefaults.Options, ct);
+        return envelope?.Data ?? throw new ApiException(response.StatusCode, "empty_response", "No se pudo completar la operación en el servidor. Intenta de nuevo en unos minutos.");
+    }
+
     public async Task UploadComprobanteAsync(Guid gastoId, Guid deviceId, string filePath, CancellationToken ct = default)
     {
         await using var stream = File.OpenRead(filePath);
@@ -77,7 +100,7 @@ public class SinaguaApiClient(HttpClient http, ITokenStore tokens) : ISinaguaApi
     }
 
     /// <summary>Petición sin cuerpo JSON (archivos); lanza ApiException si el servidor la rechaza.</summary>
-    private async Task<HttpResponseMessage> SendRawAsync(HttpRequestMessage request, CancellationToken ct)
+    private async Task<HttpResponseMessage> SendRawAsync(HttpRequestMessage request, CancellationToken ct, bool withFieldErrors = false)
     {
         request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
         if (HasSession)
@@ -102,7 +125,8 @@ public class SinaguaApiClient(HttpClient http, ITokenStore tokens) : ISinaguaApi
         }
         response.Dispose();
         throw new ApiException(response.StatusCode, error?.Error.Code ?? "http_error",
-            error?.Error.Message ?? "No se pudo completar la operación en el servidor. Intenta de nuevo en unos minutos.");
+            error?.Error.Message ?? "No se pudo completar la operación en el servidor. Intenta de nuevo en unos minutos.",
+            withFieldErrors ? FieldErrors(error?.Error.Details) : null);
     }
 
     private static Dictionary<string, string[]>? FieldErrors(JsonElement? details)

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\V1\Admin;
 
+use App\Accounts\AccountInvitations;
 use App\Exceptions\ApiException;
 use App\Http\Controllers\Controller;
 use App\Models\AuditLog;
@@ -32,6 +33,7 @@ class CommunityController extends Controller
         private readonly CurrentCommunity $context,
         private readonly UserChangePublisher $publisher,
         private readonly SecurityPin $pin,
+        private readonly AccountInvitations $invitations,
     ) {}
 
     /**
@@ -43,7 +45,7 @@ class CommunityController extends Controller
         $communities = Community::query()->orderBy('name')->get();
         $counts = User::query()->whereNotNull('community_id')
             ->selectRaw('community_id, count(*) as total')->groupBy('community_id')->pluck('total', 'community_id');
-        $admins = User::role(Roles::ADMIN)->whereNotNull('community_id')->orderByDesc('is_active')->orderBy('name')->get()
+        $admins = User::role(Roles::ADMIN)->whereNotNull('community_id')->orderByDesc('is_active')->orderByRaw('case when activated_at is null then 1 else 0 end')->orderBy('name')->get()
             ->groupBy('community_id');
 
         return ApiResponse::ok($communities->map(fn (Community $c) => [
@@ -66,6 +68,7 @@ class CommunityController extends Controller
                 'email' => $u->email,
                 'role' => $u->panel(),
                 'is_active' => (bool) $u->is_active,
+                'status' => $u->activated_at === null ? 'pending' : 'active',
             ])->values()->all());
     }
 
@@ -92,6 +95,9 @@ class CommunityController extends Controller
             ?? throw new ApiException('not_found', 'Esa persona no es de esta comunidad.', 404);
         if (! $new->is_active) {
             throw new ApiException('user_inactive', 'Esa cuenta está desactivada; elija otra persona.', 422);
+        }
+        if ($new->activated_at === null) {
+            throw new ApiException('user_pending', 'Esa persona todavía no activa su cuenta con el PIN del correo.', 422);
         }
         $previousMode = $data['previous'] ?? 'deactivate';
 
@@ -135,6 +141,42 @@ class CommunityController extends Controller
             'admin' => ['id' => $new->id, 'name' => $new->name, 'phone' => $new->phone, 'email' => $new->email],
             'previous_count' => $count,
         ]);
+    }
+
+    /**
+     * Alta por correo de un administrador o cobrador: la cuenta queda pendiente y le llega un PIN
+     * de 6 números para activarla. Si el correo ya estaba pendiente, se le manda un PIN nuevo.
+     */
+    public function invite(Request $request, string $id): JsonResponse
+    {
+        $community = Community::findOrFail($id);
+        $input = $request->all();
+        if (isset($input['email']) && is_string($input['email'])) {
+            $input['email'] = mb_strtolower(trim($input['email']));
+        }
+        $data = Validator::make($input, [
+            'name' => ['required', 'string', 'min:3', 'max:160'],
+            'email' => ['required', 'email', 'max:190'],
+            'role' => ['required', 'in:'.implode(',', AccountInvitations::ROLES)],
+        ], [
+            'name.required' => 'Escriba el nombre completo.',
+            'name.min' => 'Escriba el nombre completo.',
+            'email.required' => 'Escriba el correo.',
+            'email.email' => 'El correo no es válido.',
+            'role.required' => 'Elija si será administrador o cobrador.',
+            'role.in' => 'Elija si será administrador o cobrador.',
+        ])->validate();
+
+        $user = $this->invitations->invite($community, preg_replace('/\s+/u', ' ', trim($data['name'])), $data['email'], $data['role'], $request->user());
+
+        return ApiResponse::ok([
+            'id' => $user->id,
+            'name' => $user->name,
+            'email' => $user->email,
+            'role' => $user->panel(),
+            'status' => 'pending',
+            'expires_hours' => (int) config('sinagua.codes.activation_hours'),
+        ], 201);
     }
 
     /** Desactiva la comunidad: nadie de ella entra ni sincroniza hasta que se reactive. */
@@ -220,7 +262,8 @@ class CommunityController extends Controller
             'contact_email' => ['nullable', 'email', 'max:190'],
             ...PersonData::rules(true, 'admin.'),
             'admin.email' => ['required', 'email', 'max:190', 'unique:users,email'],
-            'admin.password' => ['required', Password::min(10)],
+            // Sin contraseña, el administrador recibe un PIN por correo para activar su cuenta.
+            'admin.password' => ['nullable', Password::min(10)],
         ], [
             'name.required' => 'El nombre de la comunidad es obligatorio.',
             'name.unique' => 'Ya existe una comunidad con ese nombre.',
@@ -232,10 +275,11 @@ class CommunityController extends Controller
             ...PersonData::messages('admin.'),
             'admin.email.required' => 'El correo del administrador es obligatorio.',
             'admin.email.unique' => 'Ese correo ya está registrado.',
-            'admin.password.required' => 'La contraseña del administrador es obligatoria.',
         ])->validate();
 
-        [$community, $admin] = DB::transaction(fn () => $this->context->runAsSystem(function () use ($data, $request) {
+        $a = $data['admin'];
+        $invite = empty($a['password']);
+        [$community, $admin] = DB::transaction(fn () => $this->context->runAsSystem(function () use ($data, $a, $invite, $request) {
             $community = Community::create([
                 'name' => trim($data['name']),
                 'state' => trim($data['state']),
@@ -245,32 +289,41 @@ class CommunityController extends Controller
                 'contact_phone' => $data['contact_phone'],
                 'contact_email' => $data['contact_email'] ?? null,
             ]);
+            $fullName = PersonData::fullName($a['given_names'], $a['paternal_surname'], $a['maternal_surname'] ?? null);
 
-            $a = $data['admin'];
-            $admin = new User([
-                'given_names' => $a['given_names'],
-                'paternal_surname' => $a['paternal_surname'],
-                'maternal_surname' => $a['maternal_surname'] ?? null,
-                'phone' => $a['phone'],
-                'address' => $a['address'],
-                'email' => $a['email'],
-                'password' => $a['password'],
-            ]);
-            $admin->name = PersonData::fullName($a['given_names'], $a['paternal_surname'], $a['maternal_surname'] ?? null);
-            $admin->community_id = $community->id;
-            $admin->save();
-            $admin->assignRole(Role::findOrCreate(Roles::ADMIN, 'web'));
+            if ($invite) {
+                $admin = $this->invitations->invite($community, $fullName, $a['email'], Roles::ADMIN, $request->user(), [
+                    'given_names' => $a['given_names'],
+                    'paternal_surname' => $a['paternal_surname'],
+                    'maternal_surname' => $a['maternal_surname'] ?? null,
+                    'phone' => $a['phone'],
+                    'address' => $a['address'],
+                ]);
+            } else {
+                $admin = new User([
+                    'given_names' => $a['given_names'],
+                    'paternal_surname' => $a['paternal_surname'],
+                    'maternal_surname' => $a['maternal_surname'] ?? null,
+                    'phone' => $a['phone'],
+                    'address' => $a['address'],
+                    'email' => $a['email'],
+                    'password' => $a['password'],
+                ]);
+                $admin->name = $fullName;
+                $admin->community_id = $community->id;
+                $admin->save();
+                $admin->assignRole(Role::findOrCreate(Roles::ADMIN, 'web'));
+                // Para que los equipos de la comunidad lo reciban en su primera sincronización.
+                $this->publisher->publish($admin, 'create');
+            }
 
             AuditLog::record('community.created', [
                 'community_id' => $community->id,
                 'user_id' => $request->user()->id,
                 'entity' => 'communities',
                 'entity_id' => $community->id,
-                'data' => ['name' => $community->name, 'admin_id' => $admin->id, 'admin_name' => $admin->name, 'admin_email' => $admin->email],
+                'data' => ['name' => $community->name, 'admin_id' => $admin->id, 'admin_name' => $admin->name, 'admin_email' => $admin->email, 'invited' => $invite],
             ]);
-
-            // Para que los equipos de la comunidad lo reciban en su primera sincronización.
-            $this->publisher->publish($admin, 'create');
 
             return [$community, $admin];
         }));
@@ -309,6 +362,7 @@ class CommunityController extends Controller
             'phone' => $admin->phone,
             'email' => $admin->email,
             'is_active' => (bool) $admin->is_active,
+            'status' => $admin->activated_at === null ? 'pending' : 'active',
             'others' => max(0, $admins->where('is_active', true)->count() - 1),
         ];
     }

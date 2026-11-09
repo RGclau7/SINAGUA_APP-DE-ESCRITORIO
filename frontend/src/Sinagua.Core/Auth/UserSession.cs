@@ -31,7 +31,10 @@ public enum SessionEndReason
     CommunityInactive,
 }
 
-public record LoginResult(bool Success, UserSession? Session = null, string? Error = null)
+public record LoginResult(bool Success, UserSession? Session = null, string? Error = null, bool NeedsCode = false)
 {
     public static LoginResult Fail(string error) => new(false, Error: error);
+
+    /// <summary>El administrador entra por primera vez en este equipo: falta el código del correo.</summary>
+    public static LoginResult Code(string message) => new(false, Error: message, NeedsCode: true);
 }

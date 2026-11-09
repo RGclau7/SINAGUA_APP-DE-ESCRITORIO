@@ -183,6 +183,7 @@ class UserService
             'email' => $user->email,
             'role' => $user->panel(),
             'is_active' => (bool) $user->is_active,
+            'status' => $user->activated_at === null ? 'pending' : 'active',
             'last_login_at' => $user->last_login_at?->toIso8601String(),
             'updated_at' => $user->updated_at?->toIso8601String(),
         ];

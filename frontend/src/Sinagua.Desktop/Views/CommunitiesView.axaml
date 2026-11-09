@@ -83,6 +83,11 @@
                                                         <PathIcon Data="{StaticResource IconPersonAdd}" Width="15" Height="15" />
                                                     </MenuItem.Icon>
                                                 </MenuItem>
+                                                <MenuItem Header="Dar de alta por correo (administrador o cobrador)" Command="{Binding InviteCommand}">
+                                                    <MenuItem.Icon>
+                                                        <PathIcon Data="{StaticResource IconMail}" Width="15" Height="15" />
+                                                    </MenuItem.Icon>
+                                                </MenuItem>
                                                 <MenuItem Command="{Binding ToggleActiveCommand}">
                                                     <MenuItem.Header>
                                                         <Grid ColumnDefinitions="*,Auto" MinWidth="230">
@@ -161,8 +166,9 @@
                 </Grid>
                 <TextBlock Classes="label" Text="Dirección *" />
                 <TextBox Text="{Binding AdminAddress}" Watermark="Calle, número y localidad" Margin="0,0,0,6" />
-                <TextBlock Classes="label" Text="Contraseña (mínimo 10 caracteres) *" />
-                <TextBox Text="{Binding AdminPassword}" PasswordChar="•" Margin="0,0,0,6" />
+                <Border Classes="notice" Margin="0,4,0,6">
+                    <TextBlock TextWrapping="Wrap" Text="Le llegará un correo con un PIN para activar su cuenta: ahí crea su contraseña y sube su foto." />
+                </Border>
 
                 <Border IsVisible="{Binding HasMessage}" Classes="okbox" Classes.errorbox="{Binding MessageIsError}">
                     <TextBlock Text="{Binding Message}" TextWrapping="Wrap" />
@@ -233,6 +239,22 @@
                     </Grid>
                 </StackPanel>
 
+                <!-- Alta por correo -->
+                <StackPanel Spacing="6" IsVisible="{Binding IsInviteMode}">
+                    <TextBlock Text="{Binding InviteIntro}" Classes="muted" TextWrapping="Wrap" Margin="0,0,0,4" />
+                    <TextBlock Classes="label" Text="Nombre completo *" />
+                    <TextBox Name="InviteName" Text="{Binding InviteName}" />
+                    <TextBlock Classes="label" Text="Correo *" Margin="0,6,0,0" />
+                    <TextBox Name="InviteEmail" Text="{Binding InviteEmail}" Watermark="nombre@correo.com" />
+                    <TextBlock Classes="label" Text="Será *" Margin="0,6,0,0" />
+                    <Border Classes="segmented tabs" HorizontalAlignment="Left">
+                        <StackPanel Orientation="Horizontal" Spacing="2">
+                            <ToggleButton IsChecked="{Binding InviteAsAdmin}" Content="Administrador" />
+                            <ToggleButton IsChecked="{Binding InviteAsCobrador}" Content="Cobrador" />
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+
                 <!-- Activar / desactivar -->
                 <TextBlock IsVisible="{Binding IsToggleMode}" Text="{Binding ToggleText}" TextWrapping="Wrap" />
 
@@ -247,6 +269,9 @@
                     </Button>
                     <Button Classes="primary" Command="{Binding SavePinCommand}" IsVisible="{Binding IsPinMode}" Padding="22,8">
                         <TextBlock Text="Guardar PIN" FontWeight="SemiBold" />
+                    </Button>
+                    <Button Classes="primary" Command="{Binding SendInviteCommand}" IsVisible="{Binding IsInviteMode}" Padding="22,8">
+                        <TextBlock Text="Enviar PIN por correo" FontWeight="SemiBold" />
                     </Button>
                     <Button Classes="primary" Classes.danger="{Binding ToggleIsDanger}" Command="{Binding ConfirmToggleCommand}" IsVisible="{Binding IsToggleMode}" Padding="22,8">
                         <TextBlock Text="{Binding ToggleButtonText}" FontWeight="SemiBold" />

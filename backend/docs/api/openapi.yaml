@@ -139,7 +139,9 @@ paths:
               schema: { $ref: '#/components/schemas/Error' }
               example: { error: { code: invalid_credentials, message: Correo o contraseña incorrectos. } }
         '403':
-          description: Cuenta, comunidad o equipo desactivados (`account_inactive`, `community_inactive`, `device_inactive`).
+          description: |
+            Cuenta, comunidad o equipo desactivados (`account_inactive`, `community_inactive`, `device_inactive`),
+            cuenta pendiente de activar (`account_pending`) o falta el código del correo (`two_factor_required`).
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
@@ -1711,6 +1713,60 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '422': { $ref: '#/components/responses/ValidationError' }
+  /activation:
+    post:
+      tags: [Autenticación]
+      summary: Activar una cuenta dada de alta por correo (PIN + contraseña + foto)
+      description: |
+        Primer acceso. El PIN (6 números) vence en 24–48 h, sirve una vez y se anula tras 5 intentos.
+        Errores: `pin_invalid` (422, con `attempts_left`), `pin_expired` / `pin_used` (410), `pin_locked` (423),
+        `already_active` (409). La foto (JPG o PNG, máximo 5 MB) es obligatoria. También existe la página web `/activar`.
+      operationId: activateAccount
+      security: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [email, pin, password, password_confirmation, photo]
+              properties:
+                email: { type: string, format: email }
+                pin: { type: string, pattern: '^\d{6}$' }
+                password: { type: string, minLength: 10 }
+                password_confirmation: { type: string }
+                photo: { type: string, format: binary }
+      responses:
+        '200': { description: 'Cuenta activa; ya puede iniciar sesión.' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '410': { description: 'PIN vencido o ya usado.' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+        '423': { description: 'PIN anulado por intentos fallidos.' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+  /admin/communities/{id}/invitations:
+    post:
+      tags: [Superadministrador]
+      summary: Alta por correo de un administrador o cobrador
+      description: La cuenta queda pendiente y le llega un PIN para activarla. Si el correo ya estaba pendiente, se reenvía un PIN nuevo.
+      operationId: inviteCommunityUser
+      parameters: [{ $ref: '#/components/parameters/Id' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, email, role]
+              properties:
+                name: { type: string }
+                email: { type: string, format: email }
+                role: { type: string, enum: [administrador, cobrador] }
+      responses:
+        '201': { description: 'Persona dada de alta (pendiente) y correo enviado.' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/ValidationError' }
   /admin/communities/{id}/users:
     get:
       tags: [Superadministrador]
@@ -1917,6 +1973,11 @@ components:
         email: { type: string, maxLength: 190, example: admin@sanisidro.test }
         password: { type: string, format: password, maxLength: 255 }
         device_id: { type: [string, 'null'], format: uuid, description: Equipo de escritorio desde el que se entra. }
+        two_factor_code:
+          type: [string, 'null']
+          description: |
+            Código de 6 números que llegó al correo. Solo el administrador, y solo la primera vez que entra en un
+            equipo: sin él la respuesta es `403 two_factor_required` (con `email_hint`) y se envía el correo.
     TokenResponse:
       type: object
       required: [token, token_type, expires_at, idle_timeout_minutes, user]

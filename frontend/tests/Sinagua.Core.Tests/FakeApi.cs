@@ -59,9 +59,58 @@ public class FakeApi : ISinaguaApi
         {
             throw new ApiException(System.Net.HttpStatusCode.Unauthorized, "invalid_credentials", "Correo o contraseña incorrectos.");
         }
+        // Verificación en dos pasos: equipos de confianza por correo.
+        if (TwoFactorCode is not null && !TrustedDevices.Contains((request.Email, request.DeviceId)))
+        {
+            if (request.TwoFactorCode is null)
+            {
+                CodesSent++;
+                throw new ApiException(System.Net.HttpStatusCode.Forbidden, "two_factor_required",
+                    "Es la primera vez que entras en este equipo. Te enviamos un código de 6 números a us•••@sanisidro.mx.");
+            }
+            if (request.TwoFactorCode != TwoFactorCode)
+            {
+                throw new ApiException(System.Net.HttpStatusCode.UnprocessableEntity, "pin_invalid", "El PIN no es correcto. Le quedan 4 intentos.");
+            }
+            TrustedDevices.Add((request.Email, request.DeviceId));
+        }
 
         CurrentToken = "token-" + Guid.NewGuid();
         return Task.FromResult(new LoginResponse(CurrentToken, "Bearer", DateTimeOffset.UtcNow.AddHours(12), 30, entry.User));
+    }
+
+    /// <summary>Si se define, el login pide este código en equipos que no son de confianza.</summary>
+    public string? TwoFactorCode { get; set; }
+
+    public int CodesSent { get; private set; }
+
+    public HashSet<(string Email, Guid? Device)> TrustedDevices { get; } = [];
+
+    public List<(Guid Community, InviteRequest Request)> Invitations { get; } = [];
+
+    public List<ActivateAccountRequest> Activations { get; } = [];
+
+    /// <summary>PIN de activación aceptado (correo → PIN).</summary>
+    public Dictionary<string, string> ActivationPins { get; } = [];
+
+    public Task<InviteResponse> InviteAsync(Guid communityId, InviteRequest request, CancellationToken ct = default)
+    {
+        ThrowIfOffline();
+        Invitations.Add((communityId, request));
+        return Task.FromResult(new InviteResponse(Guid.NewGuid(), request.Name, request.Email, request.Role, "pending", 48));
+    }
+
+    public Task<ActivateAccountResponse> ActivateAccountAsync(ActivateAccountRequest request, CancellationToken ct = default)
+    {
+        ThrowIfOffline();
+        if (!ActivationPins.TryGetValue(request.Email, out var pin) || pin != request.Pin)
+        {
+            throw new ApiException(System.Net.HttpStatusCode.Gone, "pin_expired", "Ese PIN ya venció. Pida uno nuevo al superadministrador.");
+        }
+        Activations.Add(request);
+        ActivationPins.Remove(request.Email);
+        AddUser(request.Email, request.Password, "cobrador");
+        return Task.FromResult(new ActivateAccountResponse(true, request.Email, "Usuario " + request.Email));
     }
 
     public Task LogoutAsync(CancellationToken ct = default)

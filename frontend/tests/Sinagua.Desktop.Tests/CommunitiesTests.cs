@@ -22,7 +22,6 @@ public class CommunitiesTests
             AdminPhone = "(415) 222-3344",
             AdminAddress = "Calle Hidalgo 5, El Salto",
             AdminEmail = "Felipe@ElSalto.mx",
-            AdminPassword = "una-clave-segura",
         };
         return vm;
     }
@@ -58,7 +57,6 @@ public class CommunitiesTests
     [InlineData("AdminPaternalSurname", "", "Administrador: El apellido paterno es obligatorio.")]
     [InlineData("AdminAddress", "", "Administrador: La dirección es obligatoria.")]
     [InlineData("AdminPhone", "", "Administrador: El teléfono es obligatorio.")]
-    [InlineData("AdminPassword", "corta", "Administrador: la contraseña debe tener al menos 10 caracteres.")]
     public async Task Missing_data_is_reported_before_sending(string property, string value, string error)
     {
         var api = new FakeApi();

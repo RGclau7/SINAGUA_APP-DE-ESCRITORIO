@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Api\V1\ActivationController;
 use App\Http\Controllers\Api\V1\Admin\CommunityController;
 use App\Http\Controllers\Api\V1\AjustesController;
 use App\Http\Controllers\Api\V1\AuditLogController;
@@ -25,6 +26,9 @@ use Illuminate\Support\Facades\Route;
 Route::get('/health', HealthController::class)->name('health');
 
 Route::post('/auth/login', [AuthController::class, 'login'])->middleware('throttle:login')->name('auth.login');
+
+// Primer acceso de una cuenta dada de alta por correo (PIN + contraseña + foto).
+Route::post('/activation', ActivationController::class)->middleware('throttle:pin')->name('activation');
 
 // auth:api = middleware JWT (App\Auth\Jwt\JwtGuard); active = el usuario sigue activo.
 Route::middleware(['auth:api', 'active'])->group(function () {
@@ -142,6 +146,7 @@ Route::middleware(['auth:api', 'active'])->group(function () {
         Route::get('/communities', [CommunityController::class, 'index'])->name('communities.index');
         Route::post('/communities', [CommunityController::class, 'store'])->name('communities.store');
         Route::get('/communities/{id}/users', [CommunityController::class, 'users'])->whereUuid('id')->name('communities.users');
+        Route::post('/communities/{id}/invitations', [CommunityController::class, 'invite'])->whereUuid('id')->name('communities.invitations');
         Route::post('/communities/{id}/admin', [CommunityController::class, 'changeAdmin'])->whereUuid('id')->middleware('throttle:pin')->name('communities.admin');
         Route::post('/communities/{id}/activate', [CommunityController::class, 'activate'])->whereUuid('id')->name('communities.activate');
         Route::post('/communities/{id}/deactivate', [CommunityController::class, 'deactivate'])->whereUuid('id')->name('communities.deactivate');

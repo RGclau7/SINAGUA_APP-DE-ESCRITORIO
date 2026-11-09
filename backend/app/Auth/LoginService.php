@@ -6,10 +6,16 @@ use App\Auth\Jwt\IssuedToken;
 use App\Auth\Jwt\JwtService;
 use App\Exceptions\ApiException;
 use App\Models\AuditLog;
+use App\Accounts\OneTimeCodes;
+use App\Mail\LoginPinMail;
 use App\Models\Device;
+use App\Models\OneTimeCode;
+use App\Models\Roles;
+use App\Models\TrustedDevice;
 use App\Models\User;
 use App\Tenancy\CurrentCommunity;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
 
@@ -24,6 +30,7 @@ class LoginService
     public function __construct(
         private readonly CurrentCommunity $context,
         private readonly JwtService $jwt,
+        private readonly OneTimeCodes $codes,
     ) {}
 
     /**
@@ -31,7 +38,7 @@ class LoginService
      *
      * @throws ApiException
      */
-    public function attempt(string $email, string $password, ?string $deviceId, ?string $ip, ?string $userAgent = null): array
+    public function attempt(string $email, string $password, ?string $deviceId, ?string $ip, ?string $userAgent = null, ?string $twoFactorCode = null): array
     {
         $email = mb_strtolower(trim($email));
         $user = User::where('email', $email)->first();
@@ -42,6 +49,11 @@ class LoginService
 
         if ($user->locked_until?->isFuture()) {
             throw $this->locked($user->locked_until->diffInSeconds(now(), true));
+        }
+
+        // Dado de alta por correo y sin activar: todavía no tiene contraseña propia.
+        if ($user->activated_at === null) {
+            throw new ApiException('account_pending', 'Tu cuenta todavía no está activa. Actívala con el PIN que te llegó al correo (botón «Activar mi cuenta»).', 403);
         }
 
         if (! Hash::check($password, $user->password)) {
@@ -61,6 +73,9 @@ class LoginService
             $this->assertDeviceUsable($user, $deviceId);
         }
 
+        // El administrador confirma con un PIN al correo la primera vez que entra en un equipo.
+        $trusted = $this->secondFactor($user, $deviceId, $twoFactorCode, $ip);
+
         $user->forceFill(['failed_login_attempts' => 0, 'locked_until' => null, 'last_login_at' => now()]);
         // Contraseñas creadas en el escritorio llegan con su propio costo de bcrypt.
         if (Hash::needsRehash($user->password)) {
@@ -71,9 +86,70 @@ class LoginService
 
         $token = $this->jwt->issue($user, $deviceId, $ip, $userAgent);
 
-        $this->audit($user, 'auth.login', ['ip' => $ip, 'device_id' => $deviceId]);
+        $this->audit($user, 'auth.login', ['ip' => $ip, 'device_id' => $deviceId, 'two_factor' => $trusted]);
 
         return [$user, $token];
+    }
+
+    /**
+     * Verificación en dos pasos del administrador (lo menos molesto): solo en un equipo que no ha
+     * confirmado antes. Sin código, manda un PIN al correo y responde two_factor_required; con el
+     * código correcto, el equipo queda de confianza y ya no se pide (ni en línea ni sin internet,
+     * porque la entrada sin internet usa la credencial guardada tras esta primera entrada).
+     *
+     * @return string|null "verified" si se confirmó ahora, "trusted" si el equipo ya era de confianza
+     */
+    private function secondFactor(User $user, ?string $deviceId, ?string $code, ?string $ip): ?string
+    {
+        if (! config('sinagua.two_factor.enabled') || ! $user->hasRole(Roles::ADMIN)) {
+            return null;
+        }
+
+        $days = (int) config('sinagua.two_factor.trusted_days');
+        $trusted = $deviceId === null ? null : TrustedDevice::where('user_id', $user->id)->where('device_id', $deviceId)
+            ->where('trusted_at', '>', now()->subDays($days))->first();
+        if ($trusted !== null) {
+            $trusted->forceFill(['last_used_at' => now()])->save();
+
+            return 'trusted';
+        }
+
+        if ($code === null || trim($code) === '') {
+            $minutes = (int) config('sinagua.codes.login_minutes');
+            $pin = $this->codes->issue($user, OneTimeCode::LOGIN, now()->addMinutes($minutes), $deviceId);
+            Mail::to($user->email)->send(new LoginPinMail($user->name, $pin, $minutes));
+            $this->audit($user, 'auth.two_factor_sent', ['ip' => $ip, 'device_id' => $deviceId]);
+            // La contraseña fue correcta: no cuenta como intento fallido.
+            $user->forceFill(['failed_login_attempts' => 0, 'locked_until' => null]);
+            User::withoutTimestamps(fn () => $user->save());
+
+            throw new ApiException('two_factor_required', 'Es la primera vez que entras en este equipo. Te enviamos un código de 6 números a '.self::maskEmail($user->email).'.', 403, [
+                'email_hint' => self::maskEmail($user->email),
+                'expires_minutes' => $minutes,
+            ]);
+        }
+
+        try {
+            $record = $this->codes->check($user, OneTimeCode::LOGIN, $code, $deviceId);
+        } catch (ApiException $e) {
+            $this->audit($user, 'auth.two_factor_failed', ['ip' => $ip, 'device_id' => $deviceId, 'code' => $e->errorCode]);
+            throw $e;
+        }
+        $this->codes->consume($record);
+
+        if ($deviceId !== null) {
+            TrustedDevice::updateOrCreate(['user_id' => $user->id, 'device_id' => $deviceId], ['trusted_at' => now(), 'last_used_at' => now()]);
+        }
+
+        return 'verified';
+    }
+
+    /** "lupita@sanisidro.mx" → "lu•••@sanisidro.mx" */
+    public static function maskEmail(string $email): string
+    {
+        [$local, $domain] = array_pad(explode('@', $email, 2), 2, '');
+
+        return mb_substr($local, 0, min(2, mb_strlen($local))).'•••@'.$domain;
     }
 
     private function failForUser(User $user, ?string $ip): never

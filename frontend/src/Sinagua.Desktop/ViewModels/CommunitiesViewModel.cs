@@ -36,7 +36,6 @@ public partial class CommunitiesViewModel : ViewModelBase
     [ObservableProperty] private string _adminPhone = "";
     [ObservableProperty] private string _adminAddress = "";
     [ObservableProperty] private string _adminEmail = "";
-    [ObservableProperty] private string _adminPassword = "";
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasMessage))]
@@ -140,6 +139,8 @@ public partial class CommunitiesViewModel : ViewModelBase
 
     internal void OpenToggleActive(CommunityRowViewModel row) => Dialog.OpenToggleActive(row);
 
+    internal void OpenInvite(CommunityRowViewModel row) => Dialog.OpenInvite(row);
+
     [RelayCommand]
     private void OpenPin() => _ = Dialog.OpenPinAsync(null);
 
@@ -186,10 +187,10 @@ public partial class CommunitiesViewModel : ViewModelBase
                 Registration.Clean(Locality), Registration.NormalizePhone(ContactPhone),
                 string.IsNullOrWhiteSpace(ContactEmail) ? null : ContactEmail.Trim(),
                 new NewAdminRequest(admin.GivenNames, admin.PaternalSurname, admin.MaternalSurname,
-                    admin.Phone, admin.Address, AdminEmail.Trim().ToLowerInvariant(), AdminPassword),
+                    admin.Phone, admin.Address, AdminEmail.Trim().ToLowerInvariant(), null),
                 Registration.Clean(Zone) is { Length: > 0 } zone ? zone : null));
 
-            Notice = $"Comunidad «{created.Name}» registrada. Su administrador ya puede iniciar sesión con {AdminEmail.Trim().ToLowerInvariant()}.";
+            Notice = $"Comunidad «{created.Name}» registrada. Le enviamos a {AdminEmail.Trim().ToLowerInvariant()} un PIN para activar su cuenta de administrador.";
             CloseForm();
             Clear();
             await RefreshAsync();
@@ -224,7 +225,6 @@ public partial class CommunitiesViewModel : ViewModelBase
         var personError = Registration.Validate(admin);
         if (personError is not null) return "Administrador: " + personError;
         if (!Registration.IsEmail(AdminEmail.Trim().ToLowerInvariant())) return "Administrador: el correo no es válido.";
-        if (AdminPassword.Length < UserDirectory.MinPasswordLength) return "Administrador: la contraseña debe tener al menos 10 caracteres.";
 
         return null;
     }
@@ -239,6 +239,6 @@ public partial class CommunitiesViewModel : ViewModelBase
     {
         Name = Municipality = Zone = Locality = ContactPhone = ContactEmail = "";
         State = "Guanajuato";
-        AdminGivenNames = AdminPaternalSurname = AdminMaternalSurname = AdminPhone = AdminAddress = AdminEmail = AdminPassword = "";
+        AdminGivenNames = AdminPaternalSurname = AdminMaternalSurname = AdminPhone = AdminAddress = AdminEmail = "";
     }
 }

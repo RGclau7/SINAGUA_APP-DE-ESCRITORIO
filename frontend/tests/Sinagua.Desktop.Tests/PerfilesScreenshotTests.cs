@@ -124,6 +124,66 @@ public class PerfilesScreenshotTests
         communities.Dialog.CloseCommand.Execute(null);
     }
 
+    [AvaloniaFact]
+    public async Task Activation_and_two_factor_screens()
+    {
+        using var app = Start();
+        app.Theme.SetModeCommand.Execute(ThemeMode.Light);
+        app.Api.AddUser("lupita@sanisidro.mx", "clave-correcta");
+        app.Api.TwoFactorCode = "482913";
+
+        var login = (LoginViewModel)app.Vm.CurrentPage;
+        login.Email = "lupita@sanisidro.mx";
+        login.Password = "clave-correcta";
+        await login.LoginCommand.ExecuteAsync(null);
+        login.Code = "4829";
+        Save(app.Window, "perfiles-codigo-equipo-nuevo-claro");
+        login.CancelCodeCommand.Execute(null);
+
+        login.ShowActivationCommand.Execute(null);
+        login.ActivationEmail = "rosa@sanisidro.mx";
+        login.ActivationPin = "246810";
+        login.ActivationPassword = login.ActivationPasswordConfirmation = "mi-clave-segura";
+        Save(app.Window, "perfiles-activar-cuenta-claro");
+        await login.ActivateCommand.ExecuteAsync(null); // sin foto: aviso emergente
+        Save(app.Window, "perfiles-activar-falta-foto-claro");
+        FormAlertViewModel.Current.CloseCommand.Execute(null);
+
+        var photo = Path.Combine(Path.GetTempPath(), "mi-foto.jpg");
+        File.WriteAllBytes(photo, new byte[100]);
+        login.SetPhoto(photo);
+        await login.ActivateCommand.ExecuteAsync(null); // el PIN de prueba no existe: vencido
+        Save(app.Window, "perfiles-activar-pin-vencido-claro");
+    }
+
+    [AvaloniaFact]
+    public async Task Invite_by_email()
+    {
+        using var app = Start();
+        app.Theme.SetModeCommand.Execute(ThemeMode.Light);
+        app.Api.Communities.Add(new CommunitySummary(Guid.NewGuid(), "Los Rodríguez", "Guanajuato", "San Felipe", "Rancho Los Rodríguez", "4285551122", null, true,
+            null, 1, new CommunityAdmin(Guid.NewGuid(), "Martha Rodríguez Gil", "4285550000", "martha@rodriguez.mx", Status: "pending")));
+        var shell = await LoginAsync(app, "superadmin@sinagua.test", "superadministrador");
+        var communities = Assert.IsType<CommunitiesViewModel>(shell.CurrentContent);
+        await communities.RefreshAsync();
+        Save(app.Window, "perfiles-admin-pendiente-claro");
+
+        communities.Dialog.OpenInvite(communities.Communities.First());
+        communities.Dialog.InviteName = "Rosa Méndez Luna";
+        communities.Dialog.InviteEmail = "rosa@rodriguez.mx";
+        communities.Dialog.InviteAsCobrador = true;
+        Save(app.Window, "perfiles-alta-por-correo-claro");
+        await communities.Dialog.SendInviteCommand.ExecuteAsync(null);
+        Save(app.Window, "perfiles-alta-por-correo-enviado-claro");
+
+        communities.NewCommand.Execute(null);
+        communities.Name = "El Mezquite";
+        communities.Municipality = "Dolores Hidalgo";
+        communities.Zone = "Barrio de Abajo";
+        await Task.Delay(300);
+        Save(app.Window, "perfiles-registrar-comunidad-claro");
+    }
+
     internal static void Save(Window window, string name, TopLevel? popup = null)
     {
         var dir = Environment.GetEnvironmentVariable("SINAGUA_SNAPSHOTS");

@@ -12,7 +12,7 @@ public record ApiErrorEnvelope(ApiErrorBody Error);
 
 public record HealthResponse(string Status, string App, string ApiVersion, DateTimeOffset Time);
 
-public record LoginRequest(string Email, string Password, Guid? DeviceId);
+public record LoginRequest(string Email, string Password, Guid? DeviceId, string? TwoFactorCode = null);
 
 public record CommunityInfo(Guid Id, string Name);
 
@@ -48,6 +48,16 @@ public record ChangeAdminResponse(CommunityAdmin Admin, int PreviousCount);
 
 public record SecurityPinStatus(bool IsSet);
 
+/// <summary>Alta por correo: nombre, correo y rol ("administrador" o "cobrador").</summary>
+public record InviteRequest(string Name, string Email, string Role);
+
+public record InviteResponse(Guid Id, string Name, string Email, string? Role, string Status, int ExpiresHours);
+
+/// <summary>Primer acceso con el PIN del correo: contraseña nueva y foto (ruta del archivo).</summary>
+public record ActivateAccountRequest(string Email, string Pin, string Password, string PasswordConfirmation, string PhotoPath);
+
+public record ActivateAccountResponse(bool Activated, string Email, string Name);
+
 public record SetSecurityPinRequest(string Password, string Pin, string PinConfirmation);
 
 public record NewAdminRequest(
@@ -57,7 +67,7 @@ public record NewAdminRequest(
     string Phone,
     string Address,
     string Email,
-    string Password);
+    string? Password);
 
 public record CreateCommunityRequest(
     string Name,

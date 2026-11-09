@@ -52,7 +52,8 @@
         <Grid Grid.Column="1" RowDefinitions="Auto,*">
             <views:ThemeSwitcher DataContext="{Binding Theme}" HorizontalAlignment="Right" Margin="24" />
 
-            <StackPanel Grid.Row="1" Width="360" VerticalAlignment="Center" Spacing="6" Margin="0,0,0,48">
+            <!-- Entrar -->
+            <StackPanel Grid.Row="1" Width="360" VerticalAlignment="Center" Spacing="6" Margin="0,0,0,48" IsVisible="{Binding IsLoginMode}">
                 <TextBlock Classes="h1" Text="Bienvenido" />
                 <TextBlock Classes="muted" Text="Inicia sesión para continuar" Margin="0,0,0,18" />
 
@@ -61,11 +62,27 @@
                     <TextBlock Text="{Binding Notice}" TextWrapping="Wrap" />
                 </Border>
 
-                <TextBlock Classes="label" Text="Correo electrónico" />
-                <TextBox Text="{Binding Email}" Watermark="nombre@comunidad.mx" Margin="0,0,0,10" />
+                <StackPanel Spacing="6" IsVisible="{Binding IsPasswordStep}">
+                    <TextBlock Classes="label" Text="Correo electrónico" />
+                    <TextBox Text="{Binding Email}" Watermark="nombre@comunidad.mx" Margin="0,0,0,10" />
 
-                <TextBlock Classes="label" Text="Contraseña" />
-                <TextBox Text="{Binding Password}" PasswordChar="•" Watermark="Escribe tu contraseña" Margin="0,0,0,6" />
+                    <TextBlock Classes="label" Text="Contraseña" />
+                    <TextBox Text="{Binding Password}" PasswordChar="•" Watermark="Escribe tu contraseña" Margin="0,0,0,6" />
+                </StackPanel>
+
+                <!-- Código del correo: administrador en un equipo nuevo -->
+                <StackPanel Spacing="6" IsVisible="{Binding NeedsCode}">
+                    <Border Classes="notice" Margin="0,0,0,8">
+                        <TextBlock Text="{Binding CodeMessage}" TextWrapping="Wrap" />
+                    </Border>
+                    <TextBlock Classes="label" Text="Código de 6 números" />
+                    <TextBox Name="CodeBox" Text="{Binding Code}" MaxLength="6" Watermark="000000" FontSize="20" LetterSpacing="6"
+                             HorizontalContentAlignment="Center" />
+                    <StackPanel Orientation="Horizontal" Spacing="4" HorizontalAlignment="Center" Margin="0,4,0,0">
+                        <Button Classes="ghost" Content="Mandar otro código" Command="{Binding ResendCodeCommand}" />
+                        <Button Classes="ghost" Content="Volver" Command="{Binding CancelCodeCommand}" />
+                    </StackPanel>
+                </StackPanel>
 
                 <Border Classes="errorbox" Margin="0,6,0,0"
                         IsVisible="{Binding ErrorMessage, Converter={x:Static ObjectConverters.IsNotNull}}">
@@ -77,8 +94,60 @@
                     <TextBlock Text="Entrar" FontWeight="SemiBold" />
                 </Button>
 
-                <TextBlock Classes="muted small" TextWrapping="Wrap" Margin="0,14,0,0" TextAlignment="Center"
+                <Button Classes="ghost" Command="{Binding ShowActivationCommand}" HorizontalAlignment="Center" Margin="0,8,0,0"
+                        IsVisible="{Binding IsPasswordStep}">
+                    <TextBlock Text="¿Te llegó un PIN por correo? Activar mi cuenta" />
+                </Button>
+
+                <TextBlock Classes="muted small" TextWrapping="Wrap" Margin="0,8,0,0" TextAlignment="Center"
                            Text="Sin conexión solo pueden entrar usuarios que ya iniciaron sesión antes en este equipo." />
+            </StackPanel>
+
+            <!-- Activar mi cuenta (primer acceso con el PIN del correo) -->
+            <StackPanel Grid.Row="1" Width="380" VerticalAlignment="Center" Spacing="6" Margin="0,0,0,40" IsVisible="{Binding IsActivating}">
+                <TextBlock Classes="h1" Text="Activar mi cuenta" />
+                <TextBlock Classes="muted" TextWrapping="Wrap" Margin="0,0,0,12"
+                           Text="Escribe el PIN que te llegó al correo, crea tu contraseña y sube tu foto o una foto de tu identificación." />
+
+                <TextBlock Classes="label" Text="Correo electrónico *" />
+                <TextBox Name="ActivationEmail" Text="{Binding ActivationEmail}" Watermark="nombre@comunidad.mx" Margin="0,0,0,6" />
+
+                <TextBlock Classes="label" Text="PIN del correo *" />
+                <TextBox Name="ActivationPin" Text="{Binding ActivationPin}" MaxLength="6" Watermark="000000" LetterSpacing="4" Margin="0,0,0,6" />
+
+                <Grid ColumnDefinitions="*,10,*" Margin="0,0,0,6">
+                    <StackPanel Spacing="6">
+                        <TextBlock Classes="label" Text="Contraseña nueva *" />
+                        <TextBox Name="ActivationPassword" Text="{Binding ActivationPassword}" PasswordChar="•" Watermark="Mínimo 10 caracteres" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="2" Spacing="6">
+                        <TextBlock Classes="label" Text="Repite la contraseña *" />
+                        <TextBox Name="ActivationPasswordConfirmation" Text="{Binding ActivationPasswordConfirmation}" PasswordChar="•" />
+                    </StackPanel>
+                </Grid>
+
+                <TextBlock Classes="label" Text="Tu foto o tu identificación * (JPG o PNG, máximo 5 MB)" />
+                <Grid ColumnDefinitions="Auto,*">
+                    <Button Name="PhotoButton" Classes="outline" Click="OnPickPhoto">
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                            <PathIcon Data="{StaticResource IconPerson}" Width="15" Height="15" />
+                            <TextBlock Text="Elegir foto" />
+                        </StackPanel>
+                    </Button>
+                    <TextBlock Grid.Column="1" Text="{Binding PhotoName}" Classes="muted small" Classes.muted="{Binding !HasPhoto}"
+                               VerticalAlignment="Center" Margin="10,0,0,0" TextTrimming="CharacterEllipsis" />
+                </Grid>
+
+                <Border Classes="errorbox" Margin="0,8,0,0"
+                        IsVisible="{Binding ActivationError, Converter={x:Static ObjectConverters.IsNotNull}}">
+                    <TextBlock Text="{Binding ActivationError}" TextWrapping="Wrap" />
+                </Border>
+
+                <Button Classes="primary" Command="{Binding ActivateCommand}"
+                        HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Margin="0,14,0,0" Padding="14,11">
+                    <TextBlock Text="Activar mi cuenta" FontWeight="SemiBold" />
+                </Button>
+                <Button Classes="ghost" Content="Ya tengo contraseña: entrar" Command="{Binding ShowLoginCommand}" HorizontalAlignment="Center" />
             </StackPanel>
         </Grid>
     </Grid>

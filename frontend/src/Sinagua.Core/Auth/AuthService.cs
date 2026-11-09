@@ -72,6 +72,14 @@ public sealed class AuthService : IDisposable
     public event EventHandler<SessionEndReason>? SessionEnded;
 
     public async Task<LoginResult> LoginAsync(string email, string password, CancellationToken ct = default)
+        => await LoginAsync(email, password, null, ct);
+
+    /// <summary>
+    /// Con <paramref name="twoFactorCode"/>: el código de 6 números que llegó al correo (solo la
+    /// primera vez que un administrador entra en este equipo; después el equipo queda de confianza
+    /// y la entrada sin internet funciona con la credencial guardada).
+    /// </summary>
+    public async Task<LoginResult> LoginAsync(string email, string password, string? twoFactorCode, CancellationToken ct = default)
     {
         email = email.Trim().ToLowerInvariant();
         if (email.Length == 0 || password.Length == 0)
@@ -86,8 +94,13 @@ public sealed class AuthService : IDisposable
             {
                 try
                 {
-                    var response = await _api.LoginAsync(new LoginRequest(email, password, await DeviceIdAsync(ct)), ct);
+                    var code = string.IsNullOrWhiteSpace(twoFactorCode) ? null : twoFactorCode.Trim();
+                    var response = await _api.LoginAsync(new LoginRequest(email, password, await DeviceIdAsync(ct), code), ct);
                     return await CompleteOnlineLoginAsync(response, password, ct);
+                }
+                catch (ApiException ex) when (ex.Code == "two_factor_required")
+                {
+                    return LoginResult.Code(ex.Message);
                 }
                 catch (ApiException ex)
                 {
@@ -109,6 +122,27 @@ public sealed class AuthService : IDisposable
         finally
         {
             _gate.Release();
+        }
+    }
+
+    /// <summary>
+    /// Primer acceso de una cuenta dada de alta por correo: PIN, contraseña nueva y foto. Necesita
+    /// internet. Devuelve null si salió bien, o el mensaje a mostrar.
+    /// </summary>
+    public async Task<string?> ActivateAccountAsync(ActivateAccountRequest request, CancellationToken ct = default)
+    {
+        try
+        {
+            await _api.ActivateAccountAsync(request with { Email = request.Email.Trim().ToLowerInvariant(), Pin = request.Pin.Trim() }, ct);
+            return null;
+        }
+        catch (ApiException ex)
+        {
+            return ex.Describe();
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
+        {
+            return "Sin conexión: para activar la cuenta se necesita internet.";
         }
     }
 
