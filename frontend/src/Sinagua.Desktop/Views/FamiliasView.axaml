@@ -246,10 +246,9 @@
                             <Button Classes="outline" Command="{Binding AddFamilyHereCommand}" IsVisible="{Binding SelectedIsActive}" HorizontalAlignment="Left">
                                 <StackPanel Orientation="Horizontal" Spacing="6">
                                     <PathIcon Data="{StaticResource IconPlus}" Width="13" Height="13" />
-                                    <TextBlock Text="Agregar familia (otro titular)" />
+                                    <TextBlock Text="Agregar familia" />
                                 </StackPanel>
                             </Button>
-                            <TextBlock Classes="muted small" TextWrapping="Wrap" Text="Todas las familias de la casa pagan juntas una sola cuota: la completa del paquete." />
                         </StackPanel>
                     </Border>
                 </StackPanel>

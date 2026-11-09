@@ -270,7 +270,7 @@ familia es su **titular**, y el paquete de la casa dice cuántas familias caben.
       paquete y dice quién vive ahí y cuántas familias más caben.
 - [ ] Haz clic en una familia: puedes cambiar su nombre, su domicilio y **corregir los datos del
       titular**. Abajo, **Familias en esta casa** muestra las familias con su titular y el cupo
-      ("2 de 2 familias en la casa · Paquete 2"). **Agregar familia (otro titular)** abre el alta en
+      ("2 de 2 familias en la casa · Paquete 2"). **Agregar familia** abre el alta en
       esa casa; si ya no cabe, sale el aviso para ampliar el paquete.
 - [ ] **Baja:** abre una familia y pulsa **Dar de baja**. Aparece un recuadro que explica que
       nada se borra; escribe un motivo (opcional) y **Confirmar baja**. Con el filtro
