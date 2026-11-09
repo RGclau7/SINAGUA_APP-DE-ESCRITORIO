@@ -2,7 +2,7 @@
   "info": {
     "_postman_id": "e93b4f8f-9894-5a39-abdd-bf71667b8976",
     "name": "SINAGUA API v1",
-    "description": "Colección de la API de SINAGUA (gestión del pozo comunitario).\n\n**Cómo usarla:** importe esta colección y el entorno `SINAGUA-local`, levante el backend (`docker compose up -d`), cargue los datos de prueba (`php artisan db:seed --class=DemoSeeder`) y ejecute la colección completa con *Run collection* o con Newman:\n\n`npx newman run SINAGUA.postman_collection.json -e SINAGUA-local.postman_environment.json`\n\nEl login guarda el JWT en la variable `token`; todas las peticiones lo envían como `Authorization: Bearer`. Cada petición trae pruebas automáticas (código HTTP, forma de la respuesta y casos de seguridad).\n\nContrato completo: OpenAPI 3.1 en `backend/docs/api/openapi.yaml` (Swagger UI en `/docs`).",
+    "description": "Colección de la API de SINAGUA (gestión del pozo comunitario).\n\n**Cómo usarla:** importe esta colección y el entorno `SINAGUA-local`, levante el backend (`docker compose up -d`), cargue los datos de prueba (`php artisan db:seed --class=DemoSeeder`) y ejecute la colección completa con *Run collection* o con Newman:\n\n`npx newman run SINAGUA.postman_collection.json -e SINAGUA-local.postman_environment.json`\n\nEl administrador entra en dos pasos: contraseña y código de 6 números que llega a su correo (en pruebas se lee de Mailpit). El login guarda el JWT en la variable `token`; todas las peticiones lo envían como `Authorization: Bearer`. Cada petición trae pruebas automáticas (código HTTP, forma de la respuesta y casos de seguridad).\n\nContrato completo: OpenAPI 3.1 en `backend/docs/api/openapi.yaml` (Swagger UI en `/docs`).",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "auth": {
@@ -95,6 +95,10 @@
     {
       "key": "token_super",
       "value": ""
+    },
+    {
+      "key": "codigo_login",
+      "value": ""
     }
   ],
   "item": [
@@ -147,6 +151,100 @@
       "description": "Login con bcrypt + JWT HS256, renovación y casos de rechazo.",
       "item": [
         {
+          "name": "Login administrador sin código → pide código por correo",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 403', () => pm.response.to.have.status(403));",
+                  "pm.test('Error two_factor_required', () => pm.expect(pm.response.json().error.code).to.eql('two_factor_required'));",
+                  "pm.test('Avisa a qué correo llegó (oculto)', () => pm.expect(pm.response.json().error.details.email_hint).to.include('•'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "login"
+              ]
+            },
+            "description": "La contraseña es correcta, pero el administrador entra desde un equipo nuevo: el servidor manda un código de 6 números a su correo y responde 403 `two_factor_required`.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{admin_email}}\",\n  \"password\": \"{{admin_password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "Leer el código del correo (Mailpit)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Hay un correo', () => pm.response.to.have.status(200));",
+                  "const m = (pm.response.json().Text || '').match(/\\b(\\d{6})\\b/);",
+                  "pm.test('El correo trae un código de 6 números', () => pm.expect(m).to.not.be.null);",
+                  "if (m) pm.collectionVariables.set('codigo_login', m[1]);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{mailpitUrl}}/api/v1/message/latest",
+              "host": [
+                "{{mailpitUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "message",
+                "latest"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Mailpit es el buzón de pruebas que levanta docker compose (http://localhost:8025). Aquí se lee el último correo y se guarda el código en `codigo_login`. En la vida real el administrador lo copia de su correo."
+          }
+        },
+        {
           "name": "Login administrador",
           "event": [
             {
@@ -193,10 +291,10 @@
                 "login"
               ]
             },
-            "description": "Devuelve un JWT firmado con HS256. El script lo guarda en la variable de colección `token` que usan las demás peticiones.",
+            "description": "Con el código del correo, devuelve un JWT firmado con HS256. El script lo guarda en la variable de colección `token` que usan las demás peticiones.",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"email\": \"{{admin_email}}\",\n  \"password\": \"{{admin_password}}\"\n}",
+              "raw": "{\n  \"email\": \"{{admin_email}}\",\n  \"password\": \"{{admin_password}}\",\n  \"two_factor_code\": \"{{codigo_login}}\"\n}",
               "options": {
                 "raw": {
                   "language": "json"

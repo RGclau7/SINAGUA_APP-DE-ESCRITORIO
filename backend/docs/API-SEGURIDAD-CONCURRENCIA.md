@@ -12,14 +12,14 @@ Este documento explica cómo el backend de SINAGUA cumple tres requisitos y cóm
 
 - **Estilo:** REST sobre JSON, versionado en la URL (`/api/v1`). Éxito `{ "data": … }`, error
   `{ "error": { code, message, details } }` con mensajes en español sencillo.
-- **Contrato:** `docs/api/openapi.yaml` (OpenAPI 3.1) describe las 60 operaciones, sus parámetros,
+- **Contrato:** `docs/api/openapi.yaml` (OpenAPI 3.1) describe las 75 operaciones, sus parámetros,
   cuerpos, respuestas, errores y el esquema de seguridad `bearerAuth` (JWT).
 - **Swagger UI:** `http://localhost:8081/docs`. Botón *Authorize*: pegue el `token` del login y use
   *Try it out*.
 - **El contrato no se queda viejo:** `tests/Feature/OpenApiContractTest.php` compara las rutas reales
   con las documentadas; si alguien agrega un endpoint sin documentarlo, la prueba falla.
 - **Postman:** `docs/postman/SINAGUA.postman_collection.json` y el entorno
-  `SINAGUA-local.postman_environment.json`. 54 peticiones en 13 carpetas con 123 pruebas automáticas
+  `SINAGUA-local.postman_environment.json`. 56 peticiones en 13 carpetas con 128 pruebas automáticas
   (códigos HTTP, forma de la respuesta, token alterado, `alg: none`, cobro doble, etc.).
 
 ### Usar la colección
@@ -28,7 +28,9 @@ Este documento explica cómo el backend de SINAGUA cumple tres requisitos y cóm
 2. Elija el entorno **SINAGUA-local** (arriba a la derecha).
 3. Con el backend levantado y los datos de prueba cargados
    (`docker compose exec api php artisan db:seed --class=DemoSeeder`), abra la colección y pulse
-   **Run collection**. El login guarda el JWT solo; todas las demás peticiones lo usan.
+   **Run collection**. El administrador entra en dos pasos (contraseña y código de 6 números por correo);
+   la colección lee el código de Mailpit (`http://localhost:8025`, ya viene en `docker compose`), guarda el
+   JWT y todas las demás peticiones lo usan.
 4. Desde la terminal (Newman):
 
 ```bash
@@ -135,7 +137,7 @@ docker compose exec api php artisan test                                   # SQL
 docker compose exec -e DB_CONNECTION=pgsql -e DB_HOST=postgres -e DB_DATABASE=sinagua_test api php artisan test
 ```
 
-En PostgreSQL corren las 173 pruebas, incluidas las de concurrencia real y Row-Level Security.
+En PostgreSQL corren las 210 pruebas, incluidas las de concurrencia real y Row-Level Security.
 
 ## Después de bajar esta rama
 
