@@ -36,6 +36,21 @@ public class SinaguaApiClient(HttpClient http, ITokenStore tokens) : ISinaguaApi
     public Task<CommunitySummary> CreateCommunityAsync(CreateCommunityRequest request, CancellationToken ct = default)
         => SendAsync<CommunitySummary>(HttpMethod.Post, "admin/communities", request, ct);
 
+    public Task<IReadOnlyList<CommunityUser>> ListCommunityUsersAsync(Guid communityId, CancellationToken ct = default)
+        => SendAsync<IReadOnlyList<CommunityUser>>(HttpMethod.Get, $"admin/communities/{communityId}/users", null, ct);
+
+    public Task<ChangeAdminResponse> ChangeCommunityAdminAsync(Guid communityId, ChangeAdminRequest request, CancellationToken ct = default)
+        => SendAsync<ChangeAdminResponse>(HttpMethod.Post, $"admin/communities/{communityId}/admin", request, ct);
+
+    public Task<CommunitySummary> SetCommunityActiveAsync(Guid communityId, bool active, CancellationToken ct = default)
+        => SendAsync<CommunitySummary>(HttpMethod.Post, $"admin/communities/{communityId}/{(active ? "activate" : "deactivate")}", null, ct);
+
+    public Task<SecurityPinStatus> GetSecurityPinStatusAsync(CancellationToken ct = default)
+        => SendAsync<SecurityPinStatus>(HttpMethod.Get, "admin/security-pin", null, ct);
+
+    public Task<SecurityPinStatus> SetSecurityPinAsync(SetSecurityPinRequest request, CancellationToken ct = default)
+        => SendAsync<SecurityPinStatus>(HttpMethod.Put, "admin/security-pin", request, ct);
+
     public async Task UploadComprobanteAsync(Guid gastoId, Guid deviceId, string filePath, CancellationToken ct = default)
     {
         await using var stream = File.OpenRead(filePath);

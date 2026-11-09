@@ -1711,6 +1711,98 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '422': { $ref: '#/components/responses/ValidationError' }
+  /admin/communities/{id}/users:
+    get:
+      tags: [Superadministrador]
+      summary: Personas de una comunidad (para elegir al nuevo administrador)
+      operationId: listCommunityUsers
+      parameters: [{ $ref: '#/components/parameters/Id' }]
+      responses:
+        '200': { description: 'Nombre, teléfono, correo, rol y si está activa cada persona.' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /admin/communities/{id}/admin:
+    post:
+      tags: [Superadministrador]
+      summary: Cambiar el administrador (pide el PIN de seguridad)
+      description: |
+        El administrador anterior deja de serlo: queda como cobrador desactivado (`previous: deactivate`,
+        por defecto) o como cobrador activo (`previous: cobrador`). Queda en la bitácora de la comunidad.
+        PIN incorrecto → 422 `pin_invalid` (con `attempts_left`); demasiados → 423 `pin_locked`;
+        sin PIN creado → 409 `pin_not_set`.
+      operationId: changeCommunityAdmin
+      parameters: [{ $ref: '#/components/parameters/Id' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [user_id, pin]
+              properties:
+                user_id: { type: string, format: uuid }
+                pin: { type: string, pattern: '^\d{6}$' }
+                previous: { type: string, enum: [deactivate, cobrador] }
+      responses:
+        '200': { description: Administrador cambiado. }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+        '423': { description: PIN bloqueado por intentos fallidos. }
+  /admin/communities/{id}/deactivate:
+    post:
+      tags: [Superadministrador]
+      summary: Desactivar comunidad (nadie de ella entra ni sincroniza)
+      operationId: deactivateCommunity
+      parameters: [{ $ref: '#/components/parameters/Id' }]
+      responses:
+        '200': { description: 'Comunidad desactivada; sus sesiones abiertas se cierran.' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /admin/communities/{id}/activate:
+    post:
+      tags: [Superadministrador]
+      summary: Volver a activar una comunidad
+      operationId: activateCommunity
+      parameters: [{ $ref: '#/components/parameters/Id' }]
+      responses:
+        '200': { description: Comunidad activa. }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /admin/security-pin:
+    get:
+      tags: [Superadministrador]
+      summary: ¿Ya tiene PIN de seguridad?
+      operationId: securityPinStatus
+      responses:
+        '200': { description: '`{ is_set: bool }`' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    put:
+      tags: [Superadministrador]
+      summary: Crear o cambiar el PIN de seguridad (pide la contraseña)
+      operationId: setSecurityPin
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [password, pin, pin_confirmation]
+              properties:
+                password: { type: string }
+                pin: { type: string, pattern: '^\d{6}$' }
+                pin_confirmation: { type: string }
+      responses:
+        '200': { description: 'PIN guardado (con hash).' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/ValidationError' }
 
 components:
   securitySchemes:
@@ -2184,7 +2276,18 @@ components:
         state: { type: string }
         municipality: { type: string }
         locality: { type: string }
+        zone: { type: [string, 'null'], description: Zona o colonia }
         contact_phone: { type: string }
         contact_email: { type: [string, 'null'] }
         is_active: { type: boolean }
+        deactivated_at: { type: [string, 'null'], format: date-time }
+        users_count: { type: integer, description: Solo en la lista }
+        admin:
+          type: [object, 'null']
+          description: Administrador asignado (solo en la lista)
+          properties:
+            id: { type: string, format: uuid }
+            name: { type: string }
+            phone: { type: [string, 'null'] }
+            email: { type: string }
         created_at: { type: string, format: date-time }

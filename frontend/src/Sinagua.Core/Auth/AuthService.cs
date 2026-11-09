@@ -91,7 +91,7 @@ public sealed class AuthService : IDisposable
                 }
                 catch (ApiException ex)
                 {
-                    if (ex.Code == "account_inactive")
+                    if (ex.Code is "account_inactive" or "community_inactive")
                     {
                         await ForgetCredentialAsync(email, ct);
                     }
@@ -332,9 +332,13 @@ public sealed class AuthService : IDisposable
         switch (code)
         {
             case "account_inactive":
-            case "community_inactive":
                 await ForgetCredentialAsync(session.Email);
                 End(SessionEndReason.Deactivated);
+                break;
+            case "community_inactive":
+                // Sin la credencial local tampoco entra sin internet mientras siga desactivada.
+                await ForgetCredentialAsync(session.Email);
+                End(SessionEndReason.CommunityInactive);
                 break;
             case "device_other_community":
                 End(SessionEndReason.OtherCommunity);

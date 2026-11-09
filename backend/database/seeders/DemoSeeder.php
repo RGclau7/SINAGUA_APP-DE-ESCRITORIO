@@ -46,7 +46,7 @@ class DemoSeeder extends Seeder
 
             $sanIsidro = Community::updateOrCreate(['name' => 'San Isidro (prueba)'], [
                 'state' => 'Guanajuato', 'municipality' => 'San Miguel de Allende',
-                'locality' => 'San Isidro, camino al pozo s/n', 'contact_phone' => '4151234567',
+                'locality' => 'San Isidro, camino al pozo s/n', 'zone' => 'Barrio de Arriba', 'contact_phone' => '4151234567',
             ]);
             // Ajustes de cobro de ejemplo: multa de $50 por mes no pagado antes del día 10 del mes siguiente.
             if ((int) $sanIsidro->multa_cents === 0) {
@@ -57,7 +57,7 @@ class DemoSeeder extends Seeder
 
             $canada = Community::updateOrCreate(['name' => 'La Cañada (prueba)'], [
                 'state' => 'Guanajuato', 'municipality' => 'San Miguel de Allende',
-                'locality' => 'La Cañada de la Virgen, km 3', 'contact_phone' => '4157654321',
+                'locality' => 'La Cañada de la Virgen, km 3', 'zone' => 'La Cañada', 'contact_phone' => '4157654321',
             ]);
             $this->user('admin@lacanada.test', ['Pedro', 'García', null, '4153334455', 'Av. Principal 8, La Cañada'], Roles::ADMIN, $canada);
 

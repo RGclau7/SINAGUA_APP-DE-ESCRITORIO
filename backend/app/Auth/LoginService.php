@@ -53,7 +53,7 @@ class LoginService
             throw new ApiException('account_inactive', 'La cuenta está desactivada. Consulte al administrador.', 403);
         }
         if ($user->community_id !== null && ! $user->community?->is_active) {
-            throw new ApiException('community_inactive', 'La comunidad está desactivada.', 403);
+            throw new ApiException('community_inactive', 'Tu comunidad está desactivada por ahora. Habla con el superadministrador para volver a activarla.', 403);
         }
         // El superadministrador no pertenece a ninguna comunidad: puede entrar en cualquier equipo
         // (no ve ni sincroniza datos de comunidades).

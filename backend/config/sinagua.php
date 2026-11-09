@@ -16,6 +16,12 @@ return [
         'token_lifetime_hours' => (int) env('AUTH_TOKEN_LIFETIME_HOURS', 12),
     ],
 
+    // PIN de seguridad del superadministrador (se pide antes de cambiar administradores).
+    'pin' => [
+        'max_attempts' => (int) env('SECURITY_PIN_MAX_ATTEMPTS', 5),
+        'lockout_minutes' => (int) env('SECURITY_PIN_LOCKOUT_MINUTES', 15),
+    ],
+
     // JWT de la API (HS256). Sin JWT_SECRET, la llave se deriva de APP_KEY.
     'jwt' => [
         'secret' => env('JWT_SECRET', ''),

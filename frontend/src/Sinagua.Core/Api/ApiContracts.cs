@@ -30,7 +30,25 @@ public record CommunitySummary(
     string? Locality,
     string? ContactPhone,
     string? ContactEmail,
-    bool IsActive);
+    bool IsActive,
+    string? Zone = null,
+    int UsersCount = 0,
+    CommunityAdmin? Admin = null);
+
+/// <summary>Administrador asignado a una comunidad (en la tabla del superadministrador).</summary>
+public record CommunityAdmin(Guid Id, string Name, string? Phone, string Email, bool IsActive = true, string? Status = null);
+
+/// <summary>Persona de una comunidad (para elegir al nuevo administrador).</summary>
+public record CommunityUser(Guid Id, string Name, string? Phone, string Email, string? Role, bool IsActive, string? Status = null);
+
+/// <summary>Cambiar administrador: a quién, el PIN de seguridad y qué pasa con el anterior ("deactivate" o "cobrador").</summary>
+public record ChangeAdminRequest(Guid UserId, string Pin, string Previous);
+
+public record ChangeAdminResponse(CommunityAdmin Admin, int PreviousCount);
+
+public record SecurityPinStatus(bool IsSet);
+
+public record SetSecurityPinRequest(string Password, string Pin, string PinConfirmation);
 
 public record NewAdminRequest(
     string GivenNames,
@@ -48,7 +66,8 @@ public record CreateCommunityRequest(
     string Locality,
     string ContactPhone,
     string? ContactEmail,
-    NewAdminRequest Admin);
+    NewAdminRequest Admin,
+    string? Zone = null);
 
 public record DeviceResponse(Guid Id, string Name, string ReceiptPrefix, bool IsActive, Guid CommunityId);
 

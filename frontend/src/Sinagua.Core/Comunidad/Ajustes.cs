@@ -25,6 +25,22 @@ public class LocalAjustes : SyncableEntity
     [JsonIgnore]
     public string CommunityName { get; set; } = "";
 
+    /// <summary>Ubicación y teléfono de la comunidad (los captura el superadministrador).</summary>
+    [JsonIgnore]
+    public string? State { get; set; }
+
+    [JsonIgnore]
+    public string? Municipality { get; set; }
+
+    [JsonIgnore]
+    public string? Locality { get; set; }
+
+    [JsonIgnore]
+    public string? Zone { get; set; }
+
+    [JsonIgnore]
+    public string? ContactPhone { get; set; }
+
     /// <summary>Cuota del periodo en curso (cada titular, salvo los de cuota especial).</summary>
     public long? CuotaCents { get; set; }
 
@@ -370,6 +386,12 @@ public class AjustesChangeApplier : IChangeApplier
 
         long Long(string name) => p.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.Number ? v.GetInt64() : 0;
         ajustes.CommunityName = p.TryGetProperty("name", out var n) && n.ValueKind == JsonValueKind.String ? n.GetString() ?? "" : ajustes.CommunityName;
+        string? Text(string name) => p.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;
+        ajustes.State = Text("state");
+        ajustes.Municipality = Text("municipality");
+        ajustes.Locality = Text("locality");
+        ajustes.Zone = Text("zone");
+        ajustes.ContactPhone = Text("contact_phone");
         ajustes.MultaCents = Long("multa_cents");
         ajustes.CuotaCents = p.TryGetProperty("cuota_cents", out var cc) && cc.ValueKind == JsonValueKind.Number ? cc.GetInt64() : null;
         ajustes.PeriodicidadMeses = Math.Max(1, (int)Long("periodicidad_meses"));

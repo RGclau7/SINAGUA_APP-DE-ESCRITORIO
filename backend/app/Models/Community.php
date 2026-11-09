@@ -9,7 +9,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
-#[Fillable(['name', 'state', 'municipality', 'locality', 'contact_phone', 'contact_email', 'is_active'])]
+#[Fillable(['name', 'state', 'municipality', 'locality', 'zone', 'contact_phone', 'contact_email', 'is_active'])]
 class Community extends Model
 {
     /** @use HasFactory<CommunityFactory> */
@@ -22,6 +22,7 @@ class Community extends Model
     {
         return [
             'is_active' => 'boolean',
+            'deactivated_at' => 'datetime',
             'cobro_fuera_de_dias' => 'boolean',
             'periodicidad_meses' => 'integer',
             'multa_cents' => 'integer',

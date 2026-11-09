@@ -6,15 +6,34 @@
              x:Class="Sinagua.Desktop.Views.CommunitiesView"
              x:DataType="vm:CommunitiesViewModel">
 
+  <Panel>
     <c:ListPageLayout IsFormOpen="{Binding IsFormOpen}" FormTitle="Registrar comunidad"
-                      FormSubtitle="Los campos con * son obligatorios. Se necesita internet."
                       AddCommand="{Binding NewCommand}" AddLabel="Registrar comunidad" CloseCommand="{Binding CloseFormCommand}"
                       Notice="{Binding Notice}" FormWidth="480">
 
         <c:ListPageLayout.Toolbar>
-            <Grid ColumnDefinitions="*,Auto">
-                <TextBlock Text="{Binding ListStatus}" Classes="muted" VerticalAlignment="Center" />
-                <Button Grid.Column="1" Classes="outline icon" Command="{Binding RefreshCommand}" ToolTip.Tip="Actualizar lista">
+            <Grid ColumnDefinitions="*,Auto,Auto,Auto" >
+                <TextBox Name="SearchBox" Text="{Binding Search}" Watermark="Buscar por comunidad, ubicación o administrador"
+                         MaxWidth="460" MinWidth="320" HorizontalAlignment="Left">
+                    <TextBox.InnerLeftContent>
+                        <PathIcon Data="{StaticResource IconSearch}" Width="15" Height="15" Margin="10,0,0,0" />
+                    </TextBox.InnerLeftContent>
+                </TextBox>
+                <Border Grid.Column="1" Classes="segmented tabs" Margin="12,0,0,0" VerticalAlignment="Center">
+                    <StackPanel Orientation="Horizontal" Spacing="2">
+                        <ToggleButton IsChecked="{Binding IsFilterAll}" Content="Todas" />
+                        <ToggleButton IsChecked="{Binding IsFilterActive}" Content="Activas" />
+                        <ToggleButton IsChecked="{Binding IsFilterInactive}" Content="Inactivas" />
+                    </StackPanel>
+                </Border>
+                <Button Grid.Column="2" Classes="outline" Margin="12,0,0,0" Command="{Binding OpenPinCommand}"
+                        ToolTip.Tip="Crear o cambiar su PIN de seguridad">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <PathIcon Data="{StaticResource IconKey}" Width="15" Height="15" />
+                        <TextBlock Text="Mi PIN" />
+                    </StackPanel>
+                </Button>
+                <Button Grid.Column="3" Classes="outline icon" Margin="8,0,0,0" Command="{Binding RefreshCommand}" ToolTip.Tip="Actualizar lista">
                     <PathIcon Data="{StaticResource IconSync}" Width="16" Height="16" />
                 </Button>
             </Grid>
@@ -22,39 +41,65 @@
 
         <c:ListPageLayout.Table>
             <Border Classes="card" Padding="0">
-                <Grid RowDefinitions="Auto,*">
+                <Grid RowDefinitions="Auto,*,Auto">
                     <Border Background="{DynamicResource SurfaceAlt}" Padding="28,10" CornerRadius="8,8,0,0"
                             BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1">
-                        <Grid ColumnDefinitions="*,*,*,90">
+                        <Grid ColumnDefinitions="*,*,100,110,44">
                             <TextBlock Classes="label" Text="COMUNIDAD" />
-                            <TextBlock Grid.Column="1" Classes="label" Text="MUNICIPIO Y ESTADO" />
-                            <TextBlock Grid.Column="2" Classes="label" Text="CONTACTO" />
+                            <TextBlock Grid.Column="1" Classes="label" Text="ADMINISTRADOR ASIGNADO" />
+                            <TextBlock Grid.Column="2" Classes="label" Text="USUARIOS" />
                             <TextBlock Grid.Column="3" Classes="label" Text="ESTADO" />
                         </Grid>
                     </Border>
                     <ListBox Grid.Row="1" Classes="rows" ItemsSource="{Binding Communities}" Margin="8,8,8,80">
                         <ListBox.ItemTemplate>
-                            <DataTemplate x:DataType="api:CommunitySummary">
-                                <Grid ColumnDefinitions="*,*,*,90">
-                                    <StackPanel>
+                            <DataTemplate x:DataType="vm:CommunityRowViewModel">
+                                <Grid ColumnDefinitions="*,*,100,110,44">
+                                    <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
                                         <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
-                                        <TextBlock Text="{Binding Locality}" Classes="muted small" TextTrimming="CharacterEllipsis" />
+                                        <TextBlock Text="{Binding Location}" Classes="muted small" TextTrimming="CharacterEllipsis" />
                                     </StackPanel>
-                                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                                        <TextBlock Text="{Binding Municipality}" TextTrimming="CharacterEllipsis" />
-                                        <TextBlock Text="{Binding State}" Classes="muted small" />
-                                    </StackPanel>
-                                    <StackPanel Grid.Column="2" VerticalAlignment="Center">
-                                        <TextBlock Text="{Binding ContactPhone}" Classes="mono" />
-                                        <TextBlock Text="{Binding ContactEmail}" Classes="muted small" TextTrimming="CharacterEllipsis" />
-                                    </StackPanel>
-                                    <Border Grid.Column="3" Classes="pill success" IsVisible="{Binding IsActive}">
-                                        <TextBlock Text="Activa" />
+                                    <Grid Grid.Column="1" ColumnDefinitions="Auto,*" VerticalAlignment="Center" Margin="0,0,12,0">
+                                        <Border Classes="avatar" Margin="0,0,10,0">
+                                            <TextBlock Text="{Binding AdminInitials}" />
+                                        </Border>
+                                        <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding AdminName}" TextTrimming="CharacterEllipsis" Classes.muted="{Binding !HasAdmin}" />
+                                            <TextBlock Text="{Binding AdminDetail}" Classes="muted small mono" TextTrimming="CharacterEllipsis" />
+                                        </StackPanel>
+                                    </Grid>
+                                    <TextBlock Grid.Column="2" Text="{Binding UsersCount}" VerticalAlignment="Center" FontWeight="SemiBold" />
+                                    <Border Grid.Column="3" Classes="pill" Classes.success="{Binding IsActive}" Classes.danger="{Binding !IsActive}"
+                                            HorizontalAlignment="Left" VerticalAlignment="Center">
+                                        <TextBlock Text="{Binding StatusLabel}" />
                                     </Border>
+                                    <Button Grid.Column="4" Classes="ghost icon" ToolTip.Tip="Más opciones" AutomationProperties.Name="Más opciones"
+                                            VerticalAlignment="Center" HorizontalAlignment="Right">
+                                        <PathIcon Data="{StaticResource IconDots}" Width="16" Height="16" />
+                                        <Button.Flyout>
+                                            <MenuFlyout Placement="BottomEdgeAlignedRight">
+                                                <MenuItem Header="Cambiar administrador" Command="{Binding ChangeAdminCommand}">
+                                                    <MenuItem.Icon>
+                                                        <PathIcon Data="{StaticResource IconPersonAdd}" Width="15" Height="15" />
+                                                    </MenuItem.Icon>
+                                                </MenuItem>
+                                                <MenuItem Command="{Binding ToggleActiveCommand}">
+                                                    <MenuItem.Header>
+                                                        <Grid ColumnDefinitions="*,Auto" MinWidth="230">
+                                                            <TextBlock Text="Activar / Desactivar comunidad" VerticalAlignment="Center" />
+                                                            <ToggleSwitch Grid.Column="1" IsChecked="{Binding IsActive, Mode=OneWay}" IsHitTestVisible="False"
+                                                                          OnContent="" OffContent="" Margin="12,0,0,0" />
+                                                        </Grid>
+                                                    </MenuItem.Header>
+                                                </MenuItem>
+                                            </MenuFlyout>
+                                        </Button.Flyout>
+                                    </Button>
                                 </Grid>
                             </DataTemplate>
                         </ListBox.ItemTemplate>
                     </ListBox>
+                    <TextBlock Grid.Row="2" Text="{Binding ListStatus}" Classes="muted small" Margin="28,0,0,16" />
                 </Grid>
             </Border>
         </c:ListPageLayout.Table>
@@ -74,6 +119,8 @@
                         <TextBox Text="{Binding Municipality}" />
                     </StackPanel>
                 </Grid>
+                <TextBlock Classes="label" Text="Zona o colonia" />
+                <TextBox Text="{Binding Zone}" Watermark="Por ejemplo: Barrio de Arriba" Margin="0,0,0,6" />
                 <TextBlock Classes="label" Text="Localidad o dirección del pozo *" />
                 <TextBox Text="{Binding Locality}" Margin="0,0,0,6" />
                 <Grid ColumnDefinitions="*,10,*" Margin="0,0,0,6">
@@ -132,5 +179,82 @@
             </StackPanel>
         </c:ListPageLayout.FormFooter>
     </c:ListPageLayout>
+
+    <!-- Ventana emergente: cambiar administrador, PIN de seguridad, activar o desactivar -->
+    <Border Classes="formalert-scrim" DataContext="{Binding Dialog}" x:DataType="vm:CommunityDialogViewModel" IsVisible="{Binding IsOpen}">
+        <Border Classes="formalert" Width="460" HorizontalAlignment="Center" VerticalAlignment="Center">
+            <StackPanel Spacing="14">
+                <Grid ColumnDefinitions="*,Auto">
+                    <TextBlock Classes="h2" Text="{Binding Title}" FontSize="17" TextWrapping="Wrap" />
+                    <Button Grid.Column="1" Classes="ghost icon" Command="{Binding CloseCommand}" ToolTip.Tip="Cerrar" VerticalAlignment="Top">
+                        <PathIcon Data="{StaticResource IconClose}" Width="14" Height="14" />
+                    </Button>
+                </Grid>
+
+                <!-- Cambiar administrador -->
+                <StackPanel Spacing="6" IsVisible="{Binding IsAdminMode}">
+                    <TextBlock Classes="label" Text="Nuevo administrador *" />
+                    <ComboBox Name="Candidate" ItemsSource="{Binding Candidates}" SelectedItem="{Binding Candidate}" HorizontalAlignment="Stretch"
+                              PlaceholderText="Elija a una persona de la comunidad">
+                        <ComboBox.ItemTemplate>
+                            <DataTemplate x:DataType="api:CommunityUser">
+                                <StackPanel>
+                                    <TextBlock Text="{Binding Name}" />
+                                    <TextBlock Text="{Binding Email}" Classes="muted small" />
+                                </StackPanel>
+                            </DataTemplate>
+                        </ComboBox.ItemTemplate>
+                    </ComboBox>
+                    <TextBlock Text="{Binding CandidatesStatus}" Classes="muted small" TextWrapping="Wrap"
+                               IsVisible="{Binding CandidatesStatus, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                    <StackPanel Spacing="6" Margin="0,6,0,0" IsVisible="{Binding HasPreviousAdmin}">
+                        <TextBlock Classes="label" Text="¿Qué pasa con el administrador de ahora?" />
+                        <RadioButton GroupName="prev" IsChecked="{Binding PreviousDeactivate}" Content="Desactivar su cuenta (ya no podrá entrar)" />
+                        <RadioButton GroupName="prev" IsChecked="{Binding PreviousCobrador}" Content="Dejarlo como cobrador" />
+                    </StackPanel>
+                    <TextBlock Classes="label" Text="Su PIN de seguridad *" Margin="0,6,0,0" />
+                    <TextBox Name="AdminPin" Text="{Binding AdminPin}" PasswordChar="•" MaxLength="6" Watermark="6 números" />
+                </StackPanel>
+
+                <!-- PIN de seguridad -->
+                <StackPanel Spacing="6" IsVisible="{Binding IsPinMode}">
+                    <TextBlock Text="{Binding PinIntro}" Classes="muted" TextWrapping="Wrap" Margin="0,0,0,4" />
+                    <TextBlock Classes="label" Text="Contraseña de su cuenta *" />
+                    <TextBox Name="Password" Text="{Binding Password}" PasswordChar="•" />
+                    <Grid ColumnDefinitions="*,10,*" Margin="0,6,0,0">
+                        <StackPanel Spacing="6">
+                            <TextBlock Classes="label" Text="PIN nuevo *" />
+                            <TextBox Name="NewPin" Text="{Binding NewPin}" PasswordChar="•" MaxLength="6" Watermark="6 números" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="2" Spacing="6">
+                            <TextBlock Classes="label" Text="Repita el PIN *" />
+                            <TextBox Name="NewPinConfirmation" Text="{Binding NewPinConfirmation}" PasswordChar="•" MaxLength="6" />
+                        </StackPanel>
+                    </Grid>
+                </StackPanel>
+
+                <!-- Activar / desactivar -->
+                <TextBlock IsVisible="{Binding IsToggleMode}" Text="{Binding ToggleText}" TextWrapping="Wrap" />
+
+                <Border IsVisible="{Binding HasError}" Classes="okbox errorbox">
+                    <TextBlock Text="{Binding Error}" TextWrapping="Wrap" />
+                </Border>
+
+                <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
+                    <Button Classes="ghost" Content="Cancelar" Command="{Binding CloseCommand}" />
+                    <Button Classes="primary" Command="{Binding SaveAdminCommand}" IsVisible="{Binding IsAdminMode}" Padding="22,8">
+                        <TextBlock Text="Cambiar administrador" FontWeight="SemiBold" />
+                    </Button>
+                    <Button Classes="primary" Command="{Binding SavePinCommand}" IsVisible="{Binding IsPinMode}" Padding="22,8">
+                        <TextBlock Text="Guardar PIN" FontWeight="SemiBold" />
+                    </Button>
+                    <Button Classes="primary" Classes.danger="{Binding ToggleIsDanger}" Command="{Binding ConfirmToggleCommand}" IsVisible="{Binding IsToggleMode}" Padding="22,8">
+                        <TextBlock Text="{Binding ToggleButtonText}" FontWeight="SemiBold" />
+                    </Button>
+                </StackPanel>
+            </StackPanel>
+        </Border>
+    </Border>
+  </Panel>
 
 </UserControl>

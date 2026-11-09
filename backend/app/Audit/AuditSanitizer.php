@@ -7,7 +7,7 @@ namespace App\Audit;
  */
 final class AuditSanitizer
 {
-    private const SECRET_KEYS = ['password', 'password_hash', 'password_confirmation', 'token', 'remember_token'];
+    private const SECRET_KEYS = ['password', 'password_hash', 'password_confirmation', 'token', 'remember_token', 'pin', 'security_pin', 'code_hash', 'autorizacion_codigo'];
 
     public static function clean(mixed $data): mixed
     {

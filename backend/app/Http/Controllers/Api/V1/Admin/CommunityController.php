@@ -2,11 +2,14 @@
 
 namespace App\Http\Controllers\Api\V1\Admin;
 
+use App\Exceptions\ApiException;
 use App\Http\Controllers\Controller;
 use App\Models\AuditLog;
+use App\Models\AuthSession;
 use App\Models\Community;
 use App\Models\Roles;
 use App\Models\User;
+use App\Security\SecurityPin;
 use App\Support\ApiResponse;
 use App\Support\PersonData;
 use App\Tenancy\CurrentCommunity;
@@ -28,13 +31,170 @@ class CommunityController extends Controller
     public function __construct(
         private readonly CurrentCommunity $context,
         private readonly UserChangePublisher $publisher,
+        private readonly SecurityPin $pin,
     ) {}
 
+    /**
+     * Tabla de comunidades: nombre y ubicación, administrador asignado (nombre y teléfono),
+     * cuántos usuarios tiene y si está activa. El buscador y los filtros van en el escritorio.
+     */
     public function index(): JsonResponse
     {
-        return ApiResponse::ok(
-            Community::query()->orderBy('name')->get()->map(fn (Community $c) => $this->present($c))->all()
-        );
+        $communities = Community::query()->orderBy('name')->get();
+        $counts = User::query()->whereNotNull('community_id')
+            ->selectRaw('community_id, count(*) as total')->groupBy('community_id')->pluck('total', 'community_id');
+        $admins = User::role(Roles::ADMIN)->whereNotNull('community_id')->orderByDesc('is_active')->orderBy('name')->get()
+            ->groupBy('community_id');
+
+        return ApiResponse::ok($communities->map(fn (Community $c) => [
+            ...$this->present($c),
+            'users_count' => (int) ($counts[$c->id] ?? 0),
+            'admin' => $this->presentAdmin($admins[$c->id] ?? collect()),
+        ])->all());
+    }
+
+    /** Personas de una comunidad, para elegir al nuevo administrador (sin movimientos). */
+    public function users(string $id): JsonResponse
+    {
+        $community = Community::findOrFail($id);
+
+        return ApiResponse::ok(User::where('community_id', $community->id)->orderBy('name')->get()
+            ->map(fn (User $u) => [
+                'id' => $u->id,
+                'name' => $u->name,
+                'phone' => $u->phone,
+                'email' => $u->email,
+                'role' => $u->panel(),
+                'is_active' => (bool) $u->is_active,
+            ])->values()->all());
+    }
+
+    /**
+     * Cambia el administrador de una comunidad. Pide el PIN de seguridad del superadministrador.
+     * El administrador anterior se desactiva o se queda como cobrador, según se elija.
+     */
+    public function changeAdmin(Request $request, string $id): JsonResponse
+    {
+        $community = Community::findOrFail($id);
+        $data = $request->validate([
+            'user_id' => ['required', 'uuid'],
+            'pin' => ['required', 'string'],
+            'previous' => ['sometimes', 'in:deactivate,cobrador'],
+        ], [
+            'user_id.required' => 'Elija a la persona que será el nuevo administrador.',
+            'pin.required' => 'Escriba su PIN de seguridad.',
+        ]);
+
+        $super = $request->user();
+        $this->pin->verify($super, $data['pin']);
+
+        $new = User::where('community_id', $community->id)->find($data['user_id'])
+            ?? throw new ApiException('not_found', 'Esa persona no es de esta comunidad.', 404);
+        if (! $new->is_active) {
+            throw new ApiException('user_inactive', 'Esa cuenta está desactivada; elija otra persona.', 422);
+        }
+        $previousMode = $data['previous'] ?? 'deactivate';
+
+        $result = DB::transaction(fn () => $this->context->runAsSystem(function () use ($community, $new, $previousMode, $super) {
+            $previous = User::role(Roles::ADMIN)->where('community_id', $community->id)->where('id', '!=', $new->id)->get();
+            foreach ($previous as $old) {
+                // Deja de ser administrador: queda como cobrador y, si así se eligió, desactivado.
+                $old->syncRoles([Role::findOrCreate(Roles::COBRADOR, 'web')]);
+                if ($previousMode === 'deactivate') {
+                    $old->is_active = false;
+                    $old->revokeAllSessions();
+                }
+                $old->touch();
+                $old->save();
+                $this->publisher->publish($old, 'update');
+            }
+
+            $new->syncRoles([Role::findOrCreate(Roles::ADMIN, 'web')]);
+            $new->touch();
+            $this->publisher->publish($new, 'update');
+
+            AuditLog::record('community.admin_changed', [
+                'community_id' => $community->id,
+                'user_id' => $super->id,
+                'entity' => 'communities',
+                'entity_id' => $community->id,
+                'data' => [
+                    'admin_id' => $new->id,
+                    'admin_name' => $new->name,
+                    'previous' => $previous->map(fn (User $u) => ['id' => $u->id, 'name' => $u->name])->values()->all(),
+                    'previous_mode' => $previousMode,
+                ],
+            ]);
+
+            return $previous;
+        }));
+
+        $count = $result->count();
+
+        return ApiResponse::ok([
+            'admin' => ['id' => $new->id, 'name' => $new->name, 'phone' => $new->phone, 'email' => $new->email],
+            'previous_count' => $count,
+        ]);
+    }
+
+    /** Desactiva la comunidad: nadie de ella entra ni sincroniza hasta que se reactive. */
+    public function deactivate(Request $request, string $id): JsonResponse
+    {
+        return $this->setActive($request, $id, false);
+    }
+
+    public function activate(Request $request, string $id): JsonResponse
+    {
+        return $this->setActive($request, $id, true);
+    }
+
+    private function setActive(Request $request, string $id, bool $active): JsonResponse
+    {
+        $community = Community::findOrFail($id);
+        if ($community->is_active !== $active) {
+            DB::transaction(fn () => $this->context->runAsSystem(function () use ($community, $active, $request) {
+                $community->forceFill(['is_active' => $active, 'deactivated_at' => $active ? null : now()])->save();
+                if (! $active) {
+                    // Las sesiones abiertas dejan de servir en su siguiente petición.
+                    AuthSession::whereIn('user_id', User::where('community_id', $community->id)->select('id'))
+                        ->whereNull('revoked_at')->update(['revoked_at' => now()]);
+                }
+                AuditLog::record($active ? 'community.activated' : 'community.deactivated', [
+                    'community_id' => $community->id,
+                    'user_id' => $request->user()->id,
+                    'entity' => 'communities',
+                    'entity_id' => $community->id,
+                    'data' => ['name' => $community->name],
+                ]);
+            }));
+        }
+
+        return ApiResponse::ok($this->present($community->fresh()));
+    }
+
+    /** ¿Ya tiene PIN de seguridad? (para pedir que lo cree la primera vez). */
+    public function pinStatus(Request $request): JsonResponse
+    {
+        return ApiResponse::ok(['is_set' => $this->pin->isSet($request->user())]);
+    }
+
+    /** Crea o cambia el PIN de seguridad (pide la contraseña de la cuenta). */
+    public function setPin(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'password' => ['required', 'string', 'max:255'],
+            'pin' => ['required', 'string'],
+            'pin_confirmation' => ['required', 'same:pin'],
+        ], [
+            'password.required' => 'Escriba la contraseña de su cuenta.',
+            'pin.required' => 'Escriba el PIN de 6 números.',
+            'pin_confirmation.required' => 'Repita el PIN.',
+            'pin_confirmation.same' => 'Los dos PIN no son iguales.',
+        ]);
+
+        $this->pin->set($request->user(), $data['password'], $data['pin']);
+
+        return ApiResponse::ok(['is_set' => true]);
     }
 
     /**
@@ -55,6 +215,7 @@ class CommunityController extends Controller
             'state' => ['required', 'string', 'max:80'],
             'municipality' => ['required', 'string', 'max:120'],
             'locality' => ['required', 'string', 'min:3', 'max:255'],
+            'zone' => ['nullable', 'string', 'max:120'],
             'contact_phone' => ['required', 'string', 'regex:'.PersonData::PHONE_PATTERN],
             'contact_email' => ['nullable', 'email', 'max:190'],
             ...PersonData::rules(true, 'admin.'),
@@ -80,6 +241,7 @@ class CommunityController extends Controller
                 'state' => trim($data['state']),
                 'municipality' => trim($data['municipality']),
                 'locality' => trim($data['locality']),
+                'zone' => isset($data['zone']) && trim($data['zone']) !== '' ? trim($data['zone']) : null,
                 'contact_phone' => $data['contact_phone'],
                 'contact_email' => $data['contact_email'] ?? null,
             ]);
@@ -127,10 +289,27 @@ class CommunityController extends Controller
             'state' => $community->state,
             'municipality' => $community->municipality,
             'locality' => $community->locality,
+            'zone' => $community->zone,
             'contact_phone' => $community->contact_phone,
             'contact_email' => $community->contact_email,
             'is_active' => $community->is_active,
+            'deactivated_at' => $community->deactivated_at?->toIso8601String(),
             'created_at' => $community->created_at?->toIso8601String(),
+        ];
+    }
+
+    /** El administrador que se muestra: el activo (si hubiera varios, el primero por nombre). */
+    private function presentAdmin(\Illuminate\Support\Collection $admins): ?array
+    {
+        $admin = $admins->first();
+
+        return $admin === null ? null : [
+            'id' => $admin->id,
+            'name' => $admin->name,
+            'phone' => $admin->phone,
+            'email' => $admin->email,
+            'is_active' => (bool) $admin->is_active,
+            'others' => max(0, $admins->where('is_active', true)->count() - 1),
         ];
     }
 }

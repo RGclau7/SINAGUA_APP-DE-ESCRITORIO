@@ -24,7 +24,7 @@ class SetCommunityContext
             throw new ApiException('community_required', 'Esta acción es solo para usuarios de una comunidad.', 403);
         }
         if (! $user->community?->is_active) {
-            throw new ApiException('community_inactive', 'La comunidad está desactivada.', 403);
+            throw new ApiException('community_inactive', 'Tu comunidad está desactivada por ahora. Habla con el superadministrador para volver a activarla.', 403);
         }
 
         $previous = $this->context->id();

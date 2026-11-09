@@ -159,6 +159,12 @@ class AjustesService
         return [
             'id' => $community->id,
             'name' => $community->name,
+            // Ubicación y teléfono de la comunidad (para recibos y reportes del equipo).
+            'state' => $community->state,
+            'municipality' => $community->municipality,
+            'locality' => $community->locality,
+            'zone' => $community->zone,
+            'contact_phone' => $community->contact_phone,
             'cuota_cents' => self::cuotaActual($community),
             'periodicidad_meses' => (int) $community->periodicidad_meses,
             'dias_pago' => Calendario::dias($community),

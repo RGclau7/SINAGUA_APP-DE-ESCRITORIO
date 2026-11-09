@@ -28,6 +28,7 @@ public enum SessionEndReason
     Deactivated,
     Expired,
     OtherCommunity,
+    CommunityInactive,
 }
 
 public record LoginResult(bool Success, UserSession? Session = null, string? Error = null)

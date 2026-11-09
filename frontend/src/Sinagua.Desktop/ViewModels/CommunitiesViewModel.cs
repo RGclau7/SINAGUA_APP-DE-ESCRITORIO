@@ -1,25 +1,31 @@
 using System;
+using System.Collections.Generic;
 using System.Collections.ObjectModel;
+using System.Linq;
 using System.Net.Http;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Sinagua.Core.Api;
+using Sinagua.Core.Padron;
 using Sinagua.Core.Users;
 
 namespace Sinagua.Desktop.ViewModels;
 
 /// <summary>
-/// Superadministrador: lista de comunidades y alta de una nueva con su primer administrador.
+/// Superadministrador: tabla de comunidades (buscador, filtros Todas | Activas | Inactivas),
+/// menú por fila (cambiar administrador con PIN, activar o desactivar) y alta de comunidades.
 /// Requiere conexión (no hay datos de comunidad en el equipo del superadministrador).
 /// </summary>
 public partial class CommunitiesViewModel : ViewModelBase
 {
     private readonly ISinaguaApi _api;
+    private readonly List<CommunityRowViewModel> _all = [];
 
     [ObservableProperty] private string _name = "";
     [ObservableProperty] private string _state = "Guanajuato";
     [ObservableProperty] private string _municipality = "";
+    [ObservableProperty] private string _zone = "";
     [ObservableProperty] private string _locality = "";
     [ObservableProperty] private string _contactPhone = "";
     [ObservableProperty] private string _contactEmail = "";
@@ -49,15 +55,39 @@ public partial class CommunitiesViewModel : ViewModelBase
 
     [ObservableProperty] private string _listStatus = "Cargando comunidades…";
 
+    [ObservableProperty] private string _search = "";
+
+    /// <summary>"todas", "activas" o "inactivas".</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsFilterAll), nameof(IsFilterActive), nameof(IsFilterInactive))]
+    private string _filter = "todas";
+
     public CommunitiesViewModel(ISinaguaApi api)
     {
         _api = api;
+        Dialog = new CommunityDialogViewModel(api, this);
         _ = RefreshAsync();
     }
 
-    public ObservableCollection<CommunitySummary> Communities { get; } = [];
+    /// <summary>Filas visibles (después del buscador y el filtro).</summary>
+    public ObservableCollection<CommunityRowViewModel> Communities { get; } = [];
+
+    /// <summary>Ventana emergente: cambiar administrador, PIN de seguridad, activar o desactivar.</summary>
+    public CommunityDialogViewModel Dialog { get; }
 
     public bool HasMessage => Message is not null;
+
+    public bool HasRows => Communities.Count > 0;
+
+    public bool IsFilterAll { get => Filter == "todas"; set { if (value) Filter = "todas"; } }
+
+    public bool IsFilterActive { get => Filter == "activas"; set { if (value) Filter = "activas"; } }
+
+    public bool IsFilterInactive { get => Filter == "inactivas"; set { if (value) Filter = "inactivas"; } }
+
+    partial void OnSearchChanged(string value) => ApplyFilter();
+
+    partial void OnFilterChanged(string value) => ApplyFilter();
 
     [RelayCommand]
     public async Task RefreshAsync()
@@ -65,12 +95,9 @@ public partial class CommunitiesViewModel : ViewModelBase
         try
         {
             var list = await _api.ListCommunitiesAsync();
-            Communities.Clear();
-            foreach (var community in list)
-            {
-                Communities.Add(community);
-            }
-            ListStatus = list.Count == 1 ? "1 comunidad" : $"{list.Count} comunidades";
+            _all.Clear();
+            _all.AddRange(list.Select(c => new CommunityRowViewModel(c, this)));
+            ApplyFilter();
         }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
         {
@@ -80,6 +107,47 @@ public partial class CommunitiesViewModel : ViewModelBase
         {
             ListStatus = ex.Message;
         }
+    }
+
+    /// <summary>Busca por nombre, ubicación o administrador, sin importar acentos ni mayúsculas.</summary>
+    private void ApplyFilter()
+    {
+        var rows = _all.Where(r => Filter switch
+            {
+                "activas" => r.IsActive,
+                "inactivas" => !r.IsActive,
+                _ => true,
+            })
+            .Where(r => PadronDirectory.SearchMatches(Search, r.SearchText))
+            .ToList();
+
+        Communities.Clear();
+        foreach (var row in rows)
+        {
+            Communities.Add(row);
+        }
+        OnPropertyChanged(nameof(HasRows));
+
+        var total = _all.Count;
+        ListStatus = total == 0
+            ? "Todavía no hay comunidades."
+            : rows.Count == total
+                ? (total == 1 ? "1 comunidad" : $"{total} comunidades")
+                : $"{rows.Count} de {total} comunidades";
+    }
+
+    internal void OpenChangeAdmin(CommunityRowViewModel row) => _ = Dialog.OpenChangeAdminAsync(row);
+
+    internal void OpenToggleActive(CommunityRowViewModel row) => Dialog.OpenToggleActive(row);
+
+    [RelayCommand]
+    private void OpenPin() => _ = Dialog.OpenPinAsync(null);
+
+    /// <summary>Después de guardar en la ventana emergente: aviso y lista al día.</summary>
+    internal async Task AfterDialogAsync(string notice)
+    {
+        Notice = notice;
+        await RefreshAsync();
     }
 
     [RelayCommand]
@@ -118,7 +186,8 @@ public partial class CommunitiesViewModel : ViewModelBase
                 Registration.Clean(Locality), Registration.NormalizePhone(ContactPhone),
                 string.IsNullOrWhiteSpace(ContactEmail) ? null : ContactEmail.Trim(),
                 new NewAdminRequest(admin.GivenNames, admin.PaternalSurname, admin.MaternalSurname,
-                    admin.Phone, admin.Address, AdminEmail.Trim().ToLowerInvariant(), AdminPassword)));
+                    admin.Phone, admin.Address, AdminEmail.Trim().ToLowerInvariant(), AdminPassword),
+                Registration.Clean(Zone) is { Length: > 0 } zone ? zone : null));
 
             Notice = $"Comunidad «{created.Name}» registrada. Su administrador ya puede iniciar sesión con {AdminEmail.Trim().ToLowerInvariant()}.";
             CloseForm();
@@ -168,7 +237,7 @@ public partial class CommunitiesViewModel : ViewModelBase
 
     private void Clear()
     {
-        Name = Municipality = Locality = ContactPhone = ContactEmail = "";
+        Name = Municipality = Zone = Locality = ContactPhone = ContactEmail = "";
         State = "Guanajuato";
         AdminGivenNames = AdminPaternalSurname = AdminMaternalSurname = AdminPhone = AdminAddress = AdminEmail = AdminPassword = "";
     }

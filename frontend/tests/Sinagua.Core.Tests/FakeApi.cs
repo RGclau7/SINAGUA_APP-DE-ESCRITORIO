@@ -114,6 +114,58 @@ public class FakeApi : ISinaguaApi
         return Task.FromResult(created);
     }
 
+    // Superadministrador: PIN de seguridad, cambio de administrador, activar o desactivar.
+    public string? SecurityPin { get; set; }
+
+    public int PinFailures { get; private set; }
+
+    public Dictionary<Guid, List<CommunityUser>> CommunityUsers { get; } = [];
+
+    public List<(Guid Community, ChangeAdminRequest Request)> AdminChanges { get; } = [];
+
+    public Task<SecurityPinStatus> GetSecurityPinStatusAsync(CancellationToken ct = default)
+    {
+        ThrowIfOffline();
+        return Task.FromResult(new SecurityPinStatus(SecurityPin is not null));
+    }
+
+    public Task<SecurityPinStatus> SetSecurityPinAsync(SetSecurityPinRequest request, CancellationToken ct = default)
+    {
+        ThrowIfOffline();
+        SecurityPin = request.Pin;
+        return Task.FromResult(new SecurityPinStatus(true));
+    }
+
+    public Task<IReadOnlyList<CommunityUser>> ListCommunityUsersAsync(Guid communityId, CancellationToken ct = default)
+    {
+        ThrowIfOffline();
+        return Task.FromResult<IReadOnlyList<CommunityUser>>(CommunityUsers.GetValueOrDefault(communityId) ?? []);
+    }
+
+    public Task<ChangeAdminResponse> ChangeCommunityAdminAsync(Guid communityId, ChangeAdminRequest request, CancellationToken ct = default)
+    {
+        ThrowIfOffline();
+        if (request.Pin != SecurityPin)
+        {
+            PinFailures++;
+            throw new ApiException(System.Net.HttpStatusCode.UnprocessableEntity, "pin_invalid", $"El PIN no es correcto. Le quedan {5 - PinFailures} intentos.");
+        }
+        AdminChanges.Add((communityId, request));
+        var user = CommunityUsers[communityId].Single(u => u.Id == request.UserId);
+        var admin = new CommunityAdmin(user.Id, user.Name, user.Phone, user.Email);
+        var i = Communities.FindIndex(c => c.Id == communityId);
+        Communities[i] = Communities[i] with { Admin = admin };
+        return Task.FromResult(new ChangeAdminResponse(admin, 1));
+    }
+
+    public Task<CommunitySummary> SetCommunityActiveAsync(Guid communityId, bool active, CancellationToken ct = default)
+    {
+        ThrowIfOffline();
+        var i = Communities.FindIndex(c => c.Id == communityId);
+        Communities[i] = Communities[i] with { IsActive = active };
+        return Task.FromResult(Communities[i]);
+    }
+
     public Task<HealthResponse> HealthAsync(CancellationToken ct = default)
     {
         ThrowIfOffline();

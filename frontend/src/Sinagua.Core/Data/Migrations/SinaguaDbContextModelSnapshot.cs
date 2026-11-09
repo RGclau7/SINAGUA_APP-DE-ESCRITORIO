@@ -234,6 +234,9 @@ namespace Sinagua.Core.Data.Migrations
                         .IsRequired()
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("ContactPhone")
+                        .HasColumnType("TEXT");
+
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("TEXT");
 
@@ -248,11 +251,17 @@ namespace Sinagua.Core.Data.Migrations
                         .IsRequired()
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("Locality")
+                        .HasColumnType("TEXT");
+
                     b.Property<int>("MesesAdelanto")
                         .HasColumnType("INTEGER");
 
                     b.Property<long>("MultaCents")
                         .HasColumnType("INTEGER");
+
+                    b.Property<string>("Municipality")
+                        .HasColumnType("TEXT");
 
                     b.Property<string>("PaquetesJson")
                         .IsRequired()
@@ -265,7 +274,13 @@ namespace Sinagua.Core.Data.Migrations
                         .HasColumnType("TEXT")
                         .HasAnnotation("Relational:JsonPropertyName", "base_updated_at");
 
+                    b.Property<string>("State")
+                        .HasColumnType("TEXT");
+
                     b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Zone")
                         .HasColumnType("TEXT");
 
                     b.HasKey("Id");

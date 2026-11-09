@@ -141,5 +141,11 @@ Route::middleware(['auth:api', 'active'])->group(function () {
     Route::middleware('superadmin')->prefix('admin')->name('admin.')->group(function () {
         Route::get('/communities', [CommunityController::class, 'index'])->name('communities.index');
         Route::post('/communities', [CommunityController::class, 'store'])->name('communities.store');
+        Route::get('/communities/{id}/users', [CommunityController::class, 'users'])->whereUuid('id')->name('communities.users');
+        Route::post('/communities/{id}/admin', [CommunityController::class, 'changeAdmin'])->whereUuid('id')->middleware('throttle:pin')->name('communities.admin');
+        Route::post('/communities/{id}/activate', [CommunityController::class, 'activate'])->whereUuid('id')->name('communities.activate');
+        Route::post('/communities/{id}/deactivate', [CommunityController::class, 'deactivate'])->whereUuid('id')->name('communities.deactivate');
+        Route::get('/security-pin', [CommunityController::class, 'pinStatus'])->name('security-pin.show');
+        Route::put('/security-pin', [CommunityController::class, 'setPin'])->middleware('throttle:pin')->name('security-pin.update');
     });
 });
