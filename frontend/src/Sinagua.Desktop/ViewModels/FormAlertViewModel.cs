@@ -30,6 +30,35 @@ public partial class FormAlertViewModel : ObservableObject
 
     public ObservableCollection<FormIssue> Issues { get; } = [];
 
+    /// <summary>Botón opcional que resuelve el problema ahí mismo (por ejemplo, "Cambiar a Paquete 3").</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasAction), nameof(CloseText))]
+    private string? _actionText;
+
+    private Action? _action;
+
+    public bool HasAction => ActionText is not null;
+
+    public string CloseText => HasAction ? "Cancelar" : "Entendido, lo completo";
+
+    /// <summary>Aviso con una acción para resolverlo (sin cerrar el formulario ni perder lo escrito).</summary>
+    public void ShowWithAction(string title, string intro, IReadOnlyList<FormIssue> issues, string? actionText, Action? action)
+    {
+        Show(title, intro, issues);
+        ActionText = action is null ? null : actionText;
+        _action = action;
+    }
+
+    [RelayCommand]
+    private void RunAction()
+    {
+        var action = _action;
+        IsOpen = false;
+        ActionText = null;
+        _action = null;
+        action?.Invoke();
+    }
+
     /// <summary>Se avisa al cerrar, con los campos a resaltar (el primero se enfoca).</summary>
     public event Action<IReadOnlyList<string>>? Closed;
 
@@ -49,6 +78,8 @@ public partial class FormAlertViewModel : ObservableObject
     {
         Title = title;
         Intro = intro;
+        ActionText = null;
+        _action = null;
         Issues.Clear();
         foreach (var issue in issues)
         {

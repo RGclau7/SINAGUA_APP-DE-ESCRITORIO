@@ -72,7 +72,6 @@ public class BitacoraTests
         Assert.True(vm.IsDetailOpen);
         Assert.Equal("Ana López anuló un cobro.", row.Sentence);
         Assert.Contains("Motivo: «Recibo duplicado».", row.Notes);
-        Assert.Contains("Recibo duplicado", vm.DetailJson); // en "Detalles técnicos"
         vm.CloseDetailCommand.Execute(null);
         Assert.False(vm.IsDetailOpen);
 

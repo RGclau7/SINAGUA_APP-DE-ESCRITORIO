@@ -108,4 +108,20 @@ public sealed class GastosDirectoryTests : IDisposable
         var path = await _gastos.ComprobanteFileAsync(api, id);
         Assert.EndsWith($"{id}.pdf", path);
     }
+
+    [Theory]
+    [InlineData("gonzalez")]
+    [InlineData("GONZALEZ")]
+    [InlineData("González")]
+    public async Task Money_searches_find_gonzalez_without_accents_or_capitals(string search)
+    {
+        var banos = (await _ingresos.CreateCategoriaAsync(_admin, "Baños comunitarios", null)).Id!.Value;
+        await _ingresos.RegisterAsync(_admin, banos, "500", _ingresos.Today, "Pagó la señora González");
+        await _ingresos.RegisterAsync(_admin, banos, "100", _ingresos.Today, "Otro");
+        await _gastos.RegisterAsync(_admin, banos, "Plomero González", "120", _gastos.Today, null);
+        await _gastos.RegisterAsync(_admin, banos, "Jabón", "20", _gastos.Today, null);
+
+        Assert.Single((await _ingresos.ListAsync(_admin, null, search)).Rows); // Dinero: entradas
+        Assert.Single((await _gastos.ListAsync(_admin, null, search)).Rows);   // Dinero: salidas
+    }
 }

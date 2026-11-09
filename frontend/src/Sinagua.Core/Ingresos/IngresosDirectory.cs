@@ -252,9 +252,9 @@ public class IngresosDirectory(IDbContextFactory<SinaguaDbContext> dbFactory, Ti
             return "La descripción es demasiado larga (máximo 255 caracteres).";
         }
 
-        var key = PadronDirectory.SearchKey(clean);
+        var key = PadronDirectory.DuplicateKey(clean);
         var taken = (await db.Set<LocalCategoriaIngreso>().AsNoTracking().ToListAsync(ct))
-            .Any(c => c.Id != exceptId && PadronDirectory.SearchKey(c.Name) == key);
+            .Any(c => c.Id != exceptId && PadronDirectory.DuplicateKey(c.Name) == key);
         return taken ? $"Ya existe la categoría {clean}." : null;
     }
 

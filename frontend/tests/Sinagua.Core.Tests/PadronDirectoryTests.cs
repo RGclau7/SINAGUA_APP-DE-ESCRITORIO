@@ -144,6 +144,19 @@ public sealed class PadronDirectoryTests : IDisposable
         Assert.Equal(found, PadronDirectory.SearchMatches(search, "José López Ruiz · Calle Hidalgo 12"));
     }
 
+    [Theory]
+    [InlineData("gonzalez", "González Peña", true)]
+    [InlineData("GONZALEZ", "González Peña", true)]
+    [InlineData("González", "gonzalez", true)]
+    [InlineData("peña", "González Peña", true)]
+    [InlineData("PEÑA", "González Peña", true)]
+    [InlineData("pena", "González Peña", false)]
+    [InlineData("peña", "Pena", false)]
+    public void Search_treats_gonzalez_the_same_but_keeps_the_enie(string search, string text, bool found)
+    {
+        Assert.Equal(found, PadronDirectory.SearchMatches(search, text));
+    }
+
     [Fact]
     public async Task Members_can_be_added_moved_and_made_titular()
     {

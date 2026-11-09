@@ -44,13 +44,14 @@ class CobranzaController extends Controller
         $search = $request->validate(['search' => ['nullable', 'string', 'max:100']])['search'] ?? null;
         $this->upToDate($request);
         $user = $request->user();
-        $like = $search !== null ? '%'.addcslashes($search, '%_\\').'%' : null;
+        $like = $search;
 
         $page = Vivienda::query()
             ->where('is_active', true)
             ->when(! $user->can(Permissions::COBROS_REGISTRAR), fn ($q) => $q->whereIn('id', $this->assignments->viviendaIds($user)))
-            ->when($like, fn ($q) => $q->where(fn ($q) => $q->whereLike('address', $like)->orWhereLike('neighborhood', $like)
-                ->orWhereHas('familias', fn ($f) => $f->whereLike('name', $like))))
+            ->when($like, fn ($q) => $q->where(fn ($q) => $q->whereSearch('address', $like)->orWhereSearch('neighborhood', $like)
+                ->orWhereHas('familias', fn ($f) => $f->whereSearch('name', $like)
+                    ->orWhereHas('habitantes', fn ($h) => $h->whereSearch('name', $like)))))
             ->orderBy('address')
             ->paginate(self::PER_PAGE);
 

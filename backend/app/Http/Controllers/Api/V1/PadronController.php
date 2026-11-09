@@ -47,26 +47,27 @@ class PadronController extends Controller
             'familia_id' => ['nullable', 'uuid'],
         ]);
         $status = $data['status'] ?? 'activos';
-        $like = isset($data['search']) ? '%'.addcslashes($data['search'], '%_\\').'%' : null;
+        $like = $data['search'] ?? null;
 
         $query = match ($entity) {
             PadronService::VIVIENDAS => Vivienda::query()
                 ->withCount(['familias' => fn ($q) => $q->where('is_active', true)])
-                ->when($like, fn ($q) => $q->where(fn ($q) => $q->whereLike('address', $like)->orWhereLike('neighborhood', $like)
-                    ->orWhereLike('reference', $like)->orWhereHas('familias', fn ($f) => $f->whereLike('name', $like))))
+                ->when($like, fn ($q) => $q->where(fn ($q) => $q->whereSearch('address', $like)->orWhereSearch('neighborhood', $like)
+                    ->orWhereSearch('reference', $like)->orWhereHas('familias', fn ($f) => $f->whereSearch('name', $like)
+                        ->orWhereHas('habitantes', fn ($h) => $h->whereSearch('name', $like)))))
                 ->orderBy('address'),
             PadronService::FAMILIAS => Familia::query()
                 ->with(['vivienda', 'head'])
                 ->withCount(['habitantes' => fn ($q) => $q->where('is_active', true)])
                 ->when($data['vivienda_id'] ?? null, fn ($q, $id) => $q->where('vivienda_id', $id))
-                ->when($like, fn ($q) => $q->where(fn ($q) => $q->whereLike('name', $like)
-                    ->orWhereHas('habitantes', fn ($h) => $h->whereLike('name', $like))
-                    ->orWhereHas('vivienda', fn ($v) => $v->whereLike('address', $like)->orWhereLike('neighborhood', $like))))
+                ->when($like, fn ($q) => $q->where(fn ($q) => $q->whereSearch('name', $like)
+                    ->orWhereHas('habitantes', fn ($h) => $h->whereSearch('name', $like))
+                    ->orWhereHas('vivienda', fn ($v) => $v->whereSearch('address', $like)->orWhereSearch('neighborhood', $like))))
                 ->orderBy('name'),
             PadronService::HABITANTES => Habitante::query()
                 ->with('familia.vivienda')
                 ->when($data['familia_id'] ?? null, fn ($q, $id) => $q->where('familia_id', $id))
-                ->when($like, fn ($q) => $q->where(fn ($q) => $q->whereLike('name', $like)->orWhereLike('phone', $like)))
+                ->when($like, fn ($q) => $q->where(fn ($q) => $q->whereSearch('name', $like)->orWhereSearch('phone', $like)))
                 ->orderBy('name'),
         };
         $query->when($status !== 'todos', fn (Builder $q) => $q->where('is_active', $status === 'activos'));

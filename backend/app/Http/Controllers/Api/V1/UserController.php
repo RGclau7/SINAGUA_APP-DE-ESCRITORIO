@@ -36,10 +36,7 @@ class UserController extends Controller
 
         $page = User::query()
             ->where('community_id', $this->context->id())
-            ->when($data['search'] ?? null, function ($q, $s) {
-                $like = '%'.addcslashes($s, '%_\\').'%';
-                $q->where(fn ($q) => $q->whereLike('name', $like)->orWhereLike('email', $like));
-            })
+            ->when($data['search'] ?? null, fn ($q, $s) => $q->where(fn ($q) => $q->whereSearch('name', $s)->orWhereSearch('email', $s)))
             ->when(isset($data['active']), fn ($q) => $q->where('is_active', (bool) $data['active']))
             ->orderBy('name')
             ->paginate(self::PER_PAGE);

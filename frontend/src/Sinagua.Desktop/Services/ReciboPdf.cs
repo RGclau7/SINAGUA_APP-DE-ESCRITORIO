@@ -99,6 +99,11 @@ public static class ReciboPdf
         Text(canvas, recibo.Titular ?? recibo.Familia, Margin, y, 11, bold, SKColors.Black, maxWidth: 210);
         Text(canvas, recibo.Domicilio, Margin + 220, y, 11, regular, SKColors.Black, maxWidth: Width - 2 * Margin - 220);
         y += 13;
+        if (recibo.Paquete is { } paquete)
+        {
+            Text(canvas, paquete, Margin + 220, y, 8, regular, muted, maxWidth: Width - 2 * Margin - 220);
+            y += 11;
+        }
 
         y += 16;
         using (var fill = new SKPaint { Color = new SKColor(0xEE, 0xF2, 0xF6) })

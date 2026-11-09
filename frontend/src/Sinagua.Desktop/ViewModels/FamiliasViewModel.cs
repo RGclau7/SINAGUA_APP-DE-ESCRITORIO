@@ -57,6 +57,16 @@ public partial class TitularBlockViewModel : ObservableObject
     private string _phone = "";
 
     public HabitanteForm ToForm() => new(GivenNames, PaternalSurname, MaternalSurname, Phone);
+
+    /// <summary>"Titular 2", "Titular 3"… (para los que se agregan a la misma casa).</summary>
+    [ObservableProperty]
+    private string _title = "";
+
+    private readonly string _key = Guid.NewGuid().ToString("N")[..8];
+
+    public string GivenField => $"titular-nombre-{_key}";
+
+    public string PaternalField => $"titular-paterno-{_key}";
 }
 
 /// <summary>
@@ -141,6 +151,79 @@ public partial class FamiliasViewModel : PadronListViewModel
 
     public bool HasPaquete => FormPaquete is not null;
 
+    /// <summary>Otros titulares (otras familias) que se registran en la misma casa, hasta lo que permite el paquete.</summary>
+    public ObservableCollection<TitularBlockViewModel> OtrosTitulares { get; } = [];
+
+    private int YaViven => UsesExistingVivienda ? Casa?.Titulares.Count ?? 0 : 0;
+
+    /// <summary>"2 de 3 familias en la casa".</summary>
+    public string? Cupo => FormPaquete is null ? null
+        : $"{YaViven + 1 + OtrosTitulares.Count} de {FormPaquete.Familias} {(FormPaquete.Familias == 1 ? "familia" : "familias")} en la casa";
+
+    public bool CabeOtro => FormPaquete is not null && YaViven + 1 + OtrosTitulares.Count < FormPaquete.Familias;
+
+    public string AgregarTitularText => CabeOtro ? "Agregar otro titular (otra familia en la misma casa)" : "Agregar otro titular";
+
+    [RelayCommand]
+    private void AddTitular()
+    {
+        if (FormPaquete is null)
+        {
+            FormAlertViewModel.Current.ShowMissing([new FormIssue("Primero elija el paquete de la casa: él dice cuántas familias caben.", "FormPaquete")]);
+            return;
+        }
+        if (!CabeOtro)
+        {
+            WarnFull(() => AddTitular());
+            return;
+        }
+
+        OtrosTitulares.Add(new TitularBlockViewModel());
+        RenumberTitulares();
+    }
+
+    [RelayCommand]
+    private void RemoveTitular(TitularBlockViewModel block)
+    {
+        OtrosTitulares.Remove(block);
+        RenumberTitulares();
+    }
+
+    private void RenumberTitulares()
+    {
+        for (var i = 0; i < OtrosTitulares.Count; i++)
+        {
+            OtrosTitulares[i].Title = $"Titular {YaViven + i + 2}";
+        }
+        SyncTitulares();
+    }
+
+    /// <summary>
+    /// "Este paquete solo permite 2 familias. Para agregar otra, amplíe el paquete", con un botón
+    /// para cambiar ahí mismo al paquete que alcanza (lo escrito no se pierde).
+    /// </summary>
+    private void WarnFull(Action? after)
+    {
+        var necesarias = YaViven + 1 + OtrosTitulares.Count + (after is null ? 0 : 1);
+        var mayor = Paquetes.Where(p => p.Familias >= necesarias).OrderBy(p => p.Familias).FirstOrDefault();
+        var familias = FormPaquete!.Familias == 1 ? "1 familia" : $"{FormPaquete.Familias} familias";
+        var nombre = FormPaquete.Label.Split(" · ")[0];
+        var issues = new System.Collections.Generic.List<FormIssue>
+        {
+            new($"El {nombre} solo permite {familias} en la casa" + (YaViven > 0 ? $" y ya viven {YaViven}." : "."), "FormPaquete"),
+            new(mayor is null
+                ? "No hay un paquete con más familias. Créelo en Cuotas y paquetes, o registre a esta familia en otra casa."
+                : $"Para agregar otra familia, amplíe el paquete: el {mayor.Label.Split(" · ")[0]} permite {mayor.Familias} familias."),
+        };
+        FormAlertViewModel.Current.ShowWithAction("Ya no caben más familias", "En esta casa:", issues,
+            mayor is null ? null : $"Cambiar al {mayor.Label.Split(" · ")[0]}",
+            mayor is null ? null : () =>
+            {
+                FormPaquete = mayor;
+                after?.Invoke();
+            });
+    }
+
     /// <summary>Lugares libres en la casa con el paquete elegido.</summary>
     public int Lugares => FormPaquete is null ? 0 : Math.Max(0, FormPaquete.Familias - (UsesExistingVivienda ? Casa?.Titulares.Count ?? 0 : 0));
 
@@ -209,7 +292,7 @@ public partial class FamiliasViewModel : PadronListViewModel
 
     partial void OnFormPaqueteChanged(PaqueteOption? value) => SyncTitulares();
 
-    partial void OnCasaChanged(CasaInfo? value) => SyncTitulares();
+    partial void OnCasaChanged(CasaInfo? value) => RenumberTitulares();
 
     /// <summary>
     /// Casa nueva: se elige un paquete. Casa registrada: viene el suyo (se puede cambiar por uno
@@ -230,6 +313,9 @@ public partial class FamiliasViewModel : PadronListViewModel
 
     private void SyncTitulares()
     {
+        OnPropertyChanged(nameof(Cupo));
+        OnPropertyChanged(nameof(CabeOtro));
+        OnPropertyChanged(nameof(AgregarTitularText));
         OnPropertyChanged(nameof(Lugares));
         OnPropertyChanged(nameof(IsFull));
         OnPropertyChanged(nameof(PaqueteInfo));
@@ -346,6 +432,7 @@ public partial class FamiliasViewModel : PadronListViewModel
         ConfirmShared = false;
         Members.Clear();
         Titular = new TitularBlockViewModel();
+        OtrosTitulares.Clear();
         _ = LoadCasaAsync();
     }
 
@@ -366,9 +453,20 @@ public partial class FamiliasViewModel : PadronListViewModel
                 .Phone(Titular.Phone, "Phone", false, "", "El teléfono debe tener 10 dígitos (o déjelo vacío).")
                 .When(UsesExistingVivienda && FormVivienda is null, "FormVivienda", "Elija la casa de la lista.")
                 .When(UsesNewAddress && string.IsNullOrWhiteSpace(FormAddress), "FormAddress", "Escriba la dirección de la casa.");
+            foreach (var otro in OtrosTitulares)
+            {
+                check.Text(otro.GivenNames, otro.GivenField, $"{otro.Title}: escriba el nombre o nombres.")
+                    .Text(otro.PaternalSurname, otro.PaternalField, $"{otro.Title}: escriba el apellido paterno.");
+            }
             if (check.Warn())
             {
                 Message = check.First;
+                return;
+            }
+            if (FormPaquete is not null && YaViven + 1 + OtrosTitulares.Count > FormPaquete.Familias)
+            {
+                Message = $"El paquete elegido no alcanza para {YaViven + 1 + OtrosTitulares.Count} familias.";
+                WarnFull(null);
                 return;
             }
 
@@ -377,7 +475,8 @@ public partial class FamiliasViewModel : PadronListViewModel
                 FormAddress, FormNeighborhood, FormReference, null,
                 Titular.ToForm(),
                 // Una casa elegida de la lista ya muestra quién vive ahí: no se vuelve a preguntar.
-                ConfirmShared || UsesExistingVivienda, null, FormPaquete.Id);
+                ConfirmShared || UsesExistingVivienda, null, FormPaquete!.Id,
+                [.. OtrosTitulares.Select(o => o.ToForm())]);
             var result = await Padron.RegisterFamilyAsync(Session, form);
             if (result.Confirmation == ConfirmationKind.SharedAddress)
             {

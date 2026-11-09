@@ -131,7 +131,7 @@ class CuotasController extends Controller
         $rows = Cargo::query()
             ->where('periodo_id', $periodo->id)
             ->with('familia.vivienda')
-            ->when($search, fn ($q, $s) => $q->whereHas('familia', fn ($f) => $f->whereLike('name', '%'.addcslashes($s, '%_\\').'%')))
+            ->when($search, fn ($q, $s) => $q->whereHas('familia', fn ($f) => $f->whereSearch('name', $s)))
             ->join('familias', 'familias.id', '=', 'cargos.familia_id')
             ->orderBy('familias.name')
             ->select('cargos.*')

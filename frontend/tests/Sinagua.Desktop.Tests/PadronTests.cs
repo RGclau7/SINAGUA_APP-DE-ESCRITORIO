@@ -107,6 +107,55 @@ public class PadronTests
     }
 
     [AvaloniaFact]
+    public async Task Package_limits_the_titulares_and_offers_a_bigger_one()
+    {
+        using var db = new TestDb();
+        var (vm, _) = Create(db);
+        await vm.RefreshAsync();
+        var familias = vm.Familias;
+        await familias.NewCommand.ExecuteAsync(null);
+        await WaitAsync(() => familias.Paquetes.Count == 3);
+        familias.FormPaquete = familias.Paquetes.Single(p => p.Id == "p2"); // 2 familias
+        Assert.Equal("1 de 2 familias en la casa", familias.Cupo);
+        familias.Titular.GivenNames = "Ana";
+        familias.Titular.PaternalSurname = "Álvarez";
+        familias.FormAddress = "Calle del Pozo 3";
+
+        familias.AddTitularCommand.Execute(null);
+        Assert.Single(familias.OtrosTitulares);
+        Assert.Equal("Titular 2", familias.OtrosTitulares[0].Title);
+        Assert.Equal("2 de 2 familias en la casa", familias.Cupo);
+        Assert.False(familias.CabeOtro);
+        familias.OtrosTitulares[0].GivenNames = "Rosa";
+        familias.OtrosTitulares[0].PaternalSurname = "Peña";
+
+        // El tercero no cabe: aviso con la opción de ampliar el paquete, sin perder lo escrito.
+        familias.AddTitularCommand.Execute(null);
+        Assert.True(FormAlertViewModel.Current.IsOpen);
+        Assert.Equal("Ya no caben más familias", FormAlertViewModel.Current.Title);
+        Assert.StartsWith("El Paquete 2 solo permite 2 familias", FormAlertViewModel.Current.Issues[0].Text);
+        Assert.Equal("Cambiar al Paquete 3", FormAlertViewModel.Current.ActionText);
+        Assert.Single(familias.OtrosTitulares);
+        FormAlertViewModel.Current.RunActionCommand.Execute(null);
+        Assert.Equal("p3", familias.FormPaquete!.Id);
+        Assert.Equal(2, familias.OtrosTitulares.Count);
+        Assert.Equal("Rosa", familias.OtrosTitulares[0].GivenNames);
+        Assert.Equal("3 de 3 familias en la casa", familias.Cupo);
+
+        // Falta el nombre del tercero: aviso que lo señala.
+        await familias.SaveCommand.ExecuteAsync(null);
+        Assert.Equal("Titular 3: escriba el nombre o nombres.", FormAlertViewModel.Current.Issues[0].Text);
+        FormAlertViewModel.Current.CloseCommand.Execute(null);
+        familias.OtrosTitulares[1].GivenNames = "Luis";
+        familias.OtrosTitulares[1].PaternalSurname = "González";
+        await familias.SaveCommand.ExecuteAsync(null);
+
+        Assert.False(familias.IsFormOpen);
+        Assert.Equal(3, familias.Rows.Count);
+        Assert.Single(vm.Viviendas.Rows);
+    }
+
+    [AvaloniaFact]
     public async Task Same_address_shows_a_warning_that_must_be_confirmed()
     {
         using var db = new TestDb();
@@ -166,7 +215,10 @@ public class PadronTests
         familias.Titular.GivenNames = "Beto";
         familias.Titular.PaternalSurname = "Ruiz";
         await familias.SaveCommand.ExecuteAsync(null);
-        Assert.Contains("permite hasta 1 familia(s)", familias.Message);
+        Assert.Contains("no alcanza", familias.Message);
+        Assert.Equal("Ya no caben más familias", FormAlertViewModel.Current.Title);
+        Assert.Equal("Cambiar al Paquete 2", FormAlertViewModel.Current.ActionText);
+        FormAlertViewModel.Current.CloseCommand.Execute(null);
 
         familias.FormPaquete = familias.Paquetes.Single(p => p.Id == "p2");
         Assert.False(familias.IsFull);

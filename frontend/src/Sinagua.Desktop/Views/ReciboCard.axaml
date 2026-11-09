@@ -17,6 +17,7 @@
             <Border Height="1" Background="{DynamicResource Line}" Margin="0,8" />
             <TextBlock Text="{Binding Pagador}" FontWeight="SemiBold" />
             <TextBlock Text="{Binding Domicilio}" Classes="muted" TextWrapping="Wrap" />
+            <TextBlock Text="{Binding Paquete}" Classes="muted small" TextWrapping="Wrap" IsVisible="{Binding HasPaquete}" />
             <Border Height="1" Background="{DynamicResource Line}" Margin="0,8" />
             <ItemsControl ItemsSource="{Binding Lines}">
                 <ItemsControl.ItemTemplate>

@@ -667,7 +667,13 @@ public class PadronDirectory(IDbContextFactory<SinaguaDbContext> dbFactory, IDeb
     /// Llave para reconocer el mismo domicilio escrito de otra forma: sin acentos, sin signos y
     /// sin espacios de más ("C. Hidalgo #10" y "c hidalgo 10" son iguales). Igual que el servidor.
     /// </summary>
-    public static string AddressKey(string address, string? neighborhood) => SearchKey($"{address} {neighborhood}");
+    public static string AddressKey(string address, string? neighborhood) => DuplicateKey($"{address} {neighborhood}");
+
+    /// <summary>
+    /// Para detectar repetidos (domicilios, categorías): como la búsqueda pero también ñ = n, para no
+    /// tener "Baños" y "Banos" por separado. Así se guardó siempre la clave del domicilio.
+    /// </summary>
+    public static string DuplicateKey(string? text) => SearchKey(text).Replace('ñ', 'n');
 
     /// <summary>Texto en minúsculas, sin acentos ni signos, para comparar y buscar.</summary>
     public static string SearchKey(string? text)
@@ -677,14 +683,24 @@ public class PadronDirectory(IDbContextFactory<SinaguaDbContext> dbFactory, IDeb
             return "";
         }
 
+        // Sin acentos ni mayúsculas ("González" = "gonzalez" = "GONZALEZ"), pero la ñ se queda:
+        // "Peña" no es "Pena".
         var builder = new StringBuilder(text.Length);
-        foreach (var c in text.ToLowerInvariant().Normalize(NormalizationForm.FormD))
+        foreach (var c in text.ToLowerInvariant().Normalize(NormalizationForm.FormC))
         {
-            if (CharUnicodeInfo.GetUnicodeCategory(c) == UnicodeCategory.NonSpacingMark)
+            if (c == 'ñ')
             {
+                builder.Append(c);
                 continue;
             }
-            builder.Append(c is >= 'a' and <= 'z' or >= '0' and <= '9' ? c : ' ');
+            foreach (var d in c.ToString().Normalize(NormalizationForm.FormD))
+            {
+                if (CharUnicodeInfo.GetUnicodeCategory(d) == UnicodeCategory.NonSpacingMark)
+                {
+                    continue;
+                }
+                builder.Append(d is >= 'a' and <= 'z' or >= '0' and <= '9' ? d : ' ');
+            }
         }
 
         return string.Join(' ', builder.ToString().Split(' ', StringSplitOptions.RemoveEmptyEntries));

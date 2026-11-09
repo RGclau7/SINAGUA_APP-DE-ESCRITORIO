@@ -123,6 +123,55 @@
                     <TextBlock Text="{Binding PaqueteInfo}" Classes="muted small" TextWrapping="Wrap" Margin="0,0,0,8"
                                IsVisible="{Binding HasPaqueteInfo}" Classes.error="{Binding IsFull}" />
 
+                    <!-- Cupo del paquete y otros titulares (otras familias) en la misma casa -->
+                    <Border Classes="listbox" Padding="12" IsVisible="{Binding HasPaquete}" Margin="0,0,0,8">
+                        <StackPanel Spacing="10">
+                            <Grid ColumnDefinitions="*,Auto">
+                                <TextBlock Classes="label" Text="FAMILIAS EN LA CASA" VerticalAlignment="Center" />
+                                <Border Grid.Column="1" Classes="pill" Classes.success="{Binding CabeOtro}" Classes.warning="{Binding !CabeOtro}">
+                                    <TextBlock Text="{Binding Cupo}" />
+                                </Border>
+                            </Grid>
+                            <ItemsControl ItemsSource="{Binding OtrosTitulares}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:TitularBlockViewModel">
+                                        <Border Classes="paquete" Margin="0,0,0,8" Padding="12">
+                                            <StackPanel Spacing="6">
+                                                <Grid ColumnDefinitions="*,Auto">
+                                                    <TextBlock Text="{Binding Title}" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                                    <Button Grid.Column="1" Classes="ghost" Content="Quitar"
+                                                            Command="{Binding $parent[ItemsControl].((vm:FamiliasViewModel)DataContext).RemoveTitularCommand}" CommandParameter="{Binding}" />
+                                                </Grid>
+                                                <TextBlock Classes="label" Text="Nombre(s) *" />
+                                                <TextBox Tag="{Binding GivenField}" Text="{Binding GivenNames}" />
+                                                <Grid ColumnDefinitions="*,10,*">
+                                                    <StackPanel Spacing="6">
+                                                        <TextBlock Classes="label" Text="Apellido paterno *" />
+                                                        <TextBox Tag="{Binding PaternalField}" Text="{Binding PaternalSurname}" />
+                                                    </StackPanel>
+                                                    <StackPanel Grid.Column="2" Spacing="6">
+                                                        <TextBlock Classes="label" Text="Apellido materno" />
+                                                        <TextBox Text="{Binding MaternalSurname}" />
+                                                    </StackPanel>
+                                                </Grid>
+                                                <TextBlock Classes="label" Text="Teléfono (opcional)" />
+                                                <TextBox Text="{Binding Phone}" Watermark="415 123 4567" />
+                                            </StackPanel>
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <Button Classes="outline" Command="{Binding AddTitularCommand}" HorizontalAlignment="Left">
+                                <StackPanel Orientation="Horizontal" Spacing="6">
+                                    <PathIcon Data="{StaticResource IconPlus}" Width="13" Height="13" />
+                                    <TextBlock Text="{Binding AgregarTitularText}" />
+                                </StackPanel>
+                            </Button>
+                            <TextBlock Classes="muted small" TextWrapping="Wrap"
+                                       Text="Todas las familias de la casa pagan juntas una sola cuota: la completa del paquete." />
+                        </StackPanel>
+                    </Border>
+
                     <StackPanel Spacing="5" IsVisible="{Binding UsesNewAddress}" Margin="0,4,0,0">
                         <TextBlock Classes="label" Text="Calle y número *" />
                         <TextBox Name="FormAddress" Text="{Binding FormAddress}" Watermark="Calle Hidalgo 10" Margin="0,0,0,8" />

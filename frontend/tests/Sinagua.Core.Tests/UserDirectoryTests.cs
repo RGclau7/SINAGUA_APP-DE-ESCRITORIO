@@ -249,4 +249,15 @@ public sealed class UserDirectoryTests : IDisposable
         Assert.Equal(UserSyncState.Synced, row.State);
         Assert.Contains("deben reasignarse", row.Message);
     }
+
+    [Theory]
+    [InlineData("gonzalez")]
+    [InlineData("GONZALEZ")]
+    [InlineData("González")]
+    public async Task User_search_finds_gonzalez_without_accents_or_capitals(string search)
+    {
+        Assert.True((await _directory.CreateAsync(_admin, Person("Laura", "González"), "laura@x.mx", "cobrador", Password)).Success);
+        Assert.True((await _directory.CreateAsync(_admin, Person("Pedro", "Ruiz"), "pedro@x.mx", "cobrador", Password)).Success);
+        Assert.Single((await _directory.ListAsync(_admin, search)).Rows);
+    }
 }

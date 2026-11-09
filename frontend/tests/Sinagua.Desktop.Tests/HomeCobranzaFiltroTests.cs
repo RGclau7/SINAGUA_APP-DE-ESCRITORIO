@@ -56,8 +56,8 @@ public class HomeCobranzaFiltroTests
 
         cobrar.IsAlCorriente = true;
         await cobrar.RefreshAsync();
-        // Solo la segunda familia de la casa compartida: esa casa paga una sola cuota, a nombre de la otra.
-        Assert.Equal("Ramírez Pérez", Assert.Single(cobrar.Rows).Familia);
+        // Todos deben: la casa compartida aparece una sola vez (su cuota completa está a nombre de una familia).
+        Assert.Empty(cobrar.Rows);
 
         // Desmarcar el filtro activo no lo apaga: siempre hay uno elegido.
         cobrar.IsAlCorriente = false;

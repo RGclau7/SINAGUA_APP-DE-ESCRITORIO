@@ -471,6 +471,10 @@ public class CuotasDirectory(IDbContextFactory<SinaguaDbContext> dbFactory, Time
     /// de su familia titular (la primera por nombre y, si empatan, por id, igual que el servidor); las casas sin paquete, una por
     /// familia. Una casa que ya tiene cargo en el periodo se omite.
     /// </summary>
+    /// <summary>La familia a cuyo nombre se carga la cuota de una casa con paquete (mismo criterio que el servidor).</summary>
+    public static LocalFamilia FamiliaTitular(IEnumerable<LocalFamilia> casa)
+        => casa.OrderBy(f => f.Name, StringComparer.Ordinal).ThenBy(f => f.Id.ToString(), StringComparer.Ordinal).First();
+
     private static async Task<List<(Guid FamiliaId, long? Amount)>> MissingFamiliasAsync(SinaguaDbContext db, Guid? periodoId, CancellationToken ct)
     {
         var charged = periodoId is { } id
@@ -495,7 +499,7 @@ public class CuotasDirectory(IDbContextFactory<SinaguaDbContext> dbFactory, Time
                 continue;
             }
 
-            var titular = casa.OrderBy(f => f.Name, StringComparer.Ordinal).ThenBy(f => f.Id.ToString(), StringComparer.Ordinal).First();
+            var titular = FamiliaTitular(casa);
             result.Add((titular.Id, titular.CuotaEspecialCents ?? paquete.CuotaCents));
         }
 

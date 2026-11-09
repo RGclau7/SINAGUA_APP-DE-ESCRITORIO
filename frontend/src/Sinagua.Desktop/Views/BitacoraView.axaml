@@ -136,17 +136,6 @@
                     </StackPanel>
                 </Border>
 
-                <!-- Datos técnicos, solo si alguien los necesita (soporte) -->
-                <Expander Header="Detalles técnicos (para soporte)" HorizontalAlignment="Stretch">
-                    <StackPanel Spacing="8">
-                        <TextBlock Text="{Binding DetailEntity}" Classes="muted small" TextWrapping="Wrap" MaxWidth="380" HorizontalAlignment="Left" />
-                        <Border Background="{DynamicResource SurfaceAlt}" CornerRadius="8" Padding="12">
-                            <SelectableTextBlock Text="{Binding DetailJson}" FontFamily="{StaticResource MonoFont}" FontSize="12" TextWrapping="Wrap" />
-                        </Border>
-                        <TextBlock Classes="muted small" Text="Sello de seguridad (SHA-256)" />
-                        <TextBlock Text="{Binding DetailHashShort}" FontFamily="{StaticResource MonoFont}" FontSize="12" ToolTip.Tip="{Binding Selected.Entry.Hash}" />
-                    </StackPanel>
-                </Expander>
             </StackPanel>
         </c:ListPageLayout.Form>
 

@@ -91,7 +91,9 @@ public enum CobroFiltro
 public record ViviendaCobro(LocalVivienda Vivienda, IReadOnlyList<FamiliaCobro> Familias);
 
 /// <summary>Una familia en la lista de cobro (con su domicilio).</summary>
-public record CobroRow(LocalVivienda Vivienda, FamiliaCobro Familia);
+/// <param name="Comparten">Otros titulares de la misma casa (pagan juntos la cuota del paquete).</param>
+/// <param name="Coincide">Si se encontró por un integrante que no es el titular, su nombre.</param>
+public record CobroRow(LocalVivienda Vivienda, FamiliaCobro Familia, string? Comparten = null, string? Coincide = null);
 
 public record ReciboLine(string Concept, long AmountCents);
 
@@ -99,7 +101,8 @@ public record ReciboLine(string Concept, long AmountCents);
 public record CobranzaResumen(int Titulares, int ConAdeudo, long PorCobrarCents, int RecibosHoy, long CobradoHoyCents);
 
 public record Recibo(Guid PagoId, string Folio, DateTimeOffset PaidAt, string Familia, string Domicilio, string? Titular, string? Cobrador,
-    IReadOnlyList<ReciboLine> Lines, long TotalCents, bool IsVoided, string? VoidReason, RowState State, string? Message, string? Cobradores = null);
+    IReadOnlyList<ReciboLine> Lines, long TotalCents, bool IsVoided, string? VoidReason, RowState State, string? Message, string? Cobradores = null,
+    string? Paquete = null);
 
 public record PayResult(bool Success, string? Error = null, Recibo? Recibo = null)
 {
@@ -129,16 +132,43 @@ public class CobranzaDirectory(IDbContextFactory<SinaguaDbContext> dbFactory, Fo
             .Where(v => allowed is null || allowed.Contains(v.Id))
             .ToDictionary(v => v.Id);
         var habitantes = await db.Habitantes.AsNoTracking().ToDictionaryAsync(h => h.Id, ct);
+        var integrantes = habitantes.Values.Where(h => h.IsActive).ToLookup(h => h.FamiliaId);
         var pendientes = await PendientesAsync(db, ct);
+        var paquetes = ((await db.Set<Comunidad.LocalAjustes>().AsNoTracking().FirstOrDefaultAsync(ct))?.Paquetes ?? Comunidad.Paquete.Defaults())
+            .Select(p => p.Id).ToHashSet();
 
-        var filtered = (await db.Familias.AsNoTracking().Where(f => f.IsActive).ToListAsync(ct))
-            .Where(f => viviendas.ContainsKey(f.ViviendaId))
-            .Select(f =>
+        // Una casa con paquete paga UNA cuota completa, a nombre de su familia titular: aparece una
+        // sola vez y se encuentra por cualquiera de sus titulares o integrantes. Las demás familias de
+        // esa casa solo aparecen si tienen algo propio por pagar (por ejemplo, una multa).
+        var rowsAll = new List<(CobroRow Row, string Text)>();
+        foreach (var casa in (await db.Familias.AsNoTracking().Where(f => f.IsActive).ToListAsync(ct))
+                     .Where(f => viviendas.ContainsKey(f.ViviendaId)).GroupBy(f => f.ViviendaId))
+        {
+            var vivienda = viviendas[casa.Key];
+            var conPaquete = vivienda.PaqueteId is { } pid && paquetes.Contains(pid) && casa.Count() > 1;
+            var pagadora = conPaquete ? Cuotas.CuotasDirectory.FamiliaTitular(casa) : null;
+            string HeadOf(LocalFamilia f) => habitantes.TryGetValue(f.HeadId ?? Guid.Empty, out var h) ? h.Name : f.Name;
+            foreach (var f in casa)
             {
+                if (pagadora is not null && f.Id != pagadora.Id && !pendientes[f.Id].Any())
+                {
+                    continue;
+                }
                 habitantes.TryGetValue(f.HeadId ?? Guid.Empty, out var head);
-                return new CobroRow(viviendas[f.ViviendaId], Cobro(f, head, pendientes[f.Id]));
-            })
-            .Where(r => PadronDirectory.SearchMatches(search, $"{r.Vivienda.Label} {r.Vivienda.Reference} {r.Familia.Name} {r.Familia.HeadName}"))
+                var miembros = f.Id == pagadora?.Id ? casa.SelectMany(x => integrantes[x.Id]).ToList() : integrantes[f.Id].ToList();
+                var otros = f.Id == pagadora?.Id ? string.Join(", ", casa.Where(x => x.Id != f.Id).Select(HeadOf)) : null;
+                var text = $"{vivienda.Label} {vivienda.Reference} {f.Name} {head?.Name} "
+                    + string.Join(' ', (f.Id == pagadora?.Id ? casa.ToList() : new List<LocalFamilia> { f }).Select(x => x.Name)) + " " + string.Join(' ', miembros.Select(m => m.Name));
+                var coincide = string.IsNullOrWhiteSpace(search) || PadronDirectory.SearchMatches(search, $"{vivienda.Label} {vivienda.Reference} {f.Name} {head?.Name}")
+                    ? null
+                    : miembros.FirstOrDefault(m => PadronDirectory.SearchMatches(search, m.Name))?.Name;
+                rowsAll.Add((new CobroRow(vivienda, Cobro(f, head, pendientes[f.Id]), string.IsNullOrEmpty(otros) ? null : otros, coincide), text));
+            }
+        }
+
+        var filtered = rowsAll
+            .Where(x => PadronDirectory.SearchMatches(search, x.Text))
+            .Select(x => x.Row)
             .Where(r => filtro switch
             {
                 CobroFiltro.Deben => r.Familia.OwedCents > 0,
@@ -446,6 +476,8 @@ public class CobranzaDirectory(IDbContextFactory<SinaguaDbContext> dbFactory, Fo
         var habitantes = await db.Habitantes.AsNoTracking().ToDictionaryAsync(h => h.Id, ct);
         var cargos = await db.Cargos.AsNoTracking().ToDictionaryAsync(c => c.Id, ct);
         var users = await db.Users.AsNoTracking().ToDictionaryAsync(u => u.Id, u => u.Name, ct);
+        var paquetes = ((await db.Set<Comunidad.LocalAjustes>().AsNoTracking().FirstOrDefaultAsync(ct))?.Paquetes ?? Comunidad.Paquete.Defaults())
+            .ToDictionary(p => p.Id);
         var ids = pagos.Select(p => p.Id).ToList();
         var latest = (await db.Outbox.AsNoTracking().Where(o => o.Entity == LocalPago.Entity && ids.Contains(o.EntityId)).ToListAsync(ct))
             .GroupBy(o => o.EntityId).ToDictionary(g => g.Key, g => g.OrderByDescending(o => o.Sequence).First());
@@ -465,7 +497,10 @@ public class CobranzaDirectory(IDbContextFactory<SinaguaDbContext> dbFactory, Fo
                 }
                 : (RowState.Synced, null);
             return new Recibo(p.Id, p.Folio, p.PaidAt, familia?.Name ?? "(familia)", vivienda?.Label ?? "", head?.Name,
-                p.CobradorName ?? users.GetValueOrDefault(p.CobradorId), lines, p.TotalCents, p.IsVoided, p.VoidReason, state, message, p.Cobradores);
+                p.CobradorName ?? users.GetValueOrDefault(p.CobradorId), lines, p.TotalCents, p.IsVoided, p.VoidReason, state, message, p.Cobradores,
+                vivienda?.PaqueteId is { } pid && paquetes.TryGetValue(pid, out var paq)
+                    ? $"{paq.Name} · hasta {paq.Familias} {(paq.Familias == 1 ? "familia" : "familias")} · cuota completa de la casa"
+                    : null);
         }).ToList();
     }
 

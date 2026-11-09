@@ -60,7 +60,7 @@ public class CobranzaTests
         await SeedAsync(db, Admin);
         var (vm, _) = Create(db, Admin);
         await vm.RefreshAsync();
-        Assert.Equal(5, vm.Cobrar.Rows.Count);
+        Assert.Equal(4, vm.Cobrar.Rows.Count); // la casa compartida aparece una vez
 
         vm.Cobrar.Search = "camino al salto";
         await Wait(() => vm.Cobrar.Rows.Count == 1);
@@ -131,8 +131,8 @@ public class CobranzaTests
 
         var (vm, _) = Create(db, jose);
         await vm.RefreshAsync();
-        // La gente va con el cobrador: ve a todos los titulares.
-        Assert.Equal(5, vm.Cobrar.Rows.Count);
+        // La gente va con el cobrador: ve a todos los titulares (la casa compartida, una vez).
+        Assert.Equal(4, vm.Cobrar.Rows.Count);
 
         vm.Cobrar.Selected = vm.Cobrar.Rows.First(r => r.Titular == "Juana Pérez Gómez");
         await Wait(() => vm.Cobrar.Cells.Count == 5);

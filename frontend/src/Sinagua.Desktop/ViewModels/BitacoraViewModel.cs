@@ -78,8 +78,6 @@ public class AuditRowViewModel
 /// </summary>
 public partial class BitacoraViewModel : ViewModelBase
 {
-    private static readonly JsonSerializerOptions Pretty = new() { WriteIndented = true, Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
-
     private readonly AuditQuery _query;
     private readonly UserSession _session;
 
@@ -100,7 +98,6 @@ public partial class BitacoraViewModel : ViewModelBase
     [ObservableProperty] private string? _emptyMessage;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(DetailJson), nameof(DetailHashShort), nameof(DetailEntity))]
     private AuditRowViewModel? _selected;
 
     [ObservableProperty] private bool _isDetailOpen;
@@ -128,25 +125,6 @@ public partial class BitacoraViewModel : ViewModelBase
 
     public ObservableCollection<AuditRowViewModel> Rows { get; } = [];
 
-    /// <summary>Para "Detalles técnicos": qué registro es, con su identificador.</summary>
-    public string DetailEntity => Selected?.Entry is { } e ? $"Registro n.º {e.Id} · {e.Action}" + (e.Entity is null ? "" : $" · {e.Entity} {e.EntityId}") : "";
-
-    /// <summary>Huella abreviada para mostrar; la completa se puede copiar.</summary>
-    public string DetailHashShort => Selected?.Entry.Hash is { Length: > 24 } h ? $"{h[..12]}…{h[^12..]}" : Selected?.Entry.Hash ?? "";
-
-    public string DetailJson
-    {
-        get
-        {
-            if (Selected?.Entry.DataJson is not { } json)
-            {
-                return "Sin datos adicionales.";
-            }
-
-            using var doc = JsonDocument.Parse(json);
-            return JsonSerializer.Serialize(doc.RootElement, Pretty);
-        }
-    }
 
     partial void OnUserFilterChanged(UserOption value) => Reload();
 

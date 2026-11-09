@@ -38,9 +38,17 @@
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
-                    <Button Name="FormAlertOk" Classes="primary" Command="{Binding CloseCommand}" HorizontalAlignment="Right" Padding="24,9">
-                        <TextBlock Text="Entendido, lo completo" FontWeight="SemiBold" />
-                    </Button>
+                    <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
+                        <Button Classes="ghost" Command="{Binding CloseCommand}" IsVisible="{Binding HasAction}" Padding="18,9">
+                            <TextBlock Text="{Binding CloseText}" />
+                        </Button>
+                        <Button Classes="primary" Command="{Binding RunActionCommand}" IsVisible="{Binding HasAction}" Padding="24,9">
+                            <TextBlock Text="{Binding ActionText}" FontWeight="SemiBold" />
+                        </Button>
+                        <Button Name="FormAlertOk" Classes="primary" Command="{Binding CloseCommand}" IsVisible="{Binding !HasAction}" Padding="24,9">
+                            <TextBlock Text="{Binding CloseText}" FontWeight="SemiBold" />
+                        </Button>
+                    </StackPanel>
                 </StackPanel>
             </Border>
         </Border>

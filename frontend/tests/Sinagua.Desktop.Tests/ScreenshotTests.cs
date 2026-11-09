@@ -90,6 +90,23 @@ public class ScreenshotTests
         Dispatcher.UIThread.RunJobs();
         Save(window, $"aviso-campos-resaltados-{suffix}");
         padron.Familias.FormPaquete = padron.Familias.Paquetes.FirstOrDefault(p => p.Familias == 2) ?? padron.Familias.Paquetes.FirstOrDefault();
+        // Otro titular en la misma casa (cabe 1 más con el Paquete 2) y, el tercero, aviso de ampliar el paquete.
+        padron.Familias.Titular.PaternalSurname = "Martínez";
+        padron.Familias.FormAddress = "Calle Hidalgo 10";
+        padron.Familias.AddTitularCommand.Execute(null);
+        padron.Familias.OtrosTitulares[0].GivenNames = "Luis";
+        padron.Familias.OtrosTitulares[0].PaternalSurname = "González";
+        await Task.Delay(200);
+        if (window.GetVisualDescendants().OfType<ScrollViewer>().LastOrDefault(v => v.Extent.Height > v.Viewport.Height) is { } formScroll)
+        {
+            formScroll.Offset = new Avalonia.Vector(0, 330);
+            Dispatcher.UIThread.RunJobs();
+        }
+        Save(window, $"padron-otro-titular-{suffix}");
+        padron.Familias.AddTitularCommand.Execute(null);
+        Save(window, $"aviso-paquete-lleno-{suffix}");
+        FormAlertViewModel.Current.CloseCommand.Execute(null);
+        padron.Familias.OtrosTitulares.Clear();
         padron.Familias.Titular.GivenNames = "Rosa";
         padron.Familias.Titular.PaternalSurname = "Martínez";
         padron.Familias.Titular.MaternalSurname = "Luna";
@@ -197,6 +214,13 @@ public class ScreenshotTests
         await cobranza.RefreshAsync();
         Dispatcher.UIThread.RunJobs();
         Save(window, $"cobranza-{suffix}");
+        // Se busca por un integrante (sin acentos ni mayúsculas) y aparece la casa que paga completa.
+        cobranza.Cobrar.Search = "RAMIREZ";
+        await Task.Delay(400);
+        Dispatcher.UIThread.RunJobs();
+        Save(window, $"cobranza-busca-integrante-{suffix}");
+        cobranza.Cobrar.Search = "";
+        await Task.Delay(400);
         cobranza.Cobrar.Selected = cobranza.Cobrar.Rows.First(r => r.Familia == "Torres");
         await Task.Delay(400);
         foreach (var cell in cobranza.Cobrar.Cells.Take(2))

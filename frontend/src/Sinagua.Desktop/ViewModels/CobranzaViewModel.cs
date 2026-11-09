@@ -96,6 +96,10 @@ public class ReciboViewModel(Recibo recibo, string? community = null)
     public bool HasCobradores => recibo.Cobradores is { Length: > 0 };
     public string Domicilio => recibo.Domicilio;
 
+    public string? Paquete => recibo.Paquete;
+
+    public bool HasPaquete => recibo.Paquete is not null;
+
     public string Titular => recibo.Titular is { } t ? $"Titular: {t}" : "Sin titular";
 
     public string Cobrador => recibo.Cobrador is { } c ? $"Cobró: {c}" : "";
@@ -142,6 +146,16 @@ public class CobroRowViewModel(CobroRow row)
     public string Initials => Initial.Of(Titular);
 
     public string Phone => CobranzaViewModel.Phone(row.Familia.HeadPhone);
+
+    /// <summary>"También: López Ruiz" (otros titulares de la casa; la cuota es una para toda la casa).</summary>
+    public string? Comparten => row.Comparten is { } c ? $"Paga por toda la casa · también: {c}" : null;
+
+    public bool HasComparten => row.Comparten is not null;
+
+    /// <summary>"Encontrado por: Luis (integrante)".</summary>
+    public string? Coincide => row.Coincide is { } c ? $"Encontrado por: {c}" : null;
+
+    public bool HasCoincide => row.Coincide is not null;
 
     public bool HasDebt => row.Familia.OwedCents > 0;
 
@@ -346,7 +360,7 @@ public partial class CobrarViewModel : ViewModelBase
 
     public string PayLabel => SelectedCents == 0 ? "Marque lo que paga" : $"Cobrar {PadronDirectory.Money(SelectedCents)}";
 
-    public string SearchHint => "Buscar el nombre del titular o el domicilio";
+    public string SearchHint => "Buscar titular, integrante o domicilio";
 
     public bool IsTodos
     {

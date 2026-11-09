@@ -55,6 +55,16 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        // Búsquedas sin acentos ni mayúsculas (whereSearch): en SQLite hace falta translate().
+        \Illuminate\Database\Eloquent\Builder::macro('whereSearch', function (string $column, string $text) {
+            return \App\Support\Search::where($this, $column, $text);
+        });
+        \Illuminate\Database\Eloquent\Builder::macro('orWhereSearch', function (string $column, string $text) {
+            return \App\Support\Search::where($this, $column, $text, true);
+        });
+        Event::listen(\Illuminate\Database\Events\ConnectionEstablished::class,
+            fn ($e) => \App\Support\Search::registerSqliteFunctions($e->connection));
+
         // Guard "jwt": valida el Bearer JWT y su sesión (vida máxima e inactividad de 30 min).
         Auth::viaRequest('jwt', fn (Request $request) => app(JwtGuard::class)($request));
 

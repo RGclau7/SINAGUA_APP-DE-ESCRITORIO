@@ -50,6 +50,50 @@ public sealed class CobranzaDirectoryTests : IDisposable
     }
 
     [Fact]
+    public async Task A_shared_house_appears_once_is_found_by_any_member_and_pays_the_full_package()
+    {
+        await using (var db = _db.CreateDbContext())
+        {
+            db.Add(new Sinagua.Core.Comunidad.LocalAjustes
+            {
+                Id = _admin.CommunityId!.Value,
+                Paquetes = [new("p1", "Paquete 1", 1, 15000), new("p2", "Paquete 2", 2, 25000)],
+            });
+            await db.SaveChangesAsync();
+        }
+        var registro = await _padron.RegisterFamilyAsync(_admin, new FamilyRegistration(null, "Calle del Pozo 3", null, null, null,
+            new HabitanteForm("Ana", "Álvarez", null, null), PaqueteId: "p2", OtrosTitulares: [new HabitanteForm("Rosa", "Peña", null, null)]));
+        Assert.True(registro.Success, registro.Error);
+        var rosa = (await _padron.ListFamiliasAsync(_admin, "peña")).Rows.Single().Familia.Id;
+        Assert.True((await _padron.CreateHabitanteAsync(_admin, rosa, new HabitanteForm("Luis", "González", null, null))).Success);
+        var today = DateTime.Today;
+        Assert.True((await _cuotas.AssignMonthAsync(_admin, today.Year, today.Month, "150")).Success);
+
+        // Una sola fila para la casa, con la cuota completa del paquete.
+        var all = (await _cobranza.SearchAsync(_admin)).Rows;
+        var casa = Assert.Single(all);
+        Assert.Equal(25000, casa.Familia.OwedCents);
+        Assert.NotNull(casa.Comparten);
+
+        foreach (var search in new[] { "gonzalez", "GONZALEZ", "González", "luis" })
+        {
+            var row = Assert.Single((await _cobranza.SearchAsync(_admin, search)).Rows);
+            Assert.Equal(casa.Familia.Id, row.Familia.Id);
+            Assert.Equal("Luis González", row.Coincide);
+            Assert.Equal(25000, row.Familia.OwedCents);
+        }
+        Assert.Empty((await _cobranza.SearchAsync(_admin, "pena")).Rows);
+        Assert.Equal(casa.Familia.Id, Assert.Single((await _cobranza.SearchAsync(_admin, "peña")).Rows).Familia.Id);
+        Assert.Equal(casa.Familia.Id, Assert.Single((await _cobranza.SearchAsync(_admin, "alvarez")).Rows).Familia.Id);
+
+        // Se paga completo (no por persona): la única celda vale lo del paquete.
+        var cell = Assert.Single((await _cobranza.CellsAsync(_admin, casa.Familia.Id)).Where(c => !c.IsAdvance));
+        var paid = await _cobranza.PayAsync(_admin, casa.Familia.Id, [cell.Cargo.Id]);
+        Assert.True(paid.Success, paid.Error);
+        Assert.Equal(25000, paid.Recibo!.TotalCents);
+    }
+
+    [Fact]
     public async Task Grid_shows_months_and_multas_and_payment_creates_a_receipt_with_folio()
     {
         await SeedAsync();
@@ -166,5 +210,29 @@ public sealed class CobranzaDirectoryTests : IDisposable
         var d = Audit.AuditDescriber.Describe(entry);
         Assert.Equal("José cobró $250.00 a la familia Familia Ana con el folio E01-000001.", d.Sentence);
         Assert.Contains("Pagó: Cuota de septiembre 2026, Multa: Faena (octubre 2026).", d.Notes);
+    }
+
+    [Theory]
+    [InlineData("gonzalez")]
+    [InlineData("GONZALEZ")]
+    [InlineData("González")]
+    public async Task Every_search_finds_gonzalez_without_accents_or_capitals(string search)
+    {
+        var id = (await _padron.RegisterFamilyAsync(_admin, new FamilyRegistration(null, "Calle Juárez 5", null, null, null,
+            new HabitanteForm("Marta", "González", null, null)))).Id!.Value;
+        await _padron.RegisterFamilyAsync(_admin, new FamilyRegistration(null, "Calle 9", null, null, null, new HabitanteForm("Beto", "Ruiz", null, null)));
+        var today = DateTime.Today;
+        Assert.True((await _cuotas.AssignMonthAsync(_admin, today.Year, today.Month, "150")).Success);
+        Assert.True((await _cuotas.CreateMultasAsync(_admin, [id], "No asistió", "100", today.Year, today.Month)).Success);
+        var cell = (await _cobranza.CellsAsync(_admin, id)).First(c => !c.IsAdvance);
+        Assert.True((await _cobranza.PayAsync(_admin, id, [cell.Cargo.Id])).Success);
+
+        Assert.Single((await _padron.ListFamiliasAsync(_admin, search)).Rows);    // Registro: familias
+        Assert.Single((await _padron.ListHabitantesAsync(_admin, search)).Rows);  // Registro: habitantes
+        Assert.Single((await _padron.ListViviendasAsync(_admin, search)).Rows);   // Registro: viviendas
+        Assert.Single((await _cobranza.SearchAsync(_admin, search)).Rows);        // Cobranza: cobrar
+        Assert.Single((await _cobranza.ListRecibosAsync(_admin, search)).Rows);   // Cobranza: recibos
+        Assert.Single((await _cuotas.ListMultasAsync(_admin, search)).Rows);      // Multas
+        Assert.Single(await new AsignacionesDirectory(_db).ViviendasAsync(_admin, search)); // Cobradores: casas
     }
 }
