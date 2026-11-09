@@ -135,6 +135,15 @@ public class ScreenshotTests
         padron.Familias.Selected = padron.Familias.Rows.First(r => r.Name == "Pérez Gómez");
         await Task.Delay(300);
         Save(window, $"padron-familia-{suffix}");
+        // Agregar familia en esa casa: solo los datos del titular (la casa y el paquete ya se conocen).
+        await padron.Familias.AddFamilyHereCommand.ExecuteAsync(null);
+        FormAlertViewModel.Current.CloseCommand.Execute(null);
+        await Task.Delay(300);
+        Save(window, $"padron-agregar-familia-{suffix}");
+        padron.Familias.CloseFormCommand.Execute(null);
+        await Task.Delay(300);
+        padron.Familias.Selected = padron.Familias.Rows.First(r => r.Name == "Pérez Gómez");
+        await Task.Delay(300);
         padron.Familias.StartDeactivateCommand.Execute(null);
         padron.Familias.DeactivationReason = "Se mudaron a la ciudad";
         padron.Familias.DebtWarning = "La familia Pérez Gómez tiene un adeudo de $240.00. ¿Darla de baja de todos modos?";

@@ -116,7 +116,7 @@ public class PadronTests
         await familias.NewCommand.ExecuteAsync(null);
         await WaitAsync(() => familias.Paquetes.Count == 3);
         familias.FormPaquete = familias.Paquetes.Single(p => p.Id == "p2"); // 2 familias
-        Assert.Equal("1 de 2 familias en la casa", familias.Cupo);
+        Assert.Equal("1 de 2 familias", familias.Cupo);
         familias.Titular.GivenNames = "Ana";
         familias.Titular.PaternalSurname = "Álvarez";
         familias.FormAddress = "Calle del Pozo 3";
@@ -124,7 +124,7 @@ public class PadronTests
         familias.AddTitularCommand.Execute(null);
         Assert.Single(familias.OtrosTitulares);
         Assert.Equal("Titular 2", familias.OtrosTitulares[0].Title);
-        Assert.Equal("2 de 2 familias en la casa", familias.Cupo);
+        Assert.Equal("2 de 2 familias", familias.Cupo);
         Assert.False(familias.CabeOtro);
         familias.OtrosTitulares[0].GivenNames = "Rosa";
         familias.OtrosTitulares[0].PaternalSurname = "Peña";
@@ -140,7 +140,7 @@ public class PadronTests
         Assert.Equal("p3", familias.FormPaquete!.Id);
         Assert.Equal(2, familias.OtrosTitulares.Count);
         Assert.Equal("Rosa", familias.OtrosTitulares[0].GivenNames);
-        Assert.Equal("3 de 3 familias en la casa", familias.Cupo);
+        Assert.Equal("3 de 3 familias", familias.Cupo);
 
         // Falta el nombre del tercero: aviso que lo señala.
         await familias.SaveCommand.ExecuteAsync(null);
@@ -171,6 +171,10 @@ public class PadronTests
 
         await familias.AddFamilyHereCommand.ExecuteAsync(null);
         Assert.True(familias.IsNew);
+        Assert.True(familias.IsAddingToHouse);
+        Assert.Equal("Agregar familia", familias.FormTitle);
+        Assert.Equal("Privada de San Miguelito", familias.CasaLabel);
+        Assert.Equal("Cupo: 2 de 2 familias · Paquete 2", familias.CasaCupo);
         Assert.True(FormAlertViewModel.Current.IsOpen);
         Assert.Equal("Ya no caben más familias", FormAlertViewModel.Current.Title);
         Assert.Equal("Cambiar al Paquete 3", FormAlertViewModel.Current.ActionText);

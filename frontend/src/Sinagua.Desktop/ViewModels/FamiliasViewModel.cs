@@ -156,7 +156,7 @@ public partial class FamiliasViewModel : PadronListViewModel
 
     /// <summary>"2 de 3 familias en la casa".</summary>
     public string? Cupo => FormPaquete is null ? null
-        : $"{YaViven + 1 + OtrosTitulares.Count} de {FormPaquete.Familias} {(FormPaquete.Familias == 1 ? "familia" : "familias")} en la casa";
+        : $"{YaViven + 1 + OtrosTitulares.Count} de {FormPaquete.Familias} {(FormPaquete.Familias == 1 ? "familia" : "familias")}";
 
     public bool CabeOtro => FormPaquete is not null && YaViven + 1 + OtrosTitulares.Count < FormPaquete.Familias;
 
@@ -253,11 +253,19 @@ public partial class FamiliasViewModel : PadronListViewModel
 
     public bool HasSharedWarning => SharedWarning is not null;
 
-    public string FormTitle => Selected is null ? "Registrar familia" : $"Familia {Selected.Name}";
+    public string FormTitle => Selected is not null ? $"Familia {Selected.Name}" : IsAddingToHouse ? "Agregar familia" : "Registrar familia";
 
-    public string FormSubtitle => Selected is null
-        ? "Escriba quién paga el agua y elija el paquete."
-        : Selected.ViviendaLabel;
+    public string FormSubtitle => Selected?.ViviendaLabel ?? "";
+
+    /// <summary>Alta de otra familia en una casa ya conocida: solo se piden los datos del titular.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(FormTitle))]
+    private bool _isAddingToHouse;
+
+    public string CasaLabel => Casa?.Label ?? "";
+
+    /// <summary>"Cupo: 1 de 2 familias · Paquete 2".</summary>
+    public string CasaCupo => FormPaquete is null ? "" : $"Cupo: {YaViven} de {FormPaquete.Familias} {(FormPaquete.Familias == 1 ? "familia" : "familias")} · {FormPaquete.Label.Split(" · ")[0]}";
 
     public override string DeactivationHint => "No se borra nada: se conserva el historial y puede reactivarse.";
 
@@ -267,7 +275,14 @@ public partial class FamiliasViewModel : PadronListViewModel
 
     protected override RowState? SelectedState => Selected?.State;
 
-    partial void OnFormAddressChanged(string value) => _ = CheckSharedAddressAsync();
+    partial void OnFormAddressChanged(string value)
+    {
+        if (!string.IsNullOrWhiteSpace(value) && Message == "Escriba la dirección de la casa.")
+        {
+            Message = null;
+        }
+        _ = CheckSharedAddressAsync();
+    }
 
     partial void OnFormNeighborhoodChanged(string value) => _ = CheckSharedAddressAsync();
 
@@ -288,7 +303,15 @@ public partial class FamiliasViewModel : PadronListViewModel
         }
     }
 
-    partial void OnFormPaqueteChanged(PaqueteOption? value) => SyncTitulares();
+    partial void OnFormPaqueteChanged(PaqueteOption? value)
+    {
+        // Lo que decía que faltaba ya se corrigió: no se deja el recuadro rojo.
+        if (value is not null && Message is not null)
+        {
+            Message = null;
+        }
+        SyncTitulares();
+    }
 
     partial void OnCasaChanged(CasaInfo? value) => RenumberTitulares();
 
@@ -311,6 +334,8 @@ public partial class FamiliasViewModel : PadronListViewModel
 
     private void SyncTitulares()
     {
+        OnPropertyChanged(nameof(CasaLabel));
+        OnPropertyChanged(nameof(CasaCupo));
         OnPropertyChanged(nameof(Cupo));
         OnPropertyChanged(nameof(CabeOtro));
         OnPropertyChanged(nameof(AgregarTitularText));
@@ -478,10 +503,13 @@ public partial class FamiliasViewModel : PadronListViewModel
         await NewAsync();
         UsesNewAddress = false;
         FormVivienda = Viviendas.FirstOrDefault(v => v.Id == viviendaId);
+        IsAddingToHouse = true;
+        OnPropertyChanged(nameof(FormTitle));
     }
 
     private void ClearForm()
     {
+        IsAddingToHouse = false;
         OtrosTitulares.Clear();
         UsesNewAddress = true;
         FormAddress = "";
