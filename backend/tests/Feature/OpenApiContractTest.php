@@ -86,7 +86,6 @@ class OpenApiContractTest extends TestCase
     public function test_docs_pages_are_served(): void
     {
         $this->get('/docs')->assertOk()->assertSee('swagger-ui', false);
-        $this->get('/docs/redoc')->assertOk()->assertSee('redoc', false);
         $this->get('/docs/openapi.yaml')->assertOk()->assertHeader('Content-Type', 'application/yaml; charset=UTF-8');
     }
 }

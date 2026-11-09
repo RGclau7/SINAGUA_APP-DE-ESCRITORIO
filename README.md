@@ -58,7 +58,6 @@ Documentación de la API (con el backend levantado):
 | Qué | Dónde |
 |---|---|
 | Swagger UI (probar endpoints con el JWT) | http://localhost:8081/docs |
-| Redoc (lectura) | http://localhost:8081/docs/redoc |
 | Contrato OpenAPI 3.1 | `backend/docs/api/openapi.yaml` |
 | Colección y entorno de Postman | `backend/docs/postman/` |
 | Seguridad, concurrencia y memoria | [backend/docs/API-SEGURIDAD-CONCURRENCIA.md](backend/docs/API-SEGURIDAD-CONCURRENCIA.md) |

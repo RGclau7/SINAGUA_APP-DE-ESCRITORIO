@@ -4,7 +4,7 @@ Este documento explica cómo el backend de SINAGUA cumple tres requisitos y cóm
 
 | Requisito | Qué se usó | Dónde verlo |
 |---|---|---|
-| Arquitectura y documentación de la API | REST versionada (`/api/v1`), contrato **OpenAPI 3.1**, Swagger UI, Redoc, **colección de Postman** con pruebas (Newman) | `docs/api/openapi.yaml`, `/docs`, `/docs/redoc`, `docs/postman/` |
+| Arquitectura y documentación de la API | REST versionada (`/api/v1`), contrato **OpenAPI 3.1** con Swagger UI (base) y **colección de Postman** con pruebas en Newman (extensión elegida) | `docs/api/openapi.yaml`, `/docs`, `docs/postman/` |
 | Autenticación, autorización y datos | Middleware **JWT HS256** (`auth:api`), contraseñas con **bcrypt** (costo 12), permisos por rol (RBAC), aislamiento por comunidad (RLS) | `app/Auth/Jwt/`, `app/Http/Middleware/`, `routes/api.php` |
 | Recursos, memoria y concurrencia | Transacciones con `SELECT … FOR UPDATE`, **candados consultivos** de PostgreSQL, idempotencia, **cola con worker** (trabajos únicos y sin traslape), recorrido por bloques con memoria constante | `app/Support/TransactionLock.php`, `app/Jobs/VerificarBitacora.php`, `app/Audit/AuditChain.php` |
 
@@ -16,10 +16,8 @@ Este documento explica cómo el backend de SINAGUA cumple tres requisitos y cóm
   cuerpos, respuestas, errores y el esquema de seguridad `bearerAuth` (JWT).
 - **Swagger UI:** `http://localhost:8081/docs`. Botón *Authorize*: pegue el `token` del login y use
   *Try it out*.
-- **Redoc:** `http://localhost:8081/docs/redoc` (lectura cómoda, se puede descargar el contrato).
 - **El contrato no se queda viejo:** `tests/Feature/OpenApiContractTest.php` compara las rutas reales
-  con las documentadas; si alguien agrega un endpoint sin documentarlo, la prueba falla. En CI
-  además se valida con `redocly lint`.
+  con las documentadas; si alguien agrega un endpoint sin documentarlo, la prueba falla.
 - **Postman:** `docs/postman/SINAGUA.postman_collection.json` y el entorno
   `SINAGUA-local.postman_environment.json`. 54 peticiones en 13 carpetas con 123 pruebas automáticas
   (códigos HTTP, forma de la respuesta, token alterado, `alg: none`, cobro doble, etc.).
