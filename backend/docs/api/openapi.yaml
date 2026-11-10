@@ -1533,10 +1533,14 @@ paths:
           application/json:
             schema:
               type: object
-              required: [cobrador_id, pago_ids, received_cents]
+              required: [cobrador_id, received_cents]
               properties:
                 cobrador_id: { type: string, format: uuid }
                 pago_ids: { type: array, items: { type: string, format: uuid } }
+                gasto_ids:
+                  type: array
+                  description: Gastos que registró el cobrador y que se descuentan de lo que entrega.
+                  items: { type: string, format: uuid }
                 received_cents: { type: integer, minimum: 0 }
                 note: { type: [string, 'null'] }
                 received_at: { type: [string, 'null'], format: date-time }
@@ -2388,7 +2392,10 @@ components:
         cobrador_id: { type: string, format: uuid }
         cobrador: { type: [string, 'null'] }
         recibos: { type: integer }
-        total_cents: { type: integer }
+        cobrado_cents: { type: integer, description: Suma de sus recibos por entregar. }
+        gastos: { type: integer }
+        gastos_cents: { type: integer, description: Gastos que registró y aún no se descuentan. }
+        total_cents: { type: integer, description: 'Cobrado menos gastos; negativo = hay que reponerle dinero.' }
         desde: { type: [string, 'null'], format: date-time }
     Entrega:
       type: object
@@ -2397,7 +2404,9 @@ components:
         cobrador_id: { type: string, format: uuid }
         received_by: { type: string, format: uuid }
         pago_ids: { type: array, items: { type: string, format: uuid } }
-        expected_cents: { type: integer }
+        gasto_ids: { type: array, items: { type: string, format: uuid } }
+        gastos_cents: { type: integer }
+        expected_cents: { type: integer, description: 'Cobrado menos gastos (puede ser negativo).' }
         received_cents: { type: integer }
         note: { type: [string, 'null'] }
         received_at: { type: string, format: date-time }

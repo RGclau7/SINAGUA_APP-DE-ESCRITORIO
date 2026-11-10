@@ -145,7 +145,10 @@ public class ReportesDirectory(IDbContextFactory<SinaguaDbContext> dbFactory)
         var pagos = await PagosAsync(db, desde, hasta, ct);
         var entregas = (await db.Set<LocalEntrega>().AsNoTracking().Where(e => e.VoidedAt == null).ToListAsync(ct))
             .Where(e => InRange(e.ReceivedAt, desde, hasta)).ToList();
-        var pendiente = (await EntregasDirectory.PorEntregarAsync(db, ct)).GroupBy(p => p.CobradorId).ToDictionary(g => g.Key, g => g.Sum(p => p.TotalCents));
+        // Por entregar hoy: lo cobrado sin entregar menos los gastos del cobrador aún sin descontar.
+        var pendiente = (await EntregasDirectory.PorEntregarAsync(db, ct)).Select(p => (Id: p.CobradorId, Cents: p.TotalCents))
+            .Concat((await EntregasDirectory.GastosPorDescontarAsync(db, null, ct)).Select(g => (Id: g.RecordedBy, Cents: -g.AmountCents)))
+            .GroupBy(x => x.Id).ToDictionary(g => g.Key, g => g.Sum(x => x.Cents));
 
         var personas = pagos.Select(p => p.CobradorId).Concat(entregas.Select(e => e.CobradorId)).Concat(pendiente.Keys).Distinct();
         var filas = personas.Select(id =>
@@ -167,7 +170,8 @@ public class ReportesDirectory(IDbContextFactory<SinaguaDbContext> dbFactory)
                 filas.Select(f => new[] { f.Nombre, f.Recibos.ToString(CultureInfo.InvariantCulture), M(f.Cobrado), M(f.Entregado), f.Diferencia == 0 ? "—" : M(f.Diferencia), M(f.Pendiente) }).ToList(),
                 ["Total", filas.Sum(f => f.Recibos).ToString(CultureInfo.InvariantCulture), M(filas.Sum(f => f.Cobrado)), M(filas.Sum(f => f.Entregado)),
                  M(filas.Sum(f => f.Diferencia)), M(filas.Sum(f => f.Pendiente))])],
-            "Diferencia: lo que se contó al recibir menos lo que decían los recibos (negativo = faltó dinero).");
+            "Diferencia: lo que se contó al recibir menos lo que debía entregar (sus recibos menos sus gastos; negativo = faltó dinero). "
+            + "Por entregar ya descuenta los gastos que registró cada cobrador.");
     }
 
     private static async Task<Reporte> AdeudosAsync(SinaguaDbContext db, CancellationToken ct)

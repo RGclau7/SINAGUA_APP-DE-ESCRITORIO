@@ -18,7 +18,7 @@ use App\Sync\SyncRejected;
 
 /**
  * Entregas registradas en el escritorio, quizá sin conexión (M10). Solo se crean o se anulan:
- * create {cobrador_id, pago_ids, received_cents, note, received_at}; void {void_reason}.
+ * create {cobrador_id, pago_ids, gasto_ids, received_cents, note, received_at}; void {void_reason}.
  * Quien confirma dinero las descarga todas; el cobrador, solo las suyas (para ver su corte).
  */
 class EntregasSyncHandler implements RestrictsRecords, RestrictsVisibility, SyncHandler
@@ -57,7 +57,7 @@ class EntregasSyncHandler implements RestrictsRecords, RestrictsVisibility, Sync
 
         try {
             $result = $this->service->create($actor,
-                array_intersect_key($mutation->payload, array_flip(['cobrador_id', 'pago_ids', 'received_cents', 'note', 'received_at'])),
+                array_intersect_key($mutation->payload, array_flip(['cobrador_id', 'pago_ids', 'gasto_ids', 'received_cents', 'note', 'received_at'])),
                 $mutation->entityId, $mutation->deviceId);
         } catch (ApiException $e) {
             throw new SyncRejected($e->errorCode, $e->getMessage());

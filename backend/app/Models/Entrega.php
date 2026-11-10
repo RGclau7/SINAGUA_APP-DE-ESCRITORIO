@@ -23,6 +23,7 @@ class Entrega extends Model
     {
         return [
             'expected_cents' => 'integer',
+            'gastos_cents' => 'integer',
             'received_cents' => 'integer',
             'received_at' => 'datetime',
             'voided_at' => 'datetime',
@@ -34,14 +35,26 @@ class Entrega extends Model
         return self::ENTITY;
     }
 
+    /** Lo que debía entregar en efectivo: lo cobrado menos sus gastos, nunca menos de cero. */
+    public function cashExpectedCents(): int
+    {
+        return max(0, $this->expected_cents);
+    }
+
+    /** Lo contado menos lo que debía entregar (negativo = faltó dinero). */
     public function differenceCents(): int
     {
-        return $this->received_cents - $this->expected_cents;
+        return $this->received_cents - $this->cashExpectedCents();
     }
 
     public function detalles(): HasMany
     {
         return $this->hasMany(EntregaPago::class);
+    }
+
+    public function gastos(): HasMany
+    {
+        return $this->hasMany(EntregaGasto::class);
     }
 
     public function cobrador(): BelongsTo

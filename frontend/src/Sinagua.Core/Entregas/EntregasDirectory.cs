@@ -8,6 +8,7 @@ using Sinagua.Core.Auth;
 using Sinagua.Core.Cobranza;
 using Sinagua.Core.Cuotas;
 using Sinagua.Core.Data;
+using Sinagua.Core.Gastos;
 using Sinagua.Core.Movements;
 using Sinagua.Core.Padron;
 using Sinagua.Core.Sync;
@@ -16,8 +17,9 @@ using Sinagua.Core.Users;
 namespace Sinagua.Core.Entregas;
 
 /// <summary>
-/// Dinero que un cobrador entrega al encargado (M10): los recibos que incluye, lo que se esperaba
-/// y lo que se contó. Movimiento: si está mal, se anula y esos recibos vuelven a quedar por entregar.
+/// Dinero que un cobrador entrega al encargado (M10): los recibos que incluye, los gastos suyos que
+/// se descontaron, lo que se esperaba (cobrado menos gastos) y lo que se contó. Movimiento: si está
+/// mal, se anula y esos recibos y gastos vuelven a quedar por entregar.
 /// </summary>
 public class LocalEntrega : VoidableMovement
 {
@@ -31,7 +33,11 @@ public class LocalEntrega : VoidableMovement
     /// <summary>Quien recibe el dinero.</summary>
     public Guid ReceivedBy { get; set; }
 
+    /// <summary>Lo cobrado menos los gastos del cobrador; negativo si gastó más de lo que cobró.</summary>
     public long ExpectedCents { get; set; }
+
+    /// <summary>Gastos del cobrador que se descontaron en esta entrega.</summary>
+    public long GastosCents { get; set; }
 
     public long ReceivedCents { get; set; }
 
@@ -51,12 +57,51 @@ public class LocalEntrega : VoidableMovement
         set => PagoIdsJson = JsonSerializer.Serialize(value);
     }
 
+    /// <summary>Gastos incluidos, guardados en la tabla local; viajan como "gasto_ids".</summary>
     [JsonIgnore]
-    public long DifferenceCents => ReceivedCents - ExpectedCents;
+    public string GastoIdsJson { get; set; } = "[]";
+
+    [NotMapped]
+    [JsonPropertyName("gasto_ids")]
+    public List<Guid> GastoIds
+    {
+        get => JsonSerializer.Deserialize<List<Guid>>(GastoIdsJson) ?? [];
+        set => GastoIdsJson = JsonSerializer.Serialize(value);
+    }
+
+    /// <summary>Lo cobrado (lo esperado más los gastos descontados).</summary>
+    [JsonIgnore]
+    public long CobradoCents => ExpectedCents + GastosCents;
+
+    /// <summary>Lo que debía entregar en efectivo: nunca menos de cero.</summary>
+    [JsonIgnore]
+    public long CashExpectedCents => Math.Max(0, ExpectedCents);
+
+    /// <summary>Hay que reponerle al cobrador lo que gastó de más.</summary>
+    [JsonIgnore]
+    public long ReponerCents => Math.Max(0, -ExpectedCents);
+
+    [JsonIgnore]
+    public long DifferenceCents => ReceivedCents - CashExpectedCents;
 }
 
-/// <summary>Lo que una persona tiene por entregar: sus recibos vigentes que no están en una entrega.</summary>
-public record CorteRow(Guid CobradorId, string Nombre, int Recibos, long TotalCents, DateTimeOffset Desde);
+/// <summary>
+/// Lo que una persona tiene por entregar: sus recibos vigentes que no están en una entrega, menos
+/// los gastos que registró y que aún no se descuentan. TotalCents negativo = hay que reponerle.
+/// </summary>
+public record CorteRow(Guid CobradorId, string Nombre, int Recibos, long CobradoCents, int Gastos, long GastosCents, DateTimeOffset Desde)
+{
+    public long TotalCents => CobradoCents - GastosCents;
+
+    /// <summary>Lo que debe entregar en efectivo (nunca menos de cero).</summary>
+    public long CashCents => Math.Max(0, TotalCents);
+
+    /// <summary>Lo que hay que reponerle porque gastó más de lo que cobró.</summary>
+    public long ReponerCents => Math.Max(0, -TotalCents);
+}
+
+/// <summary>Un gasto del cobrador dentro de un corte o de una entrega.</summary>
+public record CorteGasto(Guid GastoId, string Concepto, string SpentOn, long AmountCents, bool IsVoided);
 
 /// <summary>Un recibo dentro de un corte o de una entrega.</summary>
 public record CorteRecibo(Guid PagoId, string Folio, string Titular, long TotalCents, DateTimeOffset PaidAt, bool IsVoided);
@@ -79,18 +124,34 @@ public class EntregasDirectory(IDbContextFactory<SinaguaDbContext> dbFactory, Ti
 
     private readonly TimeProvider _time = time ?? TimeProvider.System;
 
-    /// <summary>Por cada persona que cobró, lo que tiene por entregar (el que más tiene primero).</summary>
+    /// <summary>Por cada persona que cobró o gastó, lo que tiene por entregar (el que más tiene primero).</summary>
     public async Task<IReadOnlyList<CorteRow>> CortesAsync(UserSession session, CancellationToken ct = default)
     {
         EnsureCanSee(session);
         await using var db = await dbFactory.CreateDbContextAsync(ct);
         var names = await NamesAsync(db, ct);
-        return (await PorEntregarAsync(db, ct))
-            .Where(p => session.Panel == Panels.Admin || p.CobradorId == session.UserId)
-            .GroupBy(p => p.CobradorId)
-            .Select(g => new CorteRow(g.Key, NameOf(names, g.Key, g.First().CobradorName), g.Count(), g.Sum(p => p.TotalCents), g.Min(p => p.PaidAt)))
+        bool Visible(Guid id) => session.Panel == Panels.Admin || id == session.UserId;
+        var pagos = (await PorEntregarAsync(db, ct)).Where(p => Visible(p.CobradorId)).ToLookup(p => p.CobradorId);
+        var gastos = (await GastosPorDescontarAsync(db, session, ct)).Where(g => Visible(g.RecordedBy)).ToLookup(g => g.RecordedBy);
+        return pagos.Select(g => g.Key).Union(gastos.Select(g => g.Key))
+            .Select(id =>
+            {
+                var suyos = pagos[id].ToList();
+                var gastados = gastos[id].ToList();
+                var desde = suyos.Select(p => p.PaidAt).Concat(gastados.Select(g => g.CreatedAt)).DefaultIfEmpty(_time.GetUtcNow()).Min();
+                return new CorteRow(id, NameOf(names, id, suyos.FirstOrDefault()?.CobradorName), suyos.Count, suyos.Sum(p => p.TotalCents),
+                    gastados.Count, gastados.Sum(g => g.AmountCents), desde);
+            })
             .OrderByDescending(c => c.TotalCents)
             .ToList();
+    }
+
+    /// <summary>Los gastos que se descuentan del corte de una persona.</summary>
+    public async Task<IReadOnlyList<CorteGasto>> GastosDelCorteAsync(UserSession session, Guid cobradorId, CancellationToken ct = default)
+    {
+        EnsureCanSee(session, cobradorId);
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
+        return (await GastosPorDescontarAsync(db, session, ct)).Where(g => g.RecordedBy == cobradorId).Select(ToCorteGasto).ToList();
     }
 
     /// <summary>Los recibos por entregar de una persona (el detalle de su corte).</summary>
@@ -124,16 +185,19 @@ public class EntregasDirectory(IDbContextFactory<SinaguaDbContext> dbFactory, Ti
 
         await using var db = await dbFactory.CreateDbContextAsync(ct);
         var pagos = (await PorEntregarAsync(db, ct)).Where(p => p.CobradorId == cobradorId).ToList();
-        if (pagos.Count == 0)
+        var gastos = (await GastosPorDescontarAsync(db, session, ct)).Where(g => g.RecordedBy == cobradorId).ToList();
+        if (pagos.Count == 0 && gastos.Count == 0)
         {
             return EntregaResult.Fail("Esta persona no tiene dinero por entregar.");
         }
 
-        var expected = pagos.Sum(p => p.TotalCents);
+        var gastado = gastos.Sum(g => g.AmountCents);
+        var expected = pagos.Sum(p => p.TotalCents) - gastado;
+        var cash = Math.Max(0, expected);
         var cleanNote = Registration.Clean(note) is { Length: > 0 } n ? n : null;
-        if (cents != expected && cleanNote is null)
+        if (cents != cash && cleanNote is null)
         {
-            var diff = cents.Value - expected;
+            var diff = cents.Value - cash;
             return EntregaResult.Fail($"{(diff < 0 ? "Faltan" : "Sobran")} {PadronDirectory.Money(Math.Abs(diff))}: explique la diferencia en la nota.");
         }
         if (cleanNote?.Length > 255)
@@ -146,10 +210,12 @@ public class EntregasDirectory(IDbContextFactory<SinaguaDbContext> dbFactory, Ti
             CobradorId = cobradorId,
             ReceivedBy = session.UserId,
             ExpectedCents = expected,
+            GastosCents = gastado,
             ReceivedCents = cents.Value,
             Note = cleanNote,
             ReceivedAt = _time.GetUtcNow(),
             PagoIds = pagos.Select(p => p.Id).ToList(),
+            GastoIds = gastos.Select(g => g.Id).ToList(),
         };
         db.Record(entrega, SyncOp.Create);
         await db.SaveChangesAsync(ct);
@@ -188,6 +254,38 @@ public class EntregasDirectory(IDbContextFactory<SinaguaDbContext> dbFactory, Ti
         var pagos = await db.Set<LocalPago>().AsNoTracking().Where(p => ids.Contains(p.Id)).ToListAsync(ct);
         return await RecibosAsync(db, pagos.OrderBy(p => p.PaidAt).ToList(), ct);
     }
+
+    /// <summary>Los gastos que se descontaron en una entrega.</summary>
+    public async Task<IReadOnlyList<CorteGasto>> GastosDeAsync(UserSession session, LocalEntrega entrega, CancellationToken ct = default)
+    {
+        EnsureCanSee(session, entrega.CobradorId);
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
+        var ids = entrega.GastoIds;
+        return (await db.Set<LocalGasto>().AsNoTracking().Where(g => ids.Contains(g.Id)).ToListAsync(ct))
+            .OrderBy(g => g.SpentOn).ThenBy(g => g.CreatedAt).Select(ToCorteGasto).ToList();
+    }
+
+    /// <summary>
+    /// Gastos vigentes que registró un cobrador y que no están en ninguna entrega vigente: los pagó
+    /// con el dinero que cobró, así que se descuentan de su corte. Los del administrador salen de
+    /// la caja y no se descuentan.
+    /// </summary>
+    internal static async Task<List<LocalGasto>> GastosPorDescontarAsync(SinaguaDbContext db, UserSession? session, CancellationToken ct)
+    {
+        var descontados = (await db.Set<LocalEntrega>().AsNoTracking().Where(e => e.VoidedAt == null).ToListAsync(ct))
+            .SelectMany(e => e.GastoIds).ToHashSet();
+        var admins = (await db.Users.AsNoTracking().Where(u => u.Role == Panels.Admin || u.Role == Panels.SuperAdmin).Select(u => u.Id).ToListAsync(ct)).ToHashSet();
+        if (session?.Panel == Panels.Admin)
+        {
+            admins.Add(session.UserId);
+        }
+        return (await db.Set<LocalGasto>().AsNoTracking().Where(g => g.VoidedAt == null).ToListAsync(ct))
+            .Where(g => !descontados.Contains(g.Id) && !admins.Contains(g.RecordedBy))
+            .OrderBy(g => g.SpentOn).ThenBy(g => g.CreatedAt)
+            .ToList();
+    }
+
+    private static CorteGasto ToCorteGasto(LocalGasto g) => new(g.Id, g.Concepto, g.SpentOn, g.AmountCents, g.IsVoided);
 
     /// <summary>Recibos vigentes que no están en ninguna entrega vigente.</summary>
     internal static async Task<List<LocalPago>> PorEntregarAsync(SinaguaDbContext db, CancellationToken ct)
@@ -263,12 +361,17 @@ public class EntregasChangeApplier : IChangeApplier
         e.CobradorId = Guid.TryParse(Text("cobrador_id"), out var c) ? c : e.CobradorId;
         e.ReceivedBy = Guid.TryParse(Text("received_by"), out var r) ? r : e.ReceivedBy;
         e.ExpectedCents = Cents("expected_cents") ?? e.ExpectedCents;
+        e.GastosCents = Cents("gastos_cents") ?? e.GastosCents;
         e.ReceivedCents = Cents("received_cents") ?? e.ReceivedCents;
         e.Note = Text("note");
         e.ReceivedAt = Date("received_at") ?? e.ReceivedAt;
         if (p.TryGetProperty("pago_ids", out var ids) && ids.ValueKind == JsonValueKind.Array)
         {
             e.PagoIds = ids.EnumerateArray().Select(x => Guid.TryParse(x.GetString(), out var g) ? g : Guid.Empty).Where(g => g != Guid.Empty).ToList();
+        }
+        if (p.TryGetProperty("gasto_ids", out var gids) && gids.ValueKind == JsonValueKind.Array)
+        {
+            e.GastoIds = gids.EnumerateArray().Select(x => Guid.TryParse(x.GetString(), out var g) ? g : Guid.Empty).Where(g => g != Guid.Empty).ToList();
         }
         e.VoidedAt = Date("voided_at");
         e.VoidedBy = Guid.TryParse(Text("voided_by"), out var vb) ? vb : null;

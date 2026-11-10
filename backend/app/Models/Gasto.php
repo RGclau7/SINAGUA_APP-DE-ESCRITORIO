@@ -39,6 +39,11 @@ class Gasto extends Model
         return ['comprobante_path', 'comprobante_mime'];
     }
 
+    public function recorder(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'recorded_by');
+    }
+
     public function fondo(): BelongsTo
     {
         return $this->belongsTo(CategoriaIngreso::class, 'fondo_id');

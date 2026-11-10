@@ -24,9 +24,26 @@ public class CorteRowViewModel(CorteRow row)
 
     public string Initials => Initial.Of(row.Nombre);
 
-    public string Total => PadronDirectory.Money(row.TotalCents);
+    /// <summary>Lo que entrega en efectivo o, si gastó más de lo que cobró, lo que hay que reponerle.</summary>
+    public string Total => row.ReponerCents > 0 ? $"Reponer {PadronDirectory.Money(row.ReponerCents)}" : PadronDirectory.Money(row.CashCents);
 
-    public string Detalle => (row.Recibos == 1 ? "1 recibo" : $"{row.Recibos} recibos") + $" · desde {row.Desde.ToLocalTime():dd/MM/yyyy}";
+    public string Detalle => (row.Recibos == 1 ? "1 recibo" : $"{row.Recibos} recibos")
+        + (row.Gastos switch { 0 => "", 1 => " · 1 gasto", _ => $" · {row.Gastos} gastos" })
+        + $" · desde {row.Desde.ToLocalTime():dd/MM/yyyy}";
+
+    /// <summary>"Cobró $300.00 − gastó $50.00 = entrega $250.00".</summary>
+    public string Desglose => EntregasViewModel.DesgloseDe(row.CobradoCents, row.GastosCents);
+}
+
+public class CorteGastoViewModel(CorteGasto gasto)
+{
+    public string Concepto => gasto.Concepto;
+
+    public string Fecha => DateOnly.TryParse(gasto.SpentOn, CultureInfo.InvariantCulture, out var d) ? d.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture) : gasto.SpentOn;
+
+    public string Total => $"− {PadronDirectory.Money(gasto.AmountCents)}";
+
+    public bool IsVoided => gasto.IsVoided;
 }
 
 public class CorteReciboViewModel(CorteRecibo recibo)
@@ -52,7 +69,11 @@ public class EntregaRowViewModel(EntregaRow row)
 
     public string Receptor => $"Recibió: {row.Receptor}";
 
-    public string Esperado => PadronDirectory.Money(row.Entrega.ExpectedCents);
+    public string Esperado => PadronDirectory.Money(row.Entrega.CashExpectedCents);
+
+    public string Desglose => EntregasViewModel.DesgloseDe(row.Entrega.CobradoCents, row.Entrega.GastosCents);
+
+    public bool HasGastos => row.Entrega.GastosCents > 0;
 
     public string Recibido => PadronDirectory.Money(row.Entrega.ReceivedCents);
 
@@ -83,9 +104,9 @@ public class EntregaRowViewModel(EntregaRow row)
 }
 
 /// <summary>
-/// Entregas y cortes (M10). "Por entregar": lo que cada quien cobró y no ha entregado (su corte,
-/// que se imprime); el administrador registra lo que recibe y lo que contó. "Entregas hechas":
-/// el historial, con las diferencias. El cobrador solo ve lo suyo.
+/// Entregas y cortes (M10). "Por entregar": lo que cada quien cobró y no ha entregado, menos lo que
+/// gastó de ese dinero (su corte, que se imprime); el administrador registra lo que recibe y lo
+/// que contó. "Entregas hechas": el historial, con las diferencias. El cobrador solo ve lo suyo.
 /// </summary>
 public partial class EntregasViewModel : ViewModelBase
 {
@@ -106,11 +127,11 @@ public partial class EntregasViewModel : ViewModelBase
     private string? _emptyMessage;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(FormTitle), nameof(FormSubtitle), nameof(IsCorte), nameof(IsEntrega), nameof(CanVoid))]
+    [NotifyPropertyChangedFor(nameof(FormTitle), nameof(FormSubtitle), nameof(IsCorte), nameof(IsEntrega), nameof(CanVoid), nameof(Desglose))]
     private CorteRowViewModel? _selectedCorte;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(FormTitle), nameof(FormSubtitle), nameof(IsCorte), nameof(IsEntrega), nameof(CanVoid))]
+    [NotifyPropertyChangedFor(nameof(FormTitle), nameof(FormSubtitle), nameof(IsCorte), nameof(IsEntrega), nameof(CanVoid), nameof(Desglose))]
     private EntregaRowViewModel? _selectedEntrega;
 
     [ObservableProperty]
@@ -161,6 +182,23 @@ public partial class EntregasViewModel : ViewModelBase
     /// <summary>Recibos del corte o de la entrega abierta.</summary>
     public ObservableCollection<CorteReciboViewModel> Recibos { get; } = [];
 
+    /// <summary>Gastos del cobrador que se descuentan en el corte o la entrega abierta.</summary>
+    public ObservableCollection<CorteGastoViewModel> Gastos { get; } = [];
+
+    [ObservableProperty]
+    private bool _hasGastos;
+
+    /// <summary>"Cobró $300.00 − gastó $50.00 = entrega $250.00" del corte o la entrega abierta.</summary>
+    public string Desglose => SelectedCorte?.Desglose ?? SelectedEntrega?.Desglose ?? "";
+
+    public static string DesgloseDe(long cobrado, long gastos)
+    {
+        var neto = cobrado - gastos;
+        var final = neto >= 0 ? $"entrega {PadronDirectory.Money(neto)}" : $"hay que reponerle {PadronDirectory.Money(-neto)}";
+        return gastos == 0 ? $"Cobró {PadronDirectory.Money(cobrado)}: {final}."
+            : $"Cobró {PadronDirectory.Money(cobrado)} − gastó {PadronDirectory.Money(gastos)} = {final}.";
+    }
+
     public bool IsAdmin => _session.Panel == Panels.Admin;
 
     public bool IsPorEntregar
@@ -206,7 +244,7 @@ public partial class EntregasViewModel : ViewModelBase
             {
                 return "";
             }
-            var diff = cents - c.Row.TotalCents;
+            var diff = cents - c.Row.CashCents;
             return diff == 0 ? "Completa: coincide con el corte."
                 : diff < 0 ? $"Faltan {PadronDirectory.Money(-diff)}: explique en la nota."
                 : $"Sobran {PadronDirectory.Money(diff)}: explique en la nota.";
@@ -229,7 +267,7 @@ public partial class EntregasViewModel : ViewModelBase
         }
 
         SelectedEntrega = null;
-        Counted = (value.Row.TotalCents / 100m).ToString("0.##", CultureInfo.InvariantCulture);
+        Counted = (value.Row.CashCents / 100m).ToString("0.##", CultureInfo.InvariantCulture);
         Note = "";
         Message = null;
         IsFormOpen = true;
@@ -255,11 +293,20 @@ public partial class EntregasViewModel : ViewModelBase
         var recibos = SelectedCorte is { } c ? await _entregas.CorteAsync(_session, c.Row.CobradorId)
             : SelectedEntrega is { } e ? await _entregas.RecibosDeAsync(_session, e.Row.Entrega)
             : [];
+        var gastos = SelectedCorte is { } c2 ? await _entregas.GastosDelCorteAsync(_session, c2.Row.CobradorId)
+            : SelectedEntrega is { } e2 ? await _entregas.GastosDeAsync(_session, e2.Row.Entrega)
+            : [];
         Recibos.Clear();
         foreach (var r in recibos)
         {
             Recibos.Add(new CorteReciboViewModel(r));
         }
+        Gastos.Clear();
+        foreach (var g in gastos)
+        {
+            Gastos.Add(new CorteGastoViewModel(g));
+        }
+        HasGastos = Gastos.Count > 0;
     }
 
     public async Task RefreshAsync()
@@ -291,11 +338,14 @@ public partial class EntregasViewModel : ViewModelBase
         Page = page.Page;
         TotalPages = page.TotalPages;
         PageLabel = $"Página {page.Page} de {page.TotalPages} · {page.Total} entregas";
-        var pendiente = cortes.Sum(c => c.TotalCents);
+        var pendiente = cortes.Sum(c => c.CashCents);
+        var reponer = cortes.Sum(c => c.ReponerCents);
+        var gastado = cortes.Sum(c => c.GastosCents);
         Resumen = ShowHechas ? ""
-            : pendiente == 0 ? "No hay dinero por entregar."
-            : IsAdmin ? $"Por recibir: {PadronDirectory.Money(pendiente)}"
-            : $"Tiene por entregar: {PadronDirectory.Money(pendiente)}";
+            : pendiente == 0 && reponer == 0 ? "No hay dinero por entregar."
+            : (pendiente == 0 ? "" : IsAdmin ? $"Por recibir: {PadronDirectory.Money(pendiente)}" : $"Tiene por entregar: {PadronDirectory.Money(pendiente)}")
+              + (gastado > 0 && pendiente > 0 ? $" (ya se descontaron {PadronDirectory.Money(gastado)} de gastos)" : "")
+              + (reponer == 0 ? "" : (pendiente == 0 ? "" : " · ") + (IsAdmin ? $"Hay que reponer {PadronDirectory.Money(reponer)}" : $"Le deben reponer {PadronDirectory.Money(reponer)}"));
         EmptyMessage = ShowHechas
             ? (page.Total == 0 ? "Todavía no hay entregas." : null)
             : (cortes.Count == 0 ? "Todo el dinero cobrado ya se entregó." : null);
@@ -322,6 +372,7 @@ public partial class EntregasViewModel : ViewModelBase
         IsFormOpen = false;
         SelectedCorte = null;
         Notice = $"Se registró la entrega de {corte.Nombre}: {PadronDirectory.Money(amount)}."
+            + (corte.Row.ReponerCents > 0 ? $" Gastó {PadronDirectory.Money(corte.Row.ReponerCents)} más de lo que cobró: hay que reponérselo." : "")
             + (_connection.IsOnline ? "" : " Se enviará cuando haya internet.");
         await RefreshAsync();
         await AfterChangeAsync();
@@ -337,13 +388,26 @@ public partial class EntregasViewModel : ViewModelBase
 
         try
         {
+            var tables = new List<PdfTable>
+            {
+                new("Recibos", ["FOLIO", "FECHA", "TITULAR", "IMPORTE"], [1.2f, 1.6f, 3.2f, 1.2f], [false, false, false, true],
+                    Recibos.Select(r => new[] { r.Folio, r.Fecha, r.Titular, r.Total }).ToList(),
+                    ["", "", "Cobrado", PadronDirectory.Money(corte.Row.CobradoCents)]),
+            };
+            if (Gastos.Count > 0)
+            {
+                tables.Add(new PdfTable("Gastos que pagó con lo cobrado", ["FECHA", "CONCEPTO", "IMPORTE"], [1.6f, 4.4f, 1.2f], [false, false, true],
+                    Gastos.Select(g => new[] { g.Fecha, g.Concepto, g.Total }).ToList(),
+                    ["", "Gastos", $"− {PadronDirectory.Money(corte.Row.GastosCents)}"]));
+            }
             var report = new PdfReport(
                 "Corte de cobranza",
                 $"{corte.Nombre} · {DateTime.Now:dd/MM/yyyy}",
-                [("Recibos por entregar", corte.Row.Recibos.ToString(CultureInfo.InvariantCulture)), ("Total a entregar", corte.Total)],
-                [new PdfTable(null, ["FOLIO", "FECHA", "TITULAR", "IMPORTE"], [1.2f, 1.6f, 3.2f, 1.2f], [false, false, false, true],
-                    Recibos.Select(r => new[] { r.Folio, r.Fecha, r.Titular, r.Total }).ToList(),
-                    ["", "", "Total", corte.Total])],
+                [("Recibos por entregar", corte.Row.Recibos.ToString(CultureInfo.InvariantCulture)),
+                 ("Cobrado", PadronDirectory.Money(corte.Row.CobradoCents)),
+                 ("Gastos del cobrador", PadronDirectory.Money(corte.Row.GastosCents)),
+                 (corte.Row.ReponerCents > 0 ? "Hay que reponerle" : "Total a entregar", PadronDirectory.Money(corte.Row.ReponerCents > 0 ? corte.Row.ReponerCents : corte.Row.CashCents))],
+                tables,
                 [$"Entrega: {corte.Nombre}", "Recibe"],
                 _session.CommunityName);
             ReportPdf.OpenTemp(report, $"Corte {corte.Nombre} {DateTime.Now:yyyy-MM-dd}.pdf");
@@ -372,7 +436,7 @@ public partial class EntregasViewModel : ViewModelBase
         Message = null;
         IsFormOpen = false;
         SelectedEntrega = null;
-        Notice = $"Se anuló la entrega de {entrega.Cobrador}; sus recibos vuelven a quedar por entregar."
+        Notice = $"Se anuló la entrega de {entrega.Cobrador}; sus recibos y gastos vuelven a quedar por entregar."
             + (_connection.IsOnline ? "" : " Se enviará cuando haya internet.");
         await RefreshAsync();
         await AfterChangeAsync();

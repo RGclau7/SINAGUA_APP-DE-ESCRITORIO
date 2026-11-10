@@ -198,12 +198,16 @@ public class SinaguaDbContext(DbContextOptions<SinaguaDbContext> options) : DbCo
             b.Ignore(g => g.TieneComprobante);
         });
 
-        // Entregas (M10); los recibos que incluye van como JSON en la misma fila.
+        // Entregas (M10); los recibos y gastos que incluye van como JSON en la misma fila.
         modelBuilder.Entity<LocalEntrega>(b =>
         {
             b.HasKey(e => e.Id);
             b.HasIndex(e => e.CobradorId);
             b.Ignore(e => e.PagoIds);
+            b.Ignore(e => e.GastoIds);
+            b.Ignore(e => e.CobradoCents);
+            b.Ignore(e => e.CashExpectedCents);
+            b.Ignore(e => e.ReponerCents);
             b.Ignore(e => e.DifferenceCents);
         });
 

@@ -138,6 +138,27 @@
                     </ItemsControl>
                 </Border>
 
+                <!-- Gastos del cobrador que se descuentan -->
+                <StackPanel Spacing="6" IsVisible="{Binding HasGastos}">
+                    <TextBlock Classes="label" Text="GASTOS QUE PAGÓ CON LO COBRADO" />
+                    <Border Classes="listbox" Padding="12,8">
+                        <ItemsControl ItemsSource="{Binding Gastos}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="vm:CorteGastoViewModel">
+                                    <Grid ColumnDefinitions="100,*,Auto" Margin="0,4">
+                                        <TextBlock Text="{Binding Fecha}" Classes="muted small" VerticalAlignment="Center" />
+                                        <TextBlock Grid.Column="1" Text="{Binding Concepto}" TextTrimming="CharacterEllipsis" Margin="0,0,8,0" />
+                                        <TextBlock Grid.Column="2" Text="{Binding Total}" Classes="mono" />
+                                    </Grid>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </Border>
+                </StackPanel>
+
+                <!-- Cuentas del corte: cobrado menos gastos -->
+                <TextBlock Text="{Binding Desglose}" TextWrapping="Wrap" FontWeight="SemiBold" />
+
                 <!-- Corte: imprimir y, el administrador, recibir el dinero -->
                 <StackPanel Spacing="8" IsVisible="{Binding IsCorte}">
                     <Button Classes="outline" Command="{Binding ImprimirCorteCommand}" HorizontalAlignment="Left">

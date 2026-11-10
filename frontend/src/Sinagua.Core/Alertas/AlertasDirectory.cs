@@ -55,14 +55,23 @@ public class AlertasDirectory(IDbContextFactory<SinaguaDbContext> dbFactory, Tim
         // Entregas: diferencias y recibos anulados después de entregarse.
         var entregas = await db.Set<LocalEntrega>().AsNoTracking().Where(e => e.VoidedAt == null).ToListAsync(ct);
         var pagos = await db.Set<LocalPago>().AsNoTracking().ToDictionaryAsync(p => p.Id, ct);
+        var gastos = await db.Set<LocalGasto>().AsNoTracking().ToDictionaryAsync(g => g.Id, ct);
         foreach (var e in entregas)
         {
             if (e.DifferenceCents != 0)
             {
                 var texto = e.DifferenceCents < 0 ? $"Faltaron {PadronDirectory.Money(-e.DifferenceCents)}" : $"Sobraron {PadronDirectory.Money(e.DifferenceCents)}";
                 alertas.Add(new Alerta(AlertaNivel.Grave, $"{texto} en la entrega de {Name(e.CobradorId)}",
-                    $"Se esperaban {PadronDirectory.Money(e.ExpectedCents)} y se recibieron {PadronDirectory.Money(e.ReceivedCents)}."
+                    $"Se esperaban {PadronDirectory.Money(e.CashExpectedCents)}"
+                    + (e.GastosCents > 0 ? $" (ya descontados {PadronDirectory.Money(e.GastosCents)} de gastos)" : "")
+                    + $" y se recibieron {PadronDirectory.Money(e.ReceivedCents)}."
                     + (e.Note is { } n ? $" Nota: «{n}»." : ""), e.ReceivedAt, AlertaDestino.Entregas));
+            }
+            foreach (var g in e.GastoIds.Where(gastos.ContainsKey).Select(id => gastos[id]).Where(g => g.IsVoided))
+            {
+                alertas.Add(new Alerta(AlertaNivel.Grave, $"Se anuló el gasto «{g.Concepto}» que ya se había descontado",
+                    $"Se descontó {PadronDirectory.Money(g.AmountCents)} en la entrega de {Name(e.CobradorId)} del {e.ReceivedAt.ToLocalTime():dd/MM/yyyy}; ese dinero lo debe el cobrador."
+                    + (g.VoidReason is { } r ? $" Motivo: «{r}»." : ""), g.VoidedAt ?? e.ReceivedAt, AlertaDestino.Entregas));
             }
             foreach (var id in e.PagoIds.Where(id => pagos.TryGetValue(id, out var p) && p.IsVoided))
             {

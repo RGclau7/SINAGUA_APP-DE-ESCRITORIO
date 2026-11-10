@@ -504,6 +504,13 @@ namespace Sinagua.Core.Data.Migrations
                     b.Property<long>("ExpectedCents")
                         .HasColumnType("INTEGER");
 
+                    b.Property<string>("GastoIdsJson")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<long>("GastosCents")
+                        .HasColumnType("INTEGER");
+
                     b.Property<string>("Note")
                         .HasColumnType("TEXT");
 

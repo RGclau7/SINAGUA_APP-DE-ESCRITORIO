@@ -57,7 +57,7 @@ class EntregasController extends Controller
 
     public function store(Request $request): JsonResponse
     {
-        $result = $this->service->create($request->user(), $request->only(['cobrador_id', 'pago_ids', 'received_cents', 'note', 'received_at']));
+        $result = $this->service->create($request->user(), $request->only(['cobrador_id', 'pago_ids', 'gasto_ids', 'received_cents', 'note', 'received_at']));
         $this->service->publish($result['entrega'], 'create');
 
         return response()->json(['data' => EntregasService::present($result['entrega']->fresh()), 'notices' => $result['notices']], 201);
