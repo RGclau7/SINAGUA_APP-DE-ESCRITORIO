@@ -34,8 +34,11 @@ class FamilyPins
         private readonly PadronPublisher $publisher,
     ) {}
 
-    /** Genera un PIN nuevo para la familia y lo envía a su correo. */
-    public function issue(User $actor, Familia $familia, bool $resend = false): void
+    /**
+     * Genera un PIN nuevo para la familia y lo envía a su correo. Sin $actor, lo pidió la
+     * propia familia desde la app ("¿No encuentras tu PIN?").
+     */
+    public function issue(?User $actor, Familia $familia, bool $resend = false): void
     {
         if (blank($familia->email)) {
             return;
@@ -47,7 +50,8 @@ class FamilyPins
         FamiliaSession::where('familia_id', $familia->id)->whereNull('revoked_at')->update(['revoked_at' => now()]);
 
         AuditLog::record($resend ? 'familia.pin_resent' : 'familia.pin_issued', [
-            'user_id' => $actor->id,
+            'community_id' => $familia->community_id,
+            'user_id' => $actor?->id,
             'entity' => PadronService::FAMILIAS,
             'entity_id' => $familia->id,
             'data' => ['name' => $familia->name, 'email' => $familia->email],

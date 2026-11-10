@@ -3,11 +3,11 @@
 namespace App\Models;
 
 use App\Tenancy\BelongsToCommunity;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
-use Illuminate\Database\Eloquent\Relations\HasOne;
 
 /**
  * Queja, falla o sugerencia que una familia manda desde la app móvil; la contesta el
@@ -52,9 +52,21 @@ class Reporte extends Model
         return $this->hasMany(ReporteMensaje::class)->orderBy('created_at');
     }
 
-    public function ultimoMensaje(): HasOne
+    /**
+     * Agrega el último mensaje de la conversación (ultimo_texto, ultimo_autor, ultimo_at) para la
+     * lista de reportes. Con subconsultas: PostgreSQL no tiene MAX() para uuid (latestOfMany falla).
+     */
+    public function scopeConUltimoMensaje(Builder $query): void
     {
-        return $this->hasOne(ReporteMensaje::class)->latestOfMany('created_at');
+        $ultimo = fn (string $columna) => ReporteMensaje::query()->select($columna)
+            ->whereColumn('reporte_mensajes.reporte_id', 'reportes.id')
+            ->orderByDesc('created_at')->orderByDesc('id')->limit(1);
+
+        $query->addSelect([
+            'ultimo_texto' => $ultimo('texto'),
+            'ultimo_autor' => $ultimo('autor'),
+            'ultimo_at' => $ultimo('created_at'),
+        ]);
     }
 
     /** Canal privado de tiempo real donde llegan los mensajes de este reporte. */

@@ -142,7 +142,10 @@ public partial class UsersViewModel : ViewModelBase
 
     public string FormSubtitle => IsEditing ? "Cambia sus datos, su rol o su contraseña." : "Los campos con * son obligatorios.";
 
-    public string PasswordHint => IsEditing ? "Nueva contraseña (opcional)" : "Contraseña (mínimo 10 caracteres)";
+    public string PasswordHint => "Nueva contraseña (opcional)";
+
+    /// <summary>Al dar de alta no se pone contraseña: la persona activa su cuenta con el PIN del correo.</summary>
+    public string NewUserHint => "Le llegará un correo con un PIN para activar su cuenta. Ahí pone su contraseña y su foto. Después le llega otro PIN para entrar en la app del celular.";
 
     public string ToggleActiveLabel => Selected?.User.IsActive == true ? "Desactivar" : "Activar";
 
@@ -248,8 +251,6 @@ public partial class UsersViewModel : ViewModelBase
             .Text(FormAddress, "FormAddress", "Escriba la dirección.")
             .When(string.IsNullOrWhiteSpace(FormEmail) || !Sinagua.Core.Users.Registration.IsEmail(FormEmail.Trim()), "FormEmail",
                 string.IsNullOrWhiteSpace(FormEmail) ? "Escriba el correo con el que va a entrar." : "Revise el correo: debe ser como nombre@correo.com.")
-            .When(Selected is null && string.IsNullOrEmpty(FormPassword), "FormPassword",
-                $"Escriba una contraseña (mínimo {Sinagua.Core.Users.UserDirectory.MinPasswordLength} caracteres).")
             .When(!string.IsNullOrEmpty(FormPassword) && FormPassword.Length < Sinagua.Core.Users.UserDirectory.MinPasswordLength, "FormPassword",
                 $"La contraseña debe tener al menos {Sinagua.Core.Users.UserDirectory.MinPasswordLength} caracteres.");
         if (check.Warn())
@@ -260,10 +261,10 @@ public partial class UsersViewModel : ViewModelBase
 
         var person = new PersonForm(FormGivenNames, FormPaternalSurname, FormMaternalSurname, FormPhone, FormAddress);
         var result = Selected is null
-            ? await _directory.CreateAsync(_session, person, FormEmail, FormRole.Value, FormPassword)
+            ? await _directory.CreateAsync(_session, person, FormEmail, FormRole.Value)
             : await _directory.UpdateAsync(_session, Selected.User.Id, person, FormEmail, FormRole.Value, FormPassword);
 
-        await AfterChangeAsync(result, Selected is null ? "Usuario registrado." : "Cambios guardados.");
+        await AfterChangeAsync(result, Selected is null ? "Usuario registrado. Le llegará un correo para activar su cuenta." : "Cambios guardados.");
     }
 
     private bool HasSelection() => Selected is not null;

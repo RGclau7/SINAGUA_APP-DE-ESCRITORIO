@@ -2,8 +2,10 @@
 
 namespace App\Users;
 
+use App\Accounts\AccountInvitations;
 use App\Auth\Assignments;
 use App\Exceptions\ApiException;
+use App\FamiliaApp\StaffPins;
 use App\Models\AuditLog;
 use App\Models\Permissions;
 use App\Models\Roles;
@@ -12,6 +14,7 @@ use App\Support\PersonData;
 use App\Tenancy\CurrentCommunity;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Spatie\Permission\Models\Role;
 
@@ -27,6 +30,8 @@ class UserService
     public function __construct(
         private readonly CurrentCommunity $context,
         private readonly Assignments $assignments,
+        private readonly AccountInvitations $invitations,
+        private readonly StaffPins $staffPins,
     ) {}
 
     public function find(string $id): User
@@ -37,7 +42,11 @@ class UserService
     }
 
     /**
-     * CDU25: crea la cuenta activa con el rol indicado.
+     * CDU25: crea la cuenta con el rol indicado.
+     *
+     * - Sin contraseña (lo normal): queda pendiente y le llega por correo un PIN para activarla;
+     *   la persona pone su contraseña y su foto. Al activarla le llega su PIN de la app.
+     * - Con contraseña (equipos con versión anterior): queda activa y le llega su PIN de la app.
      */
     public function create(User $actor, array $data, ?string $id = null): User
     {
@@ -61,11 +70,29 @@ class UserService
                 $user->id = $id;
             }
             $user->community_id = $this->communityId();
-            $this->applyPassword($user, $data);
+            $pendiente = ! $this->applyPassword($user, $data);
+            if ($pendiente) {
+                // Nadie la conoce: la persona pone la suya al activar.
+                $user->password = Str::random(48);
+                $user->invited_at = now();
+            }
             $user->save();
             $user->assignRole(Role::findByName($data['role'], 'web'));
 
             $this->audit($actor, $user, 'user.created', ['name' => $user->name, 'role' => $data['role'], 'email' => $user->email]);
+
+            $communityName = (string) $user->community?->name;
+            DB::afterCommit(function () use ($user, $data, $pendiente, $communityName) {
+                try {
+                    if ($pendiente) {
+                        $this->invitations->enviarPin($user, $data['role'], $communityName);
+                    } else {
+                        $this->staffPins->issue($user->fresh());
+                    }
+                } catch (\Throwable $e) {
+                    report($e);
+                }
+            });
 
             return $user;
         });
@@ -207,13 +234,6 @@ class UserService
             'role.in' => 'Rol no válido. Use administrador, cobrador o habitante.',
             'password_hash.regex' => 'La contraseña no se pudo guardar; escríbela de nuevo.',
         ]);
-
-        $validator->after(function ($v) use ($data, $creating) {
-            $hasPassword = ! empty($data['password']) || ! empty($data['password_hash']);
-            if ($creating && ! $hasPassword) {
-                $v->errors()->add('password', 'La contraseña es obligatoria (mínimo 10 caracteres).');
-            }
-        });
 
         $valid = $validator->validate();
         if (isset($valid['email'])) {

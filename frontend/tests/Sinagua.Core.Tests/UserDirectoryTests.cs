@@ -75,13 +75,23 @@ public sealed class UserDirectoryTests : IDisposable
     [InlineData("Ana", "López", "4151234567", "Calle 1, pueblo", "no-es-correo", "cobrador", Password, "El correo no es válido.")]
     [InlineData("Ana", "López", "4151234567", "Calle 1, pueblo", "a@x.mx", "superadministrador", Password, "Rol no válido.")]
     [InlineData("Ana", "López", "4151234567", "Calle 1, pueblo", "a@x.mx", "cobrador", "corta", "La contraseña debe tener al menos 10 caracteres.")]
-    [InlineData("Ana", "López", "4151234567", "Calle 1, pueblo", "a@x.mx", "cobrador", "", "La contraseña es obligatoria (mínimo 10 caracteres).")]
     public async Task Create_validates_locally(string given, string paternal, string phone, string address, string email, string role, string password, string error)
     {
         var result = await _directory.CreateAsync(_admin, Person(given, paternal, null, phone, address), email, role, password);
 
         Assert.False(result.Success);
         Assert.Equal(error, result.Error);
+    }
+
+    [Fact]
+    public async Task Create_without_password_leaves_the_account_to_be_activated_by_email()
+    {
+        var result = await _directory.CreateAsync(_admin, Person("Rosa"), "rosa@x.mx", Panels.Cobrador);
+
+        Assert.True(result.Success);
+        Assert.True(result.User!.IsPending);
+        var payload = JsonDocument.Parse((await LastMutationAsync()).PayloadJson).RootElement;
+        Assert.False(payload.TryGetProperty("password_hash", out _));
     }
 
     [Fact]

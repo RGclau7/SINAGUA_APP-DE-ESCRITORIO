@@ -75,14 +75,17 @@ public class UserDirectory(IDbContextFactory<SinaguaDbContext> dbFactory)
         return new UserPage(rows, page, totalPages, total);
     }
 
-    /// <summary>CDU25: alta con rol inicial.</summary>
-    public async Task<UserResult> CreateAsync(UserSession session, PersonForm person, string email, string role, string password, CancellationToken ct = default)
+    /// <summary>
+    /// CDU25: alta con rol inicial. Sin contraseña (lo normal), la cuenta queda "por activar":
+    /// el servidor le manda un PIN a su correo y la persona pone su contraseña y su foto.
+    /// </summary>
+    public async Task<UserResult> CreateAsync(UserSession session, PersonForm person, string email, string role, string? password = null, CancellationToken ct = default)
     {
         EnsureAdmin(session);
         email = NormalizeEmail(email);
         person = Registration.Normalize(person);
 
-        var error = Registration.Validate(person) ?? ValidateFields(email, role) ?? ValidatePassword(password, required: true);
+        var error = Registration.Validate(person) ?? ValidateFields(email, role) ?? ValidatePassword(password, required: false);
         if (error is not null)
         {
             return UserResult.Fail(error);
@@ -94,7 +97,15 @@ public class UserDirectory(IDbContextFactory<SinaguaDbContext> dbFactory)
             return UserResult.Fail("Ese correo ya está registrado.");
         }
 
-        var user = new LocalUser { Email = email, Role = role, IsActive = true, PasswordHash = HashPassword(password) };
+        var conClave = !string.IsNullOrEmpty(password);
+        var user = new LocalUser
+        {
+            Email = email,
+            Role = role,
+            IsActive = true,
+            IsPending = !conClave,
+            PasswordHash = conClave ? HashPassword(password!) : null,
+        };
         Apply(user, person);
         db.Record(user, SyncOp.Create);
         await db.SaveChangesAsync(ct);

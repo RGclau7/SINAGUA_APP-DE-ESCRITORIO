@@ -1872,8 +1872,8 @@ paths:
   /app/pedir-pin:
     post:
       tags: [App móvil]
-      summary: El administrador o cobrador pide su PIN de la app a su correo
-      description: Siempre responde igual, para no revelar qué correos existen. Genera un PIN nuevo y cierra las sesiones abiertas con el anterior.
+      summary: ¿No encuentras tu PIN? Llega uno nuevo al correo
+      description: Para administradores, cobradores y familias activas con ese correo. Siempre responde igual, para no revelar qué correos existen. Genera un PIN nuevo y cierra las sesiones abiertas con el anterior.
       operationId: appPedirPin
       security: []
       requestBody:

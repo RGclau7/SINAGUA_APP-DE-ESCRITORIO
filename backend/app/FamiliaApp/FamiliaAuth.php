@@ -31,6 +31,7 @@ class FamiliaAuth
     public function __construct(
         private readonly CurrentCommunity $context,
         private readonly StaffPins $staffPins,
+        private readonly FamilyPins $familyPins,
     ) {}
 
     /** @return array{0: FamiliaSession, 1: string} la sesión y el token para el teléfono */
@@ -117,16 +118,22 @@ class FamiliaAuth
     }
 
     /**
-     * Un administrador o cobrador pide su PIN de la app con su correo. Siempre responde igual,
-     * para no revelar qué correos existen.
+     * "¿No encuentras tu PIN?": le llega uno nuevo a quien tenga ese correo (administrador,
+     * cobrador o familia activa). Siempre responde igual, para no revelar qué correos existen.
      */
-    public function pedirPinPersonal(string $email): void
+    public function pedirPin(string $email): void
     {
         $email = mb_strtolower(trim($email));
-        $user = $this->context->runAsSystem(fn () => User::where('email', $email)->first());
-        if ($user !== null && StaffPins::eligible($user)) {
-            $this->staffPins->issue($user);
-        }
+        $this->context->runAsSystem(function () use ($email) {
+            $user = User::where('email', $email)->first();
+            if ($user !== null && StaffPins::eligible($user)) {
+                $this->staffPins->issue($user);
+            }
+
+            Familia::with('community')->whereRaw('lower(email) = ?', [$email])->where('is_active', true)->get()
+                ->filter(fn (Familia $f) => (bool) $f->community?->is_active)
+                ->each(fn (Familia $f) => $this->familyPins->issue(null, $f, true));
+        });
     }
 
     private function findFamilia(string $pin): ?Familia

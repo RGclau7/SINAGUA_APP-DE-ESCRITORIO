@@ -114,8 +114,13 @@
                 <TextBlock Classes="label" Text="Correo electrónico *" />
                 <TextBox Name="FormEmail" Text="{Binding FormEmail}" Margin="0,0,0,8" />
 
-                <TextBlock Classes="label" Text="{Binding PasswordHint}" />
-                <TextBox Name="FormPassword" Text="{Binding FormPassword}" PasswordChar="•" Margin="0,0,0,8" />
+                <StackPanel IsVisible="{Binding IsEditing}" Spacing="6">
+                    <TextBlock Classes="label" Text="{Binding PasswordHint}" />
+                    <TextBox Name="FormPassword" Text="{Binding FormPassword}" PasswordChar="•" Margin="0,0,0,8" />
+                </StackPanel>
+                <Border Classes="notice" IsVisible="{Binding !IsEditing}">
+                    <TextBlock Text="{Binding NewUserHint}" TextWrapping="Wrap" />
+                </Border>
 
                 <Border Classes="notice" IsVisible="{Binding SelectedMessage, Converter={x:Static ObjectConverters.IsNotNull}}"
                         Classes.errorbox="{Binding SelectedIsRejected}">

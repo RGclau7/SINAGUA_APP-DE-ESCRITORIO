@@ -189,6 +189,14 @@ class AppMovilTest extends TestCase
         $this->withToken($token)->postJson('/api/v1/app/reportes', ['tipo' => 'otro', 'descripcion' => 'x'])
             ->assertStatus(422)->assertJsonValidationErrors(['tipo', 'descripcion', 'ubicacion'], 'error.details');
         $this->assertSame(0, Reporte::count());
+
+        // Un archivo que no es foto se rechaza con un mensaje claro.
+        $this->withToken($token)->post('/api/v1/app/reportes', [
+            'tipo' => 'fuga', 'descripcion' => 'Se sale el agua', 'ubicacion' => 'Calle 1',
+            'foto' => UploadedFile::fake()->createWithContent('lista.pdf', '%PDF-1.4 no es foto'),
+        ], ['Accept' => 'application/json'])->assertStatus(422)->assertJsonPath('error.details.foto.0', fn ($m) => str_contains($m, 'no se puede usar'));
+        // Y no queda un reporte a medias.
+        $this->assertSame(0, Reporte::count());
     }
 
     public function test_staff_get_their_pin_by_email_and_only_see_reports(): void
@@ -324,5 +332,28 @@ class AppMovilTest extends TestCase
         $id = $this->report($ana);
         $this->withToken($ana)->postJson("/api/v1/app/reportes/{$id}/mensajes", ['texto' => 'Hola'])->assertCreated();
         $this->withToken($ana)->getJson("/api/v1/app/reportes/{$id}/mensajes")->assertJsonCount(1, 'data');
+    }
+
+    public function test_family_that_lost_its_pin_gets_a_new_one_by_email(): void
+    {
+        $viejo = $this->ana['pin'];
+        $token = $this->enter($viejo);
+
+        $this->postJson('/api/v1/app/pedir-pin', ['email' => 'ANA@correo.mx'])->assertOk()->assertJsonPath('data.sent', true);
+
+        $nuevo = null;
+        Mail::assertSent(FamilyPinMail::class, function (FamilyPinMail $m) use (&$nuevo) {
+            if ($m->hasTo('ana@correo.mx')) {
+                $nuevo = $m->pin;
+            }
+
+            return true;
+        });
+        $this->assertNotSame($viejo, $nuevo);
+
+        Cache::flush();
+        $this->withToken($token)->getJson('/api/v1/app/yo')->assertUnauthorized();
+        $this->postJson('/api/v1/app/entrar', ['pin' => $viejo])->assertStatus(401);
+        $this->postJson('/api/v1/app/entrar', ['pin' => $nuevo])->assertOk()->assertJsonPath('data.familia.id', $this->ana['familia']);
     }
 }

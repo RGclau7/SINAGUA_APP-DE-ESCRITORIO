@@ -70,8 +70,7 @@ class AccountInvitations
             $user->save();
             $user->syncRoles([Role::findOrCreate($role, 'web')]);
 
-            $hours = (int) config('sinagua.codes.activation_hours');
-            $pin = $this->codes->issue($user, OneTimeCode::ACTIVATION, now()->addHours($hours));
+            $hours = $this->enviarPin($user, $role, $community->name);
 
             AuditLog::record($resend ? 'user.invitation_resent' : 'user.invited', [
                 'community_id' => $community->id,
@@ -82,17 +81,35 @@ class AccountInvitations
             ]);
             $this->publisher->publish($user, $resend ? 'update' : 'create');
 
-            Mail::to($email)->send(new ActivationPinMail(
-                $user->name,
-                $pin,
-                self::activationLink($email),
-                $hours,
-                $community->name,
-                $role === Roles::ADMIN ? 'administrador' : 'cobrador',
-            ));
-
             return $user;
         }));
+    }
+
+    /**
+     * Manda a la cuenta pendiente un PIN nuevo para activarla (el anterior deja de servir).
+     * La usan esta alta y el alta de usuarios del administrador sin contraseña.
+     *
+     * @return int horas que dura el PIN
+     */
+    public function enviarPin(User $user, string $role, string $communityName): int
+    {
+        $hours = (int) config('sinagua.codes.activation_hours');
+        $pin = $this->codes->issue($user, OneTimeCode::ACTIVATION, now()->addHours($hours));
+
+        Mail::to($user->email)->send(new ActivationPinMail(
+            $user->name,
+            $pin,
+            self::activationLink($user->email),
+            $hours,
+            $communityName,
+            match ($role) {
+                Roles::ADMIN => 'administrador',
+                Roles::COBRADOR => 'cobrador',
+                default => $role,
+            },
+        ));
+
+        return $hours;
     }
 
     public static function activationLink(string $email): string

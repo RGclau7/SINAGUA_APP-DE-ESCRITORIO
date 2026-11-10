@@ -47,15 +47,15 @@ class FamiliaAppController extends Controller
         ]);
     }
 
-    /** POST /api/v1/app/pedir-pin {email} — el personal pide su PIN de la app a su correo. */
+    /** POST /api/v1/app/pedir-pin {email} — "¿No encuentras tu PIN?": llega uno nuevo a ese correo. */
     public function pedirPin(Request $request): JsonResponse
     {
         $data = $request->validate(['email' => ['required', 'email', 'max:190']]);
-        $this->auth->pedirPinPersonal($data['email']);
+        $this->auth->pedirPin($data['email']);
 
         return ApiResponse::ok([
             'sent' => true,
-            'message' => 'Si ese correo es de un administrador o cobrador, ahí le llegará su PIN.',
+            'message' => 'Si ese correo está registrado en SINAGUA, en unos minutos te llegará un PIN nuevo. El anterior deja de servir.',
         ]);
     }
 
@@ -94,7 +94,7 @@ class FamiliaAppController extends Controller
     /** GET /api/v1/app/reportes — reportes de la familia, el más reciente primero. */
     public function reportes(Request $request): JsonResponse
     {
-        $reportes = Reporte::with(['respondidoPor', 'ultimoMensaje'])->where('familia_id', $this->familia($request)->id)
+        $reportes = Reporte::with('respondidoPor')->conUltimoMensaje()->where('familia_id', $this->familia($request)->id)
             ->orderByDesc('created_at')->limit(50)->get();
 
         return ApiResponse::ok($reportes->map(fn (Reporte $r) => ReportesService::present($r))->all());

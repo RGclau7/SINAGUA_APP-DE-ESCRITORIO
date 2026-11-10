@@ -5,6 +5,8 @@ namespace Tests\Feature;
 use App\Auth\Assignments;
 use App\Auth\Jwt\JwtService;
 use App\Exceptions\ApiException;
+use App\Mail\ActivationPinMail;
+use App\Mail\StaffPinMail;
 use App\Models\AuditLog;
 use App\Models\Community;
 use App\Models\Roles;
@@ -13,6 +15,9 @@ use App\Models\User;
 use App\Users\UserService;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Tests\TestCase;
 
@@ -284,5 +289,43 @@ class UserManagementTest extends TestCase
     public function test_user_ids_are_uuid_routes(): void
     {
         $this->getJson('/api/v1/users/'.Str::uuid())->assertNotFound()->assertJsonPath('error.code', 'not_found');
+    }
+
+    public function test_new_cobrador_without_password_activates_their_own_account(): void
+    {
+        Mail::fake();
+        Storage::fake('s3');
+
+        $this->newUser(['password' => null])->assertCreated()->assertJsonPath('data.status', 'pending');
+
+        $pin = null;
+        Mail::assertSent(ActivationPinMail::class, function (ActivationPinMail $m) use (&$pin) {
+            $pin = $m->pin;
+
+            return $m->hasTo('juan@sanisidro.mx') && $m->roleLabel === 'cobrador';
+        });
+        Mail::assertNotSent(StaffPinMail::class);
+        // Mientras no active su cuenta, no entra.
+        $this->postJson('/api/v1/auth/login', ['email' => 'juan@sanisidro.mx', 'password' => 'clave-segura-123'])->assertStatus(403);
+
+        $this->post('/api/v1/activation', [
+            'email' => 'juan@sanisidro.mx', 'pin' => $pin,
+            'password' => 'su-clave-segura', 'password_confirmation' => 'su-clave-segura',
+            'photo' => UploadedFile::fake()->createWithContent('yo.png', base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==')),
+        ], ['Accept' => 'application/json'])->assertOk();
+
+        // Ya activo, le llega su PIN de la app del celular.
+        Mail::assertSent(StaffPinMail::class, fn (StaffPinMail $m) => $m->hasTo('juan@sanisidro.mx'));
+        $this->postJson('/api/v1/auth/login', ['email' => 'juan@sanisidro.mx', 'password' => 'su-clave-segura'])->assertOk();
+    }
+
+    public function test_cobrador_created_with_a_password_gets_the_app_pin(): void
+    {
+        Mail::fake();
+
+        $this->newUser()->assertCreated()->assertJsonPath('data.status', 'active');
+
+        Mail::assertSent(StaffPinMail::class, fn (StaffPinMail $m) => $m->hasTo('juan@sanisidro.mx'));
+        Mail::assertNotSent(ActivationPinMail::class);
     }
 }

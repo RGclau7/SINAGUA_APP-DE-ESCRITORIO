@@ -14,6 +14,7 @@ use App\Models\User;
 use App\TiempoReal\TiempoReal;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
@@ -36,10 +37,19 @@ class ReportesService
 
     public function __construct(private readonly TiempoReal $tiempoReal) {}
 
-    private const FOTO_MIMES = ['image/jpeg' => 'jpg', 'image/png' => 'png', 'image/heic' => 'heic', 'image/webp' => 'webp'];
+    private const FOTO_MIMES = [
+        'image/jpeg' => 'jpg', 'image/jpg' => 'jpg', 'image/pjpeg' => 'jpg', 'image/png' => 'png',
+        'image/heic' => 'heic', 'image/heif' => 'heic', 'image/heic-sequence' => 'heic', 'image/heif-sequence' => 'heic',
+        'image/webp' => 'webp',
+    ];
+
+    private const FOTO_EXTENSIONES = ['jpg' => 'image/jpeg', 'jpeg' => 'image/jpeg', 'png' => 'image/png', 'heic' => 'image/heic', 'heif' => 'image/heic', 'webp' => 'image/webp'];
 
     public function crear(Familia $familia, array $data, ?UploadedFile $foto): Reporte
     {
+        // La foto se revisa antes de guardar nada, para no dejar un reporte a medias.
+        [$mime, $ext] = $foto === null ? [null, null] : self::tipoDeFoto($foto);
+
         $reporte = DB::transaction(function () use ($familia, $data) {
             $reporte = new Reporte;
             $reporte->forceFill([
@@ -65,7 +75,7 @@ class ReportesService
         });
 
         if ($foto !== null) {
-            $this->guardarFoto($reporte, $foto);
+            $this->guardarFoto($reporte, $foto, $mime, $ext);
         }
 
         $reporteId = $reporte->id;
@@ -77,7 +87,7 @@ class ReportesService
     /** Reportes que ve esta persona del personal: todos (administrador) o los de sus viviendas (cobrador). */
     public function visiblesPara(User $user): Builder
     {
-        $query = Reporte::query()->with(['familia', 'vivienda', 'respondidoPor', 'ultimoMensaje']);
+        $query = Reporte::query()->with(['familia', 'vivienda', 'respondidoPor'])->conUltimoMensaje();
         if ($user->hasRole(Roles::ADMIN)) {
             return $query;
         }
@@ -108,7 +118,7 @@ class ReportesService
             'data' => ['estado' => $estado],
         ]);
 
-        $reporte = $reporte->fresh(['familia', 'vivienda', 'respondidoPor', 'ultimoMensaje']);
+        $reporte = Reporte::with(['familia', 'vivienda', 'respondidoPor'])->conUltimoMensaje()->findOrFail($reporte->id);
         $this->avisarEstado($reporte);
 
         return $reporte;
@@ -194,11 +204,11 @@ class ReportesService
             'respondido_por' => $r->respondidoPor?->name,
             'respondido_at' => $r->respondido_at?->toIso8601String(),
             'created_at' => $r->created_at?->toIso8601String(),
-            'ultimo_mensaje' => $r->relationLoaded('ultimoMensaje') && $r->ultimoMensaje !== null ? [
-                'autor' => $r->ultimoMensaje->autor,
-                'texto' => $r->ultimoMensaje->texto,
-                'created_at' => $r->ultimoMensaje->created_at?->toIso8601String(),
-            ] : null,
+            'ultimo_mensaje' => $r->getAttribute('ultimo_texto') === null ? null : [
+                'autor' => $r->getAttribute('ultimo_autor'),
+                'texto' => $r->getAttribute('ultimo_texto'),
+                'created_at' => Carbon::parse($r->getAttribute('ultimo_at'))->toIso8601String(),
+            ],
         ];
         if ($paraPersonal) {
             $data['familia'] = $r->familia?->name;
@@ -213,10 +223,23 @@ class ReportesService
         return config('sinagua.comprobantes_disk', 's3');
     }
 
-    private function guardarFoto(Reporte $reporte, UploadedFile $foto): void
+    /** @return array{0: string, 1: string} mime y extensión con que se guarda la foto */
+    private static function tipoDeFoto(UploadedFile $foto): array
     {
-        $mime = $foto->getMimeType();
-        $ext = self::FOTO_MIMES[$mime] ?? throw new ApiException('validation_error', 'La foto debe ser JPG, PNG, HEIC o WEBP.', 422);
+        $mime = (string) $foto->getMimeType();
+        // Algunos teléfonos mandan fotos que el servidor no reconoce por su contenido (por ejemplo
+        // HEIC en servidores sin soporte): entonces se usa la extensión del archivo.
+        if (! isset(self::FOTO_MIMES[$mime]) && ($mime === 'application/octet-stream' || str_starts_with($mime, 'image/'))) {
+            $mime = self::FOTO_EXTENSIONES[strtolower($foto->getClientOriginalExtension())] ?? $mime;
+        }
+        $mensaje = 'Esa foto no se puede usar. Toma la foto con la cámara de la app o elige otra (JPG, PNG o HEIC).';
+        $ext = self::FOTO_MIMES[$mime] ?? throw new ApiException('validation_error', $mensaje, 422, ['foto' => [$mensaje]]);
+
+        return [$mime, $ext];
+    }
+
+    private function guardarFoto(Reporte $reporte, UploadedFile $foto, string $mime, string $ext): void
+    {
         $path = "{$reporte->community_id}/reportes/{$reporte->id}.{$ext}";
         if (! Storage::disk(self::disk())->putFileAs(dirname($path), $foto, basename($path))) {
             throw new ApiException('storage_error', 'No se pudo guardar la foto. Intenta de nuevo en unos minutos.', 503);

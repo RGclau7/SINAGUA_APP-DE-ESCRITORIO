@@ -70,6 +70,11 @@ public class ScreenshotTests
         Save(window, $"usuarios-formulario-{suffix}");
         users.CloseFormCommand.Execute(null);
         await Task.Delay(300);
+        users.NewCommand.Execute(null);
+        await Task.Delay(300);
+        Save(window, $"usuarios-nuevo-{suffix}");
+        users.CloseFormCommand.Execute(null);
+        await Task.Delay(300);
 
         // Padrón: familias, alta con domicilio compartido, baja con adeudo, habitantes y viviendas.
         var padronDb = new Sinagua.Core.Padron.PadronDirectory(db, new Sinagua.Core.Padron.NoDebts());
