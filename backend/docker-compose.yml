@@ -9,6 +9,7 @@ services:
     build: .
     volumes:
       - ./:/var/www/html
+      - ./docker/php/php.ini:/usr/local/etc/php/conf.d/zz-sinagua.ini:ro
     depends_on:
       postgres:
         condition: service_healthy
@@ -21,6 +22,7 @@ services:
     build: .
     volumes:
       - ./:/var/www/html
+      - ./docker/php/php.ini:/usr/local/etc/php/conf.d/zz-sinagua.ini:ro
     command: ["php", "artisan", "queue:work", "--tries=3", "--max-jobs=500", "--max-time=3600", "--memory=128", "--sleep=3"]
     restart: unless-stopped
     depends_on:

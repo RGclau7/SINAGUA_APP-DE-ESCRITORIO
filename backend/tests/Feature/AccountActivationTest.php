@@ -162,6 +162,32 @@ class AccountActivationTest extends TestCase
         $this->activate(['pin' => $pin])->assertOk();
     }
 
+    public function test_photo_that_failed_to_upload_shows_a_spanish_message(): void
+    {
+        $pin = $this->invite();
+        // Lo que PHP entrega cuando la foto supera upload_max_filesize: archivo marcado con error.
+        $tmp = tempnam(sys_get_temp_dir(), 'foto');
+        file_put_contents($tmp, 'x');
+        $failed = new UploadedFile($tmp, 'foto.jpg', 'image/jpeg', UPLOAD_ERR_INI_SIZE, true);
+
+        $response = $this->activate(['pin' => $pin, 'photo' => $failed])->assertUnprocessable();
+        $message = $response->json('error.details.photo.0');
+        $this->assertStringStartsWith('No se pudo subir la foto', $message);
+        $this->assertStringNotContainsString('validation.', $response->getContent());
+        // El PIN sigue sirviendo.
+        $this->activate(['pin' => $pin])->assertOk();
+    }
+
+    public function test_default_validation_messages_are_in_spanish(): void
+    {
+        $this->assertSame('es', app()->getLocale());
+        foreach (['uploaded', 'required', 'file', 'image', 'mimes', 'max.file'] as $key) {
+            $text = __('validation.'.$key, ['attribute' => 'la foto', 'values' => 'jpg', 'max' => 5120]);
+            $this->assertStringNotContainsString('validation.', $text, $key);
+        }
+        $this->assertStringStartsWith('No se pudo subir la foto', __('validation.uploaded', ['attribute' => __('validation.attributes.photo')]));
+    }
+
     public function test_cannot_invite_an_email_that_is_already_active(): void
     {
         User::factory()->forCommunity($this->community)->create(['email' => 'ya@salto.mx']);

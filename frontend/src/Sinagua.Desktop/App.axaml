@@ -188,6 +188,23 @@
         <Style Selector="Border.errorbox TextBlock">
             <Setter Property="Foreground" Value="{DynamicResource DangerText}" />
         </Style>
+        <!-- Alerta de seguridad (pantalla de entrada y activación de cuenta): roja, con escudo y título -->
+        <Style Selector="Border.securityalert">
+            <Setter Property="Background" Value="{DynamicResource DangerSoft}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource DangerText}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="8" />
+            <Setter Property="Padding" Value="12,10" />
+        </Style>
+        <Style Selector="Border.securityalert TextBlock">
+            <Setter Property="Foreground" Value="{DynamicResource DangerText}" />
+        </Style>
+        <Style Selector="Border.securityalert PathIcon">
+            <Setter Property="Foreground" Value="{DynamicResource DangerText}" />
+        </Style>
+        <Style Selector="Border.securityalert TextBlock.securityalert-title">
+            <Setter Property="FontWeight" Value="SemiBold" />
+        </Style>
         <!-- Anterior / Siguiente solo se ven cuando se pueden usar. -->
         <Style Selector="Button.pager:disabled">
             <Setter Property="IsVisible" Value="False" />

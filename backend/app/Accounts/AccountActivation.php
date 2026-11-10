@@ -54,6 +54,7 @@ class AccountActivation
             'password.min' => 'La contraseña debe tener al menos 10 caracteres.',
             'photo.required' => 'Suba su foto o una foto de su identificación.',
             'photo.file' => 'Suba su foto o una foto de su identificación.',
+            'photo.uploaded' => 'No se pudo subir la foto: puede que pese demasiado (máximo 5 MB). Elija otra foto o tómela con menos calidad e intente de nuevo.',
             'photo.mimes' => 'La foto debe ser JPG o PNG.',
             'photo.max' => 'La foto pesa demasiado: máximo 5 MB.',
         ];

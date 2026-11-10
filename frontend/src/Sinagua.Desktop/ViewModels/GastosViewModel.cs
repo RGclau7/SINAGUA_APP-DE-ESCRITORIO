@@ -332,6 +332,8 @@ public partial class GastosViewModel : ViewModelBase
     /// <summary>El archivo que se eligió en la ventana de archivos (foto o PDF).</summary>
     public async Task UseComprobanteAsync(string path)
     {
+        // Las fotos se reducen antes de guardarlas para que siempre se puedan subir.
+        path = Services.PhotoShrinker.Shrink(path);
         if (ComprobanteStore.Validate(path) is { } error)
         {
             Message = error;

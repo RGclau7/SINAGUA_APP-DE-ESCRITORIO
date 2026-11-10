@@ -21,6 +21,8 @@
     .pin { letter-spacing:6px; font-size:20px !important; text-align:center; }
     button { width:100%; margin-top:20px; padding:13px; border:0; border-radius:8px; background:var(--azul); color:#fff; font-size:16px; font-weight:700; cursor:pointer; }
     .errores { background:var(--rojo-suave); color:var(--rojo); border-radius:8px; padding:12px 14px; margin-bottom:6px; }
+    .errores { border:1px solid var(--rojo); }
+    .errores strong { display:block; margin-bottom:4px; }
     .errores ul { margin:0; padding-left:18px; }
     .listo { background:var(--verde-suave); color:var(--verde); border-radius:8px; padding:14px; line-height:1.4; }
     small { color:var(--gris); }
@@ -37,7 +39,7 @@
     <h1>Activar mi cuenta</h1>
     <p class="ayuda">Escribe el PIN de 6 números que te llegó al correo, crea tu contraseña y sube tu foto (o una foto de tu identificación).</p>
     @if (count($errors_list) > 0)
-      <div class="errores" role="alert"><ul>@foreach ($errors_list as $e)<li>{{ $e }}</li>@endforeach</ul></div>
+      <div class="errores" role="alert"><strong>&#128737; Alerta de seguridad</strong><ul>@foreach ($errors_list as $e)<li>{{ $e }}</li>@endforeach</ul></div>
     @endif
     <form method="post" action="{{ url('/activar') }}" enctype="multipart/form-data">
       @csrf

@@ -146,7 +146,7 @@ public partial class LoginViewModel(AuthService auth, Action<UserSession> onLogg
         PhotoPath = null;
     }
 
-    /// <summary>La vista elige el archivo; aquí se revisa tipo y tamaño.</summary>
+    /// <summary>La vista elige el archivo; aquí se revisa el tipo, se reduce su peso y se revisa el tamaño.</summary>
     public string? SetPhoto(string path)
     {
         var ext = Path.GetExtension(path).ToLowerInvariant();
@@ -154,6 +154,7 @@ public partial class LoginViewModel(AuthService auth, Action<UserSession> onLogg
         {
             return "La foto debe ser JPG o PNG.";
         }
+        path = Services.PhotoShrinker.Shrink(path);
         if (new FileInfo(path).Length > PhotoMaxBytes)
         {
             return "La foto pesa demasiado: máximo 5 MB.";
