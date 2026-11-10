@@ -159,7 +159,8 @@ class AppMovilTest extends TestCase
         $token = $this->enter($this->ana['pin']);
         $id = $this->report($token, [
             'latitud' => 19.4326, 'longitud' => -99.1332,
-            'foto' => UploadedFile::fake()->image('fuga.jpg', 400, 300),
+            // PNG de 1x1 sin depender de la extensión GD (el contenedor no la trae).
+            'foto' => UploadedFile::fake()->createWithContent('fuga.png', base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==')),
         ]);
 
         $reporte = Reporte::findOrFail($id);
