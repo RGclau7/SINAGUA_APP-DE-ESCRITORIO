@@ -188,6 +188,19 @@ class AccountActivationTest extends TestCase
         $this->assertStringStartsWith('No se pudo subir la foto', __('validation.uploaded', ['attribute' => __('validation.attributes.photo')]));
     }
 
+    public function test_admin_that_activates_on_a_device_is_not_asked_for_the_code_there(): void
+    {
+        config(['sinagua.two_factor.enabled' => true]);
+        $pin = $this->invite('admin@salto.mx', Roles::ADMIN);
+        $device = (string) Str::uuid();
+        $this->activate(['email' => 'admin@salto.mx', 'pin' => $pin, 'device_id' => $device])->assertOk();
+
+        // En el mismo equipo entra directo; en uno nuevo se le pide el código del correo.
+        $this->postJson('/api/v1/auth/login', ['email' => 'admin@salto.mx', 'password' => 'mi-clave-segura', 'device_id' => $device])->assertOk();
+        $this->postJson('/api/v1/auth/login', ['email' => 'admin@salto.mx', 'password' => 'mi-clave-segura', 'device_id' => (string) Str::uuid()])
+            ->assertForbidden()->assertJsonPath('error.code', 'two_factor_required');
+    }
+
     public function test_cannot_invite_an_email_that_is_already_active(): void
     {
         User::factory()->forCommunity($this->community)->create(['email' => 'ya@salto.mx']);

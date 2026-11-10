@@ -68,6 +68,10 @@ public class SinaguaApiClient(HttpClient http, ITokenStore tokens) : ISinaguaApi
             { new StringContent(request.PasswordConfirmation), "password_confirmation" },
             { file, "photo", Path.GetFileName(request.PhotoPath) },
         };
+        if (request.DeviceId is { } deviceId)
+        {
+            form.Add(new StringContent(deviceId.ToString()), "device_id");
+        }
         using var message = new HttpRequestMessage(HttpMethod.Post, "activation") { Content = form };
         using var response = await SendRawAsync(message, ct, withFieldErrors: true);
         var envelope = await response.Content.ReadFromJsonAsync<ApiEnvelope<ActivateAccountResponse>>(JsonDefaults.Options, ct);

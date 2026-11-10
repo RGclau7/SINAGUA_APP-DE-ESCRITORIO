@@ -133,7 +133,7 @@ public sealed class AuthService : IDisposable
     {
         try
         {
-            await _api.ActivateAccountAsync(request with { Email = request.Email.Trim().ToLowerInvariant(), Pin = request.Pin.Trim() }, ct);
+            await _api.ActivateAccountAsync(request with { Email = request.Email.Trim().ToLowerInvariant(), Pin = request.Pin.Trim(), DeviceId = await DeviceIdAsync(ct) }, ct);
             return null;
         }
         catch (ApiException ex)

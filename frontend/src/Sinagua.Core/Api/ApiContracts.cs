@@ -54,7 +54,8 @@ public record InviteRequest(string Name, string Email, string Role);
 public record InviteResponse(Guid Id, string Name, string Email, string? Role, string Status, int ExpiresHours);
 
 /// <summary>Primer acceso con el PIN del correo: contraseña nueva y foto (ruta del archivo).</summary>
-public record ActivateAccountRequest(string Email, string Pin, string Password, string PasswordConfirmation, string PhotoPath);
+/// <summary>DeviceId: el equipo desde el que se activa queda de confianza (no pide el código del correo al entrar ahí).</summary>
+public record ActivateAccountRequest(string Email, string Pin, string Password, string PasswordConfirmation, string PhotoPath, Guid? DeviceId = null);
 
 public record ActivateAccountResponse(bool Activated, string Email, string Name);
 

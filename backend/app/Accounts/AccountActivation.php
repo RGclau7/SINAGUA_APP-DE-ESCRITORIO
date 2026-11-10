@@ -5,6 +5,7 @@ namespace App\Accounts;
 use App\Exceptions\ApiException;
 use App\Models\AuditLog;
 use App\Models\OneTimeCode;
+use App\Models\TrustedDevice;
 use App\Models\User;
 use App\Tenancy\CurrentCommunity;
 use App\Users\UserChangePublisher;
@@ -39,6 +40,9 @@ class AccountActivation
             'pin' => ['required', 'string', 'max:20'],
             'password' => ['required', 'confirmed', Password::min(10)],
             'photo' => ['required', 'file', 'mimes:'.implode(',', self::PHOTO_TYPES), 'max:'.self::PHOTO_MAX_KB],
+            // Equipo desde el que se activa (app de escritorio): queda de confianza y al entrar
+            // ahí no se vuelve a pedir el código del correo; solo en un equipo nuevo.
+            'device_id' => ['nullable', 'uuid'],
         ];
     }
 
@@ -92,6 +96,13 @@ class AccountActivation
             $user->failed_login_attempts = 0;
             $user->locked_until = null;
             $user->save();
+
+            if (! empty($data['device_id'])) {
+                TrustedDevice::updateOrCreate(
+                    ['user_id' => $user->id, 'device_id' => $data['device_id']],
+                    ['trusted_at' => now(), 'last_used_at' => now()],
+                );
+            }
 
             AuditLog::record('user.account_activated', [
                 'community_id' => $user->community_id,
