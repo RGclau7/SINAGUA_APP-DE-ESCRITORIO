@@ -39,6 +39,17 @@ services:
     depends_on:
       - api
 
+  # Chat en vivo de la app móvil (WebSocket con el protocolo de Pusher, docker/tiempo-real/server.mjs).
+  # El teléfono entra por nginx en /ws/; la API publica los mensajes por HTTP firmado.
+  # Las claves salen de backend/.env (TIEMPO_REAL_*), las mismas que usa la API.
+  tiempo-real:
+    build: ./docker/tiempo-real
+    environment:
+      TIEMPO_REAL_APP_ID: ${TIEMPO_REAL_APP_ID:-sinagua}
+      TIEMPO_REAL_KEY: ${TIEMPO_REAL_KEY:-sinagua-app}
+      TIEMPO_REAL_SECRET: ${TIEMPO_REAL_SECRET:-cambia-este-secreto}
+    restart: unless-stopped
+
   postgres:
     image: postgres:16-alpine
     environment:

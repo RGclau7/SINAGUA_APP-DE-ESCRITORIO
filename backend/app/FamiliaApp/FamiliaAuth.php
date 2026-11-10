@@ -6,58 +6,86 @@ use App\Exceptions\ApiException;
 use App\Models\AuditLog;
 use App\Models\Familia;
 use App\Models\FamiliaSession;
+use App\Models\User;
 use App\Padron\FamilyPins;
 use App\Padron\PadronService;
 use App\Tenancy\CurrentCommunity;
 use Illuminate\Support\Str;
 
 /**
- * Entrada de las familias a la app móvil: solo con el PIN de 6 números que les llegó por
- * correo al registrarlas en el escritorio (ver FamilyPins). Cada PIN es único entre todas
- * las comunidades, así el PIN basta para saber qué familia es.
+ * Entrada a la app móvil solo con un PIN de 6 números.
+ *
+ * - Familias: el PIN que les llegó por correo al registrarlas en el escritorio (FamilyPins).
+ * - Administrador y cobrador: su PIN de la app (StaffPins); con él solo ven y contestan reportes.
+ * Ningún PIN se repite entre familias y personal, así el PIN basta para saber quién es.
  *
  * El teléfono recibe un token opaco; en la base solo queda su huella SHA-256.
  * El límite de intentos lo pone la ruta (throttle:familia-pin).
  */
 class FamiliaAuth
 {
-    public function __construct(private readonly CurrentCommunity $context) {}
+    public const FAMILIA = 'familia';
 
-    /** @return array{0: Familia, 1: string, 2: FamiliaSession} */
+    public const PERSONAL = 'personal';
+
+    public function __construct(
+        private readonly CurrentCommunity $context,
+        private readonly StaffPins $staffPins,
+    ) {}
+
+    /** @return array{0: FamiliaSession, 1: string} la sesión y el token para el teléfono */
     public function login(string $pin, ?string $ip, ?string $userAgent): array
     {
-        $familia = $this->findByPin($pin);
-        if ($familia === null) {
+        $pin = (string) preg_replace('/\D/', '', $pin);
+        if (strlen($pin) !== 6) {
             throw new ApiException('invalid_pin', 'El PIN no es correcto.', 401);
         }
-        if (! $familia->community?->is_active) {
+
+        $familia = $this->findFamilia($pin);
+        $user = $familia === null ? $this->staffPins->findByPin($pin) : null;
+        if ($familia === null && $user === null) {
+            throw new ApiException('invalid_pin', 'El PIN no es correcto.', 401);
+        }
+
+        $community = $familia?->community ?? $user->community;
+        if (! $community?->is_active) {
             throw new ApiException('community_inactive', 'Tu comunidad está desactivada por ahora. Habla con el comité del agua.', 403);
         }
 
         $token = Str::random(64);
-        $session = $this->context->runAsSystem(function () use ($familia, $token, $ip, $userAgent) {
+        $session = $this->context->runAsSystem(function () use ($familia, $user, $token, $ip, $userAgent) {
             $session = FamiliaSession::create([
-                'familia_id' => $familia->id,
+                'familia_id' => $familia?->id,
+                'user_id' => $user?->id,
                 'token_hash' => self::hash($token),
                 'ip' => $ip,
                 'user_agent' => $userAgent === null ? null : Str::limit($userAgent, 250, ''),
                 'expires_at' => now()->addDays((int) config('sinagua.familia_app.session_days', 30)),
             ]);
 
-            AuditLog::record('familia.app_login', [
+            AuditLog::record($familia !== null ? 'familia.app_login' : 'user.app_login', $familia !== null ? [
                 'community_id' => $familia->community_id,
                 'entity' => PadronService::FAMILIAS,
                 'entity_id' => $familia->id,
                 'data' => ['name' => $familia->name],
+            ] : [
+                'community_id' => $user->community_id,
+                'user_id' => $user->id,
+                'entity' => 'users',
+                'entity_id' => $user->id,
+                'data' => ['name' => $user->name],
             ]);
 
             return $session;
         });
 
-        return [$familia, $token, $session];
+        $session->setRelation('familia', $familia);
+        $session->setRelation('user', $user);
+
+        return [$session, $token];
     }
 
-    /** La sesión vigente de ese token (null si no existe, venció, se cerró o la familia ya no puede entrar). */
+    /** La sesión vigente de ese token (null si no existe, venció, se cerró o la persona ya no puede entrar). */
     public function sessionForToken(?string $token): ?FamiliaSession
     {
         if ($token === null || $token === '') {
@@ -65,13 +93,16 @@ class FamiliaAuth
         }
 
         return $this->context->runAsSystem(function () use ($token) {
-            $session = FamiliaSession::with(['familia.community', 'familia.vivienda', 'familia.head'])->where('token_hash', self::hash($token))->first();
+            $session = FamiliaSession::with(['familia.community', 'familia.vivienda', 'familia.head', 'user.community'])
+                ->where('token_hash', self::hash($token))->first();
             if ($session === null || ! $session->isUsable()) {
                 return null;
             }
 
-            $familia = $session->familia;
-            if ($familia === null || ! $familia->is_active || ! $familia->community?->is_active) {
+            $ok = $session->familia !== null
+                ? $session->familia->is_active && $session->familia->community?->is_active
+                : $session->user !== null && StaffPins::eligible($session->user) && $session->user->community?->is_active;
+            if (! $ok) {
                 $session->revoke();
 
                 return null;
@@ -85,13 +116,21 @@ class FamiliaAuth
         });
     }
 
-    private function findByPin(string $pin): ?Familia
+    /**
+     * Un administrador o cobrador pide su PIN de la app con su correo. Siempre responde igual,
+     * para no revelar qué correos existen.
+     */
+    public function pedirPinPersonal(string $email): void
     {
-        $pin = preg_replace('/\D/', '', $pin);
-        if (strlen($pin) !== 6) {
-            return null;
+        $email = mb_strtolower(trim($email));
+        $user = $this->context->runAsSystem(fn () => User::where('email', $email)->first());
+        if ($user !== null && StaffPins::eligible($user)) {
+            $this->staffPins->issue($user);
         }
+    }
 
+    private function findFamilia(string $pin): ?Familia
+    {
         $familia = $this->context->runAsSystem(
             fn () => Familia::with(['community', 'vivienda', 'head'])->where('pin_lookup', FamilyPins::lookup($pin))->first()
         );

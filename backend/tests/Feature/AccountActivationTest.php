@@ -4,18 +4,21 @@ namespace Tests\Feature;
 
 use App\Mail\ActivationPinMail;
 use App\Mail\LoginPinMail;
+use App\Mail\StaffPinMail;
 use App\Models\AuditLog;
 use App\Models\Community;
 use App\Models\OneTimeCode;
 use App\Models\Roles;
 use App\Models\User;
 use Database\Seeders\RoleSeeder;
+use Illuminate\Foundation\Http\Middleware\ValidateCsrfToken;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Illuminate\Testing\TestResponse;
 use Tests\TestCase;
 
 /** Fase 2: alta por correo con PIN, activación (contraseña + foto) y verificación del administrador. */
@@ -63,7 +66,7 @@ class AccountActivationTest extends TestCase
         return UploadedFile::fake()->createWithContent($name, base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=='));
     }
 
-    private function activate(array $overrides = []): \Illuminate\Testing\TestResponse
+    private function activate(array $overrides = []): TestResponse
     {
         return $this->post('/api/v1/activation', [
             'email' => 'nuevo@salto.mx',
@@ -109,6 +112,9 @@ class AccountActivationTest extends TestCase
         $this->assertFalse($user->isPending());
         $this->assertNotNull($user->photo_path);
         Storage::disk('s3')->assertExists($user->photo_path);
+        // Ya activa, le llega su PIN de la app del celular.
+        Mail::assertSent(StaffPinMail::class, fn (StaffPinMail $m) => $m->hasTo('nuevo@salto.mx'));
+        $this->assertNotNull($user->app_pin_lookup);
 
         $this->postJson('/api/v1/auth/login', ['email' => 'nuevo@salto.mx', 'password' => 'mi-clave-segura'])->assertOk();
 
@@ -230,12 +236,12 @@ class AccountActivationTest extends TestCase
 
         $this->get('/activar?correo=nuevo%40salto.mx')->assertOk()->assertSee('Activar mi cuenta')->assertSee('nuevo@salto.mx');
 
-        $this->withoutMiddleware(\Illuminate\Foundation\Http\Middleware\ValidateCsrfToken::class)
+        $this->withoutMiddleware(ValidateCsrfToken::class)
             ->post('/activar', ['email' => 'nuevo@salto.mx', 'pin' => '99999x', 'password' => 'mi-clave-segura', 'password_confirmation' => 'mi-clave-segura',
                 'photo' => self::png()])
             ->assertOk()->assertSee('El PIN no es correcto');
 
-        $this->withoutMiddleware(\Illuminate\Foundation\Http\Middleware\ValidateCsrfToken::class)
+        $this->withoutMiddleware(ValidateCsrfToken::class)
             ->post('/activar', ['email' => 'nuevo@salto.mx', 'pin' => $pin, 'password' => 'mi-clave-segura', 'password_confirmation' => 'mi-clave-segura',
                 'photo' => self::png()])
             ->assertOk()->assertSee('Tu cuenta ya está activa');

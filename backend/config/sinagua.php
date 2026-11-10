@@ -22,6 +22,18 @@ return [
         'session_days' => (int) env('FAMILIA_APP_SESSION_DAYS', 30),
     ],
 
+    // Chat en vivo de la app móvil: servidor de WebSocket compatible con Pusher (servicio "tiempo-real" del docker compose).
+    'tiempo_real' => [
+        'enabled' => (bool) env('TIEMPO_REAL_ENABLED', false),
+        'app_id' => env('TIEMPO_REAL_APP_ID', 'sinagua'),
+        'key' => env('TIEMPO_REAL_KEY', 'sinagua-app'),
+        'secret' => env('TIEMPO_REAL_SECRET', ''),
+        // Dónde la API publica los eventos (dentro de docker: el servicio "tiempo-real").
+        'server_url' => env('TIEMPO_REAL_SERVER_URL', 'http://tiempo-real:6001'),
+        // Ruta por la que el teléfono abre el WebSocket a través de nginx (mismo puerto que la API).
+        'public_path' => env('TIEMPO_REAL_PUBLIC_PATH', '/ws'),
+    ],
+
     // PIN de seguridad del superadministrador (se pide antes de cambiar administradores).
     'pin' => [
         'max_attempts' => (int) env('SECURITY_PIN_MAX_ATTEMPTS', 5),

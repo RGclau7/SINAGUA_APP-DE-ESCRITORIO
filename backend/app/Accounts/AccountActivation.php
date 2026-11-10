@@ -3,6 +3,7 @@
 namespace App\Accounts;
 
 use App\Exceptions\ApiException;
+use App\FamiliaApp\StaffPins;
 use App\Models\AuditLog;
 use App\Models\OneTimeCode;
 use App\Models\TrustedDevice;
@@ -30,6 +31,7 @@ class AccountActivation
         private readonly OneTimeCodes $codes,
         private readonly CurrentCommunity $context,
         private readonly UserChangePublisher $publisher,
+        private readonly StaffPins $staffPins,
     ) {}
 
     /** @return array<string, list<mixed>> */
@@ -89,7 +91,7 @@ class AccountActivation
 
         $this->codes->consume($code);
 
-        return $this->context->runAsSystem(function () use ($user, $data, $path) {
+        $user = $this->context->runAsSystem(function () use ($user, $data, $path) {
             $user->password = $data['password'];
             $user->photo_path = $path;
             $user->activated_at = now();
@@ -115,5 +117,12 @@ class AccountActivation
 
             return $user;
         });
+
+        // Ya activo, le llega por correo su PIN de la app del celular (para ver y contestar reportes).
+        if (StaffPins::eligible($user)) {
+            $this->context->runAsSystem(fn () => $this->staffPins->issue($user));
+        }
+
+        return $user;
     }
 }

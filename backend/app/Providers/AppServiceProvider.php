@@ -22,8 +22,11 @@ use App\Movements\MovementRegistry;
 use App\Movements\MovementVoided;
 use App\Padron\Debts;
 use App\Padron\PadronPublisher;
+use App\Support\Search;
 use App\Tenancy\CurrentCommunity;
 use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Events\ConnectionEstablished;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -56,14 +59,14 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         // Búsquedas sin acentos ni mayúsculas (whereSearch): en SQLite hace falta translate().
-        \Illuminate\Database\Eloquent\Builder::macro('whereSearch', function (string $column, string $text) {
-            return \App\Support\Search::where($this, $column, $text);
+        Builder::macro('whereSearch', function (string $column, string $text) {
+            return Search::where($this, $column, $text);
         });
-        \Illuminate\Database\Eloquent\Builder::macro('orWhereSearch', function (string $column, string $text) {
-            return \App\Support\Search::where($this, $column, $text, true);
+        Builder::macro('orWhereSearch', function (string $column, string $text) {
+            return Search::where($this, $column, $text, true);
         });
-        Event::listen(\Illuminate\Database\Events\ConnectionEstablished::class,
-            fn ($e) => \App\Support\Search::registerSqliteFunctions($e->connection));
+        Event::listen(ConnectionEstablished::class,
+            fn ($e) => Search::registerSqliteFunctions($e->connection));
 
         // Guard "jwt": valida el Bearer JWT y su sesión (vida máxima e inactividad de 30 min).
         Auth::viaRequest('jwt', fn (Request $request) => app(JwtGuard::class)($request));
@@ -109,6 +112,10 @@ class AppServiceProvider extends ServiceProvider
             Limit::perMinute(5)->by('familia-pin:m:'.$request->ip()),
             Limit::perHour(20)->by('familia-pin:h:'.$request->ip()),
         ]);
+        // Reportes desde la app: que nadie llene la bandeja del comité.
+        RateLimiter::for('app-reportes', fn (Request $request) => Limit::perHour(10)->by('app-reportes:'.$request->bearerToken()));
+        // Chat de los reportes: conversación normal, pero sin inundar.
+        RateLimiter::for('app-mensajes', fn (Request $request) => Limit::perMinute(30)->by('app-mensajes:'.$request->bearerToken()));
         RateLimiter::for('pin', fn (Request $request) => Limit::perMinute(10)->by($request->user()?->id ?: $request->ip()));
     }
 }

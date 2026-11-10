@@ -1,0 +1,87 @@
+<?php
+
+namespace App\Http\Controllers\Api\V1;
+
+use App\FamiliaApp\ReportesService;
+use App\Http\Controllers\Controller;
+use App\Models\FamiliaSession;
+use App\Models\Reporte;
+use App\Models\ReporteMensaje;
+use App\Models\User;
+use App\Support\ApiResponse;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\Rule;
+use Symfony\Component\HttpFoundation\StreamedResponse;
+
+/**
+ * App móvil del administrador y el cobrador: bandeja de reportes de las familias.
+ * El administrador ve todos; el cobrador, los de sus viviendas asignadas.
+ */
+class PersonalAppController extends Controller
+{
+    public function __construct(private readonly ReportesService $reportes) {}
+
+    /** GET /api/v1/app/personal/reportes?estado=pendientes|resueltos */
+    public function reportes(Request $request): JsonResponse
+    {
+        $filtro = $request->query('estado');
+        $query = $this->reportes->visiblesPara($this->user($request))
+            ->when($filtro === 'pendientes', fn ($q) => $q->where('estado', '!=', 'resuelto'))
+            ->when($filtro === 'resueltos', fn ($q) => $q->where('estado', 'resuelto'));
+
+        $reportes = $query->orderByDesc('created_at')->limit(100)->get();
+        $sinLeer = $this->reportes->visiblesPara($this->user($request))->where('estado', 'recibido')->count();
+
+        return response()->json([
+            'data' => $reportes->map(fn (Reporte $r) => ReportesService::present($r, true))->all(),
+            'meta' => ['sin_atender' => $sinLeer],
+        ]);
+    }
+
+    /** GET /api/v1/app/personal/reportes/{id}/foto */
+    public function foto(Request $request, string $id): StreamedResponse
+    {
+        $reporte = $this->reportes->visiblesPara($this->user($request))->findOrFail($id);
+        abort_if($reporte->foto_path === null, 404);
+
+        return Storage::disk(ReportesService::disk())->response($reporte->foto_path, null, ['Content-Type' => $reporte->foto_mime]);
+    }
+
+    /** POST /api/v1/app/personal/reportes/{id}/responder {estado, respuesta?} */
+    public function responder(Request $request, string $id): JsonResponse
+    {
+        $data = $request->validate([
+            'estado' => ['required', Rule::in(Reporte::ESTADOS)],
+            'respuesta' => ['nullable', 'string', 'max:2000'],
+        ]);
+
+        $user = $this->user($request);
+        $reporte = $this->reportes->visiblesPara($user)->findOrFail($id);
+        $reporte = $this->reportes->responder($user, $reporte, $data['estado'], $data['respuesta'] ?? null);
+
+        return ApiResponse::ok(ReportesService::present($reporte, true));
+    }
+
+    /** GET /api/v1/app/personal/reportes/{id}/mensajes */
+    public function mensajes(Request $request, string $id): JsonResponse
+    {
+        return ApiResponse::ok($this->reportes->mensajes($this->reportes->visiblesPara($this->user($request))->findOrFail($id)));
+    }
+
+    /** POST /api/v1/app/personal/reportes/{id}/mensajes {texto} */
+    public function enviarMensaje(Request $request, string $id): JsonResponse
+    {
+        $data = $request->validate(['texto' => ['required', 'string', 'max:'.ReportesService::MAX_MENSAJE]]);
+        $user = $this->user($request);
+        $reporte = $this->reportes->visiblesPara($user)->findOrFail($id);
+
+        return ApiResponse::ok($this->reportes->enviarMensaje($reporte, ReporteMensaje::PERSONAL, $user, $data['texto']), 201);
+    }
+
+    private function user(Request $request): User
+    {
+        return $request->attributes->get(FamiliaSession::class)->user;
+    }
+}

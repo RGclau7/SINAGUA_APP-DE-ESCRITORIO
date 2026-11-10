@@ -1,0 +1,327 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Mail\FamilyPinMail;
+use App\Mail\NuevoReporteMail;
+use App\Mail\StaffPinMail;
+use App\Models\AuditLog;
+use App\Models\Community;
+use App\Models\Reporte;
+use App\Models\Roles;
+use App\Models\User;
+use Database\Seeders\RoleSeeder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Client\Request as HttpRequest;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Storage;
+use Tests\TestCase;
+
+/**
+ * App móvil: lo que ve la familia (cuenta, recibos, finanzas, reportes) y el perfil del
+ * administrador y el cobrador, que entran con su propio PIN y solo ven y contestan reportes.
+ */
+class AppMovilTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private Community $community;
+
+    private User $admin;
+
+    private User $cobrador;
+
+    private User $otroCobrador;
+
+    /** @var array{vivienda: string, familia: string, pin: string} */
+    private array $ana;
+
+    /** @var array{vivienda: string, familia: string, pin: string} */
+    private array $beto;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->seed(RoleSeeder::class);
+        Mail::fake();
+        Storage::fake('s3');
+        $this->travelTo('2026-10-15 10:00:00');
+
+        $this->community = Community::factory()->create(['name' => 'San Isidro', 'multa_dia_limite' => 10]);
+        $staff = fn (string $name, string $email, string $role) => User::factory()->forCommunity($this->community)
+            ->create(['name' => $name, 'email' => $email, 'is_active' => true, 'activated_at' => now()])->assignRole($role);
+        $this->admin = $staff('Ana Admin', 'admin@sanisidro.mx', Roles::ADMIN);
+        $this->cobrador = $staff('José Cobrador', 'jose@sanisidro.mx', Roles::COBRADOR);
+        $this->otroCobrador = $staff('Rosa Cobradora', 'rosa@sanisidro.mx', Roles::COBRADOR);
+        $this->useCommunity($this->community);
+        $this->actingAs($this->admin, 'api');
+
+        $this->ana = $this->family('Ana', 'Calle 1');
+        $this->beto = $this->family('Beto', 'Calle 2');
+        $this->postJson('/api/v1/periodos/generar', ['year' => 2026, 'month' => 9, 'amount_cents' => 15000])->assertCreated();
+        $this->postJson('/api/v1/periodos/generar', ['year' => 2026, 'month' => 10])->assertCreated();
+        $this->postJson('/api/v1/asignaciones', ['cobrador_id' => $this->cobrador->id, 'vivienda_ids' => [$this->ana['vivienda']]])->assertCreated();
+        $this->postJson('/api/v1/asignaciones', ['cobrador_id' => $this->otroCobrador->id, 'vivienda_ids' => [$this->beto['vivienda']]])->assertCreated();
+    }
+
+    /** @return array{vivienda: string, familia: string, pin: string} */
+    private function family(string $given, string $address): array
+    {
+        $email = strtolower($given).'@correo.mx';
+        $data = $this->postJson('/api/v1/padron/registro', [
+            'vivienda' => ['address' => $address],
+            'titular' => ['given_names' => $given, 'paternal_surname' => 'López'],
+            'familia' => ['name' => "Familia {$given}", 'email' => $email],
+        ])->assertCreated()->json('data');
+
+        $pin = null;
+        Mail::assertSent(FamilyPinMail::class, function (FamilyPinMail $m) use ($email, &$pin) {
+            if ($m->hasTo($email)) {
+                $pin = $m->pin;
+            }
+
+            return true;
+        });
+
+        return ['vivienda' => $data['vivienda']['id'], 'familia' => $data['familia']['id'], 'pin' => $pin];
+    }
+
+    private function enter(string $pin): string
+    {
+        // Aquí varias personas entran desde la misma IP de prueba: no es un ataque de fuerza bruta.
+        Cache::flush();
+
+        return $this->postJson('/api/v1/app/entrar', ['pin' => $pin])->assertOk()->json('data.token');
+    }
+
+    /** Pide el PIN de la app para ese correo y devuelve el que llegó. */
+    private function staffPin(string $email): string
+    {
+        $this->postJson('/api/v1/app/pedir-pin', ['email' => $email])->assertOk()->assertJsonPath('data.sent', true);
+
+        $pin = null;
+        Mail::assertSent(StaffPinMail::class, function (StaffPinMail $m) use ($email, &$pin) {
+            if ($m->hasTo($email)) {
+                $pin = $m->pin;
+            }
+
+            return true;
+        });
+
+        return $pin ?? $this->fail("No llegó PIN a {$email}.");
+    }
+
+    private function report(string $token, array $data = []): string
+    {
+        return $this->withToken($token)->post('/api/v1/app/reportes', [
+            'tipo' => 'fuga',
+            'descripcion' => 'Se sale el agua frente a la casa',
+            'ubicacion' => 'Toma de la entrada',
+            ...$data,
+        ], ['Accept' => 'application/json'])->assertCreated()->json('data.id');
+    }
+
+    public function test_family_sees_its_account_receipts_and_community_money(): void
+    {
+        $this->postJson('/api/v1/gastos', ['concepto' => 'Cloro', 'amount_cents' => 4000, 'spent_on' => '2026-10-05'])->assertCreated();
+        $sep = $this->getJson("/api/v1/cobranza/familias/{$this->ana['familia']}")->json('data.0.id');
+        $folio = $this->postJson('/api/v1/pagos', ['familia_id' => $this->ana['familia'], 'cargo_ids' => [$sep]])->assertCreated()->json('data.folio');
+
+        $token = $this->enter($this->ana['pin']);
+
+        // Septiembre ya está pagado; octubre se paga a más tardar el 10 de noviembre.
+        $this->withToken($token)->getJson('/api/v1/app/cuenta')->assertOk()
+            ->assertJsonPath('data.estado', 'pendiente')
+            ->assertJsonPath('data.total_cents', 15000)
+            ->assertJsonPath('data.fecha_limite', '2026-11-10')
+            ->assertJsonPath('data.conceptos.0.concepto', 'Cuota de octubre 2026')
+            ->assertJsonPath('data.recibos.0.folio', $folio)
+            ->assertJsonPath('data.recibos.0.conceptos.0.concepto', 'Cuota de septiembre 2026');
+        $this->assertStringStartsWith('F-', $this->withToken($token)->getJson('/api/v1/app/cuenta')->json('data.referencia'));
+
+        // Beto no pagó septiembre (venció el 10 de octubre).
+        $this->withToken($this->enter($this->beto['pin']))->getJson('/api/v1/app/cuenta')
+            ->assertJsonPath('data.estado', 'vencido')
+            ->assertJsonPath('data.total_cents', 30000);
+
+        $this->withToken($token)->getJson('/api/v1/app/recibos')->assertOk()->assertJsonCount(1, 'data');
+        $this->withToken($token)->getJson('/api/v1/app/finanzas')->assertOk()
+            ->assertJsonPath('data.ingresado_cents', 15000)
+            ->assertJsonPath('data.gastado_cents', 4000)
+            ->assertJsonPath('data.gastos.0.concepto', 'Cloro');
+    }
+
+    public function test_report_notifies_admins_and_the_assigned_cobrador(): void
+    {
+        $token = $this->enter($this->ana['pin']);
+        $id = $this->report($token, [
+            'latitud' => 19.4326, 'longitud' => -99.1332,
+            'foto' => UploadedFile::fake()->image('fuga.jpg', 400, 300),
+        ]);
+
+        $reporte = Reporte::findOrFail($id);
+        $this->assertSame('recibido', $reporte->estado);
+        $this->assertSame($this->ana['vivienda'], $reporte->vivienda_id);
+        Storage::disk('s3')->assertExists($reporte->foto_path);
+        $this->assertSame(1, AuditLog::where('action', 'reporte.created')->count());
+
+        Mail::assertSent(NuevoReporteMail::class, fn (NuevoReporteMail $m) => $m->hasTo('admin@sanisidro.mx') && $m->tipo === 'Fuga de agua');
+        Mail::assertSent(NuevoReporteMail::class, fn (NuevoReporteMail $m) => $m->hasTo('jose@sanisidro.mx'));
+        Mail::assertNotSent(NuevoReporteMail::class, fn (NuevoReporteMail $m) => $m->hasTo('rosa@sanisidro.mx'));
+
+        $this->withToken($token)->getJson('/api/v1/app/reportes')->assertOk()
+            ->assertJsonPath('data.0.id', $id)
+            ->assertJsonPath('data.0.tiene_foto', true)
+            ->assertJsonMissingPath('data.0.foto_path');
+        $this->withToken($token)->get("/api/v1/app/reportes/{$id}/foto")->assertOk();
+        // Otra familia no ve la foto.
+        $this->withToken($this->enter($this->beto['pin']))->getJson("/api/v1/app/reportes/{$id}/foto")->assertNotFound();
+    }
+
+    public function test_report_is_validated(): void
+    {
+        $token = $this->enter($this->ana['pin']);
+
+        $this->withToken($token)->postJson('/api/v1/app/reportes', ['tipo' => 'otro', 'descripcion' => 'x'])
+            ->assertStatus(422)->assertJsonValidationErrors(['tipo', 'descripcion', 'ubicacion'], 'error.details');
+        $this->assertSame(0, Reporte::count());
+    }
+
+    public function test_staff_get_their_pin_by_email_and_only_see_reports(): void
+    {
+        // Correo que no es del personal: misma respuesta, nada enviado.
+        $this->postJson('/api/v1/app/pedir-pin', ['email' => 'nadie@correo.mx'])->assertOk()->assertJsonPath('data.sent', true);
+        Mail::assertNotSent(StaffPinMail::class);
+
+        $pin = $this->staffPin('jose@sanisidro.mx');
+        $this->useCommunity(null);
+        $token = $this->postJson('/api/v1/app/entrar', ['pin' => $pin])->assertOk()
+            ->assertJsonPath('data.tipo', 'personal')
+            ->assertJsonPath('data.usuario.rol', 'cobrador')
+            ->assertJsonPath('data.usuario.community.name', 'San Isidro')
+            ->json('data.token');
+        $this->useCommunity($this->community);
+
+        $this->withToken($token)->getJson('/api/v1/app/yo')->assertJsonPath('data.usuario.name', 'José Cobrador');
+        // Con el PIN del personal no se ve la cuenta de ninguna familia...
+        $this->withToken($token)->getJson('/api/v1/app/cuenta')->assertForbidden();
+        $this->withToken($token)->postJson('/api/v1/app/reportes', [])->assertForbidden();
+        // ...ni la familia entra a la bandeja del personal.
+        $this->withToken($this->enter($this->ana['pin']))->getJson('/api/v1/app/personal/reportes')->assertForbidden();
+        // Tampoco sirve para la API del escritorio.
+        $this->app['auth']->forgetGuards();
+        $this->withToken($token)->getJson('/api/v1/cobranza/buscar?search=calle')->assertUnauthorized();
+    }
+
+    public function test_cobrador_sees_assigned_reports_admin_sees_all_and_family_gets_the_answer(): void
+    {
+        $anaToken = $this->enter($this->ana['pin']);
+        $anaReport = $this->report($anaToken);
+        $betoReport = $this->report($this->enter($this->beto['pin']), ['tipo' => 'presion']);
+
+        $jose = $this->enter($this->staffPin('jose@sanisidro.mx'));
+        $admin = $this->enter($this->staffPin('admin@sanisidro.mx'));
+
+        $this->withToken($jose)->getJson('/api/v1/app/personal/reportes')->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.id', $anaReport)
+            ->assertJsonPath('data.0.familia', 'Familia Ana')
+            ->assertJsonPath('meta.sin_atender', 1);
+        $this->withToken($admin)->getJson('/api/v1/app/personal/reportes')->assertJsonCount(2, 'data')->assertJsonPath('meta.sin_atender', 2);
+
+        // José no puede contestar el reporte de una vivienda que no es suya.
+        $this->withToken($jose)->postJson("/api/v1/app/personal/reportes/{$betoReport}/responder", ['estado' => 'resuelto'])->assertNotFound();
+
+        $this->withToken($jose)->postJson("/api/v1/app/personal/reportes/{$anaReport}/responder", [
+            'estado' => 'en_revision', 'respuesta' => 'Mañana pasa el fontanero.',
+        ])->assertOk()->assertJsonPath('data.estado', 'en_revision')->assertJsonPath('data.respondido_por', 'José Cobrador');
+        $this->withToken($jose)->postJson("/api/v1/app/personal/reportes/{$anaReport}/responder", ['estado' => 'cerrado'])->assertStatus(422);
+        $this->assertSame(1, AuditLog::where('action', 'reporte.answered')->count());
+
+        $this->withToken($anaToken)->getJson('/api/v1/app/reportes')
+            ->assertJsonPath('data.0.estado', 'en_revision')
+            ->assertJsonPath('data.0.respuesta', 'Mañana pasa el fontanero.');
+
+        $this->withToken($admin)->getJson('/api/v1/app/personal/reportes?estado=pendientes')->assertJsonCount(2, 'data');
+        $this->withToken($admin)->postJson("/api/v1/app/personal/reportes/{$anaReport}/responder", ['estado' => 'resuelto'])->assertOk();
+        $this->withToken($admin)->getJson('/api/v1/app/personal/reportes?estado=resueltos')->assertJsonCount(1, 'data');
+    }
+
+    public function test_new_staff_pin_closes_old_sessions_and_deactivated_staff_lose_access(): void
+    {
+        $token = $this->enter($this->staffPin('jose@sanisidro.mx'));
+        $nuevo = $this->staffPin('jose@sanisidro.mx');
+        $this->withToken($token)->getJson('/api/v1/app/yo')->assertUnauthorized();
+
+        $token = $this->enter($nuevo);
+        $this->cobrador->forceFill(['is_active' => false])->save();
+        $this->withToken($token)->getJson('/api/v1/app/yo')->assertUnauthorized();
+    }
+
+    public function test_live_chat_between_family_and_committee(): void
+    {
+        config(['sinagua.tiempo_real' => [
+            'enabled' => true, 'app_id' => 'sinagua', 'key' => 'llave', 'secret' => 'secreto',
+            'server_url' => 'http://tiempo-real:6001', 'public_path' => '/ws',
+        ]]);
+        Http::fake(['tiempo-real:6001/*' => Http::response(['ok' => true])]);
+
+        $ana = $this->enter($this->ana['pin']);
+        $this->withToken($ana)->getJson('/api/v1/app/yo')->assertJsonPath('data.tiempo_real.activo', true)->assertJsonPath('data.tiempo_real.key', 'llave');
+        $id = $this->report($ana);
+        $jose = $this->enter($this->staffPin('jose@sanisidro.mx'));
+        $rosa = $this->enter($this->staffPin('rosa@sanisidro.mx'));
+
+        $this->withToken($ana)->postJson("/api/v1/app/reportes/{$id}/mensajes", ['texto' => '¿Ya vieron la fuga?'])
+            ->assertCreated()->assertJsonPath('data.autor', 'familia')->assertJsonPath('data.nombre', 'Familia Ana');
+        $this->withToken($jose)->postJson("/api/v1/app/personal/reportes/{$id}/mensajes", ['texto' => 'Sí, voy en camino'])
+            ->assertCreated()->assertJsonPath('data.nombre', 'José Cobrador')->assertJsonPath('data.user_id', $this->cobrador->id);
+
+        // Al contestar el comité por primera vez, el reporte pasa a "en revisión".
+        $this->withToken($ana)->getJson("/api/v1/app/reportes/{$id}/mensajes")->assertOk()
+            ->assertJsonCount(2, 'data')
+            ->assertJsonPath('data.1.texto', 'Sí, voy en camino');
+        $this->withToken($ana)->getJson('/api/v1/app/reportes')
+            ->assertJsonPath('data.0.estado', 'en_revision')
+            ->assertJsonPath('data.0.ultimo_mensaje.texto', 'Sí, voy en camino');
+
+        // Cada mensaje se publicó firmado en el canal privado del reporte.
+        Http::assertSent(function (HttpRequest $r) use ($id) {
+            $body = json_decode($r->body(), true);
+
+            return str_starts_with($r->url(), 'http://tiempo-real:6001/apps/sinagua/events?')
+                && str_contains($r->url(), 'auth_signature=')
+                && $body['channels'] === ["private-reporte.{$id}"]
+                && $body['name'] === 'mensaje'
+                && json_decode($body['data'], true)['texto'] === '¿Ya vieron la fuga?';
+        });
+        Http::assertSent(fn (HttpRequest $r) => json_decode($r->body(), true)['name'] === 'estado');
+
+        // Solo entra al canal en vivo quien puede ver el reporte.
+        $canal = ['socket_id' => '123.456', 'channel_name' => "private-reporte.{$id}"];
+        $this->withToken($ana)->postJson('/api/v1/app/tiempo-real/auth', $canal)->assertOk()
+            ->assertExactJson(['auth' => 'llave:'.hash_hmac('sha256', "123.456:private-reporte.{$id}", 'secreto')]);
+        $this->withToken($jose)->postJson('/api/v1/app/tiempo-real/auth', $canal)->assertOk();
+        $this->withToken($rosa)->postJson('/api/v1/app/tiempo-real/auth', $canal)->assertForbidden();
+        $this->withToken($this->enter($this->beto['pin']))->postJson('/api/v1/app/tiempo-real/auth', $canal)->assertForbidden();
+        // Rosa tampoco lee ni escribe en esa conversación.
+        $this->withToken($rosa)->getJson("/api/v1/app/personal/reportes/{$id}/mensajes")->assertNotFound();
+        $this->withToken($rosa)->postJson("/api/v1/app/personal/reportes/{$id}/mensajes", ['texto' => 'hola'])->assertNotFound();
+        $this->withToken($ana)->postJson("/api/v1/app/reportes/{$id}/mensajes", ['texto' => ''])->assertStatus(422);
+    }
+
+    public function test_messages_are_saved_even_if_the_live_server_is_down(): void
+    {
+        config(['sinagua.tiempo_real.enabled' => true, 'sinagua.tiempo_real.secret' => 'secreto']);
+        Http::fake(['*' => Http::response('caído', 500)]);
+        $this->withoutExceptionHandling();
+
+        $ana = $this->enter($this->ana['pin']);
+        $id = $this->report($ana);
+        $this->withToken($ana)->postJson("/api/v1/app/reportes/{$id}/mensajes", ['texto' => 'Hola'])->assertCreated();
+        $this->withToken($ana)->getJson("/api/v1/app/reportes/{$id}/mensajes")->assertJsonCount(1, 'data');
+    }
+}

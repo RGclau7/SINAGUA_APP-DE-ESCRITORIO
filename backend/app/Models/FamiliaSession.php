@@ -8,7 +8,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Carbon;
 
 /**
- * Sesión de una familia en la app móvil (ver App\FamiliaApp\FamiliaAuth).
+ * Sesión de la app móvil: de una familia (familia_id) o de un administrador o cobrador
+ * (user_id). Ver App\FamiliaApp\FamiliaAuth.
  *
  * @property string $id
  * @property string $familia_id
@@ -23,7 +24,7 @@ class FamiliaSession extends Model
     /** Cada cuántos segundos, como máximo, se guarda last_used_at. */
     public const TOUCH_EVERY_SECONDS = 60;
 
-    protected $fillable = ['familia_id', 'token_hash', 'ip', 'user_agent', 'last_used_at', 'expires_at'];
+    protected $fillable = ['familia_id', 'user_id', 'token_hash', 'ip', 'user_agent', 'last_used_at', 'expires_at'];
 
     protected $hidden = ['token_hash'];
 
@@ -39,6 +40,11 @@ class FamiliaSession extends Model
     public function familia(): BelongsTo
     {
         return $this->belongsTo(Familia::class);
+    }
+
+    public function user(): BelongsTo
+    {
+        return $this->belongsTo(User::class);
     }
 
     public function isUsable(): bool

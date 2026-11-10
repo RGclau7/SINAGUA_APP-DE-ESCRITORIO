@@ -75,6 +75,7 @@ class FamiliaAppTest extends TestCase
         $response = $this->postJson('/api/v1/app/entrar', ['pin' => $pin])
             ->assertOk()
             ->assertJsonPath('data.token_type', 'Bearer')
+            ->assertJsonPath('data.tipo', 'familia')
             ->assertJsonPath('data.familia.id', $id)
             ->assertJsonPath('data.familia.titular', 'José López')
             ->assertJsonPath('data.familia.address', 'Calle Hidalgo 10')
@@ -91,8 +92,9 @@ class FamiliaAppTest extends TestCase
 
         $this->withToken($token)->getJson('/api/v1/app/yo')
             ->assertOk()
-            ->assertJsonPath('data.id', $id)
-            ->assertJsonPath('data.address', 'Calle Hidalgo 10');
+            ->assertJsonPath('data.tipo', 'familia')
+            ->assertJsonPath('data.familia.id', $id)
+            ->assertJsonPath('data.familia.address', 'Calle Hidalgo 10');
     }
 
     public function test_wrong_or_malformed_pin_is_rejected(): void

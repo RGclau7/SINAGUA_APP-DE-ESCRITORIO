@@ -2,6 +2,7 @@
 
 namespace App\Padron;
 
+use App\FamiliaApp\StaffPins;
 use App\Mail\FamilyPinMail;
 use App\Models\AuditLog;
 use App\Models\Community;
@@ -92,7 +93,9 @@ class FamilyPins
     {
         for ($i = 0; $i < self::MAX_TRIES; $i++) {
             $pin = str_pad((string) random_int(0, 999999), 6, '0', STR_PAD_LEFT);
-            $taken = $this->context->runAsSystem(fn () => Familia::where('pin_lookup', self::lookup($pin))->exists());
+            // Tampoco puede coincidir con el PIN de la app de un administrador o cobrador.
+            $taken = $this->context->runAsSystem(fn () => Familia::where('pin_lookup', self::lookup($pin))->exists()
+                || User::where('app_pin_lookup', StaffPins::lookup($pin))->exists());
             if (! $taken) {
                 return $pin;
             }

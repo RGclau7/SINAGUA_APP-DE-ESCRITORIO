@@ -16,7 +16,7 @@ use Illuminate\Notifications\Notifiable;
 use Spatie\Permission\Traits\HasRoles;
 
 #[Fillable(['name', 'given_names', 'paternal_surname', 'maternal_surname', 'phone', 'address', 'email', 'password', 'is_active'])]
-#[Hidden(['password', 'remember_token', 'failed_login_attempts', 'locked_until', 'security_pin', 'pin_failed_attempts', 'pin_locked_until'])]
+#[Hidden(['password', 'remember_token', 'failed_login_attempts', 'locked_until', 'security_pin', 'pin_failed_attempts', 'pin_locked_until', 'app_pin_lookup'])]
 class User extends Authenticatable
 {
     /** @use HasFactory<UserFactory> */
@@ -57,6 +57,7 @@ class User extends Authenticatable
             'pin_locked_until' => 'datetime',
             'invited_at' => 'datetime',
             'activated_at' => 'datetime',
+            'app_pin_sent_at' => 'datetime',
         ];
     }
 

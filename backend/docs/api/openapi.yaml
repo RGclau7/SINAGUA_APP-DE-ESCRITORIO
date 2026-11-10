@@ -57,8 +57,8 @@ tags:
     description: Estado del servicio.
   - name: Autenticación
     description: Inicio de sesión con JWT, renovación y cierre.
-  - name: App móvil de familias
-    description: La familia entra solo con el PIN de 6 números que le llegó por correo al registrarla.
+  - name: App móvil
+    description: Una sola pantalla de PIN. La familia ve su cuenta, recibos, finanzas y manda reportes; el administrador y el cobrador solo ven y contestan reportes.
   - name: Equipos y sincronización
     description: Registro de equipos de escritorio y sincronización sin conexión (outbox).
   - name: Bitácora
@@ -1820,12 +1820,14 @@ paths:
         '423': { description: 'Demasiados códigos incorrectos.' }
   /app/entrar:
     post:
-      tags: [App móvil de familias]
-      summary: Entrar con el PIN de la familia
+      tags: [App móvil]
+      summary: Entrar con un PIN (familia, administrador o cobrador)
       description: |
-        Cada PIN es único entre todas las comunidades, así que basta para saber qué familia es.
-        Límite: 5 intentos por minuto y 20 por hora por IP (`429`). Devuelve un token para las
-        demás rutas de la app (se envía como `Authorization: Bearer`); dura 30 días.
+        Ningún PIN se repite entre familias y personal, así que basta para saber quién es.
+        La familia usa el PIN que le llegó al registrarla; el administrador y el cobrador, su PIN de la app
+        (llega al activar la cuenta o con `/app/pedir-pin`). Con el PIN del personal solo se ven y contestan reportes.
+        Límite: 5 intentos por minuto y 20 por hora por IP (`429`). El token dura 30 días y se envía como
+        `Authorization: Bearer`.
       operationId: appEntrar
       security: []
       requestBody:
@@ -1839,19 +1841,20 @@ paths:
                 pin: { type: string, example: '123456' }
       responses:
         '200':
-          description: La familia entró.
+          description: Entró. `tipo` dice si es `familia` (trae `familia`) o `personal` (trae `usuario`).
           content:
             application/json:
               schema:
                 type: object
                 properties:
                   data:
-                    type: object
-                    properties:
-                      token: { type: string }
-                      token_type: { type: string, example: Bearer }
-                      expires_at: { type: string, format: date-time }
-                      familia: { $ref: '#/components/schemas/FamiliaApp' }
+                    allOf:
+                      - type: object
+                        properties:
+                          token: { type: string }
+                          token_type: { type: string, example: Bearer }
+                          expires_at: { type: string, format: date-time }
+                      - $ref: '#/components/schemas/AppQuien'
         '401':
           description: PIN incorrecto.
           content:
@@ -1866,31 +1869,412 @@ paths:
         '422': { $ref: '#/components/responses/ValidationError' }
         '429': { $ref: '#/components/responses/TooManyRequests' }
 
+  /app/pedir-pin:
+    post:
+      tags: [App móvil]
+      summary: El administrador o cobrador pide su PIN de la app a su correo
+      description: Siempre responde igual, para no revelar qué correos existen. Genera un PIN nuevo y cierra las sesiones abiertas con el anterior.
+      operationId: appPedirPin
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email]
+              properties:
+                email: { type: string, format: email }
+      responses:
+        '200': { description: 'Si el correo es de un administrador o cobrador activo, le llega su PIN.' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+
   /app/yo:
     get:
-      tags: [App móvil de familias]
-      summary: Datos de la familia de la sesión
+      tags: [App móvil]
+      summary: Quién tiene la sesión
       operationId: appYo
       responses:
         '200':
-          description: Datos de la familia.
+          description: Familia o personal de la sesión.
           content:
             application/json:
               schema:
                 type: object
                 properties:
-                  data: { $ref: '#/components/schemas/FamiliaApp' }
+                  data: { $ref: '#/components/schemas/AppQuien' }
         '401': { $ref: '#/components/responses/Unauthorized' }
 
   /app/salir:
     post:
-      tags: [App móvil de familias]
+      tags: [App móvil]
       summary: Cerrar la sesión del teléfono
       operationId: appSalir
       responses:
         '200':
           description: Sesión cerrada.
         '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /app/finanzas:
+    get:
+      tags: [App móvil]
+      summary: Dinero de la comunidad (transparencia)
+      description: Saldo de todos los fondos, lo que entró (cuotas e ingresos extra) y salió este mes, y los últimos 15 gastos.
+      operationId: appFinanzas
+      responses:
+        '200':
+          description: Finanzas de la comunidad.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      saldo_cents: { type: integer }
+                      mes: { type: string, example: Noviembre 2026 }
+                      ingresado_cents: { type: integer }
+                      gastado_cents: { type: integer }
+                      gastos:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            id: { type: string, format: uuid }
+                            concepto: { type: string }
+                            amount_cents: { type: integer }
+                            fecha: { type: string, format: date }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /app/cuenta:
+    get:
+      tags: [App móvil]
+      summary: Estado de cuenta de la familia
+      description: |
+        Solo familias. `estado` es `al_dia`, `pendiente` o `vencido`. Un mes se paga a más tardar el día
+        `multa_dia_limite` del mes siguiente. Trae los conceptos por pagar, la referencia para pagar y los últimos 3 recibos.
+      operationId: appCuenta
+      responses:
+        '200':
+          description: Estado de cuenta.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      estado: { type: string, enum: [al_dia, pendiente, vencido] }
+                      total_cents: { type: integer }
+                      fecha_limite: { type: string, format: date, nullable: true }
+                      referencia: { type: string, example: F-1A2B3C4D }
+                      conceptos:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            id: { type: string }
+                            concepto: { type: string }
+                            amount_cents: { type: integer }
+                      recibos:
+                        type: array
+                        items: { $ref: '#/components/schemas/ReciboApp' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /app/recibos:
+    get:
+      tags: [App móvil]
+      summary: Recibos pagados de la familia
+      description: Solo familias. Sin recibos anulados; el más reciente primero.
+      operationId: appRecibos
+      responses:
+        '200':
+          description: Recibos.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/ReciboApp' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /app/reportes:
+    get:
+      tags: [App móvil]
+      summary: Reportes de la familia (con la respuesta del comité)
+      operationId: appReportes
+      responses:
+        '200':
+          description: Últimos 50 reportes.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/ReporteApp' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      tags: [App móvil]
+      summary: Mandar un reporte o sugerencia
+      description: |
+        Solo familias. Avisa por correo a los administradores de la comunidad y al cobrador asignado a la vivienda.
+        La foto (JPG, PNG, HEIC o WEBP, máximo 8 MB) es opcional. Límite: 10 reportes por hora por sesión.
+      operationId: appCrearReporte
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [tipo, descripcion, ubicacion]
+              properties:
+                tipo: { type: string, enum: [fuga, presion, atencion, sugerencia] }
+                descripcion: { type: string, minLength: 5, maxLength: 2000 }
+                ubicacion: { type: string, maxLength: 255 }
+                latitud: { type: number }
+                longitud: { type: number }
+                foto: { type: string, format: binary }
+      responses:
+        '201':
+          description: Reporte recibido.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/ReporteApp' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+
+  /app/reportes/{id}/foto:
+    get:
+      tags: [App móvil]
+      summary: Foto de un reporte de la propia familia
+      operationId: appFotoReporte
+      parameters: [{ $ref: '#/components/parameters/Id' }]
+      responses:
+        '200': { description: 'La imagen.' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /app/personal/reportes:
+    get:
+      tags: [App móvil]
+      summary: Bandeja de reportes del administrador o cobrador
+      description: |
+        Solo personal. El administrador ve todos los de su comunidad; el cobrador, los de sus viviendas asignadas.
+        `estado=pendientes` (no resueltos) o `estado=resueltos`. `meta.sin_atender` cuenta los que siguen en `recibido`.
+      operationId: appPersonalReportes
+      parameters:
+        - name: estado
+          in: query
+          schema: { type: string, enum: [pendientes, resueltos] }
+      responses:
+        '200':
+          description: Hasta 100 reportes, el más reciente primero.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/ReporteApp' }
+                  meta:
+                    type: object
+                    properties:
+                      sin_atender: { type: integer }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /app/personal/reportes/{id}/foto:
+    get:
+      tags: [App móvil]
+      summary: Foto de un reporte (personal)
+      operationId: appPersonalFotoReporte
+      parameters: [{ $ref: '#/components/parameters/Id' }]
+      responses:
+        '200': { description: 'La imagen.' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /app/personal/reportes/{id}/responder:
+    post:
+      tags: [App móvil]
+      summary: Contestar un reporte y cambiar su estado
+      description: La familia ve la respuesta y el estado en su app.
+      operationId: appPersonalResponder
+      parameters: [{ $ref: '#/components/parameters/Id' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [estado]
+              properties:
+                estado: { type: string, enum: [recibido, en_revision, resuelto] }
+                respuesta: { type: string, maxLength: 2000, nullable: true }
+      responses:
+        '200':
+          description: Reporte contestado.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/ReporteApp' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+
+  /app/reportes/{id}/mensajes:
+    get:
+      tags: [App móvil]
+      summary: Conversación del reporte (familia)
+      description: Mensajes del más viejo al más nuevo (hasta 500). Los nuevos llegan en vivo por WebSocket (`/app/tiempo-real/auth`).
+      operationId: appMensajes
+      parameters: [{ $ref: '#/components/parameters/Id' }]
+      responses:
+        '200':
+          description: Mensajes.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/MensajeApp' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    post:
+      tags: [App móvil]
+      summary: Escribir en la conversación (familia)
+      description: Se publica en vivo en el canal `private-reporte.{id}` (evento `mensaje`). Cuando el comité contesta por primera vez, el reporte pasa a `en_revision` (evento `estado`). Límite 30 por minuto.
+      operationId: appMensajesStore
+      parameters: [{ $ref: '#/components/parameters/Id' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [texto]
+              properties:
+                texto: { type: string, maxLength: 2000 }
+      responses:
+        '201':
+          description: Mensaje enviado.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/MensajeApp' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+
+  /app/personal/reportes/{id}/mensajes:
+    get:
+      tags: [App móvil]
+      summary: Conversación del reporte (personal)
+      description: Mensajes del más viejo al más nuevo (hasta 500). Los nuevos llegan en vivo por WebSocket (`/app/tiempo-real/auth`).
+      operationId: appPersonalMensajes
+      parameters: [{ $ref: '#/components/parameters/Id' }]
+      responses:
+        '200':
+          description: Mensajes.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/MensajeApp' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    post:
+      tags: [App móvil]
+      summary: Escribir en la conversación (personal)
+      description: Se publica en vivo en el canal `private-reporte.{id}` (evento `mensaje`). Cuando el comité contesta por primera vez, el reporte pasa a `en_revision` (evento `estado`). Límite 30 por minuto.
+      operationId: appPersonalMensajesStore
+      parameters: [{ $ref: '#/components/parameters/Id' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [texto]
+              properties:
+                texto: { type: string, maxLength: 2000 }
+      responses:
+        '201':
+          description: Mensaje enviado.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/MensajeApp' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+
+  /app/tiempo-real/auth:
+    post:
+      tags: [App móvil]
+      summary: Firma para entrar al canal en vivo de un reporte
+      description: |
+        Protocolo de Pusher (servidor de WebSocket en `/ws/`). Solo firma el canal `private-reporte.{id}`
+        de un reporte de la familia o que esa persona del personal puede ver. Responde `{auth}` sin el sobre `data`.
+      operationId: appTiempoRealAuth
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [socket_id, channel_name]
+              properties:
+                socket_id: { type: string, example: '123.456' }
+                channel_name: { type: string, example: private-reporte.0193c1d2-0000-7000-8000-000000000000 }
+      responses:
+        '200':
+          description: Firma.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  auth: { type: string }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/ValidationError' }
 
   /activation:
     post:
@@ -2113,6 +2497,81 @@ components:
           properties:
             id: { type: string, format: uuid }
             name: { type: string, example: San Isidro }
+    UsuarioApp:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        email: { type: string, format: email }
+        rol: { type: string, enum: [administrador, cobrador] }
+        community:
+          type: object
+          properties:
+            id: { type: string, format: uuid }
+            name: { type: string }
+    AppQuien:
+      type: object
+      properties:
+        tipo: { type: string, enum: [familia, personal] }
+        familia: { $ref: '#/components/schemas/FamiliaApp' }
+        usuario: { $ref: '#/components/schemas/UsuarioApp' }
+        tiempo_real:
+          type: object
+          description: Cómo conectarse al chat en vivo (WebSocket por nginx en `path`).
+          properties:
+            activo: { type: boolean }
+            key: { type: string }
+            path: { type: string, example: /ws }
+    ReciboApp:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        folio: { type: string }
+        total_cents: { type: integer }
+        paid_at: { type: string, format: date-time }
+        cobrador: { type: string, nullable: true }
+        conceptos:
+          type: array
+          items:
+            type: object
+            properties:
+              concepto: { type: string }
+              amount_cents: { type: integer }
+    ReporteApp:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        tipo: { type: string, enum: [fuga, presion, atencion, sugerencia] }
+        tipo_texto: { type: string, example: Fuga de agua }
+        descripcion: { type: string }
+        ubicacion: { type: string }
+        latitud: { type: number, nullable: true }
+        longitud: { type: number, nullable: true }
+        tiene_foto: { type: boolean }
+        estado: { type: string, enum: [recibido, en_revision, resuelto] }
+        respuesta: { type: string, nullable: true }
+        respondido_por: { type: string, nullable: true }
+        respondido_at: { type: string, format: date-time, nullable: true }
+        created_at: { type: string, format: date-time }
+        familia: { type: string, description: 'Solo para el personal.' }
+        domicilio: { type: string, nullable: true, description: 'Solo para el personal.' }
+        ultimo_mensaje:
+          type: object
+          nullable: true
+          properties:
+            autor: { type: string, enum: [familia, personal] }
+            texto: { type: string }
+            created_at: { type: string, format: date-time }
+    MensajeApp:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        reporte_id: { type: string, format: uuid }
+        autor: { type: string, enum: [familia, personal] }
+        user_id: { type: string, format: uuid, nullable: true }
+        nombre: { type: string, nullable: true }
+        texto: { type: string }
+        created_at: { type: string, format: date-time }
     Error:
       type: object
       required: [error]

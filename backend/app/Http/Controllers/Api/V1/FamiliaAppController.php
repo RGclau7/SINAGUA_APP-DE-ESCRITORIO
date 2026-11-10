@@ -2,51 +2,70 @@
 
 namespace App\Http\Controllers\Api\V1;
 
+use App\FamiliaApp\CuentaFamilia;
 use App\FamiliaApp\FamiliaAuth;
+use App\FamiliaApp\ReportesService;
 use App\Http\Controllers\Controller;
 use App\Models\Familia;
 use App\Models\FamiliaSession;
+use App\Models\Reporte;
+use App\Models\ReporteMensaje;
+use App\Models\Roles;
+use App\Models\User;
 use App\Support\ApiResponse;
+use App\TiempoReal\TiempoReal;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\Rule;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
- * App móvil de las familias.
+ * App móvil: entrada con PIN y lo que ve la familia (cuenta, recibos, finanzas y reportes).
  */
 class FamiliaAppController extends Controller
 {
-    public function __construct(private readonly FamiliaAuth $auth) {}
+    public function __construct(
+        private readonly FamiliaAuth $auth,
+        private readonly CuentaFamilia $cuenta,
+        private readonly ReportesService $reportes,
+        private readonly TiempoReal $tiempoReal,
+    ) {}
 
-    /**
-     * POST /api/v1/app/entrar {pin} — la familia entra solo con su PIN.
-     */
+    /** POST /api/v1/app/entrar {pin} — entra una familia, un administrador o un cobrador. */
     public function entrar(Request $request): JsonResponse
     {
-        $data = $request->validate([
-            'pin' => ['required', 'string', 'max:20'],
-        ]);
+        $data = $request->validate(['pin' => ['required', 'string', 'max:20']]);
 
-        [$familia, $token, $session] = $this->auth->login($data['pin'], $request->ip(), $request->userAgent());
+        [$session, $token] = $this->auth->login($data['pin'], $request->ip(), $request->userAgent());
 
         return ApiResponse::ok([
             'token' => $token,
             'token_type' => 'Bearer',
             'expires_at' => $session->expires_at->toIso8601String(),
-            'familia' => $this->present($familia),
+            ...$this->quien($session),
         ]);
     }
 
-    /**
-     * GET /api/v1/app/yo — datos de la familia de la sesión.
-     */
-    public function yo(Request $request): JsonResponse
+    /** POST /api/v1/app/pedir-pin {email} — el personal pide su PIN de la app a su correo. */
+    public function pedirPin(Request $request): JsonResponse
     {
-        return ApiResponse::ok($this->present($this->session($request)->familia));
+        $data = $request->validate(['email' => ['required', 'email', 'max:190']]);
+        $this->auth->pedirPinPersonal($data['email']);
+
+        return ApiResponse::ok([
+            'sent' => true,
+            'message' => 'Si ese correo es de un administrador o cobrador, ahí le llegará su PIN.',
+        ]);
     }
 
-    /**
-     * POST /api/v1/app/salir — cierra la sesión de este teléfono.
-     */
+    /** GET /api/v1/app/yo — quién tiene la sesión. */
+    public function yo(Request $request): JsonResponse
+    {
+        return ApiResponse::ok($this->quien($this->session($request)));
+    }
+
+    /** POST /api/v1/app/salir — cierra la sesión de este teléfono. */
     public function salir(Request $request): JsonResponse
     {
         $this->session($request)->revoke();
@@ -54,14 +73,124 @@ class FamiliaAppController extends Controller
         return ApiResponse::ok(['logged_out' => true]);
     }
 
+    /** GET /api/v1/app/cuenta — estado de cuenta de la familia y sus últimos recibos. */
+    public function cuenta(Request $request): JsonResponse
+    {
+        return ApiResponse::ok($this->cuenta->cuenta($this->familia($request)));
+    }
+
+    /** GET /api/v1/app/recibos — todos los recibos pagados de la familia. */
+    public function recibos(Request $request): JsonResponse
+    {
+        return ApiResponse::ok($this->cuenta->recibos($this->familia($request)));
+    }
+
+    /** GET /api/v1/app/finanzas — dinero de la comunidad (transparencia). */
+    public function finanzas(): JsonResponse
+    {
+        return ApiResponse::ok($this->cuenta->finanzas());
+    }
+
+    /** GET /api/v1/app/reportes — reportes de la familia, el más reciente primero. */
+    public function reportes(Request $request): JsonResponse
+    {
+        $reportes = Reporte::with(['respondidoPor', 'ultimoMensaje'])->where('familia_id', $this->familia($request)->id)
+            ->orderByDesc('created_at')->limit(50)->get();
+
+        return ApiResponse::ok($reportes->map(fn (Reporte $r) => ReportesService::present($r))->all());
+    }
+
+    /** POST /api/v1/app/reportes (multipart) {tipo, descripcion, ubicacion, latitud?, longitud?, foto?} */
+    public function crearReporte(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'tipo' => ['required', Rule::in(array_keys(Reporte::TIPOS))],
+            'descripcion' => ['required', 'string', 'min:5', 'max:2000'],
+            'ubicacion' => ['required', 'string', 'max:255'],
+            'latitud' => ['nullable', 'numeric', 'between:-90,90'],
+            'longitud' => ['nullable', 'numeric', 'between:-180,180'],
+            'foto' => ['nullable', 'file', 'max:'.ReportesService::MAX_FOTO_KB],
+        ], [
+            'foto.max' => 'La foto pesa demasiado: máximo 8 MB.',
+            'foto.uploaded' => 'No se pudo subir la foto. Intenta con otra o con menos calidad.',
+        ]);
+
+        $reporte = $this->reportes->crear($this->familia($request), $data, $request->file('foto'));
+
+        return ApiResponse::ok(ReportesService::present($reporte->fresh('respondidoPor')), 201);
+    }
+
+    /** GET /api/v1/app/reportes/{id}/foto — foto de un reporte de la propia familia. */
+    public function fotoReporte(Request $request, string $id): StreamedResponse
+    {
+        $reporte = Reporte::where('familia_id', $this->familia($request)->id)->findOrFail($id);
+        abort_if($reporte->foto_path === null, 404);
+
+        return Storage::disk(ReportesService::disk())->response($reporte->foto_path, null, ['Content-Type' => $reporte->foto_mime]);
+    }
+
+    /** GET /api/v1/app/reportes/{id}/mensajes — conversación de un reporte de la familia. */
+    public function mensajes(Request $request, string $id): JsonResponse
+    {
+        return ApiResponse::ok($this->reportes->mensajes($this->reporteDeLaFamilia($request, $id)));
+    }
+
+    /** POST /api/v1/app/reportes/{id}/mensajes {texto} */
+    public function enviarMensaje(Request $request, string $id): JsonResponse
+    {
+        $data = $request->validate(['texto' => ['required', 'string', 'max:'.ReportesService::MAX_MENSAJE]]);
+        $reporte = $this->reporteDeLaFamilia($request, $id);
+
+        return ApiResponse::ok($this->reportes->enviarMensaje($reporte, ReporteMensaje::FAMILIA, null, $data['texto']), 201);
+    }
+
+    /**
+     * POST /api/v1/app/tiempo-real/auth {socket_id, channel_name} — firma para entrar al canal
+     * en vivo de un reporte; solo si es de la familia o lo puede ver esa persona del personal.
+     */
+    public function autorizarCanal(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'socket_id' => ['required', 'string', 'regex:/^\d+\.\d+$/'],
+            'channel_name' => ['required', 'string', 'regex:/^private-reporte\.[0-9a-f-]{36}$/'],
+        ]);
+        $id = substr($data['channel_name'], strlen('private-reporte.'));
+        $session = $this->session($request);
+        $puede = $session->familia !== null
+            ? Reporte::where('familia_id', $session->familia->id)->whereKey($id)->exists()
+            : $this->reportes->visiblesPara($session->user)->whereKey($id)->exists();
+        abort_unless($puede, 403);
+
+        // El protocolo de Pusher espera {auth} tal cual, sin el sobre {data}.
+        return response()->json(['auth' => $this->tiempoReal->firmar($data['socket_id'], $data['channel_name'])]);
+    }
+
+    private function reporteDeLaFamilia(Request $request, string $id): Reporte
+    {
+        return Reporte::with('familia')->where('familia_id', $this->familia($request)->id)->findOrFail($id);
+    }
+
     private function session(Request $request): FamiliaSession
     {
         return $request->attributes->get(FamiliaSession::class);
     }
 
-    private function present(Familia $familia): array
+    private function familia(Request $request): Familia
     {
-        $familia->loadMissing(['community', 'vivienda', 'head']);
+        return $this->session($request)->familia;
+    }
+
+    /** {tipo: familia, familia: {...}} o {tipo: personal, usuario: {...}}, más cómo conectarse al chat en vivo. */
+    private function quien(FamiliaSession $session): array
+    {
+        return ($session->familia !== null
+            ? ['tipo' => FamiliaAuth::FAMILIA, 'familia' => self::presentFamilia($session->familia)]
+            : ['tipo' => FamiliaAuth::PERSONAL, 'usuario' => self::presentUsuario($session->user)])
+            + ['tiempo_real' => $this->tiempoReal->conexion()];
+    }
+
+    public static function presentFamilia(Familia $familia): array
+    {
         $head = $familia->head;
 
         return [
@@ -72,10 +201,18 @@ class FamiliaAppController extends Controller
                 $head->given_names, $head->paternal_surname, $head->maternal_surname,
             ]))),
             'address' => $familia->vivienda?->label(),
-            'community' => [
-                'id' => $familia->community->id,
-                'name' => $familia->community->name,
-            ],
+            'community' => ['id' => $familia->community->id, 'name' => $familia->community->name],
+        ];
+    }
+
+    public static function presentUsuario(User $user): array
+    {
+        return [
+            'id' => $user->id,
+            'name' => $user->name,
+            'email' => $user->email,
+            'rol' => $user->hasRole(Roles::ADMIN) ? Roles::ADMIN : Roles::COBRADOR,
+            'community' => ['id' => $user->community->id, 'name' => $user->community->name],
         ];
     }
 }

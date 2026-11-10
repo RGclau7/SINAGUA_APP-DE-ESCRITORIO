@@ -4,19 +4,20 @@ use App\Http\Controllers\Api\V1\ActivationController;
 use App\Http\Controllers\Api\V1\Admin\CommunityController;
 use App\Http\Controllers\Api\V1\AjustesController;
 use App\Http\Controllers\Api\V1\AuditLogController;
-use App\Http\Controllers\Api\V1\AutorizacionesController;
 use App\Http\Controllers\Api\V1\AuthController;
-use App\Http\Controllers\Api\V1\FamiliaAppController;
+use App\Http\Controllers\Api\V1\AutorizacionesController;
 use App\Http\Controllers\Api\V1\CobradoresController;
 use App\Http\Controllers\Api\V1\CobranzaController;
 use App\Http\Controllers\Api\V1\CuotasController;
 use App\Http\Controllers\Api\V1\DeviceController;
 use App\Http\Controllers\Api\V1\EntregasController;
+use App\Http\Controllers\Api\V1\FamiliaAppController;
 use App\Http\Controllers\Api\V1\GastosController;
 use App\Http\Controllers\Api\V1\HealthController;
 use App\Http\Controllers\Api\V1\IngresosController;
 use App\Http\Controllers\Api\V1\MovementController;
 use App\Http\Controllers\Api\V1\PadronController;
+use App\Http\Controllers\Api\V1\PersonalAppController;
 use App\Http\Controllers\Api\V1\RoleController;
 use App\Http\Controllers\Api\V1\SyncController;
 use App\Http\Controllers\Api\V1\UserController;
@@ -30,11 +31,32 @@ Route::get('/health', HealthController::class)->name('health');
 Route::post('/auth/login', [AuthController::class, 'login'])->middleware('throttle:login')->name('auth.login');
 
 // Primer acceso de una cuenta dada de alta por correo (PIN + contraseña + foto).
-// App móvil de las familias: entran solo con el PIN que les llegó por correo.
-Route::post('/app/entrar', [FamiliaAppController::class, 'entrar'])->middleware('throttle:familia-pin')->name('app.entrar');
-Route::middleware('familia')->group(function () {
+// App móvil: familias, administradores y cobradores entran solo con su PIN de 6 números.
+Route::middleware('throttle:familia-pin')->group(function () {
+    Route::post('/app/entrar', [FamiliaAppController::class, 'entrar'])->name('app.entrar');
+    Route::post('/app/pedir-pin', [FamiliaAppController::class, 'pedirPin'])->name('app.pedir-pin');
+});
+Route::middleware('app')->group(function () {
     Route::get('/app/yo', [FamiliaAppController::class, 'yo'])->name('app.yo');
     Route::post('/app/salir', [FamiliaAppController::class, 'salir'])->name('app.salir');
+    Route::get('/app/finanzas', [FamiliaAppController::class, 'finanzas'])->name('app.finanzas');
+    Route::post('/app/tiempo-real/auth', [FamiliaAppController::class, 'autorizarCanal'])->name('app.tiempo-real.auth');
+});
+Route::middleware('app:familia')->group(function () {
+    Route::get('/app/cuenta', [FamiliaAppController::class, 'cuenta'])->name('app.cuenta');
+    Route::get('/app/recibos', [FamiliaAppController::class, 'recibos'])->name('app.recibos');
+    Route::get('/app/reportes', [FamiliaAppController::class, 'reportes'])->name('app.reportes');
+    Route::post('/app/reportes', [FamiliaAppController::class, 'crearReporte'])->middleware('throttle:app-reportes')->name('app.reportes.store');
+    Route::get('/app/reportes/{id}/foto', [FamiliaAppController::class, 'fotoReporte'])->whereUuid('id')->name('app.reportes.foto');
+    Route::get('/app/reportes/{id}/mensajes', [FamiliaAppController::class, 'mensajes'])->whereUuid('id')->name('app.reportes.mensajes');
+    Route::post('/app/reportes/{id}/mensajes', [FamiliaAppController::class, 'enviarMensaje'])->whereUuid('id')->middleware('throttle:app-mensajes')->name('app.reportes.mensajes.store');
+});
+Route::middleware('app:personal')->prefix('app/personal')->name('app.personal.')->group(function () {
+    Route::get('/reportes', [PersonalAppController::class, 'reportes'])->name('reportes');
+    Route::get('/reportes/{id}/foto', [PersonalAppController::class, 'foto'])->whereUuid('id')->name('reportes.foto');
+    Route::post('/reportes/{id}/responder', [PersonalAppController::class, 'responder'])->whereUuid('id')->name('reportes.responder');
+    Route::get('/reportes/{id}/mensajes', [PersonalAppController::class, 'mensajes'])->whereUuid('id')->name('reportes.mensajes');
+    Route::post('/reportes/{id}/mensajes', [PersonalAppController::class, 'enviarMensaje'])->whereUuid('id')->middleware('throttle:app-mensajes')->name('reportes.mensajes.store');
 });
 Route::post('/activation', ActivationController::class)->middleware('throttle:pin')->name('activation');
 
