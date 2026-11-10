@@ -16,6 +16,12 @@ return [
         'token_lifetime_hours' => (int) env('AUTH_TOKEN_LIFETIME_HOURS', 12),
     ],
 
+    // App móvil de las familias (entran solo con su PIN).
+    'familia_app' => [
+        // Días que dura la sesión del teléfono antes de pedir el PIN otra vez.
+        'session_days' => (int) env('FAMILIA_APP_SESSION_DAYS', 30),
+    ],
+
     // PIN de seguridad del superadministrador (se pide antes de cambiar administradores).
     'pin' => [
         'max_attempts' => (int) env('SECURITY_PIN_MAX_ATTEMPTS', 5),

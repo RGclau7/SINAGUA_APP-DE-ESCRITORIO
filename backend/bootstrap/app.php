@@ -1,6 +1,7 @@
 <?php
 
 use App\Exceptions\ApiException;
+use App\Http\Middleware\EnsureFamiliaSession;
 use App\Http\Middleware\EnsurePermission;
 use App\Http\Middleware\EnsureSuperAdmin;
 use App\Http\Middleware\EnsureUserIsActive;
@@ -46,6 +47,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'superadmin' => EnsureSuperAdmin::class,
             'active' => EnsureUserIsActive::class,
             'perm' => EnsurePermission::class,
+            'familia' => EnsureFamiliaSession::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {

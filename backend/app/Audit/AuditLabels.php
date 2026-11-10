@@ -43,6 +43,7 @@ final class AuditLabels
         'familia.updated' => ['Modificó una familia', 'padrón'],
         'familia.deactivated' => ['Dio de baja una familia', 'padrón'],
         'familia.activated' => ['Reactivó una familia', 'padrón'],
+        'familia.app_login' => ['La familia entró en la app móvil', 'padrón'],
         'habitante.created' => ['Registró un habitante', 'padrón'],
         'habitante.updated' => ['Modificó un habitante', 'padrón'],
         'habitante.deactivated' => ['Dio de baja un habitante', 'padrón'],

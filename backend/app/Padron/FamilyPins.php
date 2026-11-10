@@ -6,6 +6,7 @@ use App\Mail\FamilyPinMail;
 use App\Models\AuditLog;
 use App\Models\Community;
 use App\Models\Familia;
+use App\Models\FamiliaSession;
 use App\Models\User;
 use App\Tenancy\CurrentCommunity;
 use Illuminate\Support\Facades\DB;
@@ -14,7 +15,7 @@ use RuntimeException;
 use Throwable;
 
 /**
- * PIN de cada familia para entrar en la app móvil (con su correo).
+ * PIN de cada familia para entrar en la app móvil (ver App\FamiliaApp\FamiliaAuth).
  *
  * - Son 6 números y ninguna otra familia, de ninguna comunidad, tiene el mismo.
  * - Nunca se guarda el PIN: solo su huella HMAC (pin_lookup), que es única.
@@ -41,6 +42,8 @@ class FamilyPins
 
         $pin = $this->uniquePin();
         $familia->forceFill(['pin_lookup' => self::lookup($pin), 'pin_sent_at' => null])->save();
+        // Con un PIN nuevo, los teléfonos que entraron con el anterior tienen que volver a entrar.
+        FamiliaSession::where('familia_id', $familia->id)->whereNull('revoked_at')->update(['revoked_at' => now()]);
 
         AuditLog::record($resend ? 'familia.pin_resent' : 'familia.pin_issued', [
             'user_id' => $actor->id,

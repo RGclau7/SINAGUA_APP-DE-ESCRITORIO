@@ -6,6 +6,7 @@ use App\Http\Controllers\Api\V1\AjustesController;
 use App\Http\Controllers\Api\V1\AuditLogController;
 use App\Http\Controllers\Api\V1\AutorizacionesController;
 use App\Http\Controllers\Api\V1\AuthController;
+use App\Http\Controllers\Api\V1\FamiliaAppController;
 use App\Http\Controllers\Api\V1\CobradoresController;
 use App\Http\Controllers\Api\V1\CobranzaController;
 use App\Http\Controllers\Api\V1\CuotasController;
@@ -29,6 +30,12 @@ Route::get('/health', HealthController::class)->name('health');
 Route::post('/auth/login', [AuthController::class, 'login'])->middleware('throttle:login')->name('auth.login');
 
 // Primer acceso de una cuenta dada de alta por correo (PIN + contraseña + foto).
+// App móvil de las familias: entran solo con el PIN que les llegó por correo.
+Route::post('/app/entrar', [FamiliaAppController::class, 'entrar'])->middleware('throttle:familia-pin')->name('app.entrar');
+Route::middleware('familia')->group(function () {
+    Route::get('/app/yo', [FamiliaAppController::class, 'yo'])->name('app.yo');
+    Route::post('/app/salir', [FamiliaAppController::class, 'salir'])->name('app.salir');
+});
 Route::post('/activation', ActivationController::class)->middleware('throttle:pin')->name('activation');
 
 // auth:api = middleware JWT (App\Auth\Jwt\JwtGuard); active = el usuario sigue activo.

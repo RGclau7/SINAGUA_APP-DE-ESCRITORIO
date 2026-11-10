@@ -104,6 +104,11 @@ class AppServiceProvider extends ServiceProvider
         // Freno general por IP para el login (el bloqueo por cuenta está en LoginService).
         RateLimiter::for('login', fn (Request $request) => Limit::perMinute(30)->by($request->ip()));
         // PIN de seguridad, PIN de activación y códigos: además del bloqueo por intentos de cada uno.
+        // App móvil: la familia entra solo con su PIN de 6 números, así que el límite es estricto.
+        RateLimiter::for('familia-pin', fn (Request $request) => [
+            Limit::perMinute(5)->by('familia-pin:m:'.$request->ip()),
+            Limit::perHour(20)->by('familia-pin:h:'.$request->ip()),
+        ]);
         RateLimiter::for('pin', fn (Request $request) => Limit::perMinute(10)->by($request->user()?->id ?: $request->ip()));
     }
 }
