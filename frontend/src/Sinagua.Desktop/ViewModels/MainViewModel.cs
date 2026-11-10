@@ -109,8 +109,9 @@ public partial class MainViewModel : ViewModelBase
                 new GastosViewModel(_gastos, _voider, s, _connection, _sync, _api)),
             ModuleViewModel.EntregasKey when _entregas is not null => new EntregasViewModel(_entregas, _voider, s, _connection, _sync),
             _ => null,
-        });
+        }, _ajustes, _sync);
         CurrentPage = shell;
+        _ = shell.StartGuideAsync();
         _ = _connection.SyncNowCommand.ExecuteAsync(null);
     }
 

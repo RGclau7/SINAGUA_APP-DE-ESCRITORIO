@@ -40,6 +40,19 @@ public class FamiliaRowViewModel(FamiliaRow row) : PadronRowViewModel(row.Famili
 
     /// <summary>Familias de antes, sin correo: todavía no pueden recibir su PIN para la app.</summary>
     public bool HasNoEmail => string.IsNullOrWhiteSpace(Familia.Email) && Familia.IsActive;
+
+    /// <summary>Cómo va con sus pagos (solo las familias activas).</summary>
+    public EstadoPago Pago { get; } = row.Pago ?? EstadoPago.AlDia;
+
+    public string PagoLabel => Pago.Label;
+
+    public string PagoTip => Pago.Tip;
+
+    public bool IsAlDia => Familia.IsActive && Pago.Kind == EstadoPagoKind.AlDia;
+
+    public bool IsPorPagar => Familia.IsActive && Pago.Kind == EstadoPagoKind.PorPagar;
+
+    public bool IsAtrasada => Familia.IsActive && Pago.Kind == EstadoPagoKind.Atrasada;
 }
 
 /// <summary>El titular de la familia que se registra: quien paga el agua.</summary>

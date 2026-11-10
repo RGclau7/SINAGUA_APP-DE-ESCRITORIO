@@ -5,6 +5,26 @@
              x:Class="Sinagua.Desktop.Views.ShellView"
              x:DataType="vm:ShellViewModel">
 
+    <UserControl.Styles>
+        <!-- La guía de primera vez bloquea el menú hasta que se dice cómo se cobra. -->
+        <Style Selector="ListBox.nav > ListBoxItem" x:DataType="vm:ModuleViewModel">
+            <Setter Property="IsEnabled" Value="{Binding !IsLocked}" />
+        </Style>
+        <Style Selector="ListBox.nav > ListBoxItem:disabled">
+            <Setter Property="Opacity" Value="0.4" />
+        </Style>
+        <Style Selector="Border.guideballoon">
+            <Setter Property="Background" Value="{DynamicResource Surface}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource Accent}" />
+            <Setter Property="BorderThickness" Value="2" />
+            <Setter Property="CornerRadius" Value="12" />
+            <Setter Property="Padding" Value="18,16" />
+            <Setter Property="Width" Value="330" />
+            <Setter Property="BoxShadow" Value="0 8 24 0 #33000000" />
+        </Style>
+    </UserControl.Styles>
+
+    <Panel>
     <Grid ColumnDefinitions="Auto,*">
         <!-- Barra lateral -->
         <Border Classes="sidebar" Classes.collapsed="{Binding IsSidebarCollapsed}" Width="{Binding SidebarWidth}"
@@ -21,7 +41,7 @@
                 </StackPanel>
 
                 <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
-                    <ListBox Classes="nav" ItemsSource="{Binding MenuModules}" SelectedItem="{Binding MenuSelection}">
+                    <ListBox Name="NavList" Classes="nav" ItemsSource="{Binding MenuModules}" SelectedItem="{Binding MenuSelection}">
                         <ListBox.ItemTemplate>
                             <DataTemplate x:DataType="vm:ModuleViewModel">
                                 <StackPanel Orientation="Horizontal" Spacing="12" ToolTip.Tip="{Binding Title}">
@@ -53,7 +73,7 @@
         </Border>
 
         <!-- Contenido -->
-        <Grid Grid.Column="1" RowDefinitions="Auto,*">
+        <Grid Grid.Column="1" RowDefinitions="Auto,Auto,*">
             <!-- Barra superior -->
             <Border Padding="28,16" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1" Background="{DynamicResource Surface}">
                 <Grid ColumnDefinitions="Auto,*,Auto">
@@ -80,7 +100,7 @@
                             <PathIcon Data="{StaticResource IconSync}" Width="16" Height="16" />
                         </Button>
                         <!-- Alertas: campanita con el número de cosas por revisar -->
-                        <Button Classes="outline icon" Command="{Binding OpenAlertasCommand}" IsVisible="{Binding HasBell}"
+                        <Button Name="BellButton" Classes="outline icon" Command="{Binding OpenAlertasCommand}" IsVisible="{Binding HasBell}" IsEnabled="{Binding IsBellEnabled}"
                                 ToolTip.Tip="{Binding AlertTip}" AutomationProperties.Name="{Binding AlertTip}">
                             <Panel>
                                 <PathIcon Data="{StaticResource IconBell}" Width="16" Height="16" />
@@ -89,15 +109,60 @@
                                 </Border>
                             </Panel>
                         </Button>
+                        <!-- Ayuda: vuelve a abrir la guía de primera vez -->
+                        <Button Name="HelpButton" Classes="outline icon" Command="{Binding Guide.RestartCommand}"
+                                ToolTip.Tip="Ver la guía" AutomationProperties.Name="Ver la guía">
+                            <PathIcon Data="{StaticResource IconHelp}" Width="16" Height="16" />
+                        </Button>
                         <views:ThemeSwitcher DataContext="{Binding Theme}" />
                     </StackPanel>
                 </Grid>
             </Border>
 
             <!-- Cada pantalla maneja su propio desplazamiento (las tablas tienen el suyo y el botón "+" queda fijo). -->
-            <ContentControl Grid.Row="1" Content="{Binding CurrentContent}" ClipToBounds="True" ZIndex="1" />
+            <!-- Paso 1 de la guía (obligatorio): decir cómo se cobra -->
+            <Border Grid.Row="1" IsVisible="{Binding Guide.IsSetup}" Background="{DynamicResource AccentSoft}"
+                    BorderBrush="{DynamicResource Accent}" BorderThickness="0,0,0,1" Padding="28,14">
+                <Grid ColumnDefinitions="Auto,*">
+                    <Border Width="34" Height="34" CornerRadius="17" Background="{DynamicResource Accent}" VerticalAlignment="Top">
+                        <TextBlock Text="1" FontWeight="Bold" Foreground="{DynamicResource OnAccent}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Border>
+                    <StackPanel Grid.Column="1" Margin="14,0,0,0" Spacing="2">
+                        <TextBlock Text="Bienvenido. Antes de empezar, diga cómo se cobra en su comunidad" FontWeight="SemiBold" FontSize="15" TextWrapping="Wrap" />
+                        <TextBlock Classes="muted" TextWrapping="Wrap"
+                                   Text="Ponga la cuota de cada paquete y los días de pago, y pulse Guardar. Esto es obligatorio y queda guardado aquí, en Cómo se cobra. Después se abre el resto del menú y la guía le enseña cada herramienta." />
+                    </StackPanel>
+                </Grid>
+            </Border>
+
+            <ContentControl Grid.Row="2" Content="{Binding CurrentContent}" ClipToBounds="True" ZIndex="1" />
 
         </Grid>
     </Grid>
+
+    <!-- Recorrido de la guía: un aro sobre lo que hay que pulsar y un globo con la explicación.
+         El lienzo no tiene fondo, así que los clics pasan a la pantalla de abajo. -->
+    <Canvas Name="GuideLayer" IsVisible="{Binding Guide.IsTour}">
+        <Border Name="GuideRing" BorderBrush="{DynamicResource Accent}" BorderThickness="3" CornerRadius="10" IsHitTestVisible="False" />
+        <Path Name="GuideArrow" Fill="{DynamicResource Accent}" IsHitTestVisible="False" />
+        <Border Name="GuideBalloon" Classes="guideballoon">
+            <StackPanel Spacing="10">
+                <Grid ColumnDefinitions="*,Auto">
+                    <TextBlock Classes="muted small" Text="{Binding Guide.StepLabel}" VerticalAlignment="Center" />
+                    <Button Grid.Column="1" Classes="ghost" Content="Saltar guía" Command="{Binding Guide.FinishCommand}" Padding="8,2" />
+                </Grid>
+                <TextBlock Classes="h2" FontSize="17" Text="{Binding Guide.Current.Title}" TextWrapping="Wrap" />
+                <TextBlock Text="{Binding Guide.Current.Text}" TextWrapping="Wrap" />
+                <Border Classes="okbox" IsVisible="{Binding Guide.Instruction, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                    <TextBlock Text="{Binding Guide.Instruction}" TextWrapping="Wrap" FontWeight="SemiBold" />
+                </Border>
+                <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
+                    <Button Classes="outline" Content="Atrás" Command="{Binding Guide.BackCommand}" IsVisible="{Binding !Guide.IsFirst}" />
+                    <Button Classes="primary" Content="{Binding Guide.NextLabel}" Command="{Binding Guide.NextCommand}" IsEnabled="{Binding Guide.CanGoNext}" />
+                </StackPanel>
+            </StackPanel>
+        </Border>
+    </Canvas>
+    </Panel>
 
 </UserControl>

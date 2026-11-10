@@ -52,9 +52,66 @@ public class ScreenshotTests
         await connection.SyncNowCommand.ExecuteAsync(null);
         Dispatcher.UIThread.RunJobs();
         var shell = Assert.IsType<ShellViewModel>(vm.CurrentPage);
+        var session = shell.Session;
+
+        // Guía de primera vez: mientras no se dice cómo se cobra, solo se abre «Cómo se cobra».
+        await Task.Delay(200);
+        Dispatcher.UIThread.RunJobs();
+        Assert.True(shell.Guide.IsSetup);
+        Assert.Equal(ModuleViewModel.CuotasKey, shell.SelectedModule.Title);
+        Assert.True(shell.Modules.First(m => m.Title == ModuleViewModel.PadronKey).IsLocked);
+        Assert.False(shell.IsBellEnabled);
+        Save(window, $"guia-paso1-{suffix}");
+
+        // Al guardar las cuotas de los paquetes se abre el menú y empieza el recorrido con globos.
+        var ajustesDir = new Sinagua.Core.Comunidad.AjustesDirectory(db);
+        await using (var ctx = db.CreateDbContext())
+        {
+            // En la app real, los ajustes llegan con la primera sincronización.
+            if (!ctx.Ajustes.Any())
+            {
+                ctx.Ajustes.Add(new Sinagua.Core.Comunidad.LocalAjustes { Id = session.CommunityId!.Value });
+                await ctx.SaveChangesAsync();
+            }
+        }
+
+        var ajustes = await ajustesDir.GetAsync();
+        Assert.True((await ajustesDir.UpdatePaquetesAsync(session, [.. ajustes.Paquetes.Select(p => p with { CuotaCents = 15000L * p.Familias })])).Success);
+        await shell.Guide.CheckSetupAsync();
+        Dispatcher.UIThread.RunJobs();
+        Assert.True(shell.Guide.IsTour);
+        Assert.False(shell.Modules.First(m => m.Title == ModuleViewModel.PadronKey).IsLocked);
+        Assert.False(shell.Guide.CanGoNext);
+        await Task.Delay(200);
+        Save(window, $"guia-globo-inicio-{suffix}");
+
+        // El globo pide hacer clic en el menú; al hacerlo, ya se puede seguir.
+        shell.MenuSelection = shell.MenuModules.First(m => m.Title == ModuleViewModel.HomeKey);
+        Assert.True(shell.Guide.CanGoNext);
+        shell.Guide.NextCommand.Execute(null);
+        Assert.Equal(ModuleViewModel.PadronKey, shell.Guide.Current.Target);
+        await Task.Delay(200);
+        Save(window, $"guia-globo-registro-{suffix}");
+        shell.MenuSelection = shell.MenuModules.First(m => m.Title == ModuleViewModel.PadronKey);
+        await Task.Delay(200);
+        Save(window, $"guia-globo-registro-listo-{suffix}");
+        while (!shell.Guide.IsLast)
+        {
+            shell.Guide.NextCommand.Execute(null);
+            if (!shell.Guide.CanGoNext)
+            {
+                // Hace clic donde señala el globo (la campanita abre Alertas).
+                var target = shell.Guide.Current.Target == GuideViewModel.BellTarget ? ModuleViewModel.AlertasKey : shell.Guide.Current.Target;
+                shell.SelectedModule = shell.Modules.First(m => m.Title == target);
+            }
+        }
+
+        await Task.Delay(200);
+        Save(window, $"guia-final-{suffix}");
+        shell.Guide.NextCommand.Execute(null);
+        Assert.False(shell.Guide.IsTour);
         Save(window, $"menu-{suffix}");
 
-        var session = shell.Session;
         await directory.CreateAsync(session, new PersonForm("Juan", "Pérez", "Gómez", "4151234567", "Calle del Pozo 1, San Isidro"), "juan@sanisidro.mx", "cobrador", "clave-segura-123");
         await directory.CreateAsync(session, new PersonForm("María", "López", "", "4151234567", "Calle del Pozo 1, San Isidro"), "maria@sanisidro.mx", "administrador", "clave-segura-123");
         var rosa = (await directory.CreateAsync(session, new PersonForm("Rosa", "Hernández", "", "4151234567", "Calle del Pozo 1, San Isidro"), "rosa@sanisidro.mx", "cobrador", "clave-segura-123")).User!;
@@ -259,6 +316,14 @@ public class ScreenshotTests
         Dispatcher.UIThread.RunJobs();
         Save(window, $"cobranza-deben-{suffix}");
         cobranza.Cobrar.IsTodos = true;
+        // Registro: cada familia con su estado de pago (al día, por pagar o debe).
+        shell.SelectedModule = shell.Modules.First(m => m.Title == ModuleViewModel.PadronKey);
+        padron.IsFamilias = true;
+        await padron.RefreshAsync();
+        Dispatcher.UIThread.RunJobs();
+        Assert.Contains(padron.Familias.Rows, r => r.IsAlDia || r.IsPorPagar || r.IsAtrasada);
+        Save(window, $"registro-estado-{suffix}");
+
         shell.SelectedModule = shell.Modules.First(m => m.Title == ModuleViewModel.HomeKey);
         var home = Assert.IsType<HomeViewModel>(shell.CurrentContent);
         await home.RefreshAsync();

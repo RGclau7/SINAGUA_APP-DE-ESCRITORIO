@@ -20,7 +20,7 @@
                 <Grid RowDefinitions="Auto,*,Auto">
                     <Border Background="{DynamicResource SurfaceAlt}" Padding="28,10" CornerRadius="8,8,0,0"
                             BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1">
-                        <Grid ColumnDefinitions="*,200,*,180">
+                        <Grid ColumnDefinitions="*,200,*,220">
                             <TextBlock Classes="label" Text="FAMILIA" />
                             <TextBlock Grid.Column="1" Classes="label" Text="PAQUETE" />
                             <TextBlock Grid.Column="2" Classes="label" Text="DOMICILIO" />
@@ -32,7 +32,7 @@
                         <ListBox Classes="rows" ItemsSource="{Binding Rows}" SelectedItem="{Binding Selected}" Margin="8">
                             <ListBox.ItemTemplate>
                                 <DataTemplate x:DataType="vm:FamiliaRowViewModel">
-                                    <Grid ColumnDefinitions="Auto,*,200,*,180">
+                                    <Grid ColumnDefinitions="Auto,*,200,*,220">
                                         <Border Classes="avatar" Margin="0,0,12,0">
                                             <TextBlock Text="{Binding Initials}" />
                                         </Border>
@@ -43,6 +43,16 @@
                                         <TextBlock Grid.Column="2" Text="{Binding PaqueteLabel}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,0,12,0" />
                                         <TextBlock Grid.Column="3" Text="{Binding ViviendaLabel}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,0,12,0" />
                                         <WrapPanel Grid.Column="4" VerticalAlignment="Center">
+                                            <!-- Cómo va con sus pagos -->
+                                            <Border Classes="pill success" IsVisible="{Binding IsAlDia}" Margin="0,2,6,2" ToolTip.Tip="{Binding PagoTip}">
+                                                <TextBlock Text="{Binding PagoLabel}" />
+                                            </Border>
+                                            <Border Classes="pill warning" IsVisible="{Binding IsPorPagar}" Margin="0,2,6,2" ToolTip.Tip="{Binding PagoTip}">
+                                                <TextBlock Text="{Binding PagoLabel}" />
+                                            </Border>
+                                            <Border Classes="pill danger" IsVisible="{Binding IsAtrasada}" Margin="0,2,6,2" ToolTip.Tip="{Binding PagoTip}">
+                                                <TextBlock Text="{Binding PagoLabel}" />
+                                            </Border>
                                             <Border Classes="pill" Classes.success="{Binding IsActive}" IsVisible="{Binding !IsActive}" Margin="0,2,6,2">
                                                 <TextBlock Text="{Binding ActiveLabel}" />
                                             </Border>

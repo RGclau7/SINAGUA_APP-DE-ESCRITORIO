@@ -160,6 +160,12 @@ public record AjustesResult(bool Success, string? Error = null)
 /// <summary>Lee y cambia (el administrador) los ajustes de cobro, también sin conexión.</summary>
 public class AjustesDirectory(IDbContextFactory<SinaguaDbContext> dbFactory)
 {
+    /// <summary>
+    /// Todavía no se dice cómo se cobra: no hay días de pago o algún paquete activo no tiene cuota.
+    /// Mientras sea así, la guía de primera vez no deja usar lo demás.
+    /// </summary>
+    public static bool NeedsSetup(LocalAjustes a) => a.DiasPago.Count == 0 || a.Paquetes.Any(p => p.Activo && p.CuotaCents is null);
+
     public async Task<LocalAjustes> GetAsync(CancellationToken ct = default)
     {
         await using var db = await dbFactory.CreateDbContextAsync(ct);

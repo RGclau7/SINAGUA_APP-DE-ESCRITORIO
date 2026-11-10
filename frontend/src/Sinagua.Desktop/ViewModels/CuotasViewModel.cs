@@ -1126,7 +1126,7 @@ public partial class AjustesViewModel : CuotasPageViewModel
         FormAdelanto = Math.Clamp(a.MesesAdelanto, 0, 12);
         FormTope = a.TopeEgresoCents is { } t ? (t / 100m).ToString("0.##", System.Globalization.CultureInfo.InvariantCulture) : "";
         Summary = Sinagua.Core.Comunidad.AjustesDirectory.Describe(a);
-        NeedsSetup = a.DiasPago.Count == 0 || a.Paquetes.Any(p => p.Activo && p.CuotaCents is null);
+        NeedsSetup = Sinagua.Core.Comunidad.AjustesDirectory.NeedsSetup(a);
         Paquetes.Clear();
         foreach (var p in a.Paquetes)
         {

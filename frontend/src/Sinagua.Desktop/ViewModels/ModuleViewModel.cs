@@ -1,13 +1,18 @@
 using System.Collections.Generic;
 using Avalonia.Media;
+using CommunityToolkit.Mvvm.ComponentModel;
 
 namespace Sinagua.Desktop.ViewModels;
 
 /// <summary>Entrada del menú. Los módulos que aún no existen muestran su descripción.</summary>
-public class ModuleViewModel(string title, string milestone, string description, string icon, params string[] panels) : ViewModelBase
+public partial class ModuleViewModel(string title, string milestone, string description, string icon, params string[] panels) : ViewModelBase
 {
     /// <summary>Si sale en el menú lateral (Alertas se abre con la campanita de arriba).</summary>
     public bool InMenu { get; init; } = true;
+
+    /// <summary>Bloqueado por la guía de primera vez hasta que se diga cómo se cobra.</summary>
+    [ObservableProperty]
+    private bool _isLocked;
 
     public const string UsersKey = "Usuarios y permisos";
 

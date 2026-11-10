@@ -6,6 +6,8 @@ using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Sinagua.Core.Auth;
+using Sinagua.Core.Comunidad;
+using Sinagua.Core.Sync;
 
 namespace Sinagua.Desktop.ViewModels;
 
@@ -43,7 +45,8 @@ public partial class ShellViewModel : ViewModelBase
     private ModuleViewModel _selectedModule;
 
     public ShellViewModel(UserSession session, ConnectionStatusViewModel connection, AuthService auth,
-        ThemeViewModel theme, PreferencesStore preferences, Func<string, UserSession, ViewModelBase?>? pages = null)
+        ThemeViewModel theme, PreferencesStore preferences, Func<string, UserSession, ViewModelBase?>? pages = null,
+        AjustesDirectory? ajustes = null, SyncService? sync = null)
     {
         _preferences = preferences;
         _sidebarChosen = preferences.Load().SidebarCollapsed;
@@ -58,6 +61,25 @@ public partial class ShellViewModel : ViewModelBase
         _selectedModule = Modules[0];
         AlertasModule = Modules.FirstOrDefault(m => m.Title == ModuleViewModel.AlertasKey);
 
+        // Guía de primera vez: primero cómo se cobra; luego, globos por cada herramienta.
+        Guide = new GuideViewModel(Modules, ajustes, session, preferences, sync);
+        Guide.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(GuideViewModel.Phase))
+            {
+                ApplyLocks();
+            }
+        };
+        Guide.NavigationRequested += (_, key) => _ = NavigateAsync(key, page =>
+        {
+            if (page is CuotasViewModel cuotas)
+            {
+                cuotas.IsAjustes = true;
+            }
+
+            return Task.CompletedTask;
+        });
+
         // La campanita muestra cuántas alertas hay sin tener que abrir la pantalla.
         if (AlertasModule is not null && Page(AlertasModule.Title) is AlertasViewModel alertas)
         {
@@ -71,6 +93,26 @@ public partial class ShellViewModel : ViewModelBase
         }
     }
 
+    public GuideViewModel Guide { get; }
+
+    /// <summary>Mientras falta decir cómo se cobra, la campanita también espera.</summary>
+    public bool IsBellEnabled => !Guide.IsSetup;
+
+    private void ApplyLocks()
+    {
+        foreach (var m in Modules)
+        {
+            m.IsLocked = Guide.IsSetup && m.Title != ModuleViewModel.CuotasKey;
+        }
+
+        OnPropertyChanged(nameof(IsBellEnabled));
+    }
+
+    partial void OnSelectedModuleChanged(ModuleViewModel value) => Guide.OnModuleSelected(value.Title);
+
+    /// <summary>Arranca la guía (al entrar).</summary>
+    public Task StartGuideAsync() => Guide.StartAsync();
+
     /// <summary>Lo que se ve en el menú lateral (sin Alertas, que va en la campanita).</summary>
     public ObservableCollection<ModuleViewModel> MenuModules { get; }
 
@@ -80,9 +122,14 @@ public partial class ShellViewModel : ViewModelBase
         get => MenuModules.Contains(SelectedModule) ? SelectedModule : null;
         set
         {
-            if (value is not null)
+            if (value is not null && !value.IsLocked)
             {
                 SelectedModule = value;
+            }
+            else
+            {
+                // Una entrada bloqueada por la guía no se abre: la selección vuelve a la de antes.
+                OnPropertyChanged();
             }
         }
     }
@@ -107,7 +154,7 @@ public partial class ShellViewModel : ViewModelBase
     [RelayCommand]
     private void OpenAlertas()
     {
-        if (AlertasModule is not null)
+        if (AlertasModule is not null && !AlertasModule.IsLocked)
         {
             SelectedModule = AlertasModule;
         }
@@ -119,6 +166,18 @@ public partial class ShellViewModel : ViewModelBase
         {
             page = _pages?.Invoke(title, Session);
             _pageCache[title] = page;
+
+            // Al guardar «Cómo se cobra» se abre el resto del menú y empieza el recorrido.
+            if (page is CuotasViewModel cuotas)
+            {
+                cuotas.Ajustes.PropertyChanged += (_, e) =>
+                {
+                    if (e.PropertyName == nameof(AjustesViewModel.NeedsSetup))
+                    {
+                        _ = Guide.CheckSetupAsync();
+                    }
+                };
+            }
         }
 
         return page;
@@ -191,7 +250,7 @@ public partial class ShellViewModel : ViewModelBase
     /// <summary>Lleva a otro módulo (desde los botones de Inicio) y, si se pide, hace algo ahí.</summary>
     public async Task NavigateAsync(string key, Func<ViewModelBase, Task>? then = null)
     {
-        if (Modules.FirstOrDefault(m => m.Title == key) is not { } module)
+        if (Modules.FirstOrDefault(m => m.Title == key) is not { } module || module.IsLocked)
         {
             return;
         }

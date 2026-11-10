@@ -8,7 +8,8 @@ namespace Sinagua.Desktop;
 public class PreferencesStore(string? path)
 {
     /// <param name="SidebarCollapsed">null mientras el usuario no haya elegido.</param>
-    public record Preferences(string Theme = "Light", bool? SidebarCollapsed = null);
+    /// <param name="GuidesDone">Quién ya vio la guía de primera vez, como "usuario:comunidad".</param>
+    public record Preferences(string Theme = "Light", bool? SidebarCollapsed = null, string[]? GuidesDone = null);
 
     /// <summary>Sin archivo (pruebas): no se guarda nada.</summary>
     public static PreferencesStore InMemory() => new(null);

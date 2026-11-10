@@ -25,7 +25,47 @@ public enum RowState
 
 public record ViviendaRow(LocalVivienda Vivienda, IReadOnlyList<string> Familias, RowState State, string? Message);
 
-public record FamiliaRow(LocalFamilia Familia, string ViviendaLabel, string? HeadName, int Members, RowState State, string? Message, string? PaqueteLabel = null);
+public record FamiliaRow(LocalFamilia Familia, string ViviendaLabel, string? HeadName, int Members, RowState State, string? Message, string? PaqueteLabel = null,
+    EstadoPago? Pago = null);
+
+/// <summary>Cómo va una familia con sus pagos.</summary>
+public enum EstadoPagoKind
+{
+    /// <summary>No debe nada.</summary>
+    AlDia,
+
+    /// <summary>Solo debe el periodo en curso (todavía a tiempo).</summary>
+    PorPagar,
+
+    /// <summary>Debe periodos pasados o multas.</summary>
+    Atrasada,
+}
+
+/// <summary>
+/// Lo que debe una familia: cuánto, cuántos cargos de periodos pasados (o multas) y cuántos del periodo
+/// en curso. Un periodo se paga en su mes; desde el mes siguiente ya está atrasado.
+/// </summary>
+public record EstadoPago(long DebeCents, int Atrasados, int DelPeriodo)
+{
+    public static readonly EstadoPago AlDia = new(0, 0, 0);
+
+    public EstadoPagoKind Kind => Atrasados > 0 ? EstadoPagoKind.Atrasada : DelPeriodo > 0 ? EstadoPagoKind.PorPagar : EstadoPagoKind.AlDia;
+
+    /// <summary>"Al día", "Por pagar $150.00" o "Debe 2 · $350.00".</summary>
+    public string Label => Kind switch
+    {
+        EstadoPagoKind.Atrasada => $"Debe {PadronDirectory.Money(DebeCents)}",
+        EstadoPagoKind.PorPagar => $"Por pagar {PadronDirectory.Money(DebeCents)}",
+        _ => "Al día",
+    };
+
+    public string Tip => Kind switch
+    {
+        EstadoPagoKind.Atrasada => Atrasados == 1 ? "Tiene 1 pago atrasado (cuota o multa)." : $"Tiene {Atrasados} pagos atrasados (cuotas o multas).",
+        EstadoPagoKind.PorPagar => "Le falta pagar el periodo en curso; todavía está a tiempo.",
+        _ => "No debe nada.",
+    };
+}
 
 public record HabitanteRow(LocalHabitante Habitante, string FamiliaName, string ViviendaLabel, bool IsHead, RowState State, string? Message);
 
@@ -103,10 +143,12 @@ public class PadronDirectory(IDbContextFactory<SinaguaDbContext> dbFactory, IDeb
 
     // ---- Consultas -----------------------------------------------------------------------
 
-    public async Task<PadronPage<FamiliaRow>> ListFamiliasAsync(UserSession session, string? search = null, PadronStatus status = PadronStatus.Active, int page = 1, CancellationToken ct = default)
+    public async Task<PadronPage<FamiliaRow>> ListFamiliasAsync(UserSession session, string? search = null, PadronStatus status = PadronStatus.Active, int page = 1,
+        CancellationToken ct = default, DateTime? today = null)
     {
         EnsureAdmin(session);
         await using var db = await dbFactory.CreateDbContextAsync(ct);
+        var estados = await EstadosDePagoAsync(db, today ?? DateTime.Today, ct);
         var viviendas = await db.Set<LocalVivienda>().AsNoTracking().ToDictionaryAsync(v => v.Id, ct);
         var habitantes = await db.Set<LocalHabitante>().AsNoTracking().ToListAsync(ct);
         var byFamilia = habitantes.ToLookup(h => h.FamiliaId);
@@ -129,7 +171,23 @@ public class PadronDirectory(IDbContextFactory<SinaguaDbContext> dbFactory, IDeb
             viviendas.TryGetValue(f.ViviendaId, out var v) ? v.Label : "",
             f.HeadId is { } head && names.TryGetValue(head, out var headName) ? headName : null,
             byFamilia[f.Id].Count(h => h.IsActive),
-            state, message, PaqueteOf(f.ViviendaId)), ct);
+            state, message, PaqueteOf(f.ViviendaId), estados.GetValueOrDefault(f.Id, EstadoPago.AlDia)), ct);
+    }
+
+    /// <summary>Estado de pago de cada familia: cargos sin anular y sin pago, atrasados o del periodo en curso.</summary>
+    public static async Task<Dictionary<Guid, EstadoPago>> EstadosDePagoAsync(SinaguaDbContext db, DateTime today, CancellationToken ct = default)
+    {
+        var paid = await Cobranza.CobranzaDirectory.PaidFoliosAsync(db, ct);
+        var current = today.Year * 12 + today.Month;
+        return (await db.Cargos.AsNoTracking().Where(c => c.VoidedAt == null).ToListAsync(ct))
+            .Where(c => !paid.ContainsKey(c.Id))
+            .GroupBy(c => c.FamiliaId)
+            .ToDictionary(g => g.Key, g =>
+            {
+                var atrasados = g.Count(c => c.IsMulta || c.Year * 12 + c.Month < current);
+                var delPeriodo = g.Count(c => !c.IsMulta && c.Year * 12 + c.Month == current);
+                return new EstadoPago(g.Sum(c => c.AmountCents), atrasados, delPeriodo);
+            });
     }
 
     public async Task<PadronPage<HabitanteRow>> ListHabitantesAsync(UserSession session, string? search = null, PadronStatus status = PadronStatus.Active, int page = 1, CancellationToken ct = default)
