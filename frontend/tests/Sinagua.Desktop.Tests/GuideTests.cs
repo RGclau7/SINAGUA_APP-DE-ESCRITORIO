@@ -1,3 +1,4 @@
+using Avalonia.Headless.XUnit;
 using Sinagua.Core.Auth;
 using Sinagua.Core.Comunidad;
 using Sinagua.Core.Padron;
@@ -26,7 +27,7 @@ public class GuideTests
         await ctx.SaveChangesAsync();
     }
 
-    [Fact]
+    [AvaloniaFact]
     public async Task Admin_without_payment_rules_must_set_them_first()
     {
         using var db = new TestDb();
@@ -48,7 +49,7 @@ public class GuideTests
         Assert.Equal(GuidePhase.Tour, guide.Phase);
     }
 
-    [Fact]
+    [AvaloniaFact]
     public async Task Tour_waits_for_the_click_where_the_balloon_points()
     {
         using var db = new TestDb();
@@ -57,17 +58,20 @@ public class GuideTests
         await guide.StartAsync();
 
         Assert.Equal(GuidePhase.Tour, guide.Phase);
+        // Inicio ya está abierto al entrar: no hace falta volver a darle clic.
         Assert.Equal(ModuleViewModel.HomeKey, guide.Current.Target);
-        Assert.False(guide.CanGoNext);
-        Assert.Contains("«Inicio»", guide.Instruction);
-
-        guide.OnModuleSelected(ModuleViewModel.CobranzaKey);
-        Assert.False(guide.CanGoNext);
-        guide.OnModuleSelected(ModuleViewModel.HomeKey);
         Assert.True(guide.CanGoNext);
 
         guide.NextCommand.Execute(null);
         Assert.Equal(ModuleViewModel.PadronKey, guide.Current.Target);
+        Assert.False(guide.CanGoNext);
+        Assert.Contains("«Registro»", guide.Instruction);
+        guide.OnModuleSelected(ModuleViewModel.CobranzaKey);
+        Assert.False(guide.CanGoNext);
+        guide.OnModuleSelected(ModuleViewModel.PadronKey);
+        Assert.True(guide.CanGoNext);
+
+        guide.NextCommand.Execute(null);
         Assert.False(guide.CanGoNext);
 
         // El último paso señala el botón de ayuda y no pide clic.
@@ -78,7 +82,7 @@ public class GuideTests
         Assert.Equal(GuidePhase.Off, guide.Phase);
     }
 
-    [Fact]
+    [AvaloniaFact]
     public async Task Tour_is_seen_once_per_account_and_community()
     {
         using var db = new TestDb();
@@ -105,7 +109,7 @@ public class GuideTests
         }
     }
 
-    [Fact]
+    [AvaloniaFact]
     public async Task Cobrador_is_not_blocked_and_sees_only_their_tools()
     {
         using var db = new TestDb();
@@ -119,7 +123,7 @@ public class GuideTests
         Assert.Contains(guide.Steps, s => s.Target == ModuleViewModel.CobranzaKey);
     }
 
-    [Fact]
+    [AvaloniaFact]
     public async Task Registro_shows_if_each_family_is_up_to_date_or_owes()
     {
         using var db = new TestDb();
@@ -143,5 +147,24 @@ public class GuideTests
         var row = new FamiliaRowViewModel(otra);
         Assert.True(row.IsPorPagar);
         Assert.False(row.IsAlDia);
+    }
+
+    [AvaloniaFact]
+    public void Superadmin_guide_reaches_the_last_step()
+    {
+        var super = Admin with { Panel = Panels.SuperAdmin, Roles = [Panels.SuperAdmin], CommunityId = null, CommunityName = null };
+        var guide = new GuideViewModel(ShellViewModel.ModulesFor(Panels.SuperAdmin), null, super, PreferencesStore.InMemory());
+
+        guide.RestartCommand.Execute(null); // botón de ayuda
+        Assert.Equal("Paso 1 de 2", guide.StepLabel);
+        Assert.Equal(ModuleViewModel.CommunitiesKey, guide.Current.Target);
+        Assert.Contains("Comparar comunidades", guide.Current.Text);
+        Assert.True(guide.CanGoNext); // Comunidades ya está abierta
+
+        guide.NextCommand.Execute(null);
+        Assert.Equal("Paso 2 de 2", guide.StepLabel);
+        Assert.Equal(GuideViewModel.HelpTarget, guide.Current.Target);
+        guide.NextCommand.Execute(null);
+        Assert.Equal(GuidePhase.Off, guide.Phase);
     }
 }

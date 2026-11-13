@@ -43,6 +43,7 @@ public partial class GuideViewModel : ViewModelBase
 
     private static readonly Dictionary<string, (string Title, string Text)> Texts = new()
     {
+        [ModuleViewModel.CommunitiesKey] = ("Comunidades", "Aquí están todas las comunidades. Haga clic en una para ver sus datos y estadísticas. Con los 3 puntos cambia el administrador o la activa y desactiva. «Comparar comunidades» las pone lado a lado."),
         [ModuleViewModel.HomeKey] = ("Inicio", "Aquí ve el mes con los días de cobro marcados y, si es administrador, cuánto dinero tiene la comunidad."),
         [ModuleViewModel.PadronKey] = ("Registro", "Aquí registra a cada familia con su titular (quien paga el agua), su paquete y su casa. En la columna Estado ve si está al día o si debe."),
         [ModuleViewModel.CuotasKey] = ("Cuotas y paquetes", "Aquí quedó guardado cómo se cobra: los días de pago, la multa y la cuota de cada paquete. Lo puede cambiar cuando quiera."),
@@ -60,6 +61,9 @@ public partial class GuideViewModel : ViewModelBase
     private readonly PreferencesStore _preferences;
     private readonly bool _hasBell;
     private bool _checking;
+
+    /// <summary>La pantalla abierta ahora (al entrar, la primera del menú).</summary>
+    private string? _open;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsSetup), nameof(IsTour))]
@@ -81,6 +85,7 @@ public partial class GuideViewModel : ViewModelBase
         _session = session;
         _preferences = preferences;
         var list = modules.ToList();
+        _open = list.FirstOrDefault()?.Title;
         _hasBell = list.Any(m => m.Title == ModuleViewModel.AlertasKey);
         Steps = BuildSteps(list);
         if (sync is not null)
@@ -208,10 +213,17 @@ public partial class GuideViewModel : ViewModelBase
         Changed?.Invoke(this, EventArgs.Empty);
     }
 
+    /// <summary>Si el globo señala la pantalla que ya está abierta, no hace falta volver a darle clic.</summary>
+    private bool TargetIsOpen()
+    {
+        var target = Current.Target == BellTarget ? ModuleViewModel.AlertasKey : Current.Target;
+        return target == _open;
+    }
+
     private void StartTour()
     {
         Index = 0;
-        Visited = false;
+        Visited = TargetIsOpen();
         Phase = GuidePhase.Tour;
         Changed?.Invoke(this, EventArgs.Empty);
     }
@@ -219,13 +231,8 @@ public partial class GuideViewModel : ViewModelBase
     /// <summary>Se abrió una pantalla: si es la que señala el globo, ya puede seguir.</summary>
     public void OnModuleSelected(string key)
     {
-        if (Phase != GuidePhase.Tour)
-        {
-            return;
-        }
-
-        var target = Current.Target == BellTarget ? ModuleViewModel.AlertasKey : Current.Target;
-        if (key == target)
+        _open = key;
+        if (Phase == GuidePhase.Tour && TargetIsOpen())
         {
             Visited = true;
         }
@@ -246,7 +253,7 @@ public partial class GuideViewModel : ViewModelBase
         }
 
         Index++;
-        Visited = false;
+        Visited = TargetIsOpen();
         Changed?.Invoke(this, EventArgs.Empty);
     }
 
