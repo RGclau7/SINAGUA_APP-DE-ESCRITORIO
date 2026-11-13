@@ -32,12 +32,18 @@ class FamiliaAppController extends Controller
         private readonly TiempoReal $tiempoReal,
     ) {}
 
-    /** POST /api/v1/app/entrar {pin} — entra una familia, un administrador o un cobrador. */
+    /**
+     * POST /api/v1/app/entrar {email, pin} — entra una familia, un administrador o un cobrador.
+     * Tras 5 PIN incorrectos seguidos con el mismo correo, responde 423 durante 15 minutos.
+     */
     public function entrar(Request $request): JsonResponse
     {
-        $data = $request->validate(['pin' => ['required', 'string', 'max:20']]);
+        $data = $request->validate([
+            'email' => ['required', 'email', 'max:190'],
+            'pin' => ['required', 'string', 'max:20'],
+        ]);
 
-        [$session, $token] = $this->auth->login($data['pin'], $request->ip(), $request->userAgent());
+        [$session, $token] = $this->auth->login($data['email'], $data['pin'], $request->ip(), $request->userAgent());
 
         return ApiResponse::ok([
             'token' => $token,

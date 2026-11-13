@@ -13,14 +13,16 @@ use App\Tenancy\CurrentCommunity;
 use Illuminate\Support\Str;
 
 /**
- * Entrada a la app móvil solo con un PIN de 6 números.
+ * Entrada a la app móvil con el correo y un PIN de 6 números.
  *
- * - Familias: el PIN que les llegó por correo al registrarlas en el escritorio (FamilyPins).
- * - Administrador y cobrador: su PIN de la app (StaffPins); con él solo ven y contestan reportes.
- * Ningún PIN se repite entre familias y personal, así el PIN basta para saber quién es.
+ * - Familias: el correo que dieron al registrarse y el PIN que les llegó ahí (FamilyPins).
+ * - Administrador y cobrador: su correo y su PIN de la app (StaffPins); con él solo ven y contestan reportes.
+ * Ningún PIN se repite entre familias y personal, así el PIN dice quién es y el correo lo confirma.
+ *
+ * Tras 5 PIN incorrectos seguidos con el mismo correo, ese correo queda bloqueado 15 minutos
+ * (AppLoginLock). Además, la ruta tiene un freno general por IP (throttle:familia-pin).
  *
  * El teléfono recibe un token opaco; en la base solo queda su huella SHA-256.
- * El límite de intentos lo pone la ruta (throttle:familia-pin).
  */
 class FamiliaAuth
 {
@@ -32,21 +34,36 @@ class FamiliaAuth
         private readonly CurrentCommunity $context,
         private readonly StaffPins $staffPins,
         private readonly FamilyPins $familyPins,
+        private readonly AppLoginLock $lock,
     ) {}
 
     /** @return array{0: FamiliaSession, 1: string} la sesión y el token para el teléfono */
-    public function login(string $pin, ?string $ip, ?string $userAgent): array
+    public function login(string $email, string $pin, ?string $ip, ?string $userAgent): array
     {
+        $email = (string) FamilyPins::normalizeEmail($email);
+        $this->lock->ensureNotLocked($email);
+
         $pin = (string) preg_replace('/\D/', '', $pin);
-        if (strlen($pin) !== 6) {
-            throw new ApiException('invalid_pin', 'El PIN no es correcto.', 401);
+        $familia = null;
+        $user = null;
+        if (strlen($pin) === 6) {
+            $familia = $this->findFamilia($pin);
+            if ($familia !== null && FamilyPins::normalizeEmail($familia->email) !== $email) {
+                $familia = null;
+            }
+            if ($familia === null) {
+                $user = $this->staffPins->findByPin($pin);
+                if ($user !== null && FamilyPins::normalizeEmail($user->email) !== $email) {
+                    $user = null;
+                }
+            }
         }
 
-        $familia = $this->findFamilia($pin);
-        $user = $familia === null ? $this->staffPins->findByPin($pin) : null;
         if ($familia === null && $user === null) {
-            throw new ApiException('invalid_pin', 'El PIN no es correcto.', 401);
+            $this->failed($email, $ip);
         }
+
+        $this->lock->clear($email);
 
         $community = $familia?->community ?? $user->community;
         if (! $community?->is_active) {
@@ -133,6 +150,48 @@ class FamiliaAuth
             Familia::with('community')->whereRaw('lower(email) = ?', [$email])->where('is_active', true)->get()
                 ->filter(fn (Familia $f) => (bool) $f->community?->is_active)
                 ->each(fn (Familia $f) => $this->familyPins->issue(null, $f, true));
+        });
+    }
+
+    /** PIN o correo incorrecto: cuenta el fallo y, al quinto, bloquea el correo y lo anota en la bitácora. */
+    private function failed(string $email, ?string $ip): never
+    {
+        try {
+            $left = $this->lock->fail($email);
+        } catch (ApiException $locked) {
+            $this->auditLocked($email, $ip);
+
+            throw $locked;
+        }
+
+        $message = $left === 1
+            ? 'Correo o PIN incorrecto. Te queda 1 intento antes de que se bloquee la entrada.'
+            : "Correo o PIN incorrecto. Te quedan {$left} intentos.";
+
+        throw new ApiException('invalid_pin', $message, 401, ['remaining_attempts' => $left]);
+    }
+
+    /** Si el correo es de una familia o de alguien del personal, el comité ve el bloqueo en la bitácora. */
+    private function auditLocked(string $email, ?string $ip): void
+    {
+        $data = ['ip' => $ip, 'minutes' => $this->lock->lockoutMinutes()];
+        $this->context->runAsSystem(function () use ($email, $data) {
+            Familia::whereRaw('lower(email) = ?', [$email])->where('is_active', true)->get()
+                ->each(fn (Familia $f) => AuditLog::record('familia.app_locked', [
+                    'community_id' => $f->community_id,
+                    'entity' => PadronService::FAMILIAS,
+                    'entity_id' => $f->id,
+                    'data' => ['name' => $f->name, ...$data],
+                ]));
+
+            User::whereRaw('lower(email) = ?', [$email])->whereNotNull('community_id')->get()
+                ->each(fn (User $u) => AuditLog::record('user.app_locked', [
+                    'community_id' => $u->community_id,
+                    'user_id' => $u->id,
+                    'entity' => 'users',
+                    'entity_id' => $u->id,
+                    'data' => ['name' => $u->name, ...$data],
+                ]));
         });
     }
 

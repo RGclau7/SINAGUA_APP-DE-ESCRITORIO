@@ -12,10 +12,12 @@ use App\Models\User;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Testing\TestResponse;
 use Tests\TestCase;
 
 /**
- * App móvil: la familia entra solo con el PIN que le llegó por correo al registrarla.
+ * App móvil: la familia entra con su correo y el PIN que le llegó ahí al registrarla;
+ * tras 5 PIN incorrectos seguidos con el mismo correo, la entrada se bloquea 15 minutos.
  */
 class FamiliaAppTest extends TestCase
 {
@@ -61,18 +63,23 @@ class FamiliaAppTest extends TestCase
         return $pin ?? $this->fail("No llegó ningún PIN a {$email}.");
     }
 
+    private function enter(string $pin, string $email = 'jose@correo.mx'): TestResponse
+    {
+        return $this->postJson('/api/v1/app/entrar', ['email' => $email, 'pin' => $pin]);
+    }
+
     private function wrongPin(string $pin): string
     {
         return str_pad((string) (((int) $pin + 1) % 1000000), 6, '0', STR_PAD_LEFT);
     }
 
-    public function test_family_enters_with_only_its_pin(): void
+    public function test_family_enters_with_its_email_and_pin(): void
     {
         [$id, $pin] = $this->registerFamily();
-        // El teléfono no trae comunidad: la deduce el servidor a partir del PIN.
+        // El teléfono no trae comunidad: la deduce el servidor a partir del correo y el PIN.
         $this->useCommunity(null);
 
-        $response = $this->postJson('/api/v1/app/entrar', ['pin' => $pin])
+        $response = $this->enter($pin)
             ->assertOk()
             ->assertJsonPath('data.token_type', 'Bearer')
             ->assertJsonPath('data.tipo', 'familia')
@@ -101,23 +108,83 @@ class FamiliaAppTest extends TestCase
     {
         [, $pin] = $this->registerFamily();
 
-        $this->postJson('/api/v1/app/entrar', ['pin' => $this->wrongPin($pin)])
+        $this->enter($this->wrongPin($pin))
             ->assertStatus(401)
-            ->assertJsonPath('error.code', 'invalid_pin');
-        $this->postJson('/api/v1/app/entrar', ['pin' => '123'])->assertStatus(401);
-        $this->postJson('/api/v1/app/entrar', [])->assertStatus(422);
+            ->assertJsonPath('error.code', 'invalid_pin')
+            ->assertJsonPath('error.details.remaining_attempts', 4);
+        $this->enter('123')->assertStatus(401);
+        $this->postJson('/api/v1/app/entrar', ['email' => 'jose@correo.mx'])->assertStatus(422);
+        $this->postJson('/api/v1/app/entrar', ['pin' => $pin])->assertStatus(422);
 
         $this->assertSame(0, FamiliaSession::count());
     }
 
-    public function test_too_many_attempts_are_blocked(): void
+    public function test_right_pin_with_another_email_is_rejected(): void
+    {
+        [, $pin] = $this->registerFamily();
+        $this->registerFamily('Calle Morelos 5', 'ana@correo.mx');
+
+        $this->enter($pin, 'ana@correo.mx')->assertStatus(401)->assertJsonPath('error.code', 'invalid_pin');
+        $this->enter($pin, 'nadie@correo.mx')->assertStatus(401);
+        // El correo no distingue mayúsculas ni espacios.
+        $this->enter($pin, '  JOSE@Correo.MX ')->assertOk();
+    }
+
+    public function test_five_wrong_pins_lock_that_email_for_fifteen_minutes(): void
+    {
+        [, $pin] = $this->registerFamily();
+        [, $anaPin] = $this->registerFamily('Calle Morelos 5', 'ana@correo.mx');
+
+        foreach ([4, 3, 2, 1] as $left) {
+            $this->enter($this->wrongPin($pin))->assertStatus(401)->assertJsonPath('error.details.remaining_attempts', $left);
+        }
+        $this->enter($this->wrongPin($pin))
+            ->assertStatus(423)
+            ->assertJsonPath('error.code', 'app_login_locked')
+            ->assertJsonPath('error.details.retry_after_seconds', 900);
+
+        // Bloqueado: ni con el PIN bueno entra.
+        $this->enter($pin)->assertStatus(423)->assertJsonPath('error.code', 'app_login_locked');
+        // Otra familia, con su propio correo, entra sin problema.
+        $this->enter($anaPin, 'ana@correo.mx')->assertOk();
+        // El comité lo ve en la bitácora.
+        $this->assertSame(1, AuditLog::where('action', 'familia.app_locked')->count());
+
+        $this->travel(16)->minutes();
+        $this->enter($pin)->assertOk();
+    }
+
+    public function test_right_pin_resets_the_count(): void
     {
         [, $pin] = $this->registerFamily();
 
-        for ($i = 0; $i < 5; $i++) {
-            $this->postJson('/api/v1/app/entrar', ['pin' => $this->wrongPin($pin)])->assertStatus(401);
+        for ($i = 0; $i < 4; $i++) {
+            $this->enter($this->wrongPin($pin))->assertStatus(401);
         }
-        $this->postJson('/api/v1/app/entrar', ['pin' => $pin])
+        $this->enter($pin)->assertOk();
+
+        // Empieza de nuevo: el siguiente error deja 4 intentos.
+        $this->enter($this->wrongPin($pin))->assertStatus(401)->assertJsonPath('error.details.remaining_attempts', 4);
+    }
+
+    public function test_unknown_email_is_locked_the_same_way(): void
+    {
+        // Mismas respuestas que con un correo registrado: no revela qué correos existen.
+        for ($i = 0; $i < 4; $i++) {
+            $this->enter('123456', 'nadie@correo.mx')->assertStatus(401);
+        }
+        $this->enter('123456', 'nadie@correo.mx')->assertStatus(423)->assertJsonPath('error.code', 'app_login_locked');
+    }
+
+    public function test_too_many_requests_from_one_ip_are_slowed_down(): void
+    {
+        [, $pin] = $this->registerFamily();
+
+        // Diez correos distintos desde la misma IP: el freno general por IP también actúa.
+        for ($i = 0; $i < 10; $i++) {
+            $this->enter($this->wrongPin($pin), "otro{$i}@correo.mx")->assertStatus(401);
+        }
+        $this->enter($pin)
             ->assertStatus(429)
             ->assertJsonPath('error.code', 'too_many_requests');
     }
@@ -131,7 +198,7 @@ class FamiliaAppTest extends TestCase
     public function test_logout_closes_the_session(): void
     {
         [, $pin] = $this->registerFamily();
-        $token = $this->postJson('/api/v1/app/entrar', ['pin' => $pin])->json('data.token');
+        $token = $this->enter($pin)->json('data.token');
 
         $this->withToken($token)->postJson('/api/v1/app/salir')->assertOk();
         $this->withToken($token)->getJson('/api/v1/app/yo')->assertStatus(401);
@@ -140,30 +207,30 @@ class FamiliaAppTest extends TestCase
     public function test_deactivated_family_loses_access(): void
     {
         [$id, $pin] = $this->registerFamily();
-        $token = $this->postJson('/api/v1/app/entrar', ['pin' => $pin])->json('data.token');
+        $token = $this->enter($pin)->json('data.token');
 
         Familia::whereKey($id)->update(['is_active' => false]);
 
         $this->withToken($token)->getJson('/api/v1/app/yo')->assertStatus(401);
-        $this->postJson('/api/v1/app/entrar', ['pin' => $pin])->assertStatus(401);
+        $this->enter($pin)->assertStatus(401);
     }
 
     public function test_new_pin_closes_sessions_opened_with_the_old_one(): void
     {
         [$id, $old] = $this->registerFamily();
-        $token = $this->postJson('/api/v1/app/entrar', ['pin' => $old])->json('data.token');
+        $token = $this->enter($old)->json('data.token');
 
         $this->postJson("/api/v1/padron/familias/{$id}/pin")->assertOk();
         $new = $this->lastPinSentTo('jose@correo.mx');
 
         $this->withToken($token)->getJson('/api/v1/app/yo')->assertStatus(401);
-        $this->postJson('/api/v1/app/entrar', ['pin' => $new])->assertOk()->assertJsonPath('data.familia.id', $id);
+        $this->enter($new)->assertOk()->assertJsonPath('data.familia.id', $id);
     }
 
     public function test_expired_session_stops_working(): void
     {
         [, $pin] = $this->registerFamily();
-        $token = $this->postJson('/api/v1/app/entrar', ['pin' => $pin])->json('data.token');
+        $token = $this->enter($pin)->json('data.token');
 
         $this->travel(31)->days();
 
@@ -175,7 +242,7 @@ class FamiliaAppTest extends TestCase
         [, $pin] = $this->registerFamily();
         $this->community->forceFill(['is_active' => false])->save();
 
-        $this->postJson('/api/v1/app/entrar', ['pin' => $pin])
+        $this->enter($pin)
             ->assertStatus(403)
             ->assertJsonPath('error.code', 'community_inactive');
     }

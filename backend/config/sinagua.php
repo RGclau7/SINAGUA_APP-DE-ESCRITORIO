@@ -16,10 +16,16 @@ return [
         'token_lifetime_hours' => (int) env('AUTH_TOKEN_LIFETIME_HOURS', 12),
     ],
 
-    // App móvil de las familias (entran solo con su PIN).
+    // App móvil de las familias y el personal (entran con su correo y su PIN).
     'familia_app' => [
         // Días que dura la sesión del teléfono antes de pedir el PIN otra vez.
         'session_days' => (int) env('FAMILIA_APP_SESSION_DAYS', 30),
+
+        // PIN incorrectos seguidos con el mismo correo antes de bloquear la entrada.
+        'max_attempts' => (int) env('FAMILIA_APP_MAX_ATTEMPTS', 5),
+
+        // Minutos que dura ese bloqueo.
+        'lockout_minutes' => (int) env('FAMILIA_APP_LOCKOUT_MINUTES', 15),
     ],
 
     // Chat en vivo de la app móvil: servidor de WebSocket compatible con Pusher (servicio "tiempo-real" del docker compose).

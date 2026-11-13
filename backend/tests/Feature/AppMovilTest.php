@@ -67,7 +67,7 @@ class AppMovilTest extends TestCase
         $this->postJson('/api/v1/asignaciones', ['cobrador_id' => $this->otroCobrador->id, 'vivienda_ids' => [$this->beto['vivienda']]])->assertCreated();
     }
 
-    /** @return array{vivienda: string, familia: string, pin: string} */
+    /** @return array{vivienda: string, familia: string, email: string, pin: string} */
     private function family(string $given, string $address): array
     {
         $email = strtolower($given).'@correo.mx';
@@ -86,15 +86,15 @@ class AppMovilTest extends TestCase
             return true;
         });
 
-        return ['vivienda' => $data['vivienda']['id'], 'familia' => $data['familia']['id'], 'pin' => $pin];
+        return ['vivienda' => $data['vivienda']['id'], 'familia' => $data['familia']['id'], 'email' => $email, 'pin' => $pin];
     }
 
-    private function enter(string $pin): string
+    private function enter(string $email, string $pin): string
     {
         // Aquí varias personas entran desde la misma IP de prueba: no es un ataque de fuerza bruta.
         Cache::flush();
 
-        return $this->postJson('/api/v1/app/entrar', ['pin' => $pin])->assertOk()->json('data.token');
+        return $this->postJson('/api/v1/app/entrar', ['email' => $email, 'pin' => $pin])->assertOk()->json('data.token');
     }
 
     /** Pide el PIN de la app para ese correo y devuelve el que llegó. */
@@ -130,7 +130,7 @@ class AppMovilTest extends TestCase
         $sep = $this->getJson("/api/v1/cobranza/familias/{$this->ana['familia']}")->json('data.0.id');
         $folio = $this->postJson('/api/v1/pagos', ['familia_id' => $this->ana['familia'], 'cargo_ids' => [$sep]])->assertCreated()->json('data.folio');
 
-        $token = $this->enter($this->ana['pin']);
+        $token = $this->enter($this->ana['email'], $this->ana['pin']);
 
         // Septiembre ya está pagado; octubre se paga a más tardar el 10 de noviembre.
         $this->withToken($token)->getJson('/api/v1/app/cuenta')->assertOk()
@@ -143,7 +143,7 @@ class AppMovilTest extends TestCase
         $this->assertStringStartsWith('F-', $this->withToken($token)->getJson('/api/v1/app/cuenta')->json('data.referencia'));
 
         // Beto no pagó septiembre (venció el 10 de octubre).
-        $this->withToken($this->enter($this->beto['pin']))->getJson('/api/v1/app/cuenta')
+        $this->withToken($this->enter($this->beto['email'], $this->beto['pin']))->getJson('/api/v1/app/cuenta')
             ->assertJsonPath('data.estado', 'vencido')
             ->assertJsonPath('data.total_cents', 30000);
 
@@ -156,7 +156,7 @@ class AppMovilTest extends TestCase
 
     public function test_report_notifies_admins_and_the_assigned_cobrador(): void
     {
-        $token = $this->enter($this->ana['pin']);
+        $token = $this->enter($this->ana['email'], $this->ana['pin']);
         $id = $this->report($token, [
             'latitud' => 19.4326, 'longitud' => -99.1332,
             // PNG de 1x1 sin depender de la extensión GD (el contenedor no la trae).
@@ -179,12 +179,12 @@ class AppMovilTest extends TestCase
             ->assertJsonMissingPath('data.0.foto_path');
         $this->withToken($token)->get("/api/v1/app/reportes/{$id}/foto")->assertOk();
         // Otra familia no ve la foto.
-        $this->withToken($this->enter($this->beto['pin']))->getJson("/api/v1/app/reportes/{$id}/foto")->assertNotFound();
+        $this->withToken($this->enter($this->beto['email'], $this->beto['pin']))->getJson("/api/v1/app/reportes/{$id}/foto")->assertNotFound();
     }
 
     public function test_report_is_validated(): void
     {
-        $token = $this->enter($this->ana['pin']);
+        $token = $this->enter($this->ana['email'], $this->ana['pin']);
 
         $this->withToken($token)->postJson('/api/v1/app/reportes', ['tipo' => 'otro', 'descripcion' => 'x'])
             ->assertStatus(422)->assertJsonValidationErrors(['tipo', 'descripcion', 'ubicacion'], 'error.details');
@@ -207,7 +207,7 @@ class AppMovilTest extends TestCase
 
         $pin = $this->staffPin('jose@sanisidro.mx');
         $this->useCommunity(null);
-        $token = $this->postJson('/api/v1/app/entrar', ['pin' => $pin])->assertOk()
+        $token = $this->postJson('/api/v1/app/entrar', ['email' => 'jose@sanisidro.mx', 'pin' => $pin])->assertOk()
             ->assertJsonPath('data.tipo', 'personal')
             ->assertJsonPath('data.usuario.rol', 'cobrador')
             ->assertJsonPath('data.usuario.community.name', 'San Isidro')
@@ -219,7 +219,7 @@ class AppMovilTest extends TestCase
         $this->withToken($token)->getJson('/api/v1/app/cuenta')->assertForbidden();
         $this->withToken($token)->postJson('/api/v1/app/reportes', [])->assertForbidden();
         // ...ni la familia entra a la bandeja del personal.
-        $this->withToken($this->enter($this->ana['pin']))->getJson('/api/v1/app/personal/reportes')->assertForbidden();
+        $this->withToken($this->enter($this->ana['email'], $this->ana['pin']))->getJson('/api/v1/app/personal/reportes')->assertForbidden();
         // Tampoco sirve para la API del escritorio.
         $this->app['auth']->forgetGuards();
         $this->withToken($token)->getJson('/api/v1/cobranza/buscar?search=calle')->assertUnauthorized();
@@ -227,12 +227,12 @@ class AppMovilTest extends TestCase
 
     public function test_cobrador_sees_assigned_reports_admin_sees_all_and_family_gets_the_answer(): void
     {
-        $anaToken = $this->enter($this->ana['pin']);
+        $anaToken = $this->enter($this->ana['email'], $this->ana['pin']);
         $anaReport = $this->report($anaToken);
-        $betoReport = $this->report($this->enter($this->beto['pin']), ['tipo' => 'presion']);
+        $betoReport = $this->report($this->enter($this->beto['email'], $this->beto['pin']), ['tipo' => 'presion']);
 
-        $jose = $this->enter($this->staffPin('jose@sanisidro.mx'));
-        $admin = $this->enter($this->staffPin('admin@sanisidro.mx'));
+        $jose = $this->enter('jose@sanisidro.mx', $this->staffPin('jose@sanisidro.mx'));
+        $admin = $this->enter('admin@sanisidro.mx', $this->staffPin('admin@sanisidro.mx'));
 
         $this->withToken($jose)->getJson('/api/v1/app/personal/reportes')->assertOk()
             ->assertJsonCount(1, 'data')
@@ -261,11 +261,11 @@ class AppMovilTest extends TestCase
 
     public function test_new_staff_pin_closes_old_sessions_and_deactivated_staff_lose_access(): void
     {
-        $token = $this->enter($this->staffPin('jose@sanisidro.mx'));
+        $token = $this->enter('jose@sanisidro.mx', $this->staffPin('jose@sanisidro.mx'));
         $nuevo = $this->staffPin('jose@sanisidro.mx');
         $this->withToken($token)->getJson('/api/v1/app/yo')->assertUnauthorized();
 
-        $token = $this->enter($nuevo);
+        $token = $this->enter('jose@sanisidro.mx', $nuevo);
         $this->cobrador->forceFill(['is_active' => false])->save();
         $this->withToken($token)->getJson('/api/v1/app/yo')->assertUnauthorized();
     }
@@ -278,11 +278,11 @@ class AppMovilTest extends TestCase
         ]]);
         Http::fake(['tiempo-real:6001/*' => Http::response(['ok' => true])]);
 
-        $ana = $this->enter($this->ana['pin']);
+        $ana = $this->enter($this->ana['email'], $this->ana['pin']);
         $this->withToken($ana)->getJson('/api/v1/app/yo')->assertJsonPath('data.tiempo_real.activo', true)->assertJsonPath('data.tiempo_real.key', 'llave');
         $id = $this->report($ana);
-        $jose = $this->enter($this->staffPin('jose@sanisidro.mx'));
-        $rosa = $this->enter($this->staffPin('rosa@sanisidro.mx'));
+        $jose = $this->enter('jose@sanisidro.mx', $this->staffPin('jose@sanisidro.mx'));
+        $rosa = $this->enter('rosa@sanisidro.mx', $this->staffPin('rosa@sanisidro.mx'));
 
         $this->withToken($ana)->postJson("/api/v1/app/reportes/{$id}/mensajes", ['texto' => '¿Ya vieron la fuga?'])
             ->assertCreated()->assertJsonPath('data.autor', 'familia')->assertJsonPath('data.nombre', 'Familia Ana');
@@ -315,7 +315,7 @@ class AppMovilTest extends TestCase
             ->assertExactJson(['auth' => 'llave:'.hash_hmac('sha256', "123.456:private-reporte.{$id}", 'secreto')]);
         $this->withToken($jose)->postJson('/api/v1/app/tiempo-real/auth', $canal)->assertOk();
         $this->withToken($rosa)->postJson('/api/v1/app/tiempo-real/auth', $canal)->assertForbidden();
-        $this->withToken($this->enter($this->beto['pin']))->postJson('/api/v1/app/tiempo-real/auth', $canal)->assertForbidden();
+        $this->withToken($this->enter($this->beto['email'], $this->beto['pin']))->postJson('/api/v1/app/tiempo-real/auth', $canal)->assertForbidden();
         // Rosa tampoco lee ni escribe en esa conversación.
         $this->withToken($rosa)->getJson("/api/v1/app/personal/reportes/{$id}/mensajes")->assertNotFound();
         $this->withToken($rosa)->postJson("/api/v1/app/personal/reportes/{$id}/mensajes", ['texto' => 'hola'])->assertNotFound();
@@ -328,7 +328,7 @@ class AppMovilTest extends TestCase
         Http::fake(['*' => Http::response('caído', 500)]);
         $this->withoutExceptionHandling();
 
-        $ana = $this->enter($this->ana['pin']);
+        $ana = $this->enter($this->ana['email'], $this->ana['pin']);
         $id = $this->report($ana);
         $this->withToken($ana)->postJson("/api/v1/app/reportes/{$id}/mensajes", ['texto' => 'Hola'])->assertCreated();
         $this->withToken($ana)->getJson("/api/v1/app/reportes/{$id}/mensajes")->assertJsonCount(1, 'data');
@@ -337,7 +337,7 @@ class AppMovilTest extends TestCase
     public function test_family_that_lost_its_pin_gets_a_new_one_by_email(): void
     {
         $viejo = $this->ana['pin'];
-        $token = $this->enter($viejo);
+        $token = $this->enter('ana@correo.mx', $viejo);
 
         $this->postJson('/api/v1/app/pedir-pin', ['email' => 'ANA@correo.mx'])->assertOk()->assertJsonPath('data.sent', true);
 
@@ -353,7 +353,7 @@ class AppMovilTest extends TestCase
 
         Cache::flush();
         $this->withToken($token)->getJson('/api/v1/app/yo')->assertUnauthorized();
-        $this->postJson('/api/v1/app/entrar', ['pin' => $viejo])->assertStatus(401);
-        $this->postJson('/api/v1/app/entrar', ['pin' => $nuevo])->assertOk()->assertJsonPath('data.familia.id', $this->ana['familia']);
+        $this->postJson('/api/v1/app/entrar', ['email' => 'ana@correo.mx', 'pin' => $viejo])->assertStatus(401);
+        $this->postJson('/api/v1/app/entrar', ['email' => 'ana@correo.mx', 'pin' => $nuevo])->assertOk()->assertJsonPath('data.familia.id', $this->ana['familia']);
     }
 }

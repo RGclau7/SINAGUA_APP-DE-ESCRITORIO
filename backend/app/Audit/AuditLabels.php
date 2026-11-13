@@ -45,6 +45,8 @@ final class AuditLabels
         'familia.activated' => ['Reactivó una familia', 'padrón'],
         'familia.app_login' => ['La familia entró en la app móvil', 'padrón'],
         'user.app_login' => ['Entró en la app móvil', 'usuarios'],
+        'familia.app_locked' => ['Se bloqueó la entrada de la familia a la app móvil por PIN incorrectos', 'acceso'],
+        'user.app_locked' => ['Se bloqueó su entrada a la app móvil por PIN incorrectos', 'acceso'],
         'user.app_pin_issued' => ['Se envió su PIN de la app móvil', 'usuarios'],
         'reporte.created' => ['Una familia mandó un reporte', 'reportes'],
         'reporte.answered' => ['Contestó un reporte', 'reportes'],
