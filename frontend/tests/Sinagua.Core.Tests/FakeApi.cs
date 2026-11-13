@@ -275,6 +275,28 @@ public class FakeApi : ISinaguaApi
             : Task.FromResult(ReporteFoto);
     }
 
+    public Dictionary<Guid, CommunityStats> CommunityStats { get; } = [];
+
+    public List<CommunityComparison> Comparison { get; } = [];
+
+    public List<int> StatsMonthsAsked { get; } = [];
+
+    public Task<CommunityStats> GetCommunityStatsAsync(Guid communityId, int meses, CancellationToken ct = default)
+    {
+        ThrowIfOffline();
+        StatsMonthsAsked.Add(meses);
+        return Task.FromResult(CommunityStats.TryGetValue(communityId, out var s) ? s : new CommunityStats(
+            new StatsPeriodo(meses, "2026-01-01", "2026-01-31", "Enero 2026"), new StatsResumen(0, 0, 0, 0, 0, 0, 0),
+            new StatsFamilias(0, 0, 0, 0), [], [], [], [], [], new StatsReportes(0, [], 0, 0)));
+    }
+
+    public Task<IReadOnlyList<CommunityComparison>> CompareCommunitiesAsync(int meses, CancellationToken ct = default)
+    {
+        ThrowIfOffline();
+        StatsMonthsAsked.Add(meses);
+        return Task.FromResult<IReadOnlyList<CommunityComparison>>(Comparison.ToList());
+    }
+
     public Task<IReadOnlyList<CommunityUser>> ListCommunityUsersAsync(Guid communityId, CancellationToken ct = default)
     {
         ThrowIfOffline();

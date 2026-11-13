@@ -1,0 +1,146 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Sinagua.Desktop.ViewModels"
+             x:Class="Sinagua.Desktop.Views.CommunitiesCompareView"
+             x:DataType="vm:CommunitiesCompareViewModel">
+
+    <Grid RowDefinitions="Auto,Auto,Auto,*">
+        <Grid ColumnDefinitions="Auto,*,Auto" Margin="0,0,0,16">
+            <Button Classes="outline" Command="{Binding BackCommand}" VerticalAlignment="Center" ToolTip.Tip="Volver a la lista de comunidades">
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                    <PathIcon Data="{StaticResource IconChevronLeft}" Width="14" Height="14" />
+                    <TextBlock Text="Comunidades" />
+                </StackPanel>
+            </Button>
+            <StackPanel Grid.Column="1" Margin="16,0,12,0" VerticalAlignment="Center">
+                <TextBlock Classes="h1" Text="Comparar comunidades" />
+                <TextBlock Classes="muted" Text="{Binding PeriodoText}" />
+            </StackPanel>
+            <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                <Border Classes="segmented tabs">
+                    <StackPanel Orientation="Horizontal" Spacing="2">
+                        <ToggleButton IsChecked="{Binding IsMeses3}" Content="3 meses" />
+                        <ToggleButton IsChecked="{Binding IsMeses6}" Content="6 meses" />
+                        <ToggleButton IsChecked="{Binding IsMeses12}" Content="12 meses" />
+                    </StackPanel>
+                </Border>
+                <ComboBox ItemsSource="{Binding Sorts}" SelectedItem="{Binding Sort}" MinWidth="190" ToolTip.Tip="Ordenar por" />
+                <Button Classes="primary" Command="{Binding PdfCommand}">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <PathIcon Data="{StaticResource IconPrint}" Width="15" Height="15" />
+                        <TextBlock Text="PDF" FontWeight="SemiBold" />
+                    </StackPanel>
+                </Button>
+                <Button Classes="outline icon" Command="{Binding LoadCommand}" ToolTip.Tip="Actualizar">
+                    <PathIcon Data="{StaticResource IconSync}" Width="16" Height="16" />
+                </Button>
+            </StackPanel>
+        </Grid>
+
+        <!-- Totales de todas las comunidades -->
+        <Grid Grid.Row="1" ColumnDefinitions="*,12,*,12,*,12,*,12,*" Margin="0,0,0,12" IsVisible="{Binding HasRows}">
+            <Grid.Styles>
+                <Style Selector="Border.kpi">
+                    <Setter Property="Background" Value="{DynamicResource Surface}" />
+                    <Setter Property="BorderBrush" Value="{DynamicResource Line}" />
+                    <Setter Property="BorderThickness" Value="1" />
+                    <Setter Property="CornerRadius" Value="10" />
+                    <Setter Property="Padding" Value="14,10" />
+                </Style>
+            </Grid.Styles>
+            <Border Classes="kpi">
+                <StackPanel>
+                    <TextBlock Classes="muted small" Text="Familias al corriente" />
+                    <TextBlock Text="{Binding PromedioText}" FontSize="20" FontWeight="SemiBold" />
+                    <TextBlock Classes="muted small" Text="{Binding TotalFamiliasText}" TextTrimming="CharacterEllipsis" />
+                </StackPanel>
+            </Border>
+            <Border Grid.Column="2" Classes="kpi">
+                <StackPanel>
+                    <TextBlock Classes="muted small" Text="Cobrado en total" />
+                    <TextBlock Text="{Binding TotalCobradoText}" FontSize="20" FontWeight="SemiBold" />
+                </StackPanel>
+            </Border>
+            <Border Grid.Column="4" Classes="kpi">
+                <StackPanel>
+                    <TextBlock Classes="muted small" Text="Gastado en total" />
+                    <TextBlock Text="{Binding TotalGastadoText}" FontSize="20" FontWeight="SemiBold" />
+                </StackPanel>
+            </Border>
+            <Border Grid.Column="6" Classes="kpi">
+                <StackPanel>
+                    <TextBlock Classes="muted small" Text="Saldo de todas (hoy)" />
+                    <TextBlock Text="{Binding TotalSaldoText}" FontSize="20" FontWeight="SemiBold" />
+                </StackPanel>
+            </Border>
+            <Border Grid.Column="8" Classes="kpi">
+                <StackPanel>
+                    <TextBlock Classes="muted small" Text="Adeudo vencido (hoy)" />
+                    <TextBlock Text="{Binding TotalVencidoText}" FontSize="20" FontWeight="SemiBold" Foreground="{DynamicResource DangerText}" />
+                </StackPanel>
+            </Border>
+        </Grid>
+
+        <Border Grid.Row="2" Classes="okbox" IsVisible="{Binding Message, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" Margin="0,0,0,12">
+            <TextBlock Text="{Binding Message}" TextWrapping="Wrap" />
+        </Border>
+
+        <Border Grid.Row="3" Classes="card" Padding="0">
+            <Grid RowDefinitions="Auto,*,Auto">
+                <Border Background="{DynamicResource SurfaceAlt}" Padding="20,10" CornerRadius="8,8,0,0" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1">
+                    <Grid ColumnDefinitions="2*,70,110,1.6*,1.1*,1.1*,1.1*,80">
+                        <TextBlock Classes="label" Text="COMUNIDAD" />
+                        <TextBlock Grid.Column="1" Classes="label" Text="FAMILIAS" />
+                        <TextBlock Grid.Column="2" Classes="label" Text="AL CORRIENTE" />
+                        <TextBlock Grid.Column="3" Classes="label" Text="COBRADO" />
+                        <TextBlock Grid.Column="4" Classes="label" Text="GASTADO" />
+                        <TextBlock Grid.Column="5" Classes="label" Text="SALDO" />
+                        <TextBlock Grid.Column="6" Classes="label" Text="VENCIDO" />
+                        <TextBlock Grid.Column="7" Classes="label" Text="REPORTES" />
+                    </Grid>
+                </Border>
+                <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+                    <ItemsControl ItemsSource="{Binding Rows}" Margin="8">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="vm:CompareRowViewModel">
+                                <Button Classes="ghost" Command="{Binding OpenCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                                        Padding="12,10" ToolTip.Tip="Ver detalle y estadísticas de esta comunidad">
+                                    <Grid ColumnDefinitions="2*,70,110,1.6*,1.1*,1.1*,1.1*,80">
+                                        <StackPanel VerticalAlignment="Center" Margin="0,0,8,0">
+                                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                                <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                                <Border Classes="pill danger" IsVisible="{Binding !IsActive}" Padding="6,0">
+                                                    <TextBlock Text="Inactiva" FontSize="10" />
+                                                </Border>
+                                            </StackPanel>
+                                            <TextBlock Text="{Binding Municipality}" Classes="muted small" TextTrimming="CharacterEllipsis" />
+                                        </StackPanel>
+                                        <TextBlock Grid.Column="1" Text="{Binding Familias}" VerticalAlignment="Center" FontWeight="SemiBold" />
+                                        <StackPanel Grid.Column="2" VerticalAlignment="Center" Spacing="3">
+                                            <TextBlock Text="{Binding Porcentaje}" FontWeight="SemiBold" Classes.negative="{Binding PorcentajeBajo}" />
+                                            <Border Width="70" Height="5" CornerRadius="3" Background="{DynamicResource SurfaceAlt}" HorizontalAlignment="Left">
+                                                <Border Width="{Binding PorcentajeWidth}" CornerRadius="3" Background="{DynamicResource SuccessText}" HorizontalAlignment="Left" />
+                                            </Border>
+                                        </StackPanel>
+                                        <StackPanel Grid.Column="3" VerticalAlignment="Center" Spacing="3" Margin="0,0,8,0">
+                                            <TextBlock Text="{Binding Cobrado}" FontWeight="SemiBold" Classes="mono" />
+                                            <Border Width="{Binding CobradoWidth}" Height="5" CornerRadius="3" Background="{DynamicResource Accent}" HorizontalAlignment="Left" />
+                                            <TextBlock Text="{Binding CobradoMes}" Classes="muted small" />
+                                        </StackPanel>
+                                        <TextBlock Grid.Column="4" Text="{Binding Gastado}" VerticalAlignment="Center" Classes="mono" />
+                                        <TextBlock Grid.Column="5" Text="{Binding Saldo}" VerticalAlignment="Center" Classes="mono" Classes.negative="{Binding SaldoNegativo}" />
+                                        <TextBlock Grid.Column="6" Text="{Binding Vencido}" VerticalAlignment="Center" Classes="mono" Classes.negative="{Binding HasVencido}" />
+                                        <Border Grid.Column="7" Classes="pill" Classes.warning="{Binding HasReportes}" VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding Reportes}" />
+                                        </Border>
+                                    </Grid>
+                                </Button>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </ScrollViewer>
+                <TextBlock Grid.Row="2" Text="{Binding Status}" Classes="muted small" Margin="20,0,0,14" />
+            </Grid>
+        </Border>
+    </Grid>
+</UserControl>

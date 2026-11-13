@@ -43,6 +43,12 @@ public interface ISinaguaApi
     /// <summary>Superadministrador: foto de un reporte.</summary>
     Task<byte[]> DownloadCommunityReporteFotoAsync(Guid communityId, Guid reporteId, CancellationToken ct = default) => throw new NotSupportedException();
 
+    /// <summary>Superadministrador: estadísticas de una comunidad (meses: 3, 6 o 12).</summary>
+    Task<CommunityStats> GetCommunityStatsAsync(Guid communityId, int meses, CancellationToken ct = default) => throw new NotSupportedException();
+
+    /// <summary>Superadministrador: totales de cada comunidad para compararlas (meses: 3, 6 o 12).</summary>
+    Task<IReadOnlyList<CommunityComparison>> CompareCommunitiesAsync(int meses, CancellationToken ct = default) => throw new NotSupportedException();
+
     /// <summary>Superadministrador: cambia el administrador (pide su PIN de seguridad).</summary>
     Task<ChangeAdminResponse> ChangeCommunityAdminAsync(Guid communityId, ChangeAdminRequest request, CancellationToken ct = default) => throw new NotSupportedException();
 

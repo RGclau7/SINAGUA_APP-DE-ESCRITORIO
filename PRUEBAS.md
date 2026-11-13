@@ -234,6 +234,22 @@ Necesita el servidor encendido (`docker compose start nginx`).
 - [ ] **Comunidades** (arriba a la izquierda) regresa a la tabla.
 - [ ] Sin internet avisa que para ver el detalle se necesita internet.
 
+### Estadísticas y comparar comunidades (superadministrador)
+
+- [ ] Al abrir una comunidad, la pestaña **Estadísticas** muestra: saldo de hoy, lo que entró
+      (cuotas y extras, con número de recibos), lo que se gastó, lo que falta por cobrar y lo ya
+      vencido; el % de **familias al corriente**; una gráfica de **lo que entró y se gastó cada mes**
+      (pasa el mouse sobre un mes para ver las cantidades); el saldo de cada fondo, en qué fondo se
+      gastó, **quién cobró**, las **familias que más deben** y los reportes de la app por tipo.
+- [ ] Cambia entre **3 / 6 / 12 meses**: todo se recalcula.
+- [ ] **PDF** abre las estadísticas en el visor (de ahí se guardan o imprimen).
+- [ ] En la tabla de comunidades, **Comparar comunidades** muestra todas lado a lado: familias,
+      % al corriente, cobrado (y lo de este mes), gastado, saldo, adeudo vencido y reportes
+      pendientes, con totales arriba. Ordena con la lista (por ejemplo **Adeudo vencido**), cambia
+      los meses y abre el **PDF**.
+- [ ] Clic en una comunidad de la comparación abre su detalle; **Comunidades** regresa a la comparación.
+- [ ] "Vencido" = ya pasó el día límite de pago del mes siguiente (el de **Cómo se cobra**).
+
 ### Bitácora (M3)
 
 Entra como `admin@sanisidro.test` y pulsa **Sincronizar** para descargar lo más reciente.

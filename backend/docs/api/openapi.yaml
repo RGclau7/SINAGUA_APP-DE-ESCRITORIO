@@ -2344,6 +2344,36 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
+  /admin/communities/{id}/estadisticas:
+    get:
+      tags: [Superadministrador]
+      summary: Estadísticas de una comunidad
+      description: |
+        Totales de los últimos 3, 6 o 12 meses (incluido el actual): cuotas cobradas, ingresos extras y
+        gastos por mes, saldo por fondo, gastos por fondo, cobranza por cobrador, familias al corriente o
+        con adeudo vencido (el día límite de pago del mes siguiente ya pasó), las 10 que más deben y los
+        reportes de la app por tipo. No expone movimientos individuales.
+      operationId: communityEstadisticas
+      parameters:
+        - { $ref: '#/components/parameters/Id' }
+        - { name: meses, in: query, required: false, schema: { type: integer, enum: [3, 6, 12], default: 6 } }
+      responses:
+        '200': { description: '`periodo`, `resumen`, `familias`, `meses`, `fondos`, `gastos_por_fondo`, `cobradores`, `deudores` y `reportes`.' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /admin/estadisticas:
+    get:
+      tags: [Superadministrador]
+      summary: Comparar comunidades
+      description: Una fila por comunidad con familias, % al corriente, cobrado en el mes y en el periodo, gastado, saldo, adeudo vencido y reportes pendientes.
+      operationId: compararComunidades
+      parameters:
+        - { name: meses, in: query, required: false, schema: { type: integer, enum: [3, 6, 12], default: 12 } }
+      responses:
+        '200': { description: 'Lista de comunidades con sus totales.' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
   /admin/communities/{id}/reportes:
     get:
       tags: [Superadministrador]

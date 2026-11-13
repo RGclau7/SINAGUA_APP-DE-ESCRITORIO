@@ -56,6 +56,12 @@ public class SinaguaApiClient(HttpClient http, ITokenStore tokens) : ISinaguaApi
         return await response.Content.ReadAsByteArrayAsync(ct);
     }
 
+    public Task<CommunityStats> GetCommunityStatsAsync(Guid communityId, int meses, CancellationToken ct = default)
+        => SendAsync<CommunityStats>(HttpMethod.Get, $"admin/communities/{communityId}/estadisticas?meses={meses}", null, ct);
+
+    public Task<IReadOnlyList<CommunityComparison>> CompareCommunitiesAsync(int meses, CancellationToken ct = default)
+        => SendAsync<IReadOnlyList<CommunityComparison>>(HttpMethod.Get, $"admin/estadisticas?meses={meses}", null, ct);
+
     public Task<ChangeAdminResponse> ChangeCommunityAdminAsync(Guid communityId, ChangeAdminRequest request, CancellationToken ct = default)
         => SendAsync<ChangeAdminResponse>(HttpMethod.Post, $"admin/communities/{communityId}/admin", request, ct);
 

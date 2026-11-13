@@ -90,6 +90,56 @@ public record ReporteUltimoMensaje(string Autor, string Texto, DateTimeOffset? C
 /// <summary>Un mensaje de la conversación de un reporte; Autor es "familia" o "personal".</summary>
 public record ReporteMensajeApp(Guid Id, Guid ReporteId, string Autor, Guid? UserId, string? Nombre, string Texto, DateTimeOffset? CreatedAt);
 
+/// <summary>Superadministrador: estadísticas de una comunidad en los últimos meses (solo totales).</summary>
+public record CommunityStats(
+    StatsPeriodo Periodo,
+    StatsResumen Resumen,
+    StatsFamilias Familias,
+    IReadOnlyList<StatsMes> Meses,
+    IReadOnlyList<StatsFondo> Fondos,
+    IReadOnlyList<StatsGastoFondo> GastosPorFondo,
+    IReadOnlyList<StatsCobrador> Cobradores,
+    IReadOnlyList<StatsDeudor> Deudores,
+    StatsReportes Reportes);
+
+public record StatsPeriodo(int Meses, string Desde, string Hasta, string Texto);
+
+/// <summary>Cuotas cobradas, ingresos extras y gastos del periodo; saldo, por cobrar y adeudo vencido de hoy.</summary>
+public record StatsResumen(long SaldoCents, long CuotasCents, long ExtrasCents, long GastadoCents, int Recibos, long PorCobrarCents, long VencidoCents);
+
+public record StatsFamilias(int Total, int AlCorriente, int ConAdeudo, int PorcentajeAlCorriente);
+
+public record StatsMes(int Year, int Month, string Label, long CuotasCents, long ExtrasCents, long GastadoCents);
+
+public record StatsFondo(string Nombre, long SaldoCents);
+
+public record StatsGastoFondo(string Nombre, long GastadoCents, int Gastos);
+
+public record StatsCobrador(string Nombre, long CobradoCents, int Recibos);
+
+public record StatsDeudor(string Familia, string? Domicilio, int Cargos, long AdeudoCents);
+
+public record StatsReportes(int Total, IReadOnlyList<StatsReporteTipo> PorTipo, int Pendientes, int Resueltos);
+
+public record StatsReporteTipo(string Tipo, string Texto, int Total);
+
+/// <summary>Superadministrador: una comunidad en la tabla para comparar.</summary>
+public record CommunityComparison(
+    Guid Id,
+    string Name,
+    string? Municipality,
+    bool IsActive,
+    int Familias,
+    int AlCorriente,
+    int PorcentajeAlCorriente,
+    long CobradoMesCents,
+    long CuotasCents,
+    long ExtrasCents,
+    long GastadoCents,
+    long SaldoCents,
+    long VencidoCents,
+    int ReportesPendientes);
+
 /// <summary>Cambiar administrador: a quién, el PIN de seguridad y qué pasa con el anterior ("deactivate" o "cobrador").</summary>
 public record ChangeAdminRequest(Guid UserId, string Pin, string Previous);
 

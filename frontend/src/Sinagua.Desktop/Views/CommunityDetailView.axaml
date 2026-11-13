@@ -125,9 +125,244 @@
                 </StackPanel>
             </ScrollViewer>
 
-            <!-- Columna derecha: reportes de la app -->
+            <!-- Columna derecha: estadísticas y reportes de la app -->
             <Border Grid.Column="2" Classes="card" Padding="0">
-                <Grid RowDefinitions="Auto,*">
+              <Grid RowDefinitions="Auto,*">
+                <Border Padding="20,12" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1">
+                    <Grid ColumnDefinitions="Auto,*,Auto">
+                        <Border Classes="segmented tabs" VerticalAlignment="Center">
+                            <StackPanel Orientation="Horizontal" Spacing="2">
+                                <ToggleButton Name="TabStats" IsChecked="{Binding IsTabStats}" Content="Estadísticas" />
+                                <ToggleButton Name="TabReportes" IsChecked="{Binding IsTabReportes}" Content="Reportes de la app" />
+                            </StackPanel>
+                        </Border>
+                        <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" IsVisible="{Binding $parent[UserControl].((vm:CommunityDetailViewModel)DataContext).IsTabStats}"
+                                    DataContext="{Binding Stats}" x:DataType="vm:CommunityStatsViewModel">
+                            <Border Classes="segmented tabs" VerticalAlignment="Center">
+                                <StackPanel Orientation="Horizontal" Spacing="2">
+                                    <ToggleButton IsChecked="{Binding IsMeses3}" Content="3 meses" />
+                                    <ToggleButton IsChecked="{Binding IsMeses6}" Content="6 meses" />
+                                    <ToggleButton IsChecked="{Binding IsMeses12}" Content="12 meses" />
+                                </StackPanel>
+                            </Border>
+                            <Button Classes="primary" Command="{Binding PdfCommand}" ToolTip.Tip="Abrir las estadísticas en PDF para guardarlas o imprimirlas">
+                                <StackPanel Orientation="Horizontal" Spacing="6">
+                                    <PathIcon Data="{StaticResource IconPrint}" Width="15" Height="15" />
+                                    <TextBlock Text="PDF" FontWeight="SemiBold" />
+                                </StackPanel>
+                            </Button>
+                        </StackPanel>
+                    </Grid>
+                </Border>
+
+                <!-- Estadísticas -->
+                <ScrollViewer Grid.Row="1" IsVisible="{Binding IsTabStats}" VerticalScrollBarVisibility="Auto">
+                    <StackPanel Spacing="16" Margin="20,16" DataContext="{Binding Stats}" x:DataType="vm:CommunityStatsViewModel">
+                        <StackPanel.Styles>
+                            <Style Selector="Border.kpi">
+                                <Setter Property="Background" Value="{DynamicResource SurfaceAlt}" />
+                                <Setter Property="CornerRadius" Value="10" />
+                                <Setter Property="Padding" Value="14,10" />
+                            </Style>
+                            <Style Selector="TextBlock.kpivalue">
+                                <Setter Property="FontSize" Value="20" />
+                                <Setter Property="FontWeight" Value="SemiBold" />
+                            </Style>
+                        </StackPanel.Styles>
+
+                        <Border Classes="okbox errorbox" IsVisible="{Binding Status, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                            <TextBlock Text="{Binding Status}" TextWrapping="Wrap" />
+                        </Border>
+                        <Border Classes="okbox" IsVisible="{Binding Message, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                            <TextBlock Text="{Binding Message}" TextWrapping="Wrap" />
+                        </Border>
+
+                        <StackPanel Spacing="16" IsVisible="{Binding HasStats}">
+                            <TextBlock Text="{Binding PeriodoText}" Classes="muted small" />
+
+                            <!-- Números grandes -->
+                            <Grid ColumnDefinitions="*,10,*,10,*,10,*">
+                                <Border Classes="kpi">
+                                    <StackPanel>
+                                        <TextBlock Classes="muted small" Text="Saldo hoy" />
+                                        <TextBlock Classes="kpivalue" Text="{Binding SaldoText}" />
+                                        <TextBlock Classes="muted small" Text="Todos los fondos" />
+                                    </StackPanel>
+                                </Border>
+                                <Border Grid.Column="2" Classes="kpi">
+                                    <StackPanel>
+                                        <TextBlock Classes="muted small" Text="Entró" />
+                                        <TextBlock Classes="kpivalue" Text="{Binding IngresosText}" />
+                                        <TextBlock Classes="muted small" Text="{Binding RecibosText}" />
+                                    </StackPanel>
+                                </Border>
+                                <Border Grid.Column="4" Classes="kpi">
+                                    <StackPanel>
+                                        <TextBlock Classes="muted small" Text="Se gastó" />
+                                        <TextBlock Classes="kpivalue" Text="{Binding GastadoText}" />
+                                        <TextBlock Classes="muted small" Text="{Binding DiferenciaText}" Classes.negative="{Binding DiferenciaNegativa}" TextWrapping="Wrap" />
+                                    </StackPanel>
+                                </Border>
+                                <Border Grid.Column="6" Classes="kpi">
+                                    <StackPanel>
+                                        <TextBlock Classes="muted small" Text="Por cobrar hoy" />
+                                        <TextBlock Classes="kpivalue" Text="{Binding PorCobrarText}" />
+                                        <TextBlock Classes="small negative" Text="{Binding VencidoText}" />
+                                    </StackPanel>
+                                </Border>
+                            </Grid>
+
+                            <!-- Familias al corriente -->
+                            <StackPanel Spacing="6">
+                                <TextBlock Classes="label" Text="FAMILIAS AL CORRIENTE" />
+                                <StackPanel Orientation="Horizontal" Spacing="12">
+                                    <Border Width="260" Height="10" CornerRadius="5" Background="{DynamicResource DangerSoft}" VerticalAlignment="Center">
+                                        <Border Width="{Binding PorcentajeWidth}" CornerRadius="5" Background="{DynamicResource SuccessText}" HorizontalAlignment="Left" />
+                                    </Border>
+                                    <TextBlock Text="{Binding PorcentajeText}" FontWeight="SemiBold" FontSize="16" VerticalAlignment="Center" />
+                                </StackPanel>
+                                <TextBlock Text="{Binding FamiliasText}" Classes="muted small" TextWrapping="Wrap" />
+                            </StackPanel>
+
+                            <!-- Gráfica por mes -->
+                            <StackPanel Spacing="8">
+                                <Grid ColumnDefinitions="*,Auto">
+                                    <TextBlock Classes="label" Text="LO QUE ENTRÓ Y SE GASTÓ CADA MES" />
+                                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="14">
+                                        <StackPanel Orientation="Horizontal" Spacing="5">
+                                            <Border Width="10" Height="10" CornerRadius="2" Background="{DynamicResource Accent}" VerticalAlignment="Center" />
+                                            <TextBlock Classes="muted small" Text="Entró" />
+                                        </StackPanel>
+                                        <StackPanel Orientation="Horizontal" Spacing="5">
+                                            <Border Width="10" Height="10" CornerRadius="2" Background="{DynamicResource WarningText}" VerticalAlignment="Center" />
+                                            <TextBlock Classes="muted small" Text="Se gastó" />
+                                        </StackPanel>
+                                    </StackPanel>
+                                </Grid>
+                                <Border BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1" Height="156">
+                                    <ItemsControl ItemsSource="{Binding Bars}" VerticalAlignment="Bottom">
+                                        <ItemsControl.ItemsPanel>
+                                            <ItemsPanelTemplate>
+                                                <UniformGrid Rows="1" />
+                                            </ItemsPanelTemplate>
+                                        </ItemsControl.ItemsPanel>
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate x:DataType="vm:MonthBarViewModel">
+                                                <StackPanel Orientation="Horizontal" Spacing="3" HorizontalAlignment="Center" VerticalAlignment="Bottom"
+                                                            Background="Transparent" ToolTip.Tip="{Binding Tip}">
+                                                    <Border Width="16" Height="{Binding IngresoHeight}" CornerRadius="3,3,0,0" Background="{DynamicResource Accent}" VerticalAlignment="Bottom" />
+                                                    <Border Width="16" Height="{Binding GastoHeight}" CornerRadius="3,3,0,0" Background="{DynamicResource WarningText}" VerticalAlignment="Bottom" />
+                                                </StackPanel>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </Border>
+                                <ItemsControl ItemsSource="{Binding Bars}">
+                                    <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate>
+                                            <UniformGrid Rows="1" />
+                                        </ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate x:DataType="vm:MonthBarViewModel">
+                                            <TextBlock Text="{Binding Label}" Classes="muted small" HorizontalAlignment="Center" />
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+
+                            <!-- Listas: fondos, gastos, cobradores, deudores, reportes -->
+                            <Grid ColumnDefinitions="*,20,*">
+                                <StackPanel Spacing="16">
+                                    <StackPanel Spacing="6">
+                                        <TextBlock Classes="label" Text="SALDO DE CADA FONDO" />
+                                        <ItemsControl ItemsSource="{Binding Fondos}">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate x:DataType="vm:StatLine">
+                                                    <Grid ColumnDefinitions="*,Auto" Margin="0,3">
+                                                        <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                                                        <TextBlock Grid.Column="1" Text="{Binding Value}" Classes="mono" FontWeight="SemiBold" Classes.negative="{Binding Negative}" />
+                                                    </Grid>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </StackPanel>
+                                    <StackPanel Spacing="6" IsVisible="{Binding HasGastosPorFondo}">
+                                        <TextBlock Classes="label" Text="EN QUÉ FONDO SE GASTÓ" />
+                                        <ItemsControl ItemsSource="{Binding GastosPorFondo}">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate x:DataType="vm:StatLine">
+                                                    <Grid ColumnDefinitions="*,Auto" Margin="0,3">
+                                                        <StackPanel>
+                                                            <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                                                            <TextBlock Text="{Binding Detail}" Classes="muted small" />
+                                                        </StackPanel>
+                                                        <TextBlock Grid.Column="1" Text="{Binding Value}" Classes="mono" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                                    </Grid>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </StackPanel>
+                                    <StackPanel Spacing="6">
+                                        <TextBlock Classes="label" Text="QUIÉN COBRÓ" />
+                                        <TextBlock Text="Nadie ha cobrado en este periodo." Classes="muted small" IsVisible="{Binding !HasCobradores}" />
+                                        <ItemsControl ItemsSource="{Binding Cobradores}">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate x:DataType="vm:StatLine">
+                                                    <Grid ColumnDefinitions="*,Auto" Margin="0,3">
+                                                        <StackPanel>
+                                                            <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                                                            <TextBlock Text="{Binding Detail}" Classes="muted small" />
+                                                        </StackPanel>
+                                                        <TextBlock Grid.Column="1" Text="{Binding Value}" Classes="mono" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                                    </Grid>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </StackPanel>
+                                </StackPanel>
+                                <StackPanel Grid.Column="2" Spacing="16">
+                                    <StackPanel Spacing="6">
+                                        <TextBlock Classes="label" Text="FAMILIAS QUE MÁS DEBEN" />
+                                        <TextBlock Text="Ninguna familia tiene adeudo vencido." Classes="muted small" IsVisible="{Binding !HasDeudores}" />
+                                        <ItemsControl ItemsSource="{Binding Deudores}">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate x:DataType="vm:StatLine">
+                                                    <Grid ColumnDefinitions="*,Auto" Margin="0,3">
+                                                        <StackPanel Margin="0,0,8,0">
+                                                            <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                                                            <TextBlock Text="{Binding Detail}" Classes="muted small" TextTrimming="CharacterEllipsis" />
+                                                        </StackPanel>
+                                                        <TextBlock Grid.Column="1" Text="{Binding Value}" Classes="mono negative" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                                    </Grid>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </StackPanel>
+                                    <StackPanel Spacing="6">
+                                        <TextBlock Classes="label" Text="REPORTES DE LA APP POR TIPO" />
+                                        <TextBlock Text="{Binding ReportesText}" Classes="muted small" />
+                                        <ItemsControl ItemsSource="{Binding ReportesPorTipo}">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate x:DataType="vm:StatLine">
+                                                    <Grid ColumnDefinitions="130,*,Auto" Margin="0,3">
+                                                        <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                                        <Border Grid.Column="1" Width="{Binding BarWidth}" Height="8" CornerRadius="4" Background="{DynamicResource Accent}"
+                                                                HorizontalAlignment="Left" VerticalAlignment="Center" Margin="0,0,8,0" />
+                                                        <TextBlock Grid.Column="2" Text="{Binding Value}" FontWeight="SemiBold" />
+                                                    </Grid>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </StackPanel>
+                                </StackPanel>
+                            </Grid>
+                        </StackPanel>
+                    </StackPanel>
+                </ScrollViewer>
+
+                <!-- Reportes de la app -->
+                <Grid Grid.Row="1" RowDefinitions="Auto,*" IsVisible="{Binding IsTabReportes}">
                     <Border Padding="20,16" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1">
                         <StackPanel Spacing="12">
                             <Grid ColumnDefinitions="*,Auto">
@@ -289,6 +524,7 @@
                         </StackPanel>
                     </ScrollViewer>
                 </Grid>
+              </Grid>
             </Border>
         </Grid>
     </Grid>

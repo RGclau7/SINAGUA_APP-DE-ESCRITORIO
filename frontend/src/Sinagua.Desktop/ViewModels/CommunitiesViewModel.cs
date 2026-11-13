@@ -90,6 +90,45 @@ public partial class CommunitiesViewModel : ViewModelBase
 
     internal void CloseDetail() => Detail = null;
 
+    /// <summary>Pantalla para comparar todas las comunidades; null si no está abierta.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsCompareOpen), nameof(IsTableVisible), nameof(IsCompareVisible))]
+    private CommunitiesCompareViewModel? _compare;
+
+    public bool IsCompareOpen => Compare is not null;
+
+    /// <summary>La tabla se ve cuando no hay detalle ni comparación abiertos.</summary>
+    public bool IsTableVisible => Detail is null && Compare is null;
+
+    /// <summary>La comparación se ve si está abierta y no hay un detalle encima.</summary>
+    public bool IsCompareVisible => Compare is not null && Detail is null;
+
+    partial void OnDetailChanged(CommunityDetailViewModel? value)
+    {
+        OnPropertyChanged(nameof(IsTableVisible));
+        OnPropertyChanged(nameof(IsCompareVisible));
+    }
+
+    [RelayCommand]
+    private void OpenCompare()
+    {
+        IsFormOpen = false;
+        Notice = null;
+        Compare = new CommunitiesCompareViewModel(_api, this);
+        _ = Compare.LoadAsync();
+    }
+
+    internal void CloseCompare() => Compare = null;
+
+    /// <summary>Desde la comparación: abre el detalle de esa comunidad (al volver regresa a la comparación).</summary>
+    internal void OpenDetailById(Guid id)
+    {
+        if (_all.FirstOrDefault(r => r.Community.Id == id) is { } row)
+        {
+            OpenDetail(row);
+        }
+    }
+
     public CommunitiesViewModel(ISinaguaApi api)
     {
         _api = api;

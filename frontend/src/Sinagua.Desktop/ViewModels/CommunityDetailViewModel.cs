@@ -61,12 +61,25 @@ public partial class CommunityDetailViewModel : ViewModelBase
 
     private byte[]? _fotoBytes;
 
+    /// <summary>"estadisticas" o "reportes".</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsTabStats), nameof(IsTabReportes))]
+    private string _tab = "estadisticas";
+
     public CommunityDetailViewModel(ISinaguaApi api, CommunitiesViewModel owner, CommunityRowViewModel row)
     {
         _api = api;
         _owner = owner;
         Row = row;
+        Stats = new CommunityStatsViewModel(api, () => CommunityId, () => Name);
     }
+
+    /// <summary>Pestaña de estadísticas: dinero, familias, cobradores y reportes en números.</summary>
+    public CommunityStatsViewModel Stats { get; }
+
+    public bool IsTabStats { get => Tab == "estadisticas"; set { if (value) Tab = "estadisticas"; } }
+
+    public bool IsTabReportes { get => Tab == "reportes"; set { if (value) Tab = "reportes"; } }
 
     /// <summary>La fila de la tabla; sirve para los mismos botones del menú (cambiar administrador, etc.).</summary>
     public CommunityRowViewModel Row { get; private set; }
@@ -194,7 +207,7 @@ public partial class CommunityDetailViewModel : ViewModelBase
         {
             IsLoading = false;
         }
-        await LoadReportesAsync();
+        await Task.WhenAll(Stats.LoadAsync(), LoadReportesAsync());
     }
 
     public async Task LoadReportesAsync()
