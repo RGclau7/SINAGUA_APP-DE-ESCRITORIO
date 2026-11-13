@@ -444,25 +444,17 @@ public class ScreenshotTests
         // Al darle clic a una comunidad: su detalle y los reportes de la app.
         var detalleApi = CommunityDetailTests.Api(api.Communities[0].Id);
         api.CommunityDetails[api.Communities[0].Id] = detalleApi.CommunityDetails.Values.Single() with { Name = "San Isidro", Zone = null };
-        api.CommunityReportes[api.Communities[0].Id] = detalleApi.CommunityReportes.Values.Single();
-        foreach (var (k, v) in detalleApi.ReporteMensajes) api.ReporteMensajes[k] = v;
         api.CommunityStats[api.Communities[0].Id] = CommunityStatsTests.Stats();
         communities.SelectedRow = communities.Communities.First(r => r.Name == "San Isidro");
         await communities.Detail!.LoadAsync();
         await Task.Delay(200);
         Save(window, $"comunidad-estadisticas-{suffix}");
-        communities.Detail.IsTabReportes = true;
-        await Task.Delay(100);
-        Save(window, $"comunidad-detalle-{suffix}");
-        communities.Detail.Selected = communities.Detail.Reportes[0];
-        await Task.Delay(300);
-        Save(window, $"comunidad-reporte-{suffix}");
         communities.Detail.BackCommand.Execute(null);
 
         // Comparar comunidades.
         api.Comparison.Clear();
-        api.Comparison.Add(new CommunityComparison(api.Communities[0].Id, "San Isidro", "San Miguel de Allende", true, 42, 36, 86, 640_000, 4_500_000, 250_000, 1_150_000, 3_600_000, 450_000, 2));
-        api.Comparison.Add(new CommunityComparison(api.Communities[1].Id, "La Cañada", "San Miguel de Allende", true, 18, 9, 50, 200_000, 1_600_000, 0, 900_000, -50_000, 600_000, 0));
+        api.Comparison.Add(new CommunityComparison(api.Communities[0].Id, "San Isidro", "San Miguel de Allende", true, 42, 36, 86, 640_000, 4_500_000, 250_000, 1_150_000, 3_600_000, 450_000));
+        api.Comparison.Add(new CommunityComparison(api.Communities[1].Id, "La Cañada", "San Miguel de Allende", true, 18, 9, 50, 200_000, 1_600_000, 0, 900_000, -50_000, 600_000));
         communities.OpenCompareCommand.Execute(null);
         await communities.Compare!.LoadAsync();
         await Task.Delay(200);

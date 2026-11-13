@@ -34,15 +34,6 @@ public interface ISinaguaApi
     /// <summary>Superadministrador: detalle de una comunidad (datos, personas, familias y resumen de reportes).</summary>
     Task<CommunityDetail> GetCommunityAsync(Guid communityId, CancellationToken ct = default) => throw new NotSupportedException();
 
-    /// <summary>Superadministrador: reportes de la app de una comunidad (filtro: null, "pendientes" o "resueltos").</summary>
-    Task<IReadOnlyList<ReporteApp>> ListCommunityReportesAsync(Guid communityId, string? estado = null, CancellationToken ct = default) => throw new NotSupportedException();
-
-    /// <summary>Superadministrador: conversación de un reporte (solo ver).</summary>
-    Task<IReadOnlyList<ReporteMensajeApp>> ListCommunityReporteMensajesAsync(Guid communityId, Guid reporteId, CancellationToken ct = default) => throw new NotSupportedException();
-
-    /// <summary>Superadministrador: foto de un reporte.</summary>
-    Task<byte[]> DownloadCommunityReporteFotoAsync(Guid communityId, Guid reporteId, CancellationToken ct = default) => throw new NotSupportedException();
-
     /// <summary>Superadministrador: estadísticas de una comunidad (meses: 3, 6 o 12).</summary>
     Task<CommunityStats> GetCommunityStatsAsync(Guid communityId, int meses, CancellationToken ct = default) => throw new NotSupportedException();
 
@@ -53,7 +44,7 @@ public interface ISinaguaApi
     Task<ChangeAdminResponse> ChangeCommunityAdminAsync(Guid communityId, ChangeAdminRequest request, CancellationToken ct = default) => throw new NotSupportedException();
 
     /// <summary>Superadministrador: activa o desactiva una comunidad.</summary>
-    Task<CommunitySummary> SetCommunityActiveAsync(Guid communityId, bool active, CancellationToken ct = default) => throw new NotSupportedException();
+    Task<CommunitySummary> SetCommunityActiveAsync(Guid communityId, bool active, SetCommunityActiveRequest request, CancellationToken ct = default) => throw new NotSupportedException();
 
     Task<SecurityPinStatus> GetSecurityPinStatusAsync(CancellationToken ct = default) => throw new NotSupportedException();
 

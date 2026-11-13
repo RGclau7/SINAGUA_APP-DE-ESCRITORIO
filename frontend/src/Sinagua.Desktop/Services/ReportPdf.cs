@@ -13,7 +13,17 @@ public record PdfTable(string? Title, string[] Headers, float[] Widths, bool[] R
 
 /// <summary>Reporte o corte: título, datos en resumen, tablas y, si se piden, líneas de firma.</summary>
 public record PdfReport(string Title, string? Subtitle, IReadOnlyList<(string Label, string Value)> Summary, IReadOnlyList<PdfTable> Tables,
-    IReadOnlyList<string>? Signatures = null, string? Community = null, string? Note = null);
+    IReadOnlyList<string>? Signatures = null, string? Community = null, string? Note = null, IReadOnlyList<PdfChart>? Charts = null);
+
+/// <summary>Una serie de una gráfica: nombre (para la leyenda), valores y color (0xRRGGBB).</summary>
+public record PdfSeries(string Name, IReadOnlyList<long> Values, uint Color);
+
+/// <summary>
+/// Gráfica de barras para el PDF: verticales agrupadas (una por serie en cada etiqueta, por ejemplo
+/// meses) u horizontales (una barra por etiqueta, con su valor al lado). Format escribe los valores.
+/// </summary>
+public record PdfChart(string Title, IReadOnlyList<string> Labels, IReadOnlyList<PdfSeries> Series, bool Horizontal = false,
+    Func<long, string>? Format = null);
 
 /// <summary>
 /// Reportes y cortes en PDF tamaño carta, hechos en el equipo con SkiaSharp y la letra Inter (como
@@ -48,6 +58,12 @@ public static class ReportPdf
             if (report.Summary.Count > 0)
             {
                 y += 8;
+            }
+
+            foreach (var chart in report.Charts ?? [])
+            {
+                y = DrawChart(page, chart, y, regular, bold);
+                y += 16;
             }
 
             foreach (var table in report.Tables)
@@ -164,6 +180,103 @@ public static class ReportPdf
             y += 18;
         }
         return y;
+    }
+
+    private static float DrawChart(Page page, PdfChart chart, float y, SKTypeface regular, SKTypeface bold)
+    {
+        var format = chart.Format ?? (v => v.ToString(CultureInfo.InvariantCulture));
+        var usable = Width - 2 * Margin;
+        var max = Math.Max(1, chart.Series.SelectMany(s => s.Values).DefaultIfEmpty(0).Max());
+        static SKColor Color(uint rgb) => new((byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb);
+
+        if (chart.Horizontal)
+        {
+            const float rowHeight = 16;
+            var series = chart.Series[0];
+            y = page.Need(y, 24 + Math.Min(chart.Labels.Count, 4) * rowHeight);
+            Text(page.Canvas, chart.Title, Margin, y, 12, bold, Accent);
+            y += 16;
+            const float labelWidth = 170;
+            const float valueWidth = 90;
+            var barMax = usable - labelWidth - valueWidth;
+            using var fill = new SKPaint { Color = Color(series.Color), IsAntialias = true };
+            using var track = new SKPaint { Color = Band, IsAntialias = true };
+            for (var i = 0; i < chart.Labels.Count; i++)
+            {
+                y = page.Need(y, rowHeight);
+                var value = series.Values.ElementAtOrDefault(i);
+                Text(page.Canvas, chart.Labels[i], Margin, y, 9, regular, SKColors.Black, labelWidth - 8);
+                var x = Margin + labelWidth;
+                page.Canvas.DrawRoundRect(new SKRect(x, y - 8, x + barMax, y + 1), 3, 3, track);
+                var w = (float)(barMax * Math.Max(0, value) / max);
+                if (w > 0)
+                {
+                    page.Canvas.DrawRoundRect(new SKRect(x, y - 8, x + Math.Max(w, 3), y + 1), 3, 3, fill);
+                }
+                TextRight(page.Canvas, format(value), Width - Margin, y, 9, bold, value < 0 ? new SKColor(0xB4, 0x23, 0x18) : SKColors.Black);
+                y += rowHeight;
+            }
+            return y;
+        }
+
+        const float plot = 120;
+        y = page.Need(y, plot + 60);
+        Text(page.Canvas, chart.Title, Margin, y, 12, bold, Accent);
+
+        // Leyenda a la derecha del título.
+        var lx = Width - Margin;
+        using (var font = new SKFont(regular, 8))
+        {
+            foreach (var s in chart.Series.Reverse())
+            {
+                var w = Measure(font, s.Name);
+                lx -= w;
+                Text(page.Canvas, s.Name, lx, y, 8, regular, Muted);
+                lx -= 12;
+                using var swatch = new SKPaint { Color = Color(s.Color) };
+                page.Canvas.DrawRect(lx, y - 7, 8, 8, swatch);
+                lx -= 10;
+            }
+        }
+        y += 12;
+
+        var bottom = y + plot;
+        const float axis = 60;
+        var left = Margin + axis;
+        var width = Width - Margin - left;
+        using (var grid = new SKPaint { Color = new SKColor(0xE1, 0xE7, 0xEE), StrokeWidth = 0.6f })
+        {
+            for (var g = 0; g <= 4; g++)
+            {
+                var gy = bottom - plot * g / 4;
+                page.Canvas.DrawLine(left, gy, Width - Margin, gy, grid);
+                TextRight(page.Canvas, format(max * g / 4), left - 6, gy + 3, 7, regular, Muted);
+            }
+        }
+
+        var groups = Math.Max(1, chart.Labels.Count);
+        var slot = width / groups;
+        var bar = Math.Min(18, (slot * 0.7f) / Math.Max(1, chart.Series.Count));
+        for (var i = 0; i < chart.Labels.Count; i++)
+        {
+            var groupWidth = bar * chart.Series.Count + 2 * (chart.Series.Count - 1);
+            var x = left + slot * i + (slot - groupWidth) / 2;
+            foreach (var s in chart.Series)
+            {
+                var value = Math.Max(0, s.Values.ElementAtOrDefault(i));
+                var h = (float)(plot * value / max);
+                using var fill = new SKPaint { Color = Color(s.Color), IsAntialias = true };
+                if (h > 0)
+                {
+                    page.Canvas.DrawRect(x, bottom - Math.Max(h, 1), bar, Math.Max(h, 1), fill);
+                }
+                x += bar + 2;
+            }
+            using var font = new SKFont(regular, 8);
+            var label = Fit(chart.Labels[i], font, slot - 2);
+            Text(page.Canvas, label, left + slot * i + (slot - Measure(font, label)) / 2, bottom + 11, 8, regular, Muted);
+        }
+        return bottom + 22;
     }
 
     private sealed class Page(SKDocument document, PdfReport report, SKTypeface regular, SKTypeface bold)

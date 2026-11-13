@@ -11,9 +11,10 @@ namespace Sinagua.Desktop.ViewModels;
 
 /// <summary>
 /// Ventana emergente de la tabla de comunidades:
-/// - "admin": cambiar el administrador (elige a la persona y pide el PIN de seguridad).
+/// - "admin": cambiar el administrador: alguien ya registrado o una persona nueva (le llega un PIN
+///   por correo); pide el PIN de seguridad.
 /// - "pin": crear o cambiar el PIN de seguridad (pide la contraseña de la cuenta).
-/// - "toggle": confirmar activar o desactivar una comunidad.
+/// - "toggle": activar (con PIN) o desactivar una comunidad (con motivo, el nombre escrito y PIN).
 /// </summary>
 public partial class CommunityDialogViewModel(ISinaguaApi api, CommunitiesViewModel owner) : ObservableObject
 {
@@ -22,8 +23,8 @@ public partial class CommunityDialogViewModel(ISinaguaApi api, CommunitiesViewMo
     public const string ModeToggle = "toggle";
     public const string ModeInvite = "invite";
 
-    /// <summary>Si se abrió "crear PIN" antes de cambiar el administrador, después se sigue con eso.</summary>
-    private CommunityRowViewModel? _afterPin;
+    /// <summary>Si se abrió "crear PIN" antes de cambiar el administrador o desactivar, después se sigue con eso.</summary>
+    private Func<Task>? _afterPin;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsAdminMode), nameof(IsPinMode), nameof(IsToggleMode), nameof(IsInviteMode), nameof(Title))]
@@ -40,7 +41,8 @@ public partial class CommunityDialogViewModel(ISinaguaApi api, CommunitiesViewMo
     private bool _isBusy;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(Title), nameof(ToggleText), nameof(ToggleButtonText), nameof(ToggleIsDanger))]
+    [NotifyPropertyChangedFor(nameof(Title), nameof(ToggleText), nameof(ToggleButtonText), nameof(ToggleIsDanger), nameof(IsDeactivating),
+        nameof(ConfirmNameLabel))]
     private CommunityRowViewModel? _row;
 
     // Cambiar administrador
@@ -48,6 +50,31 @@ public partial class CommunityDialogViewModel(ISinaguaApi api, CommunitiesViewMo
     [ObservableProperty] private string _adminPin = "";
     [ObservableProperty] private bool _previousDeactivate = true;
     [ObservableProperty] private string _candidatesStatus = "";
+
+    /// <summary>true: el nuevo administrador es una persona que todavía no está en la app.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(AdminIsExisting))]
+    private bool _adminIsNew;
+
+    [ObservableProperty] private string _newAdminName = "";
+    [ObservableProperty] private string _newAdminEmail = "";
+    [ObservableProperty] private string _newAdminPhone = "";
+
+    public bool AdminIsExisting
+    {
+        get => !AdminIsNew;
+        set => AdminIsNew = !value;
+    }
+
+    // Activar o desactivar
+    [ObservableProperty] private string _toggleMotivo = "";
+    [ObservableProperty] private string _toggleConfirmName = "";
+    [ObservableProperty] private string _togglePin = "";
+
+    /// <summary>Desactivar pide más pasos que activar.</summary>
+    public bool IsDeactivating => Row?.IsActive == true;
+
+    public string ConfirmNameLabel => $"Para confirmar, escriba el nombre de la comunidad: {Row?.Name} *";
 
     // PIN de seguridad
     [ObservableProperty]
@@ -109,7 +136,7 @@ public partial class CommunityDialogViewModel(ISinaguaApi api, CommunitiesViewMo
         : "Antes de cambiar administradores necesita un PIN de 6 números. Se lo pediremos cada vez, para que nadie más lo haga con su sesión abierta.";
 
     public string ToggleText => Row?.IsActive == true
-        ? "Nadie de esta comunidad podrá entrar ni enviar o recibir datos hasta que la vuelva a activar. No se borra nada."
+        ? "Nadie de esta comunidad podrá entrar ni enviar o recibir datos hasta que la vuelva a activar. No se borra nada. El motivo queda en la bitácora."
         : "La comunidad podrá volver a entrar y sincronizar como antes.";
 
     public string ToggleButtonText => Row?.IsActive == true ? "Sí, desactivar" : "Sí, activar";
@@ -121,30 +148,45 @@ public partial class CommunityDialogViewModel(ISinaguaApi api, CommunitiesViewMo
         Reset();
         Row = row;
         OnPropertyChanged(nameof(HasPreviousAdmin));
-
-        try
+        if (!await EnsurePinAsync(row, () => OpenChangeAdminAsync(row), "cambiar el administrador"))
         {
-            var status = await api.GetSecurityPinStatusAsync();
-            if (!status.IsSet)
-            {
-                await OpenPinAsync(row);
-                return;
-            }
-        }
-        catch (Exception ex) when (IsOffline(ex))
-        {
-            FormAlertViewModel.Current.ShowError("Sin conexión: para cambiar el administrador se necesita internet.");
-            return;
-        }
-        catch (ApiException ex)
-        {
-            FormAlertViewModel.Current.ShowError(ex.Message);
             return;
         }
 
         Mode = ModeAdmin;
         IsOpen = true;
         await LoadCandidatesAsync(row);
+        // Si no hay a quién elegir, lo más seguro es que sea alguien nuevo.
+        AdminIsNew = Candidates.Count == 0;
+    }
+
+    /// <summary>
+    /// Revisa que el superadministrador ya tenga PIN de seguridad; si no, abre "crear PIN" y al
+    /// guardarlo sigue con lo que iba a hacer. Devuelve false si no se puede seguir ahora.
+    /// </summary>
+    private async Task<bool> EnsurePinAsync(CommunityRowViewModel row, Func<Task> then, string what)
+    {
+        try
+        {
+            var status = await api.GetSecurityPinStatusAsync();
+            if (!status.IsSet)
+            {
+                await OpenPinAsync(row);
+                _afterPin = then;
+                return false;
+            }
+            return true;
+        }
+        catch (Exception ex) when (IsOffline(ex))
+        {
+            FormAlertViewModel.Current.ShowError($"Sin conexión: para {what} se necesita internet.");
+            return false;
+        }
+        catch (ApiException ex)
+        {
+            FormAlertViewModel.Current.ShowError(ex.Message);
+            return false;
+        }
     }
 
     private async Task LoadCandidatesAsync(CommunityRowViewModel row)
@@ -159,7 +201,7 @@ public partial class CommunityDialogViewModel(ISinaguaApi api, CommunitiesViewMo
                 Candidates.Add(user);
             }
             CandidatesStatus = Candidates.Count == 0
-                ? "No hay otras personas activas en esta comunidad. Agregue primero a la persona."
+                ? "No hay otras personas activas en esta comunidad: elija «Persona nueva»."
                 : "";
         }
         catch (Exception ex) when (IsOffline(ex) || ex is ApiException)
@@ -168,11 +210,10 @@ public partial class CommunityDialogViewModel(ISinaguaApi api, CommunitiesViewMo
         }
     }
 
-    public async Task OpenPinAsync(CommunityRowViewModel? thenChangeAdminOf)
+    public async Task OpenPinAsync(CommunityRowViewModel? row)
     {
         Reset();
-        _afterPin = thenChangeAdminOf;
-        Row = thenChangeAdminOf;
+        Row = row;
         try
         {
             PinIsSet = (await api.GetSecurityPinStatusAsync()).IsSet;
@@ -227,10 +268,14 @@ public partial class CommunityDialogViewModel(ISinaguaApi api, CommunitiesViewMo
         });
     }
 
-    public void OpenToggleActive(CommunityRowViewModel row)
+    public async Task OpenToggleActiveAsync(CommunityRowViewModel row)
     {
         Reset();
         Row = row;
+        if (!await EnsurePinAsync(row, () => OpenToggleActiveAsync(row), row.IsActive ? "desactivar la comunidad" : "activar la comunidad"))
+        {
+            return;
+        }
         Mode = ModeToggle;
         IsOpen = true;
     }
@@ -244,9 +289,17 @@ public partial class CommunityDialogViewModel(ISinaguaApi api, CommunitiesViewMo
         {
             return;
         }
-        var check = FormCheck.New()
-            .When(Candidate is null, "Candidate", "Elija a la persona que será el nuevo administrador")
-            .Text(AdminPin, "AdminPin", "Escriba su PIN de seguridad (6 números)");
+        var email = NewAdminEmail.Trim().ToLowerInvariant();
+        var phone = Sinagua.Core.Users.Registration.NormalizePhone(NewAdminPhone);
+        var check = AdminIsNew
+            ? FormCheck.New()
+                .When(NewAdminName.Trim().Length < 3, "NewAdminName", "Escriba el nombre completo del nuevo administrador")
+                .When(!Sinagua.Core.Users.Registration.IsEmail(email), "NewAdminEmail", "Escriba un correo válido: ahí le llega el PIN para activar su cuenta")
+                .When(phone.Length > 0 && phone.Length != Sinagua.Core.Users.Registration.PhoneDigits, "NewAdminPhone", "El teléfono debe tener 10 dígitos")
+                .Text(AdminPin, "AdminPin", "Escriba su PIN de seguridad (6 números)")
+            : FormCheck.New()
+                .When(Candidate is null, "Candidate", "Elija a la persona que será el nuevo administrador")
+                .Text(AdminPin, "AdminPin", "Escriba su PIN de seguridad (6 números)");
         if (check.Warn())
         {
             return;
@@ -254,11 +307,16 @@ public partial class CommunityDialogViewModel(ISinaguaApi api, CommunitiesViewMo
 
         await RunAsync(async () =>
         {
-            var result = await api.ChangeCommunityAdminAsync(Row.Community.Id,
-                new ChangeAdminRequest(Candidate!.Id, AdminPin.Trim(), PreviousDeactivate ? "deactivate" : "cobrador"));
+            var request = AdminIsNew
+                ? new ChangeAdminRequest(null, AdminPin.Trim(), PreviousDeactivate ? "deactivate" : "cobrador",
+                    new NewAdminRequestData(NewAdminName.Trim(), email, phone.Length > 0 ? phone : null))
+                : new ChangeAdminRequest(Candidate!.Id, AdminPin.Trim(), PreviousDeactivate ? "deactivate" : "cobrador");
+            var result = await api.ChangeCommunityAdminAsync(Row.Community.Id, request);
             var name = Row.Name;
             IsOpen = false;
-            await owner.AfterDialogAsync($"Listo: {result.Admin.Name} ahora es el administrador de {name}.");
+            await owner.AfterDialogAsync(result.Admin.Status == "pending"
+                ? $"Listo: {result.Admin.Name} es el nuevo administrador de {name}. Le enviamos a {result.Admin.Email} un PIN para activar su cuenta."
+                : $"Listo: {result.Admin.Name} ahora es el administrador de {name}.");
         }, clearPin: () => AdminPin = "");
     }
 
@@ -281,7 +339,7 @@ public partial class CommunityDialogViewModel(ISinaguaApi api, CommunitiesViewMo
             IsOpen = false;
             if (then is not null)
             {
-                await OpenChangeAdminAsync(then);
+                await then();
                 return;
             }
             await owner.AfterDialogAsync("Su PIN de seguridad quedó guardado.");
@@ -295,17 +353,30 @@ public partial class CommunityDialogViewModel(ISinaguaApi api, CommunitiesViewMo
         {
             return;
         }
+        var activate = !Row.IsActive;
+        var check = activate
+            ? FormCheck.New().Text(TogglePin, "TogglePin", "Escriba su PIN de seguridad (6 números)")
+            : FormCheck.New()
+                .When(ToggleMotivo.Trim().Length < 10, "ToggleMotivo", "Escriba por qué se desactiva (al menos 10 letras)")
+                .When(!string.Equals(ToggleConfirmName.Trim(), Row.Name.Trim(), StringComparison.CurrentCultureIgnoreCase),
+                    "ToggleConfirmName", $"Escriba el nombre tal cual: {Row.Name}")
+                .Text(TogglePin, "TogglePin", "Escriba su PIN de seguridad (6 números)");
+        if (check.Warn())
+        {
+            return;
+        }
 
         await RunAsync(async () =>
         {
-            var activate = !Row.IsActive;
             var name = Row.Name;
-            await api.SetCommunityActiveAsync(Row.Community.Id, activate);
+            await api.SetCommunityActiveAsync(Row.Community.Id, activate, activate
+                ? new SetCommunityActiveRequest(TogglePin.Trim())
+                : new SetCommunityActiveRequest(TogglePin.Trim(), ToggleMotivo.Trim(), ToggleConfirmName.Trim()));
             IsOpen = false;
             await owner.AfterDialogAsync(activate
                 ? $"{name} está activa otra vez: ya pueden entrar y sincronizar."
                 : $"{name} quedó desactivada: nadie de ella puede entrar ni sincronizar hasta que la active.");
-        });
+        }, clearPin: () => TogglePin = "");
     }
 
     [RelayCommand]
@@ -346,6 +417,8 @@ public partial class CommunityDialogViewModel(ISinaguaApi api, CommunitiesViewMo
         Error = null;
         Candidate = null;
         AdminPin = Password = NewPin = NewPinConfirmation = InviteName = InviteEmail = "";
+        NewAdminName = NewAdminEmail = NewAdminPhone = ToggleMotivo = ToggleConfirmName = TogglePin = "";
+        AdminIsNew = false;
         PreviousDeactivate = true;
         _afterPin = null;
         CandidatesStatus = "";

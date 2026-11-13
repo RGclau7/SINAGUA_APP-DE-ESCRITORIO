@@ -10,7 +10,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Mail;
 use Tests\TestCase;
 
-/** Superadministrador: estadísticas de dinero, familias y reportes por comunidad, y comparar comunidades. */
+/** Superadministrador: estadísticas de dinero y familias por comunidad, y comparar comunidades. */
 class SuperAdminEstadisticasTest extends TestCase
 {
     use RefreshDatabase;
@@ -78,8 +78,7 @@ class SuperAdminEstadisticasTest extends TestCase
         $this->assertSame([['nombre' => 'Cuotas del agua', 'gastado_cents' => 4000, 'gastos' => 1]], $data['gastos_por_fondo']);
         $this->assertSame([['nombre' => 'Ana Admin', 'cobrado_cents' => 15000, 'recibos' => 1]], $data['cobradores']);
         $this->assertSame([['familia' => 'Familia Beto', 'domicilio' => 'Calle 2', 'cargos' => 1, 'adeudo_cents' => 15000]], $data['deudores']);
-        $this->assertSame(0, $data['reportes']['total']);
-        $this->assertCount(4, $data['reportes']['por_tipo']);
+        $this->assertArrayNotHasKey('reportes', $data);
     }
 
     public function test_compare_communities_side_by_side(): void

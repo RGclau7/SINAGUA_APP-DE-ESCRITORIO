@@ -15,7 +15,7 @@ namespace Sinagua.Desktop.ViewModels;
 /// <summary>
 /// Superadministrador: estadísticas de una comunidad (pestaña del detalle). Cuánto se cobró y se
 /// gastó cada mes, el saldo de cada fondo, cuántas familias están al corriente, quién cobró y las
-/// familias que más deben, con el reporte en PDF. Solo totales: no se ve ningún recibo.
+/// familias que más deben, con el reporte en PDF (con gráficas). Solo totales: no se ve ningún recibo.
 /// </summary>
 public partial class CommunityStatsViewModel : ViewModelBase
 {
@@ -30,7 +30,7 @@ public partial class CommunityStatsViewModel : ViewModelBase
     [NotifyPropertyChangedFor(nameof(HasStats), nameof(PeriodoText), nameof(SaldoText), nameof(IngresosText), nameof(IngresosDetail),
         nameof(GastadoText), nameof(DiferenciaText), nameof(DiferenciaNegativa), nameof(PorCobrarText), nameof(VencidoText),
         nameof(FamiliasText), nameof(PorcentajeText), nameof(PorcentajeWidth), nameof(RecibosText), nameof(HasDeudores),
-        nameof(HasCobradores), nameof(HasGastosPorFondo), nameof(ReportesText))]
+        nameof(HasCobradores), nameof(HasGastosPorFondo))]
     [NotifyCanExecuteChangedFor(nameof(PdfCommand))]
     private CommunityStats? _stats;
 
@@ -60,8 +60,6 @@ public partial class CommunityStatsViewModel : ViewModelBase
     public ObservableCollection<StatLine> Cobradores { get; } = [];
 
     public ObservableCollection<StatLine> Deudores { get; } = [];
-
-    public ObservableCollection<StatLine> ReportesPorTipo { get; } = [];
 
     public bool HasStats => Stats is not null;
 
@@ -110,10 +108,6 @@ public partial class CommunityStatsViewModel : ViewModelBase
 
     public bool HasGastosPorFondo => GastosPorFondo.Count > 0;
 
-    public string ReportesText => Stats?.Reportes is { } r
-        ? $"{r.Total} en el periodo · {r.Pendientes} pendientes · {r.Resueltos} resueltos"
-        : "";
-
     [RelayCommand]
     public async Task LoadAsync()
     {
@@ -153,8 +147,6 @@ public partial class CommunityStatsViewModel : ViewModelBase
             c.Recibos == 1 ? "1 recibo" : $"{c.Recibos} recibos")));
         Replace(Deudores, s.Deudores.Select(d => new StatLine(d.Familia, PadronDirectory.Money(d.AdeudoCents),
             string.Join(" · ", new[] { d.Domicilio, d.Cargos == 1 ? "1 cargo vencido" : $"{d.Cargos} cargos vencidos" }.Where(x => !string.IsNullOrWhiteSpace(x))), true)));
-        var maxTipo = Math.Max(1, s.Reportes.PorTipo.Select(t => t.Total).DefaultIfEmpty(0).Max());
-        Replace(ReportesPorTipo, s.Reportes.PorTipo.Select(t => new StatLine(t.Texto, t.Total.ToString(), null, false, 220.0 * t.Total / maxTipo)));
 
         Stats = s;
     }
@@ -217,9 +209,6 @@ public partial class CommunityStatsViewModel : ViewModelBase
             tables.Add(new("Familias que más deben (adeudo vencido)", ["Familia", "Domicilio", "Cargos", "Debe"], [3, 3, 1, 2], [false, false, true, true],
                 s.Deudores.Select(d => new[] { d.Familia, d.Domicilio ?? "", d.Cargos.ToString(), M(d.AdeudoCents) }).ToList()));
         }
-        tables.Add(new("Reportes de la app", ["Tipo", "Cuántos"], [4, 1], [false, true],
-            s.Reportes.PorTipo.Select(t => new[] { t.Texto, t.Total.ToString() }).ToList(),
-            ["Total", s.Reportes.Total.ToString()]));
 
         return new PdfReport($"Estadísticas de {_communityName()}", s.Periodo.Texto,
         [
@@ -231,7 +220,44 @@ public partial class CommunityStatsViewModel : ViewModelBase
             ("Adeudo vencido (hoy)", M(r.VencidoCents)),
             ("Familias al corriente", $"{s.Familias.AlCorriente} de {s.Familias.Total} ({s.Familias.PorcentajeAlCorriente}%)"),
         ], tables, null, _communityName(),
-            "Un adeudo está vencido cuando ya pasó el día límite de pago del mes siguiente. Solo totales; los recibos están en la app de la comunidad.");
+            "Un adeudo está vencido cuando ya pasó el día límite de pago del mes siguiente. Solo totales; los recibos están en la app de la comunidad.",
+            Charts(s));
+    }
+
+    /// <summary>Colores de las gráficas del PDF (los mismos tonos que en pantalla).</summary>
+    internal const uint Azul = 0x0B6FA4;
+    internal const uint Ambar = 0xC27C0E;
+    internal const uint Verde = 0x2E8B57;
+    internal const uint Rojo = 0xC0392B;
+
+    /// <summary>Pesos sin centavos para las gráficas: "$12,500".</summary>
+    internal static string Pesos(long cents)
+        => (cents < 0 ? "-$" : "$") + (Math.Abs(cents) / 100m).ToString("N0", System.Globalization.CultureInfo.InvariantCulture);
+
+    /// <summary>Las gráficas del PDF: por mes, familias al corriente, fondos y quién cobró.</summary>
+    private static List<PdfChart> Charts(CommunityStats s)
+    {
+        var charts = new List<PdfChart>
+        {
+            new("Lo que entró y se gastó cada mes", s.Meses.Select(m => m.Label).ToList(),
+            [
+                new PdfSeries("Entró", s.Meses.Select(m => m.CuotasCents + m.ExtrasCents).ToList(), Azul),
+                new PdfSeries("Se gastó", s.Meses.Select(m => m.GastadoCents).ToList(), Ambar),
+            ], Format: Pesos),
+            new($"Familias al corriente ({s.Familias.PorcentajeAlCorriente}%)", ["Al corriente", "Con adeudo vencido"],
+                [new PdfSeries("Familias", [s.Familias.AlCorriente, s.Familias.ConAdeudo], Verde)], Horizontal: true),
+        };
+        if (s.Fondos.Count > 0)
+        {
+            charts.Add(new("Saldo de cada fondo (hoy)", s.Fondos.Select(f => f.Nombre).ToList(),
+                [new PdfSeries("Saldo", s.Fondos.Select(f => f.SaldoCents).ToList(), Azul)], Horizontal: true, Format: Pesos));
+        }
+        if (s.Cobradores.Count > 0)
+        {
+            charts.Add(new("Cobrado por persona", s.Cobradores.Select(c => c.Nombre).ToList(),
+                [new PdfSeries("Cobrado", s.Cobradores.Select(c => c.CobradoCents).ToList(), Azul)], Horizontal: true, Format: Pesos));
+        }
+        return charts;
     }
 }
 

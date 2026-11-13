@@ -13,7 +13,7 @@ use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
-/** Superadministrador: al abrir una comunidad ve su detalle y los reportes de la app (sin contestarlos). */
+/** Superadministrador: al abrir una comunidad ve su detalle (sin los reportes de la app). */
 class SuperAdminCommunityDetailTest extends TestCase
 {
     use RefreshDatabase;
@@ -95,52 +95,18 @@ class SuperAdminCommunityDetailTest extends TestCase
         $this->assertSame(3, $data['users_count']);
         $this->assertSame(['administradores' => 1, 'cobradores' => 2, 'pendientes' => 1, 'inactivos' => 0], $data['people']);
         $this->assertSame(3, $data['familias_count']);
-        $this->assertSame(['total' => 3, 'recibidos' => 1, 'en_revision' => 1, 'resueltos' => 1], $data['reportes']);
+        $this->assertArrayNotHasKey('reportes', $data);
     }
 
-    public function test_lists_only_that_communitys_reports_with_filter_messages_and_photo(): void
-    {
-        $admin = $this->member($this->salto, Roles::ADMIN, ['name' => 'Ana Pérez']);
-        $abierto = $this->reporte($this->salto, $admin, 'Calle 1', 'recibido', 'fuga', foto: true);
-        $this->reporte($this->salto, $admin, 'Calle 2', 'resuelto', 'presion');
-        $this->actingAs($admin, 'api');
-        ReporteMensaje::create(['community_id' => $this->salto->id, 'reporte_id' => $abierto->id, 'autor' => ReporteMensaje::PERSONAL,
-            'user_id' => $admin->id, 'texto' => 'Vamos mañana']);
-        $otroAdmin = $this->member($this->otra, Roles::ADMIN);
-        $ajeno = $this->reporte($this->otra, $otroAdmin, 'Lejos 9', 'recibido');
-        $this->asSuper();
-
-        $base = "/api/v1/admin/communities/{$this->salto->id}/reportes";
-        $todos = $this->getJson($base)->assertOk()->json('data');
-        $this->assertCount(2, $todos);
-        $this->assertEqualsCanonicalizing(['Falla en Calle 1', 'Falla en Calle 2'], array_column($todos, 'descripcion'));
-        $fila = collect($todos)->firstWhere('id', $abierto->id);
-        $this->assertSame('Familia Calle 1', $fila['familia']);
-        $this->assertSame('Calle 1', $fila['domicilio']);
-        $this->assertSame('Fuga de agua', $fila['tipo_texto']);
-        $this->assertTrue($fila['tiene_foto']);
-        $this->assertSame('Vamos mañana', $fila['ultimo_mensaje']['texto']);
-
-        $this->assertSame([$abierto->id], array_column($this->getJson("{$base}?estado=pendientes")->json('data'), 'id'));
-        $this->assertCount(1, $this->getJson("{$base}?estado=resueltos")->json('data'));
-
-        $mensajes = $this->getJson("{$base}/{$abierto->id}/mensajes")->assertOk()->json('data');
-        $this->assertSame('Vamos mañana', $mensajes[0]['texto']);
-        $this->assertSame('Ana Pérez', $mensajes[0]['nombre']);
-
-        $this->get("{$base}/{$abierto->id}/foto")->assertOk();
-
-        // Un reporte de otra comunidad no se ve por la ruta de esta.
-        $this->getJson("{$base}/{$ajeno->id}/mensajes")->assertNotFound();
-        $this->get("{$base}/{$ajeno->id}/foto")->assertNotFound();
-    }
-
-    public function test_only_superadmin_sees_detail_and_reports(): void
+    public function test_only_superadmin_sees_detail_and_not_app_reports(): void
     {
         $admin = $this->member($this->salto, Roles::ADMIN);
         $this->actingAs($admin, 'api');
 
         $this->getJson("/api/v1/admin/communities/{$this->salto->id}")->assertForbidden();
-        $this->getJson("/api/v1/admin/communities/{$this->salto->id}/reportes")->assertForbidden();
+        // Los reportes de la app no se ven desde el superadministrador.
+        $this->actingAs($this->super, 'api');
+        $this->useCommunity(null);
+        $this->getJson("/api/v1/admin/communities/{$this->salto->id}/reportes")->assertNotFound();
     }
 }

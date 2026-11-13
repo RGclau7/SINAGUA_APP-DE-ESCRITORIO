@@ -57,38 +57,10 @@ public record CommunityDetail(
     int UsersCount = 0,
     CommunityAdmin? Admin = null,
     CommunityPeople? People = null,
-    int FamiliasCount = 0,
-    CommunityReportesResumen? Reportes = null);
+    int FamiliasCount = 0);
 
 /// <summary>Cuántas personas del comité tiene la comunidad.</summary>
 public record CommunityPeople(int Administradores, int Cobradores, int Pendientes, int Inactivos);
-
-/// <summary>Reportes de la app por estado.</summary>
-public record CommunityReportesResumen(int Total, int Recibidos, int EnRevision, int Resueltos);
-
-/// <summary>Reporte que una familia mandó desde la app (queja, falla o sugerencia).</summary>
-public record ReporteApp(
-    Guid Id,
-    string Tipo,
-    string TipoTexto,
-    string Descripcion,
-    string? Ubicacion,
-    double? Latitud,
-    double? Longitud,
-    bool TieneFoto,
-    string Estado,
-    string? Respuesta = null,
-    string? RespondidoPor = null,
-    DateTimeOffset? RespondidoAt = null,
-    DateTimeOffset? CreatedAt = null,
-    ReporteUltimoMensaje? UltimoMensaje = null,
-    string? Familia = null,
-    string? Domicilio = null);
-
-public record ReporteUltimoMensaje(string Autor, string Texto, DateTimeOffset? CreatedAt);
-
-/// <summary>Un mensaje de la conversación de un reporte; Autor es "familia" o "personal".</summary>
-public record ReporteMensajeApp(Guid Id, Guid ReporteId, string Autor, Guid? UserId, string? Nombre, string Texto, DateTimeOffset? CreatedAt);
 
 /// <summary>Superadministrador: estadísticas de una comunidad en los últimos meses (solo totales).</summary>
 public record CommunityStats(
@@ -99,8 +71,7 @@ public record CommunityStats(
     IReadOnlyList<StatsFondo> Fondos,
     IReadOnlyList<StatsGastoFondo> GastosPorFondo,
     IReadOnlyList<StatsCobrador> Cobradores,
-    IReadOnlyList<StatsDeudor> Deudores,
-    StatsReportes Reportes);
+    IReadOnlyList<StatsDeudor> Deudores);
 
 public record StatsPeriodo(int Meses, string Desde, string Hasta, string Texto);
 
@@ -119,10 +90,6 @@ public record StatsCobrador(string Nombre, long CobradoCents, int Recibos);
 
 public record StatsDeudor(string Familia, string? Domicilio, int Cargos, long AdeudoCents);
 
-public record StatsReportes(int Total, IReadOnlyList<StatsReporteTipo> PorTipo, int Pendientes, int Resueltos);
-
-public record StatsReporteTipo(string Tipo, string Texto, int Total);
-
 /// <summary>Superadministrador: una comunidad en la tabla para comparar.</summary>
 public record CommunityComparison(
     Guid Id,
@@ -137,11 +104,19 @@ public record CommunityComparison(
     long ExtrasCents,
     long GastadoCents,
     long SaldoCents,
-    long VencidoCents,
-    int ReportesPendientes);
+    long VencidoCents);
 
-/// <summary>Cambiar administrador: a quién, el PIN de seguridad y qué pasa con el anterior ("deactivate" o "cobrador").</summary>
-public record ChangeAdminRequest(Guid UserId, string Pin, string Previous);
+/// <summary>
+/// Cambiar administrador: a quién (UserId de alguien registrado, o New con los datos de una persona
+/// que aún no está en la app), el PIN de seguridad y qué pasa con el anterior ("deactivate" o "cobrador").
+/// </summary>
+public record ChangeAdminRequest(Guid? UserId, string Pin, string Previous, NewAdminRequestData? New = null);
+
+/// <summary>Nuevo administrador que no está registrado: le llega un PIN por correo para activar su cuenta.</summary>
+public record NewAdminRequestData(string Name, string Email, string? Phone);
+
+/// <summary>Activar o desactivar comunidad: PIN de seguridad; para desactivar, también motivo y el nombre escrito.</summary>
+public record SetCommunityActiveRequest(string Pin, string? Motivo = null, string? ConfirmName = null);
 
 public record ChangeAdminResponse(CommunityAdmin Admin, int PreviousCount);
 

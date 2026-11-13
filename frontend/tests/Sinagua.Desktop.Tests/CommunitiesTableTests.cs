@@ -131,25 +131,92 @@ public class CommunitiesTableTests
     }
 
     [AvaloniaFact]
-    public async Task Deactivate_and_reactivate_with_confirmation()
+    public async Task Deactivate_asks_reason_name_and_pin_and_reactivate_asks_pin()
     {
         var api = Api();
+        api.SecurityPin = "482913";
         var vm = await Loaded(api);
         var row = vm.Communities.Single(r => r.Name == "El Salto");
 
-        row.ToggleActiveCommand.Execute(null);
+        await vm.Dialog.OpenToggleActiveAsync(row);
         Assert.True(vm.Dialog.IsToggleMode);
+        Assert.True(vm.Dialog.IsDeactivating);
         Assert.Equal("¿Desactivar El Salto?", vm.Dialog.Title);
-        await vm.Dialog.ConfirmToggleCommand.ExecuteAsync(null);
 
+        // Un clic no basta: pide motivo, el nombre escrito y el PIN.
+        await vm.Dialog.ConfirmToggleCommand.ExecuteAsync(null);
+        Assert.True(FormAlertViewModel.Current.IsOpen);
+        Assert.Equal(3, FormAlertViewModel.Current.Issues.Count);
+        FormAlertViewModel.Current.CloseCommand.Execute(null);
+
+        vm.Dialog.ToggleMotivo = "El comité pidió pausar el sistema";
+        vm.Dialog.ToggleConfirmName = "El Saltito";
+        vm.Dialog.TogglePin = "482913";
+        await vm.Dialog.ConfirmToggleCommand.ExecuteAsync(null);
+        Assert.Contains(FormAlertViewModel.Current.Issues, i => i.Text.Contains("El Salto"));
+        FormAlertViewModel.Current.CloseCommand.Execute(null);
+        Assert.Empty(api.ActiveChanges);
+
+        vm.Dialog.ToggleConfirmName = "el salto";
+        vm.Dialog.TogglePin = "000000";
+        await vm.Dialog.ConfirmToggleCommand.ExecuteAsync(null);
+        Assert.Contains("no es correcto", vm.Dialog.Error);
+        Assert.Equal("", vm.Dialog.TogglePin);
+
+        vm.Dialog.TogglePin = "482913";
+        await vm.Dialog.ConfirmToggleCommand.ExecuteAsync(null);
+        var change = Assert.Single(api.ActiveChanges);
+        Assert.False(change.Active);
+        Assert.Equal("El comité pidió pausar el sistema", change.Request.Motivo);
+        Assert.Equal("el salto", change.Request.ConfirmName);
         Assert.False(api.Communities.Single(c => c.Id == Salto).IsActive);
         Assert.Contains("quedó desactivada", vm.Notice);
         row = vm.Communities.Single(r => r.Name == "El Salto");
         Assert.Equal("Inactivo", row.StatusLabel);
 
-        row.ToggleActiveCommand.Execute(null);
+        // Activar solo pide el PIN.
+        await vm.Dialog.OpenToggleActiveAsync(row);
         Assert.Equal("¿Activar El Salto?", vm.Dialog.Title);
+        Assert.False(vm.Dialog.IsDeactivating);
+        vm.Dialog.TogglePin = "482913";
         await vm.Dialog.ConfirmToggleCommand.ExecuteAsync(null);
         Assert.True(api.Communities.Single(c => c.Id == Salto).IsActive);
+    }
+
+    [AvaloniaFact]
+    public async Task Change_admin_to_a_new_person_not_in_the_app()
+    {
+        var api = Api();
+        api.SecurityPin = "482913";
+        var vm = await Loaded(api);
+        await vm.Dialog.OpenChangeAdminAsync(vm.Communities.Single(r => r.Name == "El Salto"));
+        Assert.False(vm.Dialog.AdminIsNew); // hay personas para elegir
+
+        vm.Dialog.AdminIsNew = true;
+        vm.Dialog.NewAdminName = "Luis Gómez";
+        vm.Dialog.NewAdminEmail = "correo-malo";
+        vm.Dialog.AdminPin = "482913";
+        await vm.Dialog.SaveAdminCommand.ExecuteAsync(null);
+        Assert.Contains(FormAlertViewModel.Current.Issues, i => i.Text.Contains("correo"));
+        FormAlertViewModel.Current.CloseCommand.Execute(null);
+        Assert.Empty(api.AdminChanges);
+
+        vm.Dialog.NewAdminEmail = "LUIS@correo.mx";
+        vm.Dialog.NewAdminPhone = "415 222 3344";
+        await vm.Dialog.SaveAdminCommand.ExecuteAsync(null);
+        var (_, request) = Assert.Single(api.AdminChanges);
+        Assert.Null(request.UserId);
+        Assert.Equal(new NewAdminRequestData("Luis Gómez", "luis@correo.mx", "4152223344"), request.New);
+        Assert.Contains("Le enviamos a luis@correo.mx un PIN", vm.Notice);
+    }
+
+    [AvaloniaFact]
+    public async Task Change_admin_starts_on_new_person_when_nobody_can_be_chosen()
+    {
+        var api = Api();
+        api.SecurityPin = "482913";
+        var vm = await Loaded(api);
+        await vm.Dialog.OpenChangeAdminAsync(vm.Communities.Single(r => r.Name == "La Cañada"));
+        Assert.True(vm.Dialog.AdminIsNew);
     }
 }

@@ -214,7 +214,30 @@
 
                 <!-- Cambiar administrador -->
                 <StackPanel Spacing="6" IsVisible="{Binding IsAdminMode}">
-                    <TextBlock Classes="label" Text="Nuevo administrador *" />
+                    <TextBlock Classes="label" Text="¿Quién será el nuevo administrador? *" />
+                    <Border Classes="segmented tabs" HorizontalAlignment="Left" Margin="0,0,0,4">
+                        <StackPanel Orientation="Horizontal" Spacing="2">
+                            <ToggleButton IsChecked="{Binding AdminIsExisting}" Content="Alguien ya registrado" />
+                            <ToggleButton IsChecked="{Binding AdminIsNew}" Content="Persona nueva" />
+                        </StackPanel>
+                    </Border>
+                    <StackPanel Spacing="6" IsVisible="{Binding AdminIsNew}">
+                        <TextBlock Classes="muted small" TextWrapping="Wrap"
+                                   Text="Todavía no está en la app: le llegará un correo con un PIN para activar su cuenta de administrador." />
+                        <TextBlock Classes="label" Text="Nombre completo *" />
+                        <TextBox Name="NewAdminName" Text="{Binding NewAdminName}" />
+                        <Grid ColumnDefinitions="*,10,*">
+                            <StackPanel Spacing="6">
+                                <TextBlock Classes="label" Text="Correo *" />
+                                <TextBox Name="NewAdminEmail" Text="{Binding NewAdminEmail}" Watermark="nombre@correo.com" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="2" Spacing="6">
+                                <TextBlock Classes="label" Text="Teléfono" />
+                                <TextBox Name="NewAdminPhone" Text="{Binding NewAdminPhone}" Watermark="10 dígitos (opcional)" />
+                            </StackPanel>
+                        </Grid>
+                    </StackPanel>
+                    <StackPanel Spacing="6" IsVisible="{Binding AdminIsExisting}">
                     <ComboBox Name="Candidate" ItemsSource="{Binding Candidates}" SelectedItem="{Binding Candidate}" HorizontalAlignment="Stretch"
                               PlaceholderText="Elija a una persona de la comunidad">
                         <ComboBox.ItemTemplate>
@@ -228,6 +251,7 @@
                     </ComboBox>
                     <TextBlock Text="{Binding CandidatesStatus}" Classes="muted small" TextWrapping="Wrap"
                                IsVisible="{Binding CandidatesStatus, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                    </StackPanel>
                     <StackPanel Spacing="6" Margin="0,6,0,0" IsVisible="{Binding HasPreviousAdmin}">
                         <TextBlock Classes="label" Text="¿Qué pasa con el administrador de ahora?" />
                         <RadioButton GroupName="prev" IsChecked="{Binding PreviousDeactivate}" Content="Desactivar su cuenta (ya no podrá entrar)" />
@@ -271,7 +295,18 @@
                 </StackPanel>
 
                 <!-- Activar / desactivar -->
-                <TextBlock IsVisible="{Binding IsToggleMode}" Text="{Binding ToggleText}" TextWrapping="Wrap" />
+                <StackPanel Spacing="6" IsVisible="{Binding IsToggleMode}">
+                    <TextBlock Text="{Binding ToggleText}" TextWrapping="Wrap" Margin="0,0,0,4" />
+                    <StackPanel Spacing="6" IsVisible="{Binding IsDeactivating}">
+                        <TextBlock Classes="label" Text="¿Por qué se desactiva? *" />
+                        <TextBox Name="ToggleMotivo" Text="{Binding ToggleMotivo}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="60"
+                                 Watermark="Por ejemplo: el comité pidió pausar el sistema mientras cambian de mesa directiva" />
+                        <TextBlock Classes="label" Text="{Binding ConfirmNameLabel}" TextWrapping="Wrap" Margin="0,6,0,0" />
+                        <TextBox Name="ToggleConfirmName" Text="{Binding ToggleConfirmName}" />
+                    </StackPanel>
+                    <TextBlock Classes="label" Text="Su PIN de seguridad *" Margin="0,6,0,0" />
+                    <TextBox Name="TogglePin" Text="{Binding TogglePin}" PasswordChar="•" MaxLength="6" Watermark="6 números" />
+                </StackPanel>
 
                 <Border IsVisible="{Binding HasError}" Classes="okbox errorbox">
                     <TextBlock Text="{Binding Error}" TextWrapping="Wrap" />

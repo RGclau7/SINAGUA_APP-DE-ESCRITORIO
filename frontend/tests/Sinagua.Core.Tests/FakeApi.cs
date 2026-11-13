@@ -227,14 +227,6 @@ public class FakeApi : ISinaguaApi
 
     public Dictionary<Guid, CommunityDetail> CommunityDetails { get; } = [];
 
-    public Dictionary<Guid, List<ReporteApp>> CommunityReportes { get; } = [];
-
-    public Dictionary<Guid, List<ReporteMensajeApp>> ReporteMensajes { get; } = [];
-
-    public List<(Guid Community, string? Estado)> ReportesQueries { get; } = [];
-
-    public byte[]? ReporteFoto { get; set; }
-
     public Task<CommunityDetail> GetCommunityAsync(Guid communityId, CancellationToken ct = default)
     {
         ThrowIfOffline();
@@ -244,35 +236,7 @@ public class FakeApi : ISinaguaApi
         }
         var c = Communities.Single(x => x.Id == communityId);
         return Task.FromResult(new CommunityDetail(c.Id, c.Name, c.State, c.Municipality, c.Locality, c.ContactPhone, c.ContactEmail,
-            c.IsActive, c.Zone, null, null, c.UsersCount, c.Admin, new CommunityPeople(0, 0, 0, 0), 0, new CommunityReportesResumen(0, 0, 0, 0)));
-    }
-
-    public Task<IReadOnlyList<ReporteApp>> ListCommunityReportesAsync(Guid communityId, string? estado = null, CancellationToken ct = default)
-    {
-        ThrowIfOffline();
-        ReportesQueries.Add((communityId, estado));
-        var all = CommunityReportes.GetValueOrDefault(communityId) ?? [];
-        IReadOnlyList<ReporteApp> rows = estado switch
-        {
-            "pendientes" => all.Where(r => r.Estado != "resuelto").ToList(),
-            "resueltos" => all.Where(r => r.Estado == "resuelto").ToList(),
-            _ => all.ToList(),
-        };
-        return Task.FromResult(rows);
-    }
-
-    public Task<IReadOnlyList<ReporteMensajeApp>> ListCommunityReporteMensajesAsync(Guid communityId, Guid reporteId, CancellationToken ct = default)
-    {
-        ThrowIfOffline();
-        return Task.FromResult<IReadOnlyList<ReporteMensajeApp>>(ReporteMensajes.GetValueOrDefault(reporteId) ?? []);
-    }
-
-    public Task<byte[]> DownloadCommunityReporteFotoAsync(Guid communityId, Guid reporteId, CancellationToken ct = default)
-    {
-        ThrowIfOffline();
-        return ReporteFoto is null
-            ? throw new ApiException(System.Net.HttpStatusCode.NotFound, "not_found", "No encontrado.")
-            : Task.FromResult(ReporteFoto);
+            c.IsActive, c.Zone, null, null, c.UsersCount, c.Admin, new CommunityPeople(0, 0, 0, 0), 0));
     }
 
     public Dictionary<Guid, CommunityStats> CommunityStats { get; } = [];
@@ -287,7 +251,7 @@ public class FakeApi : ISinaguaApi
         StatsMonthsAsked.Add(meses);
         return Task.FromResult(CommunityStats.TryGetValue(communityId, out var s) ? s : new CommunityStats(
             new StatsPeriodo(meses, "2026-01-01", "2026-01-31", "Enero 2026"), new StatsResumen(0, 0, 0, 0, 0, 0, 0),
-            new StatsFamilias(0, 0, 0, 0), [], [], [], [], [], new StatsReportes(0, [], 0, 0)));
+            new StatsFamilias(0, 0, 0, 0), [], [], [], [], []));
     }
 
     public Task<IReadOnlyList<CommunityComparison>> CompareCommunitiesAsync(int meses, CancellationToken ct = default)
@@ -312,16 +276,36 @@ public class FakeApi : ISinaguaApi
             throw new ApiException(System.Net.HttpStatusCode.UnprocessableEntity, "pin_invalid", $"El PIN no es correcto. Le quedan {5 - PinFailures} intentos.");
         }
         AdminChanges.Add((communityId, request));
-        var user = CommunityUsers[communityId].Single(u => u.Id == request.UserId);
-        var admin = new CommunityAdmin(user.Id, user.Name, user.Phone, user.Email);
+        CommunityAdmin admin;
+        if (request.New is { } n)
+        {
+            if (Communities.Any(c => c.Admin?.Email == n.Email) || CommunityUsers.Values.SelectMany(u => u).Any(u => u.Email == n.Email))
+            {
+                throw new ApiException(System.Net.HttpStatusCode.UnprocessableEntity, "validation_error", "Ese correo ya está registrado.");
+            }
+            admin = new CommunityAdmin(Guid.NewGuid(), n.Name, n.Phone, n.Email, true, "pending");
+        }
+        else
+        {
+            var user = CommunityUsers[communityId].Single(u => u.Id == request.UserId);
+            admin = new CommunityAdmin(user.Id, user.Name, user.Phone, user.Email, true, "active");
+        }
         var i = Communities.FindIndex(c => c.Id == communityId);
         Communities[i] = Communities[i] with { Admin = admin };
         return Task.FromResult(new ChangeAdminResponse(admin, 1));
     }
 
-    public Task<CommunitySummary> SetCommunityActiveAsync(Guid communityId, bool active, CancellationToken ct = default)
+    public List<(Guid Community, bool Active, SetCommunityActiveRequest Request)> ActiveChanges { get; } = [];
+
+    public Task<CommunitySummary> SetCommunityActiveAsync(Guid communityId, bool active, SetCommunityActiveRequest request, CancellationToken ct = default)
     {
         ThrowIfOffline();
+        if (request.Pin != SecurityPin)
+        {
+            PinFailures++;
+            throw new ApiException(System.Net.HttpStatusCode.UnprocessableEntity, "pin_invalid", $"El PIN no es correcto. Le quedan {5 - PinFailures} intentos.");
+        }
+        ActiveChanges.Add((communityId, active, request));
         var i = Communities.FindIndex(c => c.Id == communityId);
         Communities[i] = Communities[i] with { IsActive = active };
         return Task.FromResult(Communities[i]);

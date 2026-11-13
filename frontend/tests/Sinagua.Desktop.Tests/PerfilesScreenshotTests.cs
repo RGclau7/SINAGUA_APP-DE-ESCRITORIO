@@ -119,7 +119,18 @@ public class PerfilesScreenshotTests
         await communities.Dialog.SaveAdminCommand.ExecuteAsync(null);
         Save(app.Window, "perfiles-cambiar-admin-listo-claro");
 
-        communities.Dialog.OpenToggleActive(communities.Communities.Single(r => r.Name == "El Salto"));
+        // Cambiar administrador a alguien que todavía no está en la app.
+        await communities.Dialog.OpenChangeAdminAsync(communities.Communities.Single(r => r.Name == "El Salto"));
+        communities.Dialog.AdminIsNew = true;
+        communities.Dialog.NewAdminName = "Rosa Martínez";
+        communities.Dialog.NewAdminEmail = "rosa@salto.mx";
+        communities.Dialog.NewAdminPhone = "4151234567";
+        Save(app.Window, "perfiles-cambiar-admin-persona-nueva-claro");
+        communities.Dialog.CloseCommand.Execute(null);
+
+        await communities.Dialog.OpenToggleActiveAsync(communities.Communities.Single(r => r.Name == "El Salto"));
+        communities.Dialog.ToggleMotivo = "El comité pidió pausar el sistema";
+        communities.Dialog.ToggleConfirmName = "El Salto";
         Save(app.Window, "perfiles-desactivar-claro");
         communities.Dialog.CloseCommand.Execute(null);
     }

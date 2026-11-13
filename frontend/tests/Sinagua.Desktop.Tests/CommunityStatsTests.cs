@@ -24,9 +24,7 @@ public class CommunityStatsTests
         [new StatsFondo("Cuotas del agua", 3_200_000), new StatsFondo("Baños comunitarios", 400_000)],
         [new StatsGastoFondo("Cuotas del agua", 1_050_000, 9), new StatsGastoFondo("Baños comunitarios", 100_000, 2)],
         [new StatsCobrador("José Núñez", 3_000_000, 200), new StatsCobrador("Ana Pérez", 1_500_000, 100)],
-        [new StatsDeudor("Familia Ramírez", "Calle Morelos 4", 3, 45_000), new StatsDeudor("Familia Soto", null, 1, 15_000)],
-        new StatsReportes(7, [new StatsReporteTipo("fuga", "Fuga de agua", 4), new StatsReporteTipo("presion", "Falta de presión", 2),
-            new StatsReporteTipo("atencion", "Mala atención", 0), new StatsReporteTipo("sugerencia", "Sugerencia", 1)], 2, 5));
+        [new StatsDeudor("Familia Ramírez", "Calle Morelos 4", 3, 45_000), new StatsDeudor("Familia Soto", null, 1, 15_000)]);
 
     [AvaloniaFact]
     public async Task Detail_opens_on_statistics_with_totals_chart_and_lists()
@@ -40,7 +38,6 @@ public class CommunityStatsTests
         await vm.Detail!.LoadAsync();
         var s = vm.Detail.Stats;
 
-        Assert.True(vm.Detail.IsTabStats);
         Assert.Equal("$36,000.00", s.SaldoText);
         Assert.Equal("$47,500.00", s.IngresosText);
         Assert.Equal("300 recibos", s.RecibosText);
@@ -62,14 +59,10 @@ public class CommunityStatsTests
         Assert.Equal("200 recibos", s.Cobradores[0].Detail);
         Assert.Equal("Calle Morelos 4 · 3 cargos vencidos", s.Deudores[0].Detail);
         Assert.Equal("1 cargo vencido", s.Deudores[1].Detail);
-        Assert.Equal(220, s.ReportesPorTipo[0].BarWidth);
 
         s.IsMeses12 = true;
         await s.LoadAsync();
         Assert.Contains(12, api.StatsMonthsAsked);
-
-        vm.Detail.IsTabReportes = true;
-        Assert.False(vm.Detail.IsTabStats);
     }
 
     [AvaloniaFact]
@@ -87,9 +80,17 @@ public class CommunityStatsTests
         Assert.Equal("Junio 2026 a noviembre 2026", pdf.Subtitle);
         Assert.Contains(("Familias al corriente", "36 de 42 (86%)"), pdf.Summary);
         Assert.Equal(["Por mes", "Saldo de cada fondo (hoy)", "Gastos por fondo", "Cobrado por persona",
-            "Familias que más deben (adeudo vencido)", "Reportes de la app"], pdf.Tables.Select(t => t.Title));
+            "Familias que más deben (adeudo vencido)"], pdf.Tables.Select(t => t.Title));
+        // Las gráficas también van en el PDF.
+        Assert.Equal(["Lo que entró y se gastó cada mes", "Familias al corriente (86%)", "Saldo de cada fondo (hoy)", "Cobrado por persona"],
+            pdf.Charts!.Select(c => c.Title));
+        Assert.Equal([700_000L, 830_000, 760_000, 920_000, 900_000, 640_000], pdf.Charts[0].Series[0].Values);
+        Assert.Equal("$9,200", pdf.Charts[0].Format!(920_000));
         Assert.Equal(["Total", "$45,000.00", "$2,500.00", "$11,500.00", "$36,000.00"], pdf.Tables[0].Total);
-        Assert.NotEmpty(Sinagua.Desktop.Services.ReportPdf.Create(pdf));
+        var bytes = Sinagua.Desktop.Services.ReportPdf.Create(pdf);
+        Assert.NotEmpty(bytes);
+        if (Environment.GetEnvironmentVariable("SINAGUA_SNAPSHOTS") is { } dir)
+            File.WriteAllBytes(Path.Combine(dir, "estadisticas-comunidad.pdf"), bytes);
     }
 
     [AvaloniaFact]
@@ -108,9 +109,9 @@ public class CommunityStatsTests
     internal static void AddComparison(FakeApi api)
     {
         var salto = api.Communities[0].Id;
-        api.Comparison.Add(new CommunityComparison(salto, "El Salto", "Dolores Hidalgo", true, 42, 36, 86, 640_000, 4_500_000, 250_000, 1_150_000, 3_600_000, 450_000, 2));
-        api.Comparison.Add(new CommunityComparison(Guid.NewGuid(), "La Cañada", "San Miguel de Allende", true, 18, 9, 50, 200_000, 1_600_000, 0, 900_000, -50_000, 600_000, 0));
-        api.Comparison.Add(new CommunityComparison(Guid.NewGuid(), "Nueva", "Dolores Hidalgo", false, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0));
+        api.Comparison.Add(new CommunityComparison(salto, "El Salto", "Dolores Hidalgo", true, 42, 36, 86, 640_000, 4_500_000, 250_000, 1_150_000, 3_600_000, 450_000));
+        api.Comparison.Add(new CommunityComparison(Guid.NewGuid(), "La Cañada", "San Miguel de Allende", true, 18, 9, 50, 200_000, 1_600_000, 0, 900_000, -50_000, 600_000));
+        api.Comparison.Add(new CommunityComparison(Guid.NewGuid(), "Nueva", "Dolores Hidalgo", false, 0, 0, 0, 0, 0, 0, 0, 0, 0));
     }
 
     [AvaloniaFact]
@@ -146,7 +147,11 @@ public class CommunityStatsTests
         var pdf = c.BuildPdf();
         Assert.Equal("Comparar comunidades", pdf.Title);
         Assert.Equal(3, pdf.Tables[0].Rows.Count);
-        Assert.NotEmpty(Sinagua.Desktop.Services.ReportPdf.Create(pdf));
+        Assert.Equal(3, pdf.Charts!.Count);
+        var bytes = Sinagua.Desktop.Services.ReportPdf.Create(pdf);
+        Assert.NotEmpty(bytes);
+        if (Environment.GetEnvironmentVariable("SINAGUA_SNAPSHOTS") is { } dir)
+            File.WriteAllBytes(Path.Combine(dir, "comparar-comunidades.pdf"), bytes);
 
         c.IsMeses6 = true;
         await c.LoadAsync();

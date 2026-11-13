@@ -10,6 +10,7 @@ use App\Models\User;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
 use Tests\TestCase;
 
@@ -111,6 +112,42 @@ class SuperAdminCommunitiesTest extends TestCase
         $this->assertArrayNotHasKey('pin', $log->data);
     }
 
+    public function test_new_admin_can_be_someone_not_yet_registered(): void
+    {
+        Mail::fake();
+        $c = Community::factory()->create(['name' => 'El Salto']);
+        $old = $this->member($c, Roles::ADMIN, ['name' => 'Ana Pérez']);
+        $this->withPin();
+        $url = "/api/v1/admin/communities/{$c->id}/admin";
+
+        $details = $this->postJson($url, ['pin' => '482913', 'new' => ['name' => 'Luis Gómez']])->assertUnprocessable()->json('error.details');
+        $this->assertSame(['Escriba el correo del nuevo administrador.'], $details['new.email']);
+        $this->postJson($url, ['pin' => '482913', 'new' => ['name' => 'Luis Gómez', 'email' => $old->email]])->assertUnprocessable()
+            ->assertJsonPath('error.details.email.0', 'Ese correo ya está registrado.');
+
+        $data = $this->postJson($url, ['pin' => '482913', 'previous' => 'cobrador',
+            'new' => ['name' => '  Luis   Gómez ', 'email' => 'LUIS@correo.mx', 'phone' => '415 222 3344']])
+            ->assertOk()->json('data');
+
+        $this->assertSame('Luis Gómez', $data['admin']['name']);
+        $this->assertSame('luis@correo.mx', $data['admin']['email']);
+        $this->assertSame('pending', $data['admin']['status']);
+        $this->assertSame(1, $data['previous_count']);
+        $new = User::where('email', 'luis@correo.mx')->first();
+        $this->assertSame($c->id, $new->community_id);
+        $this->assertSame('4152223344', $new->phone);
+        $this->assertTrue($new->hasRole(Roles::ADMIN));
+        $this->assertNull($new->activated_at);
+        $this->assertTrue($old->fresh()->hasRole(Roles::COBRADOR));
+        $this->assertFalse($old->fresh()->hasRole(Roles::ADMIN));
+        Mail::assertSent(\App\Mail\ActivationPinMail::class, fn ($m) => $m->hasTo('luis@correo.mx'));
+
+        // En la tabla aparece como administrador pendiente de activar.
+        $row = collect($this->getJson('/api/v1/admin/communities')->json('data'))->firstWhere('name', 'El Salto');
+        $this->assertSame('Luis Gómez', $row['admin']['name']);
+        $this->assertSame('pending', $row['admin']['status']);
+    }
+
     public function test_previous_admin_can_stay_as_cobrador(): void
     {
         $c = Community::factory()->create();
@@ -156,11 +193,25 @@ class SuperAdminCommunitiesTest extends TestCase
 
     public function test_deactivated_community_blocks_login_and_sync_and_can_be_reactivated(): void
     {
-        $c = Community::factory()->create();
+        $c = Community::factory()->create(['name' => 'El Salto']);
         $admin = $this->member($c, Roles::ADMIN, ['email' => 'a@pozo.mx', 'password' => 'clave-segura-1']);
         $token = app(JwtService::class)->issue($admin, null, '127.0.0.1')->token;
+        $this->withPin();
+        $url = "/api/v1/admin/communities/{$c->id}/deactivate";
 
-        $this->postJson("/api/v1/admin/communities/{$c->id}/deactivate")->assertOk()->assertJsonPath('data.is_active', false);
+        // No basta un clic: pide PIN, motivo y escribir el nombre de la comunidad.
+        $this->postJson($url)->assertUnprocessable()
+            ->assertJsonValidationErrors(['pin', 'motivo', 'confirm_name'], 'error.details');
+        $this->postJson($url, ['pin' => '482913', 'motivo' => 'corto', 'confirm_name' => 'El Salto'])
+            ->assertUnprocessable()->assertJsonPath('error.details.motivo.0', 'Explique un poco más el motivo (al menos 10 letras).');
+        $this->postJson($url, ['pin' => '482913', 'motivo' => 'No han pagado la cuota del sistema', 'confirm_name' => 'Otra'])
+            ->assertUnprocessable()->assertJsonPath('error.details.confirm_name.0', 'El nombre no coincide con el de la comunidad.');
+        $this->postJson($url, ['pin' => '000001', 'motivo' => 'No han pagado la cuota del sistema', 'confirm_name' => 'el salto'])
+            ->assertUnprocessable()->assertJsonPath('error.code', 'pin_invalid');
+        $this->assertTrue($c->fresh()->is_active);
+
+        $this->postJson($url, ['pin' => '482913', 'motivo' => 'No han pagado la cuota del sistema', 'confirm_name' => ' el salto '])
+            ->assertOk()->assertJsonPath('data.is_active', false);
 
         // La sesión abierta deja de servir y la sincronización se rechaza con mensaje simple.
         $this->app['auth']->forgetGuards();
@@ -170,10 +221,11 @@ class SuperAdminCommunitiesTest extends TestCase
             ->assertJsonPath('error.message', 'Tu comunidad está desactivada por ahora. Habla con el superadministrador para volver a activarla.');
 
         $this->useCommunity($c);
-        $this->assertTrue(AuditLog::where('action', 'community.deactivated')->exists());
+        $this->assertSame('No han pagado la cuota del sistema', AuditLog::where('action', 'community.deactivated')->first()->data['motivo']);
 
         $this->actingAs($this->super, 'api');
-        $this->postJson("/api/v1/admin/communities/{$c->id}/activate")->assertOk()->assertJsonPath('data.is_active', true);
+        $this->postJson("/api/v1/admin/communities/{$c->id}/activate")->assertUnprocessable();
+        $this->postJson("/api/v1/admin/communities/{$c->id}/activate", ['pin' => '482913'])->assertOk()->assertJsonPath('data.is_active', true);
         $this->app['auth']->forgetGuards();
         $this->postJson('/api/v1/auth/login', ['email' => 'a@pozo.mx', 'password' => 'clave-segura-1'])->assertOk();
         $this->assertTrue(AuditLog::where('action', 'community.activated')->exists());

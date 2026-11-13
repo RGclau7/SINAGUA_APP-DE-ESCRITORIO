@@ -218,21 +218,28 @@ Necesita el servidor encendido (`docker compose start nginx`).
 - [ ] Con el servidor web apagado (`docker compose stop nginx`) avisa que se necesita internet.
 - [ ] El administrador nuevo puede entrar **desde otro equipo** (este ya es de San Isidro).
 
-### Detalle y reportes de una comunidad (superadministrador)
+### Detalle de una comunidad (superadministrador)
 
 - [ ] En **Comunidades**, haz clic en una fila (no en los 3 puntos): se abre su detalle con
       **Datos de la comunidad**, **Administrador** y **Personas y familias** (usuarios del comité,
       familias registradas y cuántos administradores, cobradores y pendientes hay).
-- [ ] A la derecha, **Reportes de las familias**: los que mandaron desde la app, con su tipo,
-      fecha, familia y domicilio, el último mensaje y su estado (**Sin atender**, **En revisión**,
-      **Resuelto**). Arriba, el conteo por estado. Los botones **Todos / Pendientes / Resueltos** filtran.
-- [ ] Haz clic en un reporte: ves lo que escribió la familia, dónde es (y la ubicación GPS si la
-      mandó), quién lo atendió, la **foto** (con **Abrir foto** para verla en grande) y la
-      **conversación**. Solo se ve: no se puede contestar desde aquí.
+- [ ] Los reportes que mandan las familias desde la app **no** aparecen aquí: solo los ve el
+      comité de esa comunidad.
 - [ ] Desde el detalle también funcionan **Cambiar administrador**, **Dar de alta** y
       **Activar/Desactivar**; al guardar, el detalle se actualiza.
 - [ ] **Comunidades** (arriba a la izquierda) regresa a la tabla.
 - [ ] Sin internet avisa que para ver el detalle se necesita internet.
+
+### Desactivar y cambiar administrador (superadministrador)
+
+- [ ] **Desactivar** pide tres cosas: **por qué** se desactiva (mínimo 10 letras), **escribir el
+      nombre** de la comunidad y tu **PIN de seguridad**. Si el nombre no coincide o el PIN está
+      mal, no se desactiva. El motivo queda en la **Bitácora**.
+- [ ] **Activar** pide solo el PIN.
+- [ ] **Cambiar administrador** tiene dos opciones: **Alguien ya registrado** (elige de la lista)
+      o **Persona nueva** (nombre, correo y teléfono opcional). La persona nueva queda pendiente y
+      le llega un correo con un PIN para activar su cuenta de administrador.
+- [ ] Con **Persona nueva** y un correo que ya existe: "Ese correo ya está registrado."
 
 ### Estadísticas y comparar comunidades (superadministrador)
 
@@ -240,13 +247,16 @@ Necesita el servidor encendido (`docker compose start nginx`).
       (cuotas y extras, con número de recibos), lo que se gastó, lo que falta por cobrar y lo ya
       vencido; el % de **familias al corriente**; una gráfica de **lo que entró y se gastó cada mes**
       (pasa el mouse sobre un mes para ver las cantidades); el saldo de cada fondo, en qué fondo se
-      gastó, **quién cobró**, las **familias que más deben** y los reportes de la app por tipo.
+      gastó, **quién cobró**, y las **familias que más deben**.
 - [ ] Cambia entre **3 / 6 / 12 meses**: todo se recalcula.
-- [ ] **PDF** abre las estadísticas en el visor (de ahí se guardan o imprimen).
+- [ ] **PDF** abre las estadísticas en el visor (de ahí se guardan o imprimen), con las
+      **gráficas**: entró y se gastó por mes, familias al corriente, saldo de cada fondo y cobrado
+      por persona.
 - [ ] En la tabla de comunidades, **Comparar comunidades** muestra todas lado a lado: familias,
-      % al corriente, cobrado (y lo de este mes), gastado, saldo, adeudo vencido y reportes
-      pendientes, con totales arriba. Ordena con la lista (por ejemplo **Adeudo vencido**), cambia
-      los meses y abre el **PDF**.
+      % al corriente, cobrado (y lo de este mes), gastado, saldo y adeudo vencido,
+      con totales arriba. Ordena con la lista (por ejemplo **Adeudo vencido**), cambia
+      los meses y abre el **PDF** (trae gráficas de cobrado y gastado, % al corriente y
+      adeudo vencido por comunidad).
 - [ ] Clic en una comunidad de la comparación abre su detalle; **Comunidades** regresa a la comparación.
 - [ ] "Vencido" = ya pasó el día límite de pago del mes siguiente (el de **Cómo se cobra**).
 

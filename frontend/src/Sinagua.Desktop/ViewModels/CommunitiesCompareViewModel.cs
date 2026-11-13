@@ -14,11 +14,11 @@ namespace Sinagua.Desktop.ViewModels;
 
 /// <summary>
 /// Superadministrador: todas las comunidades lado a lado (familias, % al corriente, cobrado, gastado,
-/// saldo, adeudo vencido y reportes pendientes), con orden y reporte en PDF.
+/// saldo y adeudo vencido), con orden y reporte en PDF con gráficas.
 /// </summary>
 public partial class CommunitiesCompareViewModel : ViewModelBase
 {
-    public static readonly string[] SortOptions = ["Nombre", "% al corriente", "Cobrado", "Adeudo vencido", "Saldo", "Reportes pendientes"];
+    public static readonly string[] SortOptions = ["Nombre", "% al corriente", "Cobrado", "Adeudo vencido", "Saldo"];
 
     private readonly ISinaguaApi _api;
     private readonly CommunitiesViewModel _owner;
@@ -112,7 +112,6 @@ public partial class CommunitiesCompareViewModel : ViewModelBase
             "Cobrado" => _all.OrderByDescending(c => c.CuotasCents + c.ExtrasCents),
             "Adeudo vencido" => _all.OrderByDescending(c => c.VencidoCents),
             "Saldo" => _all.OrderByDescending(c => c.SaldoCents),
-            "Reportes pendientes" => _all.OrderByDescending(c => c.ReportesPendientes),
             _ => _all.OrderBy(c => c.Name, StringComparer.CurrentCultureIgnoreCase),
         };
         var max = Math.Max(1, _all.Select(c => c.CuotasCents + c.ExtrasCents).DefaultIfEmpty(0).Max());
@@ -150,7 +149,7 @@ public partial class CommunitiesCompareViewModel : ViewModelBase
         var rows = Rows.Select(r => new[]
         {
             r.Data.Name, r.Data.Familias.ToString(), $"{r.Data.PorcentajeAlCorriente}%", M(r.Data.CuotasCents + r.Data.ExtrasCents),
-            M(r.Data.GastadoCents), M(r.Data.SaldoCents), M(r.Data.VencidoCents), r.Data.ReportesPendientes.ToString(),
+            M(r.Data.GastadoCents), M(r.Data.SaldoCents), M(r.Data.VencidoCents),
         }).ToList();
         return new PdfReport("Comparar comunidades", PeriodoText,
         [
@@ -162,11 +161,23 @@ public partial class CommunitiesCompareViewModel : ViewModelBase
             ("Adeudo vencido (hoy)", TotalVencidoText),
         ],
         [
-            new PdfTable(null, ["Comunidad", "Familias", "Al corriente", "Cobrado", "Gastado", "Saldo", "Vencido", "Reportes"],
-                [3, 1.2f, 1.3f, 2, 2, 2, 2, 1.3f], [false, true, true, true, true, true, true, true], rows,
-                ["Total", _all.Sum(c => c.Familias).ToString(), PromedioText, TotalCobradoText, TotalGastadoText, TotalSaldoText, TotalVencidoText,
-                    _all.Sum(c => c.ReportesPendientes).ToString()]),
-        ], null, null, "Cobrado y gastado son del periodo; saldo y adeudo vencido son de hoy. Reportes: los que siguen pendientes.");
+            new PdfTable(null, ["Comunidad", "Familias", "Al corriente", "Cobrado", "Gastado", "Saldo", "Vencido"],
+                [3, 1.2f, 1.3f, 2, 2, 2, 2], [false, true, true, true, true, true, true], rows,
+                ["Total", _all.Sum(c => c.Familias).ToString(), PromedioText, TotalCobradoText, TotalGastadoText, TotalSaldoText, TotalVencidoText]),
+        ], null, null, "Cobrado y gastado son del periodo; saldo y adeudo vencido son de hoy.",
+        [
+            new PdfChart("Cobrado y gastado por comunidad", Rows.Select(r => r.Data.Name).ToList(),
+            [
+                new PdfSeries("Cobrado", Rows.Select(r => r.Data.CuotasCents + r.Data.ExtrasCents).ToList(), CommunityStatsViewModel.Azul),
+                new PdfSeries("Gastado", Rows.Select(r => r.Data.GastadoCents).ToList(), CommunityStatsViewModel.Ambar),
+            ], Format: CommunityStatsViewModel.Pesos),
+            new PdfChart("Familias al corriente (%)", Rows.Select(r => r.Data.Name).ToList(),
+                [new PdfSeries("%", Rows.Select(r => (long)r.Data.PorcentajeAlCorriente).ToList(), CommunityStatsViewModel.Verde)],
+                Horizontal: true, Format: v => $"{v}%"),
+            new PdfChart("Adeudo vencido por comunidad (hoy)", Rows.Select(r => r.Data.Name).ToList(),
+                [new PdfSeries("Vencido", Rows.Select(r => r.Data.VencidoCents).ToList(), CommunityStatsViewModel.Rojo)],
+                Horizontal: true, Format: CommunityStatsViewModel.Pesos),
+        ]);
     }
 }
 
@@ -204,10 +215,6 @@ public partial class CompareRowViewModel(CommunityComparison data, long max, Com
     public string Vencido => PadronDirectory.Money(Data.VencidoCents);
 
     public bool HasVencido => Data.VencidoCents > 0;
-
-    public string Reportes => Data.ReportesPendientes.ToString();
-
-    public bool HasReportes => Data.ReportesPendientes > 0;
 
     [RelayCommand]
     private void Open() => owner.Open(this);

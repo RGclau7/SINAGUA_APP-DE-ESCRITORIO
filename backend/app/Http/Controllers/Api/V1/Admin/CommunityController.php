@@ -9,7 +9,6 @@ use App\Models\AuditLog;
 use App\Models\AuthSession;
 use App\Models\Community;
 use App\Models\Familia;
-use App\Models\Reporte;
 use App\Models\Roles;
 use App\Models\User;
 use App\Security\SecurityPin;
@@ -58,8 +57,7 @@ class CommunityController extends Controller
     }
 
     /**
-     * Detalle de una comunidad: datos, administrador, cuántas personas y familias tiene y el
-     * resumen de los reportes que mandan las familias desde la app. Sin movimientos de dinero.
+     * Detalle de una comunidad: datos, administrador y cuántas personas y familias tiene.
      */
     public function show(string $id): JsonResponse
     {
@@ -69,8 +67,6 @@ class CommunityController extends Controller
             $users = User::where('community_id', $community->id)->get();
             $admins = User::role(Roles::ADMIN)->where('community_id', $community->id)->orderByDesc('is_active')
                 ->orderByRaw('case when activated_at is null then 1 else 0 end')->orderBy('name')->get();
-            $reportes = Reporte::where('community_id', $community->id)
-                ->selectRaw('estado, count(*) as total')->groupBy('estado')->pluck('total', 'estado');
 
             return [
                 'users_count' => $users->count(),
@@ -82,12 +78,6 @@ class CommunityController extends Controller
                     'inactivos' => $users->where('is_active', false)->count(),
                 ],
                 'familias_count' => Familia::where('community_id', $community->id)->where('is_active', true)->count(),
-                'reportes' => [
-                    'total' => (int) $reportes->sum(),
-                    'recibidos' => (int) ($reportes['recibido'] ?? 0),
-                    'en_revision' => (int) ($reportes['en_revision'] ?? 0),
-                    'resueltos' => (int) ($reportes['resuelto'] ?? 0),
-                ],
             ];
         });
 
@@ -118,25 +108,52 @@ class CommunityController extends Controller
     public function changeAdmin(Request $request, string $id): JsonResponse
     {
         $community = Community::findOrFail($id);
-        $data = $request->validate([
-            'user_id' => ['required', 'uuid'],
+        $input = $request->all();
+        if (isset($input['new']['email']) && is_string($input['new']['email'])) {
+            $input['new']['email'] = mb_strtolower(trim($input['new']['email']));
+        }
+        if (isset($input['new']['phone'])) {
+            $input['new']['phone'] = PersonData::normalizePhone($input['new']['phone']);
+        }
+        $data = Validator::make($input, [
+            'user_id' => ['required_without:new', 'nullable', 'uuid'],
+            'new' => ['required_without:user_id', 'nullable', 'array'],
+            'new.name' => ['required_with:new', 'string', 'min:3', 'max:160'],
+            'new.email' => ['required_with:new', 'email', 'max:190'],
+            'new.phone' => ['nullable', 'string', 'regex:'.PersonData::PHONE_PATTERN],
             'pin' => ['required', 'string'],
             'previous' => ['sometimes', 'in:deactivate,cobrador'],
         ], [
-            'user_id.required' => 'Elija a la persona que será el nuevo administrador.',
+            'user_id.required_without' => 'Elija a la persona que será el nuevo administrador o escriba sus datos.',
+            'new.name.required_with' => 'Escriba el nombre completo del nuevo administrador.',
+            'new.name.min' => 'Escriba el nombre completo del nuevo administrador.',
+            'new.email.required_with' => 'Escriba el correo del nuevo administrador.',
+            'new.email.email' => 'El correo no es válido.',
+            'new.phone.regex' => 'El teléfono debe tener 10 dígitos.',
             'pin.required' => 'Escriba su PIN de seguridad.',
-        ]);
+        ])->validate();
 
         $super = $request->user();
         $this->pin->verify($super, $data['pin']);
 
-        $new = User::where('community_id', $community->id)->find($data['user_id'])
-            ?? throw new ApiException('not_found', 'Esa persona no es de esta comunidad.', 404);
-        if (! $new->is_active) {
-            throw new ApiException('user_inactive', 'Esa cuenta está desactivada; elija otra persona.', 422);
-        }
-        if ($new->activated_at === null) {
-            throw new ApiException('user_pending', 'Esa persona todavía no activa su cuenta con el PIN del correo.', 422);
+        if (! empty($data['new'])) {
+            // Persona que todavía no está en la app: se da de alta como administrador (pendiente) y
+            // le llega un PIN por correo para activar su cuenta.
+            $new = DB::transaction(function () use ($community, $data, $super) {
+                $person = isset($data['new']['phone']) && $data['new']['phone'] !== '' ? ['phone' => $data['new']['phone']] : [];
+                $name = preg_replace('/\s+/u', ' ', trim($data['new']['name']));
+
+                return $this->invitations->invite($community, $name, $data['new']['email'], Roles::ADMIN, $super, $person);
+            });
+        } else {
+            $new = User::where('community_id', $community->id)->find($data['user_id'])
+                ?? throw new ApiException('not_found', 'Esa persona no es de esta comunidad.', 404);
+            if (! $new->is_active) {
+                throw new ApiException('user_inactive', 'Esa cuenta está desactivada; elija otra persona.', 422);
+            }
+            if ($new->activated_at === null) {
+                throw new ApiException('user_pending', 'Esa persona todavía no activa su cuenta con el PIN del correo.', 422);
+            }
         }
         $previousMode = $data['previous'] ?? 'deactivate';
 
@@ -177,7 +194,8 @@ class CommunityController extends Controller
         $count = $result->count();
 
         return ApiResponse::ok([
-            'admin' => ['id' => $new->id, 'name' => $new->name, 'phone' => $new->phone, 'email' => $new->email],
+            'admin' => ['id' => $new->id, 'name' => $new->name, 'phone' => $new->phone, 'email' => $new->email,
+                'status' => $new->activated_at === null ? 'pending' : 'active'],
             'previous_count' => $count,
         ]);
     }
@@ -229,11 +247,32 @@ class CommunityController extends Controller
         return $this->setActive($request, $id, true);
     }
 
+    /**
+     * Activar pide el PIN de seguridad. Desactivar, además, el motivo y escribir el nombre de la
+     * comunidad tal cual, para que no se haga por un clic equivocado.
+     */
     private function setActive(Request $request, string $id, bool $active): JsonResponse
     {
         $community = Community::findOrFail($id);
+        $data = $request->validate([
+            'pin' => ['required', 'string'],
+            'motivo' => $active ? ['nullable', 'string', 'max:500'] : ['required', 'string', 'min:10', 'max:500'],
+            'confirm_name' => $active ? ['nullable', 'string'] : ['required', 'string'],
+        ], [
+            'pin.required' => 'Escriba su PIN de seguridad.',
+            'motivo.required' => 'Escriba por qué se desactiva la comunidad.',
+            'motivo.min' => 'Explique un poco más el motivo (al menos 10 letras).',
+            'confirm_name.required' => 'Escriba el nombre de la comunidad para confirmar.',
+        ]);
+        if (! $active && mb_strtolower(trim($data['confirm_name'])) !== mb_strtolower(trim($community->name))) {
+            throw new ApiException('validation_error', 'El nombre no coincide con el de la comunidad.', 422,
+                ['confirm_name' => ['El nombre no coincide con el de la comunidad.']]);
+        }
+        $this->pin->verify($request->user(), $data['pin']);
+        $motivo = isset($data['motivo']) ? trim($data['motivo']) : null;
+
         if ($community->is_active !== $active) {
-            DB::transaction(fn () => $this->context->runAsSystem(function () use ($community, $active, $request) {
+            DB::transaction(fn () => $this->context->runAsSystem(function () use ($community, $active, $request, $motivo) {
                 $community->forceFill(['is_active' => $active, 'deactivated_at' => $active ? null : now()])->save();
                 if (! $active) {
                     // Las sesiones abiertas dejan de servir en su siguiente petición.
@@ -245,7 +284,7 @@ class CommunityController extends Controller
                     'user_id' => $request->user()->id,
                     'entity' => 'communities',
                     'entity_id' => $community->id,
-                    'data' => ['name' => $community->name],
+                    'data' => array_filter(['name' => $community->name, 'motivo' => $motivo]),
                 ]);
             }));
         }

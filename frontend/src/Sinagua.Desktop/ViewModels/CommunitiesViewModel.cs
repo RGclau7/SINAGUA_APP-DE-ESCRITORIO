@@ -205,7 +205,7 @@ public partial class CommunitiesViewModel : ViewModelBase
 
     internal void OpenChangeAdmin(CommunityRowViewModel row) => _ = Dialog.OpenChangeAdminAsync(row);
 
-    internal void OpenToggleActive(CommunityRowViewModel row) => Dialog.OpenToggleActive(row);
+    internal void OpenToggleActive(CommunityRowViewModel row) => _ = Dialog.OpenToggleActiveAsync(row);
 
     internal void OpenInvite(CommunityRowViewModel row) => Dialog.OpenInvite(row);
 

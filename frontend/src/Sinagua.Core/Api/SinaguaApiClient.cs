@@ -42,20 +42,6 @@ public class SinaguaApiClient(HttpClient http, ITokenStore tokens) : ISinaguaApi
     public Task<CommunityDetail> GetCommunityAsync(Guid communityId, CancellationToken ct = default)
         => SendAsync<CommunityDetail>(HttpMethod.Get, $"admin/communities/{communityId}", null, ct);
 
-    public Task<IReadOnlyList<ReporteApp>> ListCommunityReportesAsync(Guid communityId, string? estado = null, CancellationToken ct = default)
-        => SendAsync<IReadOnlyList<ReporteApp>>(HttpMethod.Get,
-            $"admin/communities/{communityId}/reportes" + (string.IsNullOrEmpty(estado) ? "" : $"?estado={Uri.EscapeDataString(estado)}"), null, ct);
-
-    public Task<IReadOnlyList<ReporteMensajeApp>> ListCommunityReporteMensajesAsync(Guid communityId, Guid reporteId, CancellationToken ct = default)
-        => SendAsync<IReadOnlyList<ReporteMensajeApp>>(HttpMethod.Get, $"admin/communities/{communityId}/reportes/{reporteId}/mensajes", null, ct);
-
-    public async Task<byte[]> DownloadCommunityReporteFotoAsync(Guid communityId, Guid reporteId, CancellationToken ct = default)
-    {
-        using var request = new HttpRequestMessage(HttpMethod.Get, $"admin/communities/{communityId}/reportes/{reporteId}/foto");
-        using var response = await SendRawAsync(request, ct);
-        return await response.Content.ReadAsByteArrayAsync(ct);
-    }
-
     public Task<CommunityStats> GetCommunityStatsAsync(Guid communityId, int meses, CancellationToken ct = default)
         => SendAsync<CommunityStats>(HttpMethod.Get, $"admin/communities/{communityId}/estadisticas?meses={meses}", null, ct);
 
@@ -65,8 +51,8 @@ public class SinaguaApiClient(HttpClient http, ITokenStore tokens) : ISinaguaApi
     public Task<ChangeAdminResponse> ChangeCommunityAdminAsync(Guid communityId, ChangeAdminRequest request, CancellationToken ct = default)
         => SendAsync<ChangeAdminResponse>(HttpMethod.Post, $"admin/communities/{communityId}/admin", request, ct);
 
-    public Task<CommunitySummary> SetCommunityActiveAsync(Guid communityId, bool active, CancellationToken ct = default)
-        => SendAsync<CommunitySummary>(HttpMethod.Post, $"admin/communities/{communityId}/{(active ? "activate" : "deactivate")}", null, ct);
+    public Task<CommunitySummary> SetCommunityActiveAsync(Guid communityId, bool active, SetCommunityActiveRequest request, CancellationToken ct = default)
+        => SendAsync<CommunitySummary>(HttpMethod.Post, $"admin/communities/{communityId}/{(active ? "activate" : "deactivate")}", request, ct);
 
     public Task<SecurityPinStatus> GetSecurityPinStatusAsync(CancellationToken ct = default)
         => SendAsync<SecurityPinStatus>(HttpMethod.Get, "admin/security-pin", null, ct);

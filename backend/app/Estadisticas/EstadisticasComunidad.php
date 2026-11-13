@@ -11,15 +11,13 @@ use App\Models\Gasto;
 use App\Models\Ingreso;
 use App\Models\Pago;
 use App\Models\Periodo;
-use App\Models\Reporte;
 use App\Tenancy\CurrentCommunity;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
 
 /**
  * Estadísticas de una comunidad para el superadministrador: lo que se cobró y gastó por mes,
- * saldo de cada fondo, familias al corriente o con adeudo, cobranza por cobrador y reportes de
- * la app. Se calculan con el filtro de la comunidad puesto (igual que los reportes del comité).
+ * saldo de cada fondo, familias al corriente o con adeudo y cobranza por cobrador. Se calculan con el filtro de la comunidad puesto (igual que los reportes del comité).
  *
  * Un adeudo está vencido cuando ya pasó su fecha límite: el día "multa_dia_limite" del mes
  * siguiente al del cargo (la misma regla que ve la familia en la app).
@@ -55,8 +53,6 @@ class EstadisticasComunidad
                 ];
             }
 
-            $reportes = Reporte::query()->whereBetween('created_at', [$desde, $hasta->endOfDay()])->get(['tipo', 'estado']);
-
             return [
                 'periodo' => [
                     'meses' => $meses,
@@ -89,16 +85,6 @@ class EstadisticasComunidad
                         'recibos' => $p->count(),
                     ])->sortByDesc('cobrado_cents')->values()->all(),
                 'deudores' => $adeudos['deudores'],
-                'reportes' => [
-                    'total' => $reportes->count(),
-                    'por_tipo' => collect(Reporte::TIPOS)->map(fn (string $texto, string $tipo) => [
-                        'tipo' => $tipo,
-                        'texto' => $texto,
-                        'total' => $reportes->where('tipo', $tipo)->count(),
-                    ])->values()->all(),
-                    'pendientes' => $reportes->where('estado', '!=', 'resuelto')->count(),
-                    'resueltos' => $reportes->where('estado', 'resuelto')->count(),
-                ],
             ];
         });
     }
@@ -128,7 +114,6 @@ class EstadisticasComunidad
                 'gastado_cents' => (int) Gasto::whereNull('voided_at')->whereBetween('spent_on', [$desde->toDateString(), $hasta->toDateString()])->sum('amount_cents'),
                 'saldo_cents' => (int) collect(Fondos::all())->sum('saldo_cents'),
                 'vencido_cents' => $adeudos['vencido_cents'],
-                'reportes_pendientes' => Reporte::where('estado', '!=', 'resuelto')->count(),
             ];
         }))->values()->all();
     }
