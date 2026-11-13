@@ -2330,6 +2330,74 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '422': { $ref: '#/components/responses/ValidationError' }
+  /admin/communities/{id}:
+    get:
+      tags: [Superadministrador]
+      summary: Detalle de una comunidad
+      description: |
+        Datos de la comunidad, su administrador, cuántas personas y familias tiene y el resumen de
+        los reportes de la app por estado. No incluye movimientos de dinero.
+      operationId: showCommunity
+      parameters: [{ $ref: '#/components/parameters/Id' }]
+      responses:
+        '200': { description: 'Datos, administrador, `people`, `familias_count` y `reportes` (total, recibidos, en_revision, resueltos).' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /admin/communities/{id}/reportes:
+    get:
+      tags: [Superadministrador]
+      summary: Reportes de las familias de una comunidad (solo ver)
+      description: Los más nuevos primero (hasta 200). El superadministrador los ve; los contesta el comité de la comunidad.
+      operationId: listCommunityReportes
+      parameters:
+        - { $ref: '#/components/parameters/Id' }
+        - { name: estado, in: query, required: false, schema: { type: string, enum: [pendientes, resueltos] } }
+      responses:
+        '200':
+          description: Reportes con familia y domicilio.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { type: array, items: { $ref: '#/components/schemas/ReporteApp' } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /admin/communities/{id}/reportes/{reporte}/mensajes:
+    get:
+      tags: [Superadministrador]
+      summary: Conversación de un reporte (solo ver)
+      operationId: listCommunityReporteMensajes
+      parameters:
+        - { $ref: '#/components/parameters/Id' }
+        - { name: reporte, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: Mensajes del más viejo al más nuevo.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { type: array, items: { $ref: '#/components/schemas/MensajeApp' } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /admin/communities/{id}/reportes/{reporte}/foto:
+    get:
+      tags: [Superadministrador]
+      summary: Foto de un reporte
+      operationId: communityReporteFoto
+      parameters:
+        - { $ref: '#/components/parameters/Id' }
+        - { name: reporte, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: 'La imagen.' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
   /admin/communities/{id}/users:
     get:
       tags: [Superadministrador]

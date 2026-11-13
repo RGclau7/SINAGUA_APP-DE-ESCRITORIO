@@ -8,6 +8,8 @@ use App\Http\Controllers\Controller;
 use App\Models\AuditLog;
 use App\Models\AuthSession;
 use App\Models\Community;
+use App\Models\Familia;
+use App\Models\Reporte;
 use App\Models\Roles;
 use App\Models\User;
 use App\Security\SecurityPin;
@@ -53,6 +55,43 @@ class CommunityController extends Controller
             'users_count' => (int) ($counts[$c->id] ?? 0),
             'admin' => $this->presentAdmin($admins[$c->id] ?? collect()),
         ])->all());
+    }
+
+    /**
+     * Detalle de una comunidad: datos, administrador, cuántas personas y familias tiene y el
+     * resumen de los reportes que mandan las familias desde la app. Sin movimientos de dinero.
+     */
+    public function show(string $id): JsonResponse
+    {
+        $community = Community::findOrFail($id);
+
+        $detail = $this->context->runAsSystem(function () use ($community) {
+            $users = User::where('community_id', $community->id)->get();
+            $admins = User::role(Roles::ADMIN)->where('community_id', $community->id)->orderByDesc('is_active')
+                ->orderByRaw('case when activated_at is null then 1 else 0 end')->orderBy('name')->get();
+            $reportes = Reporte::where('community_id', $community->id)
+                ->selectRaw('estado, count(*) as total')->groupBy('estado')->pluck('total', 'estado');
+
+            return [
+                'users_count' => $users->count(),
+                'admin' => $this->presentAdmin($admins),
+                'people' => [
+                    'administradores' => $users->filter(fn (User $u) => $u->hasRole(Roles::ADMIN))->count(),
+                    'cobradores' => $users->filter(fn (User $u) => $u->hasRole(Roles::COBRADOR) && ! $u->hasRole(Roles::ADMIN))->count(),
+                    'pendientes' => $users->whereNull('activated_at')->count(),
+                    'inactivos' => $users->where('is_active', false)->count(),
+                ],
+                'familias_count' => Familia::where('community_id', $community->id)->where('is_active', true)->count(),
+                'reportes' => [
+                    'total' => (int) $reportes->sum(),
+                    'recibidos' => (int) ($reportes['recibido'] ?? 0),
+                    'en_revision' => (int) ($reportes['en_revision'] ?? 0),
+                    'resueltos' => (int) ($reportes['resuelto'] ?? 0),
+                ],
+            ];
+        });
+
+        return ApiResponse::ok([...$this->present($community), ...$detail]);
     }
 
     /** Personas de una comunidad, para elegir al nuevo administrador (sin movimientos). */

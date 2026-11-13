@@ -225,6 +225,56 @@ public class FakeApi : ISinaguaApi
         return Task.FromResult(new SecurityPinStatus(true));
     }
 
+    public Dictionary<Guid, CommunityDetail> CommunityDetails { get; } = [];
+
+    public Dictionary<Guid, List<ReporteApp>> CommunityReportes { get; } = [];
+
+    public Dictionary<Guid, List<ReporteMensajeApp>> ReporteMensajes { get; } = [];
+
+    public List<(Guid Community, string? Estado)> ReportesQueries { get; } = [];
+
+    public byte[]? ReporteFoto { get; set; }
+
+    public Task<CommunityDetail> GetCommunityAsync(Guid communityId, CancellationToken ct = default)
+    {
+        ThrowIfOffline();
+        if (CommunityDetails.TryGetValue(communityId, out var detail))
+        {
+            return Task.FromResult(detail);
+        }
+        var c = Communities.Single(x => x.Id == communityId);
+        return Task.FromResult(new CommunityDetail(c.Id, c.Name, c.State, c.Municipality, c.Locality, c.ContactPhone, c.ContactEmail,
+            c.IsActive, c.Zone, null, null, c.UsersCount, c.Admin, new CommunityPeople(0, 0, 0, 0), 0, new CommunityReportesResumen(0, 0, 0, 0)));
+    }
+
+    public Task<IReadOnlyList<ReporteApp>> ListCommunityReportesAsync(Guid communityId, string? estado = null, CancellationToken ct = default)
+    {
+        ThrowIfOffline();
+        ReportesQueries.Add((communityId, estado));
+        var all = CommunityReportes.GetValueOrDefault(communityId) ?? [];
+        IReadOnlyList<ReporteApp> rows = estado switch
+        {
+            "pendientes" => all.Where(r => r.Estado != "resuelto").ToList(),
+            "resueltos" => all.Where(r => r.Estado == "resuelto").ToList(),
+            _ => all.ToList(),
+        };
+        return Task.FromResult(rows);
+    }
+
+    public Task<IReadOnlyList<ReporteMensajeApp>> ListCommunityReporteMensajesAsync(Guid communityId, Guid reporteId, CancellationToken ct = default)
+    {
+        ThrowIfOffline();
+        return Task.FromResult<IReadOnlyList<ReporteMensajeApp>>(ReporteMensajes.GetValueOrDefault(reporteId) ?? []);
+    }
+
+    public Task<byte[]> DownloadCommunityReporteFotoAsync(Guid communityId, Guid reporteId, CancellationToken ct = default)
+    {
+        ThrowIfOffline();
+        return ReporteFoto is null
+            ? throw new ApiException(System.Net.HttpStatusCode.NotFound, "not_found", "No encontrado.")
+            : Task.FromResult(ReporteFoto);
+    }
+
     public Task<IReadOnlyList<CommunityUser>> ListCommunityUsersAsync(Guid communityId, CancellationToken ct = default)
     {
         ThrowIfOffline();

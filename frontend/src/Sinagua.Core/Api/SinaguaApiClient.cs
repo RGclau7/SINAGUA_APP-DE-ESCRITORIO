@@ -39,6 +39,23 @@ public class SinaguaApiClient(HttpClient http, ITokenStore tokens) : ISinaguaApi
     public Task<IReadOnlyList<CommunityUser>> ListCommunityUsersAsync(Guid communityId, CancellationToken ct = default)
         => SendAsync<IReadOnlyList<CommunityUser>>(HttpMethod.Get, $"admin/communities/{communityId}/users", null, ct);
 
+    public Task<CommunityDetail> GetCommunityAsync(Guid communityId, CancellationToken ct = default)
+        => SendAsync<CommunityDetail>(HttpMethod.Get, $"admin/communities/{communityId}", null, ct);
+
+    public Task<IReadOnlyList<ReporteApp>> ListCommunityReportesAsync(Guid communityId, string? estado = null, CancellationToken ct = default)
+        => SendAsync<IReadOnlyList<ReporteApp>>(HttpMethod.Get,
+            $"admin/communities/{communityId}/reportes" + (string.IsNullOrEmpty(estado) ? "" : $"?estado={Uri.EscapeDataString(estado)}"), null, ct);
+
+    public Task<IReadOnlyList<ReporteMensajeApp>> ListCommunityReporteMensajesAsync(Guid communityId, Guid reporteId, CancellationToken ct = default)
+        => SendAsync<IReadOnlyList<ReporteMensajeApp>>(HttpMethod.Get, $"admin/communities/{communityId}/reportes/{reporteId}/mensajes", null, ct);
+
+    public async Task<byte[]> DownloadCommunityReporteFotoAsync(Guid communityId, Guid reporteId, CancellationToken ct = default)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Get, $"admin/communities/{communityId}/reportes/{reporteId}/foto");
+        using var response = await SendRawAsync(request, ct);
+        return await response.Content.ReadAsByteArrayAsync(ct);
+    }
+
     public Task<ChangeAdminResponse> ChangeCommunityAdminAsync(Guid communityId, ChangeAdminRequest request, CancellationToken ct = default)
         => SendAsync<ChangeAdminResponse>(HttpMethod.Post, $"admin/communities/{communityId}/admin", request, ct);
 

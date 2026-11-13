@@ -1,0 +1,295 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Sinagua.Desktop.ViewModels"
+             x:Class="Sinagua.Desktop.Views.CommunityDetailView"
+             x:DataType="vm:CommunityDetailViewModel">
+
+    <Grid RowDefinitions="Auto,Auto,*" Margin="0">
+
+        <!-- Encabezado: volver, nombre, estado y acciones -->
+        <Grid ColumnDefinitions="Auto,*,Auto" Margin="0,0,0,16">
+            <Button Name="BackButton" Classes="outline" Command="{Binding BackCommand}" VerticalAlignment="Center"
+                    ToolTip.Tip="Volver a la lista de comunidades">
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                    <PathIcon Data="{StaticResource IconChevronLeft}" Width="14" Height="14" />
+                    <TextBlock Text="Comunidades" />
+                </StackPanel>
+            </Button>
+            <StackPanel Grid.Column="1" Margin="16,0,12,0" VerticalAlignment="Center">
+                <StackPanel Orientation="Horizontal" Spacing="10">
+                    <TextBlock Classes="h1" Text="{Binding Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                    <Border Classes="pill" Classes.success="{Binding IsActive}" Classes.danger="{Binding !IsActive}" VerticalAlignment="Center">
+                        <TextBlock Text="{Binding StatusLabel}" />
+                    </Border>
+                </StackPanel>
+                <TextBlock Text="{Binding Location}" Classes="muted" TextTrimming="CharacterEllipsis" />
+            </StackPanel>
+            <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                <Button Classes="outline" Command="{Binding ChangeAdminCommand}">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <PathIcon Data="{StaticResource IconPersonAdd}" Width="15" Height="15" />
+                        <TextBlock Text="Cambiar administrador" />
+                    </StackPanel>
+                </Button>
+                <Button Classes="outline" Command="{Binding InviteCommand}" ToolTip.Tip="Dar de alta por correo a un administrador o cobrador">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <PathIcon Data="{StaticResource IconMail}" Width="15" Height="15" />
+                        <TextBlock Text="Dar de alta" />
+                    </StackPanel>
+                </Button>
+                <Button Classes="outline" Command="{Binding ToggleActiveCommand}" Content="{Binding Row.ToggleLabel}" />
+                <Button Classes="outline icon" Command="{Binding LoadCommand}" ToolTip.Tip="Actualizar">
+                    <PathIcon Data="{StaticResource IconSync}" Width="16" Height="16" />
+                </Button>
+            </StackPanel>
+        </Grid>
+
+        <StackPanel Grid.Row="1" Spacing="8">
+            <Border Classes="okbox" IsVisible="{Binding Notice, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" Margin="0,0,0,12">
+                <TextBlock Text="{Binding Notice}" TextWrapping="Wrap" />
+            </Border>
+            <Border Classes="okbox errorbox" IsVisible="{Binding Status, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" Margin="0,0,0,12">
+                <TextBlock Text="{Binding Status}" TextWrapping="Wrap" />
+            </Border>
+        </StackPanel>
+
+        <Grid Grid.Row="2" ColumnDefinitions="320,16,*">
+
+            <!-- Columna izquierda: datos, administrador, personas y familias -->
+            <ScrollViewer VerticalScrollBarVisibility="Auto">
+                <StackPanel Spacing="16">
+                    <Border Classes="card">
+                        <StackPanel Spacing="10">
+                            <TextBlock Classes="h2" Text="Datos de la comunidad" FontSize="14" />
+                            <Grid ColumnDefinitions="110,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto" >
+                                <Grid.Styles>
+                                    <Style Selector="TextBlock">
+                                        <Setter Property="Margin" Value="0,3" />
+                                        <Setter Property="TextWrapping" Value="Wrap" />
+                                    </Style>
+                                </Grid.Styles>
+                                <TextBlock Classes="muted small" Text="Estado" />
+                                <TextBlock Grid.Column="1" Text="{Binding StateText}" />
+                                <TextBlock Grid.Row="1" Classes="muted small" Text="Municipio" />
+                                <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding MunicipalityText}" />
+                                <TextBlock Grid.Row="2" Classes="muted small" Text="Zona o colonia" />
+                                <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding ZoneText}" />
+                                <TextBlock Grid.Row="3" Classes="muted small" Text="Pozo" />
+                                <TextBlock Grid.Row="3" Grid.Column="1" Text="{Binding LocalityText}" />
+                                <TextBlock Grid.Row="4" Classes="muted small" Text="Teléfono" />
+                                <TextBlock Grid.Row="4" Grid.Column="1" Text="{Binding PhoneText}" Classes="mono" />
+                                <TextBlock Grid.Row="5" Classes="muted small" Text="Correo" />
+                                <TextBlock Grid.Row="5" Grid.Column="1" Text="{Binding EmailText}" />
+                                <TextBlock Grid.Row="6" Classes="muted small" Text="Registrada el" />
+                                <TextBlock Grid.Row="6" Grid.Column="1" Text="{Binding CreatedText}" />
+                            </Grid>
+                        </StackPanel>
+                    </Border>
+
+                    <Border Classes="card">
+                        <StackPanel Spacing="10">
+                            <TextBlock Classes="h2" Text="Administrador" FontSize="14" />
+                            <Grid ColumnDefinitions="Auto,*">
+                                <Border Classes="avatar" Margin="0,0,10,0" VerticalAlignment="Center">
+                                    <TextBlock Text="{Binding AdminInitials}" />
+                                </Border>
+                                <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                    <TextBlock Text="{Binding AdminName}" FontWeight="SemiBold" TextWrapping="Wrap" Classes.muted="{Binding !HasAdmin}" />
+                                    <TextBlock Text="{Binding AdminDetail}" Classes="muted small" TextWrapping="Wrap" />
+                                </StackPanel>
+                            </Grid>
+                        </StackPanel>
+                    </Border>
+
+                    <Border Classes="card">
+                        <StackPanel Spacing="10">
+                            <TextBlock Classes="h2" Text="Personas y familias" FontSize="14" />
+                            <Grid ColumnDefinitions="*,12,*">
+                                <Border Background="{DynamicResource SurfaceAlt}" CornerRadius="8" Padding="12,10">
+                                    <StackPanel>
+                                        <TextBlock Text="{Binding UsersCount}" FontSize="22" FontWeight="SemiBold" />
+                                        <TextBlock Text="Usuarios del comité" Classes="muted small" TextWrapping="Wrap" />
+                                    </StackPanel>
+                                </Border>
+                                <Border Grid.Column="2" Background="{DynamicResource SurfaceAlt}" CornerRadius="8" Padding="12,10">
+                                    <StackPanel>
+                                        <TextBlock Text="{Binding FamiliasCount}" FontSize="22" FontWeight="SemiBold" />
+                                        <TextBlock Text="Familias registradas" Classes="muted small" TextWrapping="Wrap" />
+                                    </StackPanel>
+                                </Border>
+                            </Grid>
+                            <TextBlock Text="{Binding PeopleText}" Classes="muted small" TextWrapping="Wrap"
+                                       IsVisible="{Binding PeopleText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </ScrollViewer>
+
+            <!-- Columna derecha: reportes de la app -->
+            <Border Grid.Column="2" Classes="card" Padding="0">
+                <Grid RowDefinitions="Auto,*">
+                    <Border Padding="20,16" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1">
+                        <StackPanel Spacing="12">
+                            <Grid ColumnDefinitions="*,Auto">
+                                <StackPanel>
+                                    <TextBlock Classes="h2" Text="Reportes de las familias" FontSize="15" />
+                                    <TextBlock Classes="muted small" TextWrapping="Wrap"
+                                               Text="Quejas, fallas y sugerencias que mandan desde la app. Aquí solo se ven; los contesta el comité de la comunidad." />
+                                </StackPanel>
+                                <Border Grid.Column="1" Classes="segmented tabs" VerticalAlignment="Center" Margin="12,0,0,0">
+                                    <StackPanel Orientation="Horizontal" Spacing="2">
+                                        <ToggleButton IsChecked="{Binding IsFilterAll}" Content="Todos" />
+                                        <ToggleButton IsChecked="{Binding IsFilterPending}" Content="Pendientes" />
+                                        <ToggleButton IsChecked="{Binding IsFilterSolved}" Content="Resueltos" />
+                                    </StackPanel>
+                                </Border>
+                            </Grid>
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <Border Classes="pill">
+                                    <TextBlock Text="{Binding ReportesTotalText}" />
+                                </Border>
+                                <Border Classes="pill warning">
+                                    <TextBlock Text="{Binding ReportesRecibidosText}" />
+                                </Border>
+                                <Border Classes="pill accent">
+                                    <TextBlock Text="{Binding ReportesEnRevisionText}" />
+                                </Border>
+                                <Border Classes="pill success">
+                                    <TextBlock Text="{Binding ReportesResueltosText}" />
+                                </Border>
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- Lista de reportes -->
+                    <Grid Grid.Row="1" RowDefinitions="*,Auto" IsVisible="{Binding !HasSelected}">
+                        <ListBox Name="ReportesList" Classes="rows" ItemsSource="{Binding Reportes}" SelectedItem="{Binding Selected}" Margin="8">
+                            <ListBox.ItemTemplate>
+                                <DataTemplate x:DataType="vm:ReporteRowViewModel">
+                                    <Grid ColumnDefinitions="*,Auto" Cursor="Hand">
+                                        <StackPanel Spacing="2" Margin="0,0,12,0">
+                                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                                <TextBlock Text="{Binding Tipo}" FontWeight="SemiBold" />
+                                                <TextBlock Text="{Binding Fecha}" Classes="muted small" VerticalAlignment="Center" />
+                                                <TextBlock Text="· con foto" Classes="muted small" VerticalAlignment="Center" IsVisible="{Binding TieneFoto}" />
+                                            </StackPanel>
+                                            <TextBlock Text="{Binding Descripcion}" TextTrimming="CharacterEllipsis" MaxLines="2" TextWrapping="Wrap" />
+                                            <TextBlock Text="{Binding Quien}" Classes="muted small" TextTrimming="CharacterEllipsis" />
+                                            <TextBlock Text="{Binding UltimoMensaje}" Classes="muted small" TextTrimming="CharacterEllipsis" FontStyle="Italic" />
+                                        </StackPanel>
+                                        <Border Grid.Column="1" Classes="pill" Classes.warning="{Binding IsRecibido}" Classes.accent="{Binding IsEnRevision}"
+                                                Classes.success="{Binding IsResuelto}" VerticalAlignment="Top">
+                                            <TextBlock Text="{Binding EstadoLabel}" />
+                                        </Border>
+                                    </Grid>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+                        <TextBlock Grid.Row="1" Text="{Binding ReportesStatus}" Classes="muted small" Margin="20,0,20,16" TextWrapping="Wrap" />
+                    </Grid>
+
+                    <!-- Un reporte: datos, foto y conversación -->
+                    <ScrollViewer Grid.Row="1" IsVisible="{Binding HasSelected}" VerticalScrollBarVisibility="Auto">
+                        <StackPanel Spacing="14" Margin="20,16" DataContext="{Binding Selected}" x:DataType="vm:ReporteRowViewModel">
+                            <Grid ColumnDefinitions="Auto,*,Auto">
+                                <Button Name="BackToReportes" Classes="ghost" Command="{Binding $parent[UserControl].((vm:CommunityDetailViewModel)DataContext).CloseReporteCommand}">
+                                    <StackPanel Orientation="Horizontal" Spacing="6">
+                                        <PathIcon Data="{StaticResource IconChevronLeft}" Width="13" Height="13" />
+                                        <TextBlock Text="Todos los reportes" />
+                                    </StackPanel>
+                                </Button>
+                                <Border Grid.Column="2" Classes="pill" Classes.warning="{Binding IsRecibido}" Classes.accent="{Binding IsEnRevision}"
+                                        Classes.success="{Binding IsResuelto}">
+                                    <TextBlock Text="{Binding EstadoLabel}" />
+                                </Border>
+                            </Grid>
+
+                            <StackPanel Spacing="2">
+                                <TextBlock Classes="h2" Text="{Binding Tipo}" FontSize="17" />
+                                <TextBlock Text="{Binding Fecha, StringFormat='Enviado el {0}'}" Classes="muted small" />
+                            </StackPanel>
+
+                            <Grid ColumnDefinitions="110,*" RowDefinitions="Auto,Auto,Auto,Auto">
+                                <Grid.Styles>
+                                    <Style Selector="TextBlock">
+                                        <Setter Property="Margin" Value="0,3" />
+                                        <Setter Property="TextWrapping" Value="Wrap" />
+                                    </Style>
+                                </Grid.Styles>
+                                <TextBlock Classes="muted small" Text="Familia" />
+                                <TextBlock Grid.Column="1" Text="{Binding Familia}" FontWeight="SemiBold" />
+                                <TextBlock Grid.Row="1" Classes="muted small" Text="Domicilio" />
+                                <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding Domicilio}" />
+                                <TextBlock Grid.Row="2" Classes="muted small" Text="Dónde es" />
+                                <StackPanel Grid.Row="2" Grid.Column="1">
+                                    <TextBlock Text="{Binding Ubicacion}" />
+                                    <TextBlock Text="{Binding Coordenadas, StringFormat='Ubicación GPS: {0}'}" Classes="muted small mono" IsVisible="{Binding HasMapa}" />
+                                </StackPanel>
+                                <TextBlock Grid.Row="3" Classes="muted small" Text="Atención" />
+                                <TextBlock Grid.Row="3" Grid.Column="1" Text="{Binding Atendio}" />
+                            </Grid>
+
+                            <Border Background="{DynamicResource SurfaceAlt}" CornerRadius="8" Padding="14,12">
+                                <StackPanel Spacing="4">
+                                    <TextBlock Classes="label" Text="LO QUE ESCRIBIÓ LA FAMILIA" />
+                                    <TextBlock Text="{Binding Descripcion}" TextWrapping="Wrap" />
+                                </StackPanel>
+                            </Border>
+
+                            <!-- Foto -->
+                            <StackPanel Spacing="8" DataContext="{Binding $parent[UserControl].DataContext}" x:DataType="vm:CommunityDetailViewModel"
+                                        IsVisible="{Binding SelectedHasFoto}">
+                                <Grid ColumnDefinitions="*,Auto">
+                                    <TextBlock Classes="label" Text="FOTO" VerticalAlignment="Center" />
+                                    <Button Grid.Column="1" Classes="outline" Command="{Binding OpenFotoCommand}" Content="Abrir foto" />
+                                </Grid>
+                                <Image Source="{Binding Foto}" MaxHeight="280" Stretch="Uniform" HorizontalAlignment="Left" IsVisible="{Binding HasFoto}" />
+                                <TextBlock Text="{Binding FotoStatus}" Classes="muted small" TextWrapping="Wrap"
+                                           IsVisible="{Binding FotoStatus, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                            </StackPanel>
+
+                            <!-- Conversación -->
+                            <StackPanel Spacing="8" DataContext="{Binding $parent[UserControl].DataContext}" x:DataType="vm:CommunityDetailViewModel">
+                                <TextBlock Classes="label" Text="CONVERSACIÓN" />
+                                <ItemsControl ItemsSource="{Binding Mensajes}">
+                                    <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate>
+                                            <StackPanel Spacing="8" />
+                                        </ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate x:DataType="vm:ReporteMensajeViewModel">
+                                            <Panel>
+                                                <Border CornerRadius="10" Padding="12,8" MaxWidth="460" HorizontalAlignment="Left"
+                                                        Background="{DynamicResource SurfaceAlt}" IsVisible="{Binding !IsPersonal}">
+                                                    <StackPanel Spacing="2">
+                                                        <TextBlock Text="{Binding Autor}" FontWeight="SemiBold" FontSize="12" />
+                                                        <TextBlock Text="{Binding Texto}" TextWrapping="Wrap" />
+                                                        <TextBlock Text="{Binding Fecha}" Classes="muted small" />
+                                                    </StackPanel>
+                                                </Border>
+                                                <Border CornerRadius="10" Padding="12,8" MaxWidth="460" HorizontalAlignment="Right"
+                                                        Background="{DynamicResource AccentSoft}" IsVisible="{Binding IsPersonal}">
+                                                    <StackPanel Spacing="2">
+                                                        <TextBlock Text="{Binding Autor}" FontWeight="SemiBold" FontSize="12" />
+                                                        <TextBlock Text="{Binding Texto}" TextWrapping="Wrap" />
+                                                        <TextBlock Text="{Binding Fecha}" Classes="muted small" />
+                                                    </StackPanel>
+                                                </Border>
+                                            </Panel>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                                <TextBlock Text="{Binding MensajesStatus}" Classes="muted small" TextWrapping="Wrap"
+                                           IsVisible="{Binding MensajesStatus, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                                <Border Classes="notice">
+                                    <TextBlock TextWrapping="Wrap" Text="Usted solo puede ver esta conversación. La contesta el administrador o el cobrador de la comunidad desde la app." />
+                                </Border>
+                            </StackPanel>
+                        </StackPanel>
+                    </ScrollViewer>
+                </Grid>
+            </Border>
+        </Grid>
+    </Grid>
+</UserControl>

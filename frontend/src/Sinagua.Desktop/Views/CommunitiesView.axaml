@@ -3,11 +3,12 @@
              xmlns:vm="using:Sinagua.Desktop.ViewModels"
              xmlns:api="using:Sinagua.Core.Api"
              xmlns:c="using:Sinagua.Desktop.Controls"
+             xmlns:v="using:Sinagua.Desktop.Views"
              x:Class="Sinagua.Desktop.Views.CommunitiesView"
              x:DataType="vm:CommunitiesViewModel">
 
   <Panel>
-    <c:ListPageLayout IsFormOpen="{Binding IsFormOpen}" FormTitle="Registrar comunidad"
+    <c:ListPageLayout IsVisible="{Binding !IsDetailOpen}" IsFormOpen="{Binding IsFormOpen}" FormTitle="Registrar comunidad"
                       AddCommand="{Binding NewCommand}" AddLabel="Registrar comunidad" CloseCommand="{Binding CloseFormCommand}"
                       Notice="{Binding Notice}" FormWidth="480">
 
@@ -51,10 +52,11 @@
                             <TextBlock Grid.Column="3" Classes="label" Text="ESTADO" />
                         </Grid>
                     </Border>
-                    <ListBox Grid.Row="1" Classes="rows" ItemsSource="{Binding Communities}" Margin="8,8,8,80">
+                    <ListBox Name="CommunitiesList" Grid.Row="1" Classes="rows" ItemsSource="{Binding Communities}" SelectedItem="{Binding SelectedRow}" Margin="8,8,8,80">
                         <ListBox.ItemTemplate>
                             <DataTemplate x:DataType="vm:CommunityRowViewModel">
-                                <Grid ColumnDefinitions="*,*,100,110,44">
+                                <Grid ColumnDefinitions="*,*,100,110,44" Background="Transparent" Cursor="Hand"
+                                      ToolTip.Tip="Ver detalle y reportes">
                                     <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
                                         <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
                                         <TextBlock Text="{Binding Location}" Classes="muted small" TextTrimming="CharacterEllipsis" />
@@ -185,6 +187,9 @@
             </StackPanel>
         </c:ListPageLayout.FormFooter>
     </c:ListPageLayout>
+
+    <!-- Detalle de la comunidad (al darle clic en la tabla) -->
+    <v:CommunityDetailView DataContext="{Binding Detail}" IsVisible="{Binding $parent[UserControl].((vm:CommunitiesViewModel)DataContext).IsDetailOpen}" />
 
     <!-- Ventana emergente: cambiar administrador, PIN de seguridad, activar o desactivar -->
     <Border Classes="formalert-scrim" DataContext="{Binding Dialog}" x:DataType="vm:CommunityDialogViewModel" IsVisible="{Binding IsOpen}">

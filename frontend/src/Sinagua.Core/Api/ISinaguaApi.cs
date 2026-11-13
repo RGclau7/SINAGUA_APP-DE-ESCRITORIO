@@ -31,6 +31,18 @@ public interface ISinaguaApi
     /// <summary>Superadministrador: personas de una comunidad (para elegir al nuevo administrador).</summary>
     Task<IReadOnlyList<CommunityUser>> ListCommunityUsersAsync(Guid communityId, CancellationToken ct = default) => throw new NotSupportedException();
 
+    /// <summary>Superadministrador: detalle de una comunidad (datos, personas, familias y resumen de reportes).</summary>
+    Task<CommunityDetail> GetCommunityAsync(Guid communityId, CancellationToken ct = default) => throw new NotSupportedException();
+
+    /// <summary>Superadministrador: reportes de la app de una comunidad (filtro: null, "pendientes" o "resueltos").</summary>
+    Task<IReadOnlyList<ReporteApp>> ListCommunityReportesAsync(Guid communityId, string? estado = null, CancellationToken ct = default) => throw new NotSupportedException();
+
+    /// <summary>Superadministrador: conversación de un reporte (solo ver).</summary>
+    Task<IReadOnlyList<ReporteMensajeApp>> ListCommunityReporteMensajesAsync(Guid communityId, Guid reporteId, CancellationToken ct = default) => throw new NotSupportedException();
+
+    /// <summary>Superadministrador: foto de un reporte.</summary>
+    Task<byte[]> DownloadCommunityReporteFotoAsync(Guid communityId, Guid reporteId, CancellationToken ct = default) => throw new NotSupportedException();
+
     /// <summary>Superadministrador: cambia el administrador (pide su PIN de seguridad).</summary>
     Task<ChangeAdminResponse> ChangeCommunityAdminAsync(Guid communityId, ChangeAdminRequest request, CancellationToken ct = default) => throw new NotSupportedException();
 

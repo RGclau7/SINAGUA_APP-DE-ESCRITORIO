@@ -15,6 +15,7 @@ namespace Sinagua.Desktop.ViewModels;
 /// <summary>
 /// Superadministrador: tabla de comunidades (buscador, filtros Todas | Activas | Inactivas),
 /// menú por fila (cambiar administrador con PIN, activar o desactivar) y alta de comunidades.
+/// Al darle clic a una comunidad se abre su detalle con los reportes de la app.
 /// Requiere conexión (no hay datos de comunidad en el equipo del superadministrador).
 /// </summary>
 public partial class CommunitiesViewModel : ViewModelBase
@@ -60,6 +61,34 @@ public partial class CommunitiesViewModel : ViewModelBase
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsFilterAll), nameof(IsFilterActive), nameof(IsFilterInactive))]
     private string _filter = "todas";
+
+    /// <summary>Detalle de la comunidad abierta (al darle clic en la tabla); null si se ve la tabla.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsDetailOpen))]
+    private CommunityDetailViewModel? _detail;
+
+    /// <summary>Fila elegida en la tabla: abre su detalle y se vuelve a limpiar.</summary>
+    [ObservableProperty] private CommunityRowViewModel? _selectedRow;
+
+    public bool IsDetailOpen => Detail is not null;
+
+    partial void OnSelectedRowChanged(CommunityRowViewModel? value)
+    {
+        if (value is null) return;
+        OpenDetail(value);
+        SelectedRow = null;
+    }
+
+    /// <summary>Abre el detalle de una comunidad: datos, personas, familias y reportes.</summary>
+    public void OpenDetail(CommunityRowViewModel row)
+    {
+        IsFormOpen = false;
+        Notice = null;
+        Detail = new CommunityDetailViewModel(_api, this, row);
+        _ = Detail.LoadAsync();
+    }
+
+    internal void CloseDetail() => Detail = null;
 
     public CommunitiesViewModel(ISinaguaApi api)
     {
@@ -149,6 +178,11 @@ public partial class CommunitiesViewModel : ViewModelBase
     {
         Notice = notice;
         await RefreshAsync();
+        if (Detail is { } detail)
+        {
+            detail.Notice = notice;
+            await detail.ReloadAsync(_all.FirstOrDefault(r => r.Community.Id == detail.CommunityId));
+        }
     }
 
     [RelayCommand]

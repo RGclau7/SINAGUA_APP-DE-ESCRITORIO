@@ -441,6 +441,20 @@ public class ScreenshotTests
         Dispatcher.UIThread.RunJobs();
         Save(window, $"comunidades-{suffix}");
 
+        // Al darle clic a una comunidad: su detalle y los reportes de la app.
+        var detalleApi = CommunityDetailTests.Api(api.Communities[0].Id);
+        api.CommunityDetails[api.Communities[0].Id] = detalleApi.CommunityDetails.Values.Single() with { Name = "San Isidro", Zone = null };
+        api.CommunityReportes[api.Communities[0].Id] = detalleApi.CommunityReportes.Values.Single();
+        foreach (var (k, v) in detalleApi.ReporteMensajes) api.ReporteMensajes[k] = v;
+        communities.SelectedRow = communities.Communities.First(r => r.Name == "San Isidro");
+        await communities.Detail!.LoadAsync();
+        await Task.Delay(200);
+        Save(window, $"comunidad-detalle-{suffix}");
+        communities.Detail.Selected = communities.Detail.Reportes[0];
+        await Task.Delay(300);
+        Save(window, $"comunidad-reporte-{suffix}");
+        communities.Detail.BackCommand.Execute(null);
+
         communities.NewCommand.Execute(null);
         communities.Name = "El Salto";
         communities.Municipality = "San Miguel de Allende";

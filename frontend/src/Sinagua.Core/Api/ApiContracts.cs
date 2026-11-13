@@ -41,6 +41,55 @@ public record CommunityAdmin(Guid Id, string Name, string? Phone, string Email, 
 /// <summary>Persona de una comunidad (para elegir al nuevo administrador).</summary>
 public record CommunityUser(Guid Id, string Name, string? Phone, string Email, string? Role, bool IsActive, string? Status = null);
 
+/// <summary>Superadministrador: detalle de una comunidad (sin movimientos de dinero).</summary>
+public record CommunityDetail(
+    Guid Id,
+    string Name,
+    string? State,
+    string? Municipality,
+    string? Locality,
+    string? ContactPhone,
+    string? ContactEmail,
+    bool IsActive,
+    string? Zone = null,
+    DateTimeOffset? CreatedAt = null,
+    DateTimeOffset? DeactivatedAt = null,
+    int UsersCount = 0,
+    CommunityAdmin? Admin = null,
+    CommunityPeople? People = null,
+    int FamiliasCount = 0,
+    CommunityReportesResumen? Reportes = null);
+
+/// <summary>Cuántas personas del comité tiene la comunidad.</summary>
+public record CommunityPeople(int Administradores, int Cobradores, int Pendientes, int Inactivos);
+
+/// <summary>Reportes de la app por estado.</summary>
+public record CommunityReportesResumen(int Total, int Recibidos, int EnRevision, int Resueltos);
+
+/// <summary>Reporte que una familia mandó desde la app (queja, falla o sugerencia).</summary>
+public record ReporteApp(
+    Guid Id,
+    string Tipo,
+    string TipoTexto,
+    string Descripcion,
+    string? Ubicacion,
+    double? Latitud,
+    double? Longitud,
+    bool TieneFoto,
+    string Estado,
+    string? Respuesta = null,
+    string? RespondidoPor = null,
+    DateTimeOffset? RespondidoAt = null,
+    DateTimeOffset? CreatedAt = null,
+    ReporteUltimoMensaje? UltimoMensaje = null,
+    string? Familia = null,
+    string? Domicilio = null);
+
+public record ReporteUltimoMensaje(string Autor, string Texto, DateTimeOffset? CreatedAt);
+
+/// <summary>Un mensaje de la conversación de un reporte; Autor es "familia" o "personal".</summary>
+public record ReporteMensajeApp(Guid Id, Guid ReporteId, string Autor, Guid? UserId, string? Nombre, string Texto, DateTimeOffset? CreatedAt);
+
 /// <summary>Cambiar administrador: a quién, el PIN de seguridad y qué pasa con el anterior ("deactivate" o "cobrador").</summary>
 public record ChangeAdminRequest(Guid UserId, string Pin, string Previous);
 

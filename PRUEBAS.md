@@ -218,6 +218,22 @@ Necesita el servidor encendido (`docker compose start nginx`).
 - [ ] Con el servidor web apagado (`docker compose stop nginx`) avisa que se necesita internet.
 - [ ] El administrador nuevo puede entrar **desde otro equipo** (este ya es de San Isidro).
 
+### Detalle y reportes de una comunidad (superadministrador)
+
+- [ ] En **Comunidades**, haz clic en una fila (no en los 3 puntos): se abre su detalle con
+      **Datos de la comunidad**, **Administrador** y **Personas y familias** (usuarios del comité,
+      familias registradas y cuántos administradores, cobradores y pendientes hay).
+- [ ] A la derecha, **Reportes de las familias**: los que mandaron desde la app, con su tipo,
+      fecha, familia y domicilio, el último mensaje y su estado (**Sin atender**, **En revisión**,
+      **Resuelto**). Arriba, el conteo por estado. Los botones **Todos / Pendientes / Resueltos** filtran.
+- [ ] Haz clic en un reporte: ves lo que escribió la familia, dónde es (y la ubicación GPS si la
+      mandó), quién lo atendió, la **foto** (con **Abrir foto** para verla en grande) y la
+      **conversación**. Solo se ve: no se puede contestar desde aquí.
+- [ ] Desde el detalle también funcionan **Cambiar administrador**, **Dar de alta** y
+      **Activar/Desactivar**; al guardar, el detalle se actualiza.
+- [ ] **Comunidades** (arriba a la izquierda) regresa a la tabla.
+- [ ] Sin internet avisa que para ver el detalle se necesita internet.
+
 ### Bitácora (M3)
 
 Entra como `admin@sanisidro.test` y pulsa **Sincronizar** para descargar lo más reciente.

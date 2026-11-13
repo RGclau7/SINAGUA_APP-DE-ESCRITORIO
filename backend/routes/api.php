@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Api\V1\ActivationController;
 use App\Http\Controllers\Api\V1\Admin\CommunityController;
+use App\Http\Controllers\Api\V1\Admin\CommunityReportesController;
 use App\Http\Controllers\Api\V1\AjustesController;
 use App\Http\Controllers\Api\V1\AuditLogController;
 use App\Http\Controllers\Api\V1\AuthController;
@@ -186,6 +187,10 @@ Route::middleware(['auth:api', 'active'])->group(function () {
     Route::middleware('superadmin')->prefix('admin')->name('admin.')->group(function () {
         Route::get('/communities', [CommunityController::class, 'index'])->name('communities.index');
         Route::post('/communities', [CommunityController::class, 'store'])->name('communities.store');
+        Route::get('/communities/{id}', [CommunityController::class, 'show'])->whereUuid('id')->name('communities.show');
+        Route::get('/communities/{id}/reportes', [CommunityReportesController::class, 'index'])->whereUuid('id')->name('communities.reportes');
+        Route::get('/communities/{id}/reportes/{reporte}/mensajes', [CommunityReportesController::class, 'mensajes'])->whereUuid(['id', 'reporte'])->name('communities.reportes.mensajes');
+        Route::get('/communities/{id}/reportes/{reporte}/foto', [CommunityReportesController::class, 'foto'])->whereUuid(['id', 'reporte'])->name('communities.reportes.foto');
         Route::get('/communities/{id}/users', [CommunityController::class, 'users'])->whereUuid('id')->name('communities.users');
         Route::post('/communities/{id}/invitations', [CommunityController::class, 'invite'])->whereUuid('id')->name('communities.invitations');
         Route::post('/communities/{id}/admin', [CommunityController::class, 'changeAdmin'])->whereUuid('id')->middleware('throttle:pin')->name('communities.admin');
