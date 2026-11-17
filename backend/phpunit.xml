@@ -28,6 +28,7 @@
         <env name="DB_URL" value=""/>
         <env name="MAIL_MAILER" value="array"/>
         <env name="TIEMPO_REAL_ENABLED" value="false"/>
+        <env name="LEGAL_EXIGIR" value="false"/>
         <!-- La verificación en dos pasos se prueba aparte (AccountActivationTest). -->
         <env name="ADMIN_TWO_FACTOR" value="false"/>
         <env name="QUEUE_CONNECTION" value="sync"/>

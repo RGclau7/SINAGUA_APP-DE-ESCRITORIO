@@ -9,13 +9,21 @@ public class PreferencesStore(string? path)
 {
     /// <param name="SidebarCollapsed">null mientras el usuario no haya elegido.</param>
     /// <param name="GuidesDone">Quién ya vio la guía de primera vez, como "usuario:comunidad".</param>
-    public record Preferences(string Theme = "Light", bool? SidebarCollapsed = null, string[]? GuidesDone = null);
+    /// <param name="LegalAccepted">Cuentas (id) que ya aceptaron el aviso de privacidad: sin internet solo entran ellas.</param>
+    public record Preferences(string Theme = "Light", bool? SidebarCollapsed = null, string[]? GuidesDone = null, string[]? LegalAccepted = null);
 
-    /// <summary>Sin archivo (pruebas): no se guarda nada.</summary>
+    /// <summary>Sin archivo (pruebas): se guarda solo en memoria.</summary>
     public static PreferencesStore InMemory() => new(null);
+
+    private Preferences? _memory;
 
     public Preferences Load()
     {
+        if (path is null)
+        {
+            return _memory ?? new Preferences();
+        }
+
         try
         {
             if (path is not null && File.Exists(path))
@@ -35,6 +43,7 @@ public class PreferencesStore(string? path)
     {
         if (path is null)
         {
+            _memory = change(Load());
             return;
         }
 

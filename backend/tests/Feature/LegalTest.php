@@ -71,12 +71,37 @@ class LegalTest extends TestCase
             ->assertStatus(422);
     }
 
-    public function test_new_version_asks_again(): void
+    public function test_it_is_asked_only_once_even_if_the_text_changes(): void
     {
         $admin = $this->user(Roles::ADMIN);
         $this->actingAs($admin, 'api')->postJson('/api/v1/legal/aceptar', ['documentos' => ['aviso_privacidad', 'acuerdo_encargo']]);
         Config::set('legal.versiones.aviso_privacidad', 'v2');
-        $this->getJson('/api/v1/auth/me')->assertJsonPath('data.legal_pendiente', ['aviso_privacidad']);
+        $this->getJson('/api/v1/auth/me')->assertJsonPath('data.legal_pendiente', []);
+        $this->postJson('/api/v1/legal/aceptar', ['documentos' => ['aviso_privacidad']])->assertOk();
+        $this->assertSame(1, AceptacionLegal::where('documento', 'aviso_privacidad')->count());
+    }
+
+    public function test_superadmin_accepts_nothing(): void
+    {
+        $super = User::factory()->create()->assignRole(Roles::SUPERADMIN);
+        $this->actingAs($super, 'api')->getJson('/api/v1/auth/me')->assertJsonPath('data.legal_pendiente', []);
+    }
+
+    public function test_server_blocks_data_until_accepted(): void
+    {
+        Config::set('legal.exigir', true);
+        $admin = $this->user(Roles::ADMIN);
+        $this->actingAs($admin, 'api')->getJson('/api/v1/ajustes')
+            ->assertForbidden()->assertJsonPath('error.code', 'legal_pendiente')
+            ->assertJsonPath('error.details.legal_pendiente', ['aviso_privacidad', 'acuerdo_encargo']);
+        $this->getJson('/api/v1/sync/pull?device_id='.\Illuminate\Support\Str::uuid().'&cursor=0&limit=10')->assertForbidden();
+        // Lo de la sesión sí funciona: saber quién soy, aceptar y salir.
+        $this->getJson('/api/v1/auth/me')->assertOk();
+        // Solo el aviso no basta para el administrador: falta el acuerdo.
+        $this->postJson('/api/v1/legal/aceptar', ['documentos' => ['aviso_privacidad']])->assertOk();
+        $this->getJson('/api/v1/ajustes')->assertForbidden();
+        $this->postJson('/api/v1/legal/aceptar', ['documentos' => ['acuerdo_encargo']])->assertOk();
+        $this->getJson('/api/v1/ajustes')->assertOk();
     }
 
     public function test_accepting_requires_session(): void
@@ -101,10 +126,15 @@ class LegalTest extends TestCase
             ->assertOk()->assertJsonPath('data.legal_pendiente', ['aviso_privacidad'])->json('data.token');
         $h = ['Authorization' => "Bearer {$token}"];
 
+        Config::set('legal.exigir', true);
+        $this->getJson('/api/v1/app/cuenta', $h)->assertForbidden()->assertJsonPath('error.code', 'legal_pendiente');
+        $this->getJson('/api/v1/app/finanzas', $h)->assertForbidden();
+        $this->getJson('/api/v1/app/yo', $h)->assertOk();
         $this->postJson('/api/v1/app/legal/aceptar', [], $h)->assertStatus(422);
         $this->postJson('/api/v1/app/legal/aceptar', ['aviso_privacidad' => true], $h)
             ->assertOk()->assertJsonPath('data.legal_pendiente', []);
         $this->getJson('/api/v1/app/yo', $h)->assertJsonPath('data.legal_pendiente', []);
+        $this->getJson('/api/v1/app/cuenta', $h)->assertOk();
         $this->assertSame(1, AceptacionLegal::whereNotNull('familia_id')->where('medio', 'movil')->count());
     }
 

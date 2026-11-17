@@ -305,6 +305,15 @@ public sealed class AuthService : IDisposable
             credential.CommunityId, credential.CommunityName, StartedOffline: true), password);
     }
 
+    /// <summary>Tras aceptar el aviso de privacidad, la sesión ya no tiene pendientes.</summary>
+    public void MarkLegalAccepted()
+    {
+        if (Current is not null)
+        {
+            Current = Current with { PendingLegal = [] };
+        }
+    }
+
     private LoginResult Start(UserSession session, string password)
     {
         _password = password;
@@ -377,6 +386,14 @@ public sealed class AuthService : IDisposable
             case "device_other_community":
                 End(SessionEndReason.OtherCommunity);
                 break;
+            case "legal_pendiente":
+                // Mientras está en la pantalla del aviso, el servidor aún no lo tiene: no se corta.
+                if (session.PendingLegal.Count == 0)
+                {
+                    End(SessionEndReason.LegalPending);
+                }
+
+                break;
             case "invalid_credentials":
                 // La contraseña cambió en el servidor: el hash local ya no sirve.
                 await ForgetCredentialAsync(session.Email);
@@ -440,7 +457,7 @@ public sealed class AuthService : IDisposable
             return;
         }
 
-        if (report.ErrorCode is "account_inactive" or "community_inactive" or "device_other_community")
+        if (report.ErrorCode is "account_inactive" or "community_inactive" or "device_other_community" or "legal_pendiente")
         {
             _ = HandleServerRejectionAsync(report.ErrorCode, session);
         }

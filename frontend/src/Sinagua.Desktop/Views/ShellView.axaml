@@ -109,6 +109,11 @@
                                 </Border>
                             </Panel>
                         </Button>
+                        <!-- Aviso de privacidad, siempre a la mano -->
+                        <Button Classes="outline icon" Command="{Binding OpenPrivacyCommand}"
+                                ToolTip.Tip="Aviso de privacidad" AutomationProperties.Name="Aviso de privacidad">
+                            <PathIcon Data="{StaticResource IconShieldCheck}" Width="16" Height="16" />
+                        </Button>
                         <!-- Ayuda: vuelve a abrir la guía de primera vez -->
                         <Button Name="HelpButton" Classes="outline icon" Command="{Binding Guide.RestartCommand}"
                                 ToolTip.Tip="Ver la guía" AutomationProperties.Name="Ver la guía">

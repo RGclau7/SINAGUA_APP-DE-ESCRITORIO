@@ -151,6 +151,12 @@ public partial class ShellViewModel : ViewModelBase
         var n => $"Alertas: {n} cosas por revisar",
     };
 
+    /// <summary>El aviso de privacidad siempre a la mano: el de su comunidad o, sin comunidad, el de SINAGUA.</summary>
+    [RelayCommand]
+    private void OpenPrivacy() => Services.LegalLinks.Open(Session.CommunityId is { } id
+        ? Services.LegalLinks.Comunidad(id)
+        : Services.LegalLinks.Plataforma);
+
     [RelayCommand]
     private void OpenAlertas()
     {

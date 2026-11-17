@@ -42,10 +42,10 @@ Route::middleware('app')->group(function () {
     Route::get('/app/yo', [FamiliaAppController::class, 'yo'])->name('app.yo');
     Route::post('/app/salir', [FamiliaAppController::class, 'salir'])->name('app.salir');
     Route::post('/app/legal/aceptar', [FamiliaAppController::class, 'aceptarAviso'])->name('app.legal.aceptar');
-    Route::get('/app/finanzas', [FamiliaAppController::class, 'finanzas'])->name('app.finanzas');
-    Route::post('/app/tiempo-real/auth', [FamiliaAppController::class, 'autorizarCanal'])->name('app.tiempo-real.auth');
+    Route::get('/app/finanzas', [FamiliaAppController::class, 'finanzas'])->middleware('legal')->name('app.finanzas');
+    Route::post('/app/tiempo-real/auth', [FamiliaAppController::class, 'autorizarCanal'])->middleware('legal')->name('app.tiempo-real.auth');
 });
-Route::middleware('app:familia')->group(function () {
+Route::middleware(['app:familia', 'legal'])->group(function () {
     Route::get('/app/cuenta', [FamiliaAppController::class, 'cuenta'])->name('app.cuenta');
     Route::get('/app/recibos', [FamiliaAppController::class, 'recibos'])->name('app.recibos');
     Route::get('/app/reportes', [FamiliaAppController::class, 'reportes'])->name('app.reportes');
@@ -54,7 +54,7 @@ Route::middleware('app:familia')->group(function () {
     Route::get('/app/reportes/{id}/mensajes', [FamiliaAppController::class, 'mensajes'])->whereUuid('id')->name('app.reportes.mensajes');
     Route::post('/app/reportes/{id}/mensajes', [FamiliaAppController::class, 'enviarMensaje'])->whereUuid('id')->middleware('throttle:app-mensajes')->name('app.reportes.mensajes.store');
 });
-Route::middleware('app:personal')->prefix('app/personal')->name('app.personal.')->group(function () {
+Route::middleware(['app:personal', 'legal'])->prefix('app/personal')->name('app.personal.')->group(function () {
     Route::get('/reportes', [PersonalAppController::class, 'reportes'])->name('reportes');
     Route::get('/reportes/{id}/foto', [PersonalAppController::class, 'foto'])->whereUuid('id')->name('reportes.foto');
     Route::post('/reportes/{id}/responder', [PersonalAppController::class, 'responder'])->whereUuid('id')->name('reportes.responder');
@@ -70,8 +70,9 @@ Route::middleware(['auth:api', 'active'])->group(function () {
     Route::post('/auth/logout', [AuthController::class, 'logout'])->name('auth.logout');
     Route::post('/legal/aceptar', [LegalController::class, 'aceptar'])->name('legal.aceptar');
 
-    // Datos de una comunidad: la comunidad sale siempre del usuario autenticado.
-    Route::middleware('community')->group(function () {
+    // Datos de una comunidad: la comunidad sale siempre del usuario autenticado. Antes, el aviso
+    // de privacidad (y el acuerdo del comité) deben estar aceptados.
+    Route::middleware(['legal', 'community'])->group(function () {
         Route::post('/devices', [DeviceController::class, 'store'])->name('devices.store');
 
         Route::post('/sync/push', [SyncController::class, 'push'])->name('sync.push');

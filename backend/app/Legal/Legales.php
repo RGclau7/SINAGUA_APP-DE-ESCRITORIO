@@ -13,7 +13,10 @@ use App\Tenancy\CurrentCommunity;
  *
  * - Aviso de privacidad: todas las personas con cuenta y todas las familias.
  * - Acuerdo de uso y encargo de datos: el administrador de cada comunidad (a nombre del comité).
- *   El superadministrador no lo acepta: es quien opera SINAGUA.
+ * - El superadministrador no acepta nada: es quien opera SINAGUA y emite los avisos.
+ *
+ * Se pide una sola vez por cuenta (la primera vez que entra). La versión aceptada queda
+ * guardada como constancia, pero un texto nuevo no se vuelve a pedir.
  */
 class Legales
 {
@@ -34,7 +37,7 @@ class Legales
     public function requeridosUsuario(User $user): array
     {
         if ($user->isSuperAdmin()) {
-            return [self::AVISO];
+            return [];
         }
 
         return $user->hasRole(Roles::ADMIN) ? [self::AVISO, self::ACUERDO] : [self::AVISO];
@@ -82,11 +85,13 @@ class Legales
     /** @param  list<string>  $requeridos */
     private function pendientes(array $requeridos, string $columna, string $id): array
     {
+        if ($requeridos === []) {
+            return [];
+        }
         $aceptados = $this->context->runAsSystem(fn () => AceptacionLegal::query()
             ->where($columna, $id)
             ->whereIn('documento', $requeridos)
-            ->get(['documento', 'version'])
-            ->filter(fn (AceptacionLegal $a) => $a->version === self::version($a->documento))
+            ->distinct()
             ->pluck('documento')
             ->all());
 

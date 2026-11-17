@@ -48,6 +48,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'active' => EnsureUserIsActive::class,
             'perm' => EnsurePermission::class,
             'app' => EnsureAppSession::class,
+            'legal' => \App\Http\Middleware\EnsureLegalAccepted::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {

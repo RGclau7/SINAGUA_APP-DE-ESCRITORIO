@@ -78,6 +78,47 @@ public class LegalConsentTests
         Assert.Empty(app.Api.LegalAccepted);
     }
 
+    [AvaloniaFact]
+    public async Task Offline_only_enters_who_already_accepted_on_this_computer()
+    {
+        using var app = PerfilesScreenshotTests.Start();
+        // Entró con internet pero dijo "Ahora no": sin internet tampoco puede continuar.
+        await Login(app, "admin@sanisidro.mx", "administrador", LegalDocs.Aviso, LegalDocs.Acuerdo);
+        await Assert.IsType<LegalConsentViewModel>(app.Vm.CurrentPage).ExitCommand.ExecuteAsync(null);
+        Dispatcher.UIThread.RunJobs();
+
+        app.Api.Offline = true;
+        var login = await Relogin(app, "admin@sanisidro.mx");
+        Assert.IsType<LoginViewModel>(app.Vm.CurrentPage);
+        Assert.Contains("aviso de privacidad", ((LoginViewModel)app.Vm.CurrentPage).Notice);
+
+        // Con internet lo acepta; desde entonces ya entra sin internet.
+        app.Api.Offline = false;
+        await Relogin(app, "admin@sanisidro.mx");
+        var consent = Assert.IsType<LegalConsentViewModel>(app.Vm.CurrentPage);
+        consent.AcceptsAviso = consent.AcceptsAcuerdo = true;
+        await consent.AcceptCommand.ExecuteAsync(null);
+        Dispatcher.UIThread.RunJobs();
+        var shell = Assert.IsType<ShellViewModel>(app.Vm.CurrentPage);
+        await shell.LogoutCommand.ExecuteAsync(null);
+        Dispatcher.UIThread.RunJobs();
+
+        app.Api.Offline = true;
+        app.Api.Users["admin@sanisidro.mx"] = (app.Api.Users["admin@sanisidro.mx"].Password, app.Api.Users["admin@sanisidro.mx"].User with { LegalPendiente = [] });
+        await Relogin(app, "admin@sanisidro.mx");
+        Assert.IsType<ShellViewModel>(app.Vm.CurrentPage);
+    }
+
+    private static async Task<LoginViewModel> Relogin(PerfilesScreenshotTests.App app, string email)
+    {
+        var login = (LoginViewModel)app.Vm.CurrentPage;
+        login.Email = email;
+        login.Password = "clave-correcta";
+        await login.LoginCommand.ExecuteAsync(null);
+        Dispatcher.UIThread.RunJobs();
+        return login;
+    }
+
     [Fact]
     public void Links_use_the_api_server_and_only_http()
     {

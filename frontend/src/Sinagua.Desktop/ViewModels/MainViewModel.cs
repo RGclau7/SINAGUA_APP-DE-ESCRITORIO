@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Sinagua.Core.Api;
@@ -72,15 +73,43 @@ public partial class MainViewModel : ViewModelBase
 
     private void OnLoggedIn(UserSession session)
     {
-        // Aviso de privacidad (y acuerdo del comité si es administrador) antes de entrar. Solo se
-        // sabe con internet; sin red se pide la próxima vez que entre en línea.
-        if (session.PendingLegal.Count > 0)
+        // Aviso de privacidad (y acuerdo del comité si es administrador): hasta aceptarlo no se
+        // puede continuar. Con internet lo dice el servidor; sin internet solo entra quien ya lo
+        // aceptó antes en este equipo.
+        if (session.StartedOffline)
         {
-            CurrentPage = new LegalConsentViewModel(_api, session, () => OpenShell(session), () => _auth.LogoutAsync());
+            if (!LegalAccepted(session))
+            {
+                _ = _auth.LogoutAsync(SessionEndReason.LegalPending);
+                return;
+            }
+
+            OpenShell(session);
             return;
         }
 
+        if (session.PendingLegal.Count > 0)
+        {
+            CurrentPage = new LegalConsentViewModel(_api, session, () =>
+            {
+                _auth.MarkLegalAccepted();
+                RememberLegal(session);
+                OpenShell(session with { PendingLegal = [] });
+            }, () => _auth.LogoutAsync());
+            return;
+        }
+
+        RememberLegal(session);
         OpenShell(session);
+    }
+
+    private bool LegalAccepted(UserSession session)
+        => session.Panel == Panels.SuperAdmin || (_preferences.Load().LegalAccepted ?? []).Contains(session.UserId.ToString());
+
+    private void RememberLegal(UserSession session)
+    {
+        var id = session.UserId.ToString();
+        _preferences.Update(p => (p.LegalAccepted ?? []).Contains(id) ? p : p with { LegalAccepted = [.. p.LegalAccepted ?? [], id] });
     }
 
     private void OpenShell(UserSession session)
@@ -135,6 +164,7 @@ public partial class MainViewModel : ViewModelBase
         SessionEndReason.CommunityInactive => "Tu comunidad está desactivada por ahora. Habla con el superadministrador para volver a activarla.",
         SessionEndReason.Expired => "La sesión expiró; vuelva a iniciar sesión.",
         SessionEndReason.OtherCommunity => "Este equipo pertenece a otra comunidad.",
+        SessionEndReason.LegalPending => "Para continuar necesitas aceptar el aviso de privacidad. Entra con internet y te lo mostraremos.",
         _ => null,
     };
 }

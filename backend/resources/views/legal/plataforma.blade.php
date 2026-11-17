@@ -43,5 +43,5 @@
 <p>Los movimientos de dinero y la bitácora se conservan mientras la comunidad use SINAGUA y el tiempo que exijan las obligaciones aplicables; después se eliminan o se anonimizan.</p>
 
 <h2>8. Cambios</h2>
-<p>Si este aviso cambia, se publicará aquí con su nueva fecha y se te pedirá aceptarlo de nuevo al entrar.</p>
+<p>Si este aviso cambia, se publicará aquí con su nueva fecha.</p>
 @endsection

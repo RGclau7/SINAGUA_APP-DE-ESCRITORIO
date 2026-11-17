@@ -14,7 +14,7 @@
 
             <TextBlock Classes="h1" Text="Antes de continuar" Margin="0,16,0,0" />
             <TextBlock Classes="muted" TextWrapping="Wrap"
-                       Text="Aquí se guardan datos de las familias de la comunidad. Para usar SINAGUA, lee y acepta lo siguiente. Solo se pide una vez (o si el texto cambia)." />
+                       Text="Aquí se guardan datos de las familias de la comunidad. Para usar SINAGUA, lee y acepta lo siguiente. Solo se pide una vez." />
 
             <Border Classes="notice" Margin="0,8,0,0">
                 <StackPanel Spacing="6">

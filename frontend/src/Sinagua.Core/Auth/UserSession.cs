@@ -33,6 +33,8 @@ public enum SessionEndReason
     Expired,
     OtherCommunity,
     CommunityInactive,
+    /// <summary>Falta aceptar el aviso de privacidad (lo exige el servidor, o sin internet nunca lo aceptó).</summary>
+    LegalPending,
 }
 
 public record LoginResult(bool Success, UserSession? Session = null, string? Error = null, bool NeedsCode = false)
