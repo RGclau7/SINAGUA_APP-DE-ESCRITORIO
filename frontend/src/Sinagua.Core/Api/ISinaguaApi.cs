@@ -67,4 +67,14 @@ public interface ISinaguaApi
 
     /// <summary>Cobrador: canjea el código para un gasto que pasa el tope (antes de guardarlo).</summary>
     Task<AutorizacionInfo> RedeemAutorizacionAsync(RedeemAutorizacionRequest request, CancellationToken ct = default) => throw new NotSupportedException();
+
+    /// <summary>Administrador: cómo aparece la comunidad en la página web pública (requiere conexión).</summary>
+    Task<PaginaWebInfo> GetPaginaWebAsync(CancellationToken ct = default) => throw new NotSupportedException();
+
+    Task<PaginaWebInfo> UpdatePaginaWebAsync(PaginaWebUpdate request, CancellationToken ct = default) => throw new NotSupportedException();
+
+    /// <summary>Sube la foto de portada (JPG, PNG o WebP, hasta 2 MB).</summary>
+    Task<PaginaWebInfo> UploadFotoComunidadAsync(string filePath, CancellationToken ct = default) => throw new NotSupportedException();
+
+    Task<PaginaWebInfo> DeleteFotoComunidadAsync(CancellationToken ct = default) => throw new NotSupportedException();
 }

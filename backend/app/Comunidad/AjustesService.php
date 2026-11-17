@@ -14,6 +14,7 @@ use App\Models\SyncChange;
 use App\Models\User;
 use App\Models\Vivienda;
 use App\Padron\PadronService;
+use App\Publico\PaginaWeb;
 use App\Tenancy\CurrentCommunity;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Validator;
@@ -28,7 +29,7 @@ class AjustesService
 {
     public const ENTITY = 'ajustes';
 
-    public const FIELDS = ['cuota_cents', 'periodicidad_meses', 'dias_pago', 'cobro_fuera_de_dias', 'multa_cents', 'meses_adelanto', 'paquetes', 'tope_egreso_cents'];
+    public const FIELDS = ['cuota_cents', 'periodicidad_meses', 'dias_pago', 'cobro_fuera_de_dias', 'multa_cents', 'meses_adelanto', 'paquetes', 'tope_egreso_cents', 'publicar_web', 'lat', 'lng'];
 
     /** Equipo cuya mutación provocó el cambio (lo fija la sincronización). */
     public ?string $originDeviceId = null;
@@ -60,12 +61,31 @@ class AjustesService
             'paquetes' => ['sometimes', 'array', 'min:1', 'max:20'],
             // Hasta cuánto gasta un cobrador sin autorización (null = sin tope).
             'tope_egreso_cents' => ['sometimes', 'nullable', 'integer', 'min:0', 'max:100000000'],
+            // Página web pública: si la comunidad publica sus totales y dónde va su pin en el mapa.
+            'publicar_web' => ['sometimes', 'boolean'],
+            'lat' => ['sometimes', 'nullable', 'numeric', 'between:-90,90'],
+            'lng' => ['sometimes', 'nullable', 'numeric', 'between:-180,180'],
         ], [
             'cuota_cents.min' => 'La cuota debe ser mayor a cero.',
             'periodicidad_meses.in' => 'Elija cada cuántos meses se cobra: 1, 2, 3, 4, 6 o 12.',
             'dias_pago.min' => 'Marque al menos un día de pago.',
             'meses_adelanto.max' => 'Se pueden adelantar como máximo 12 periodos.',
+            'lat.between' => 'La latitud debe estar entre -90 y 90.',
+            'lng.between' => 'La longitud debe estar entre -180 y 180.',
         ])->validate();
+
+        if (array_key_exists('lat', $data) !== array_key_exists('lng', $data)
+            || (array_key_exists('lat', $data) && ($data['lat'] === null) !== ($data['lng'] === null))) {
+            throw ValidationException::withMessages(['lat' => ['Escriba la latitud y la longitud, o deje las dos vacías.']]);
+        }
+        foreach (['lat', 'lng'] as $coord) {
+            if (array_key_exists($coord, $data) && $data[$coord] !== null) {
+                $data[$coord] = round((float) $data[$coord], 6);
+            }
+        }
+        if (array_key_exists('publicar_web', $data)) {
+            $data['publicar_web'] = (bool) $data['publicar_web'];
+        }
 
         $changes = [];
         if (isset($data['dias_pago'])) {
@@ -108,7 +128,11 @@ class AjustesService
         }
 
         if ($changes !== []) {
+            if ($community->publicar_web && $community->slug === null) {
+                $community->slug = PaginaWeb::slugPara($community);
+            }
             $this->context->runAsSystem(fn () => $community->save());
+            PaginaWeb::olvidarCache();
         }
 
         // La cuota: si cambia, aplica desde el periodo en curso; si ese periodo ya se cobró,
@@ -179,6 +203,12 @@ class AjustesService
             'cuotas' => Cuota::withoutGlobalScopes()->where('community_id', $community->id)->orderBy('valid_from')->get()
                 ->map(fn ($c) => ['valid_from' => $c->valid_from->format('Y-m-d'), 'amount_cents' => $c->amount_cents])->all(),
             'tope_egreso_cents' => $community->tope_egreso_cents === null ? null : (int) $community->tope_egreso_cents,
+            // Página web pública (la foto se sube aparte en /ajustes/foto).
+            'publicar_web' => (bool) $community->publicar_web,
+            'lat' => $community->lat === null ? null : (float) $community->lat,
+            'lng' => $community->lng === null ? null : (float) $community->lng,
+            'tiene_foto' => $community->foto_path !== null,
+            'pagina_web' => $community->publicar_web && $community->slug !== null ? PaginaWeb::urlComunidad($community->slug) : null,
             'multa_label' => (int) $community->multa_cents > 0 ? PadronService::money((int) $community->multa_cents) : null,
             'updated_at' => $community->updated_at?->toIso8601String(),
         ];

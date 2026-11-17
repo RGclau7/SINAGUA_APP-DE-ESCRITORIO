@@ -26,6 +26,7 @@ public partial class ShellViewModel : ViewModelBase
         new(ModuleViewModel.AlertasKey, "M11", "Lo que hay que revisar: diferencias en entregas, comprobantes faltantes…", ModuleIcons.Bell, Panels.Admin) { InMenu = false },
         new(ModuleViewModel.ReportesKey, "M12", "Resumen del periodo, cobranza por cobrador, adeudos, gastos e ingresos en PDF.", ModuleIcons.Chart, Panels.Admin),
         new(ModuleViewModel.AuditKey, "M3", "Quién hizo qué y cuándo; anulaciones con motivo.", ModuleIcons.History, Panels.Admin),
+        new(ModuleViewModel.PaginaWebKey, "M15", "Publicar los totales de la comunidad en la página web, su foto y su ubicación.", ModuleIcons.Globe, Panels.Admin),
         new(ModuleViewModel.UsersKey, "M2", "Cuentas, roles y permisos.", ModuleIcons.Shield, Panels.Admin),
         new(ModuleViewModel.CommunitiesKey, "M1", "Alta de comunidades y de su primer administrador (requiere conexión).", ModuleIcons.Building, Panels.SuperAdmin),
     ];

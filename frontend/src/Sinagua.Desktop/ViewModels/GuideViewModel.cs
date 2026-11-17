@@ -49,6 +49,7 @@ public partial class GuideViewModel : ViewModelBase
         [ModuleViewModel.CuotasKey] = ("Cuotas y paquetes", "Aquí quedó guardado cómo se cobra: los días de pago, la multa y la cuota de cada paquete. Lo puede cambiar cuando quiera."),
         [ModuleViewModel.CobranzaKey] = ("Cobranza", "Aquí busca al titular, marca los meses que paga y entrega el recibo. Con el filtro «Deben» ve quién está atrasado."),
         [ModuleViewModel.DineroKey] = ("Dinero", "Entradas además de las cuotas (baños, salón…) y salidas con su comprobante. Cada fondo lleva su saldo."),
+        [ModuleViewModel.PaginaWebKey] = ("Página web", "Aquí decide si su comunidad aparece en la página pública, con su foto y su ubicación. Solo se ven totales."),
         [ModuleViewModel.AutorizacionesKey] = ("Autorizaciones", "Si un cobrador necesita registrar una salida más grande que el tope, aquí le genera un código."),
         [ModuleViewModel.EntregasKey] = ("Entregas y cortes", "Lo que cada quien cobró y entrega al encargado. El corte se puede imprimir."),
         [ModuleViewModel.ReportesKey] = ("Reportes", "Resumen del periodo, adeudos, gastos e ingresos, listos para guardar en PDF."),

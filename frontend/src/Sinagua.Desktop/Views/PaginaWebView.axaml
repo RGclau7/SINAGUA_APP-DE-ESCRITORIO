@@ -1,0 +1,87 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Sinagua.Desktop.ViewModels"
+             x:Class="Sinagua.Desktop.Views.PaginaWebView"
+             x:DataType="vm:PaginaWebViewModel">
+    <ScrollViewer>
+        <StackPanel MaxWidth="720" Spacing="16" Margin="32,24">
+            <StackPanel Spacing="4">
+                <TextBlock Classes="h1" Text="Página web" />
+                <TextBlock Classes="muted" TextWrapping="Wrap"
+                           Text="Las familias y cualquier persona pueden buscar su comunidad y ver en qué se usa el dinero. Solo se muestran totales: nunca nombres, quién debe, domicilios ni teléfonos." />
+            </StackPanel>
+
+            <Border Classes="notice" IsVisible="{Binding !IsReady}">
+                <Grid ColumnDefinitions="*,Auto">
+                    <TextBlock Text="{Binding Status}" TextWrapping="Wrap" VerticalAlignment="Center" />
+                    <Button Grid.Column="1" Classes="outline" Content="Reintentar" Command="{Binding RefreshCommand}" />
+                </Grid>
+            </Border>
+
+            <StackPanel Spacing="16" IsVisible="{Binding IsReady}">
+                <Border Classes="notice" IsVisible="{Binding Notice, Converter={x:Static ObjectConverters.IsNotNull}}">
+                    <TextBlock Text="{Binding Notice}" TextWrapping="Wrap" />
+                </Border>
+                <Border Classes="securityalert" IsVisible="{Binding HasError}">
+                    <TextBlock Text="{Binding Error}" TextWrapping="Wrap" />
+                </Border>
+
+                <!-- Publicar -->
+                <Border Classes="card" Padding="24">
+                    <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto">
+                        <StackPanel Spacing="4">
+                            <TextBlock FontWeight="SemiBold" FontSize="16" Text="Publicar en la página web" />
+                            <TextBlock Classes="muted" TextWrapping="Wrap" Text="{Binding EstadoTexto}" />
+                        </StackPanel>
+                        <ToggleSwitch Grid.Column="1" Name="Publicar" IsChecked="{Binding Publicar}" OnContent="Sí" OffContent="No"
+                                      VerticalAlignment="Center" IsEnabled="{Binding !IsBusy}" />
+                        <StackPanel Grid.Row="1" Grid.ColumnSpan="2" Orientation="Horizontal" Spacing="6" Margin="0,10,0,0" IsVisible="{Binding HasLink}">
+                            <TextBlock Classes="muted small" Text="Su página:" VerticalAlignment="Center" />
+                            <Button Classes="ghost" Foreground="#0B6FA4" Content="{Binding Enlace}" Command="{Binding OpenEnlaceCommand}" />
+                        </StackPanel>
+                    </Grid>
+                </Border>
+
+                <!-- Portada -->
+                <Border Classes="card" Padding="24">
+                    <Grid ColumnDefinitions="220,*" ColumnSpacing="24">
+                        <Border Width="220" Height="124" CornerRadius="12" ClipToBounds="True" Background="{Binding Portada}" VerticalAlignment="Top">
+                            <Panel>
+                                <TextBlock Text="{Binding Iniciales}" FontSize="40" FontWeight="Bold" Foreground="White"
+                                           HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding !HasPreview}" />
+                                <Image Source="{Binding Preview}" Stretch="UniformToFill" IsVisible="{Binding HasPreview}" />
+                            </Panel>
+                        </Border>
+                        <StackPanel Grid.Column="1" Spacing="6">
+                            <TextBlock FontWeight="SemiBold" FontSize="16" Text="Foto de portada (opcional)" />
+                            <TextBlock Classes="muted" TextWrapping="Wrap" Text="{Binding FotoTexto}" />
+                            <TextBlock Classes="muted small" TextWrapping="Wrap"
+                                       Text="Use una foto del pozo, el tanque o el paisaje, sin personas ni casas que se puedan reconocer. JPG, PNG o WebP de hasta 2 MB." />
+                            <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,6,0,0">
+                                <Button Classes="outline" Content="Subir foto" Click="OnPickFoto" IsEnabled="{Binding !IsBusy}" />
+                                <Button Classes="ghost" Content="Quitar foto" Command="{Binding QuitarFotoCommand}" IsVisible="{Binding TieneFoto}" />
+                            </StackPanel>
+                        </StackPanel>
+                    </Grid>
+                </Border>
+
+                <!-- Ubicación -->
+                <Border Classes="card" Padding="24">
+                    <StackPanel Spacing="6">
+                        <TextBlock FontWeight="SemiBold" FontSize="16" Text="Ubicación en el mapa (opcional)" />
+                        <TextBlock Classes="muted" TextWrapping="Wrap"
+                                   Text="Pone el pin de su comunidad en el mapa de búsqueda. Abra Google Maps, busque su comunidad, copie el enlace o las coordenadas y péguelo aquí." />
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8" Margin="0,6,0,0">
+                            <TextBox Name="Ubicacion" Text="{Binding Ubicacion}" Watermark="21.1561, -100.9312 o el enlace de Google Maps" />
+                            <Button Grid.Column="1" Classes="ghost" Content="Abrir Google Maps" Command="{Binding BuscarEnMapaCommand}" />
+                        </Grid>
+                        <Button Classes="primary" Content="Guardar ubicación" Command="{Binding SaveCommand}" HorizontalAlignment="Left" Margin="0,8,0,0" />
+                    </StackPanel>
+                </Border>
+
+                <TextBlock Classes="muted small" TextWrapping="Wrap"
+                           Text="Lo que se publica: lo que entró y se gastó cada mes, el dinero en caja, cuántas familias están al corriente y si el último corte cuadró. Escriba los conceptos de gasto sin nombres de personas, porque se ven en la página." />
+            </StackPanel>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

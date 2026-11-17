@@ -20,6 +20,7 @@ use App\Http\Controllers\Api\V1\IngresosController;
 use App\Http\Controllers\Api\V1\MovementController;
 use App\Http\Controllers\Api\V1\PadronController;
 use App\Http\Controllers\Api\V1\PersonalAppController;
+use App\Http\Controllers\Api\V1\PublicoController;
 use App\Http\Controllers\Api\V1\RoleController;
 use App\Http\Controllers\Api\V1\SyncController;
 use App\Http\Controllers\Api\V1\UserController;
@@ -29,6 +30,12 @@ use Illuminate\Support\Facades\Route;
 // Todas las rutas de este archivo cuelgan de /api/v1 (ver bootstrap/app.php).
 
 Route::get('/health', HealthController::class)->name('health');
+
+// Página web pública: solo totales de las comunidades que decidieron publicar. Sin sesión.
+Route::middleware('throttle:publico')->prefix('publico')->name('publico.')->group(function () {
+    Route::get('/comunidades', [PublicoController::class, 'comunidades'])->name('comunidades');
+    Route::get('/comunidades/{slug}/foto', [PublicoController::class, 'foto'])->where('slug', '[a-z0-9-]{1,90}')->name('comunidades.foto');
+});
 
 Route::post('/auth/login', [AuthController::class, 'login'])->middleware('throttle:login')->name('auth.login');
 
@@ -107,6 +114,8 @@ Route::middleware(['auth:api', 'active'])->group(function () {
         // Ajustes de cobro: los ve toda la comunidad; los cambia el administrador.
         Route::get('/ajustes', [AjustesController::class, 'show'])->name('ajustes.show');
         Route::patch('/ajustes', [AjustesController::class, 'update'])->middleware('perm:'.Permissions::PADRON_GESTIONAR)->name('ajustes.update');
+        Route::post('/ajustes/foto', [AjustesController::class, 'subirFoto'])->middleware('perm:'.Permissions::PADRON_GESTIONAR)->name('ajustes.foto');
+        Route::delete('/ajustes/foto', [AjustesController::class, 'quitarFoto'])->middleware('perm:'.Permissions::PADRON_GESTIONAR)->name('ajustes.foto.destroy');
 
         // Cuotas y cargos (M5): quien gestiona padrón y cuotas (administrador).
         Route::middleware('perm:'.Permissions::PADRON_GESTIONAR)->group(function () {

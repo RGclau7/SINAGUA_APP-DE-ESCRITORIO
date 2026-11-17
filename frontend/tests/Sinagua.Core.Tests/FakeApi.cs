@@ -49,6 +49,44 @@ public class FakeApi : ISinaguaApi
         return Task.FromResult(new LegalAcceptResponse([]));
     }
 
+    /// <summary>Cómo aparece la comunidad en la página web (GET/PATCH /ajustes y su foto).</summary>
+    public PaginaWebInfo PaginaWeb { get; set; } = new("San Isidro", false, null, null, false, null);
+
+    public string? FotoSubida { get; private set; }
+
+    public Task<PaginaWebInfo> GetPaginaWebAsync(CancellationToken ct = default)
+    {
+        ThrowIfOffline();
+        return Task.FromResult(PaginaWeb);
+    }
+
+    public Task<PaginaWebInfo> UpdatePaginaWebAsync(PaginaWebUpdate request, CancellationToken ct = default)
+    {
+        ThrowIfOffline();
+        PaginaWeb = PaginaWeb with
+        {
+            PublicarWeb = request.PublicarWeb, Lat = request.Lat, Lng = request.Lng,
+            PaginaWeb = request.PublicarWeb ? "https://sinagua.pages.dev/comunidad/san-isidro" : null,
+        };
+        return Task.FromResult(PaginaWeb);
+    }
+
+    public Task<PaginaWebInfo> UploadFotoComunidadAsync(string filePath, CancellationToken ct = default)
+    {
+        ThrowIfOffline();
+        FotoSubida = filePath;
+        PaginaWeb = PaginaWeb with { TieneFoto = true };
+        return Task.FromResult(PaginaWeb);
+    }
+
+    public Task<PaginaWebInfo> DeleteFotoComunidadAsync(CancellationToken ct = default)
+    {
+        ThrowIfOffline();
+        FotoSubida = null;
+        PaginaWeb = PaginaWeb with { TieneFoto = false };
+        return Task.FromResult(PaginaWeb);
+    }
+
     public UserInfo AddUser(string email, string password, string panel = "administrador", Guid? communityId = null)
     {
         var user = new UserInfo(Guid.NewGuid(), "Usuario " + email, email, [panel], panel,

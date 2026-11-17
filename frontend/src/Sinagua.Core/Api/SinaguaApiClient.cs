@@ -99,6 +99,27 @@ public class SinaguaApiClient(HttpClient http, ITokenStore tokens) : ISinaguaApi
     public Task<AutorizacionInfo> RedeemAutorizacionAsync(RedeemAutorizacionRequest request, CancellationToken ct = default)
         => SendAsync<AutorizacionInfo>(HttpMethod.Post, "autorizaciones/canjear", request, ct);
 
+    public Task<PaginaWebInfo> GetPaginaWebAsync(CancellationToken ct = default)
+        => SendAsync<PaginaWebInfo>(HttpMethod.Get, "ajustes", null, ct);
+
+    public Task<PaginaWebInfo> UpdatePaginaWebAsync(PaginaWebUpdate request, CancellationToken ct = default)
+        => SendAsync<PaginaWebInfo>(HttpMethod.Patch, "ajustes", request, ct);
+
+    public Task<PaginaWebInfo> DeleteFotoComunidadAsync(CancellationToken ct = default)
+        => SendAsync<PaginaWebInfo>(HttpMethod.Delete, "ajustes/foto", null, ct);
+
+    public async Task<PaginaWebInfo> UploadFotoComunidadAsync(string filePath, CancellationToken ct = default)
+    {
+        await using var stream = File.OpenRead(filePath);
+        using var file = new StreamContent(stream);
+        file.Headers.ContentType = new MediaTypeHeaderValue(Comunidad.PaginaWeb.FotoTypes.GetValueOrDefault(Path.GetExtension(filePath).ToLowerInvariant(), "application/octet-stream"));
+        using var form = new MultipartFormDataContent { { file, "foto", Path.GetFileName(filePath) } };
+        using var request = new HttpRequestMessage(HttpMethod.Post, "ajustes/foto") { Content = form };
+        using var response = await SendRawAsync(request, ct, withFieldErrors: true);
+        var envelope = await response.Content.ReadFromJsonAsync<ApiEnvelope<PaginaWebInfo>>(JsonDefaults.Options, ct);
+        return envelope?.Data ?? throw new ApiException(response.StatusCode, "empty_response", "No se pudo completar la operación en el servidor. Intenta de nuevo en unos minutos.");
+    }
+
     public async Task UploadComprobanteAsync(Guid gastoId, Guid deviceId, string filePath, CancellationToken ct = default)
     {
         await using var stream = File.OpenRead(filePath);

@@ -28,6 +28,9 @@ class Community extends Model
             'multa_cents' => 'integer',
             'meses_adelanto' => 'integer',
             'paquetes' => 'string',
+            'publicar_web' => 'boolean',
+            'lat' => 'float',
+            'lng' => 'float',
         ];
     }
 

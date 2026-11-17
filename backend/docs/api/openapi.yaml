@@ -55,6 +55,8 @@ security:
 tags:
   - name: Sistema
     description: Estado del servicio.
+  - name: Página web pública
+    description: Totales de las comunidades que deciden publicar. Sin sesión ni datos personales.
   - name: Autenticación
     description: Inicio de sesión con JWT, renovación y cierre.
   - name: App móvil
@@ -105,6 +107,52 @@ paths:
                 data: { status: ok, app: SINAGUA, api_version: v1, time: '2026-11-08T10:00:00-06:00', checks: { database: ok } }
         '503':
           description: La base de datos no responde (`status` = `degraded`).
+
+  /publico/comunidades:
+    get:
+      tags: [Página web pública]
+      summary: Totales de las comunidades que publican
+      description: |
+        Solo comunidades activas con `publicar_web` encendido. Solo totales en pesos: lo que entró y
+        se gastó por mes (12 meses), saldo en caja, familias al corriente y si el último corte cuadró.
+        Nunca nombres de familias, adeudos individuales, domicilios, teléfonos ni nombres del personal.
+        Se guarda 5 minutos en caché.
+      operationId: publicoComunidades
+      security: []
+      responses:
+        '200':
+          description: Comunidades publicadas.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      actualizado: { type: string, format: date-time }
+                      comunidades:
+                        type: array
+                        items: { $ref: '#/components/schemas/ComunidadPublica' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+
+  /publico/comunidades/{slug}/foto:
+    get:
+      tags: [Página web pública]
+      summary: Foto de portada de una comunidad publicada
+      operationId: publicoFotoComunidad
+      security: []
+      parameters:
+        - { name: slug, in: path, required: true, schema: { type: string, pattern: '^[a-z0-9-]{1,90}$' } }
+        - { name: v, in: query, schema: { type: string }, description: 'Versión de la foto (para la caché).' }
+      responses:
+        '200':
+          description: La imagen (JPG, PNG o WebP).
+          content:
+            image/*:
+              schema: { type: string, format: binary }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
 
   /auth/login:
     post:
@@ -754,6 +802,9 @@ paths:
                 paquetes:
                   type: array
                   items: { $ref: '#/components/schemas/Paquete' }
+                publicar_web: { type: boolean, description: 'Publicar los totales en la página web.' }
+                lat: { type: [number, 'null'], minimum: -90, maximum: 90 }
+                lng: { type: [number, 'null'], minimum: -180, maximum: 180 }
       responses:
         '200':
           description: Ajustes guardados.
@@ -765,6 +816,47 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '422': { $ref: '#/components/responses/ValidationError' }
+
+  /ajustes/foto:
+    post:
+      tags: [Ajustes]
+      summary: Subir la foto de portada de la página web (administrador)
+      description: JPG, PNG o WebP de hasta 2 MB y al menos 400 × 200 píxeles. Reemplaza la anterior.
+      operationId: uploadFotoComunidad
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [foto]
+              properties:
+                foto: { type: string, format: binary }
+      responses:
+        '200':
+          description: Foto guardada.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties: { data: { $ref: '#/components/schemas/Ajustes' } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+    delete:
+      tags: [Ajustes]
+      summary: Quitar la foto de portada (administrador)
+      operationId: deleteFotoComunidad
+      responses:
+        '200':
+          description: Foto quitada; la página muestra un color con las iniciales.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties: { data: { $ref: '#/components/schemas/Ajustes' } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   /cuotas:
     get:
@@ -2933,7 +3025,49 @@ components:
               valid_from: { type: string, format: date }
               amount_cents: { type: integer }
         multa_label: { type: [string, 'null'] }
+        publicar_web: { type: boolean }
+        lat: { type: [number, 'null'] }
+        lng: { type: [number, 'null'] }
+        tiene_foto: { type: boolean }
+        pagina_web: { type: [string, 'null'], description: 'Dirección de la comunidad en la página web (si está publicada).' }
         updated_at: { type: string, format: date-time }
+    ComunidadPublica:
+      type: object
+      properties:
+        slug: { type: string }
+        nombre: { type: string }
+        municipio: { type: string }
+        estado: { type: string }
+        lat: { type: [number, 'null'] }
+        lng: { type: [number, 'null'] }
+        foto:
+          type: [object, 'null']
+          properties:
+            url: { type: string, description: 'Ruta relativa al servidor.' }
+            tipo: { type: string, enum: [jpg, png, webp] }
+            version: { type: string }
+        caja: { type: number, description: 'Saldo de todos los fondos, en pesos.' }
+        familias: { type: integer }
+        alCorriente: { type: integer }
+        ultimoCorte:
+          type: [object, 'null']
+          properties:
+            fecha: { type: string, format: date }
+            cuadro: { type: boolean }
+        meses:
+          type: array
+          items:
+            type: object
+            properties:
+              mes: { type: string, example: '2026-11' }
+              entro: { type: number }
+              gastos:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    concepto: { type: string }
+                    monto: { type: number }
     Cuota:
       type: object
       properties:

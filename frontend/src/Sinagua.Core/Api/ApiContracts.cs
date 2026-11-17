@@ -217,3 +217,8 @@ public record AutorizacionesResponse(long? TopeEgresoCents, IReadOnlyList<Cobrad
 public record CreateAutorizacionRequest(Guid CobradorId, long MaxAmountCents, string? Motivo);
 
 public record RedeemAutorizacionRequest(string Codigo, Guid GastoId, long AmountCents);
+
+/// <summary>Página web pública: si la comunidad publica sus totales, su pin en el mapa y si tiene foto (de GET/PATCH /ajustes).</summary>
+public record PaginaWebInfo(string Name, bool PublicarWeb, double? Lat, double? Lng, bool TieneFoto, string? PaginaWeb);
+
+public record PaginaWebUpdate(bool PublicarWeb, double? Lat, double? Lng);

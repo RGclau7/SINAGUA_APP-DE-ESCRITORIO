@@ -70,6 +70,10 @@ return [
     // https://sinagua.onrender.com). Sin ella se usa APP_URL.
     'public_url' => rtrim((string) env('SINAGUA_PUBLIC_URL', env('APP_URL', 'http://localhost:8081')), '/'),
 
+    // Dirección de la página web pública (por ejemplo https://sinagua.pages.dev), para que el
+    // escritorio muestre el enlace de la comunidad. Vacía = sin enlace.
+    'web_url' => env('SINAGUA_WEB_URL', ''),
+
     // Disco de las fotos de perfil (MinIO en desarrollo, cualquier S3 compatible en la nube).
     'fotos_disk' => env('SINAGUA_FOTOS_DISK', env('SINAGUA_COMPROBANTES_DISK', 's3')),
 

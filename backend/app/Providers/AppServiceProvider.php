@@ -105,6 +105,8 @@ class AppServiceProvider extends ServiceProvider
         });
 
         // Freno general por IP para el login (el bloqueo por cuenta está en LoginService).
+        // API pública de la página web: suficiente para construir el sitio, no para abusar.
+        RateLimiter::for('publico', fn (Request $request) => Limit::perMinute(60)->by('publico:'.$request->ip()));
         RateLimiter::for('login', fn (Request $request) => Limit::perMinute(30)->by($request->ip()));
         // PIN de seguridad, PIN de activación y códigos: además del bloqueo por intentos de cada uno.
         // App móvil: freno general por IP. El bloqueo tras 5 PIN incorrectos de un mismo correo

@@ -6,6 +6,7 @@ use App\Cobranza\CobranzaService;
 use App\Gastos\Fondos;
 use App\Models\Cargo;
 use App\Models\Community;
+use App\Models\Entrega;
 use App\Models\Familia;
 use App\Models\Gasto;
 use App\Models\Ingreso;
@@ -116,6 +117,74 @@ class EstadisticasComunidad
                 'vencido_cents' => $adeudos['vencido_cents'],
             ];
         }))->values()->all();
+    }
+
+    /**
+     * Lo que se publica en la página web: solo totales. Nunca nombres de familias, quién debe,
+     * domicilios, teléfonos ni nombres del personal. Montos en pesos.
+     *
+     * @return array{caja: float, familias: int, alCorriente: int, ultimoCorte: ?array{fecha: string, cuadro: bool}, meses: list<array{mes: string, entro: float, gastos: list<array{concepto: string, monto: float}>}>}
+     */
+    public function publico(Community $community, ?CarbonImmutable $hoy = null): array
+    {
+        $hoy ??= CarbonImmutable::now();
+        [$desde, $hasta] = self::rango(12, $hoy);
+
+        return $this->enComunidad($community, function () use ($community, $hoy, $desde, $hasta) {
+            $pagos = Pago::whereNull('voided_at')->whereBetween('paid_at', [$desde, $hasta->endOfDay()])->get(['paid_at', 'total_cents']);
+            $ingresos = Ingreso::whereNull('voided_at')->whereDate('received_on', '>=', $desde->toDateString())->whereDate('received_on', '<=', $hasta->toDateString())->get(['received_on', 'amount_cents']);
+            $gastos = Gasto::whereNull('voided_at')->whereDate('spent_on', '>=', $desde->toDateString())->whereDate('spent_on', '<=', $hasta->toDateString())->get(['spent_on', 'concepto', 'amount_cents']);
+
+            $meses = [];
+            for ($m = $desde; $m->lte($hasta); $m = $m->addMonth()) {
+                $key = $m->format('Y-m');
+                $entro = (int) $pagos->filter(fn (Pago $p) => self::ym($p->paid_at) === $key)->sum('total_cents')
+                    + (int) $ingresos->filter(fn (Ingreso $i) => self::ym($i->received_on) === $key)->sum('amount_cents');
+                $meses[] = [
+                    'mes' => $key,
+                    'entro' => $entro / 100,
+                    'gastos' => self::gastosPorConcepto($gastos->filter(fn (Gasto $g) => self::ym($g->spent_on) === $key)),
+                ];
+            }
+
+            $corte = Entrega::whereNull('voided_at')->orderByDesc('received_at')->first();
+            $familias = $this->adeudos($community, $hoy)['familias'];
+
+            return [
+                'caja' => (int) collect(Fondos::all())->sum('saldo_cents') / 100,
+                'familias' => $familias['total'],
+                'alCorriente' => $familias['al_corriente'],
+                'ultimoCorte' => $corte === null ? null : [
+                    'fecha' => $corte->received_at->format('Y-m-d'),
+                    'cuadro' => $corte->differenceCents() === 0,
+                ],
+                'meses' => $meses,
+            ];
+        });
+    }
+
+    /**
+     * Gastos del mes sumados por concepto (sin importar mayúsculas ni espacios); los más chicos
+     * se juntan en "Otros gastos" para que la lista no sea larga.
+     *
+     * @param  Collection<int, Gasto>  $gastos
+     * @return list<array{concepto: string, monto: float}>
+     */
+    private static function gastosPorConcepto(Collection $gastos, int $max = 6): array
+    {
+        $grupos = $gastos->groupBy(fn (Gasto $g) => mb_strtolower(trim(preg_replace('/\s+/u', ' ', (string) $g->concepto))))
+            ->map(fn (Collection $c) => [
+                'concepto' => mb_strtoupper(mb_substr(trim((string) $c->first()->concepto), 0, 1)).mb_substr(trim(preg_replace('/\s+/u', ' ', (string) $c->first()->concepto)), 1),
+                'cents' => (int) $c->sum('amount_cents'),
+            ])->sortByDesc('cents')->values();
+
+        $lista = $grupos->take($max)->all();
+        $resto = (int) $grupos->slice($max)->sum('cents');
+        if ($resto > 0) {
+            $lista[] = ['concepto' => 'Otros gastos', 'cents' => $resto];
+        }
+
+        return array_map(fn (array $g) => ['concepto' => $g['concepto'], 'monto' => $g['cents'] / 100], $lista);
     }
 
     /** Primer día del primer mes y hoy. @return array{CarbonImmutable, CarbonImmutable} */
