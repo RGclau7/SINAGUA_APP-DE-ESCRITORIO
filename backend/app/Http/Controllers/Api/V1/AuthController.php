@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers\Api\V1;
 
+use App\Legal\Legales;
+
 use App\Auth\Jwt\JwtService;
 use App\Auth\LoginService;
 use App\Http\Controllers\Controller;
@@ -102,6 +104,9 @@ class AuthController extends Controller
                 'id' => $user->community->id,
                 'name' => $user->community->name,
             ],
+            // Documentos que debe aceptar antes de usar el sistema (aviso de privacidad y, si es
+            // administrador, el acuerdo del comité). Ver App\Legal\Legales.
+            'legal_pendiente' => app(Legales::class)->pendientesUsuario($user),
         ];
     }
 }

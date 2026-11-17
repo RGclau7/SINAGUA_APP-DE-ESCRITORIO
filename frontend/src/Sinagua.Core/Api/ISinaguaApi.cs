@@ -8,6 +8,9 @@ public interface ISinaguaApi
 
     Task<LoginResponse> LoginAsync(LoginRequest request, CancellationToken ct = default);
 
+    /// <summary>Acepta el aviso de privacidad y, si es administrador, el acuerdo del comité.</summary>
+    Task<LegalAcceptResponse> AcceptLegalAsync(LegalAcceptRequest request, CancellationToken ct = default) => throw new NotSupportedException();
+
     Task LogoutAsync(CancellationToken ct = default);
 
     Task<DeviceResponse> RegisterDeviceAsync(RegisterDeviceRequest request, CancellationToken ct = default);

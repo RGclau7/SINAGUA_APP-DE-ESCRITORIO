@@ -18,6 +18,9 @@ public class SinaguaApiClient(HttpClient http, ITokenStore tokens) : ISinaguaApi
     public Task<LoginResponse> LoginAsync(LoginRequest request, CancellationToken ct = default)
         => SendAsync<LoginResponse>(HttpMethod.Post, "auth/login", request, ct);
 
+    public Task<LegalAcceptResponse> AcceptLegalAsync(LegalAcceptRequest request, CancellationToken ct = default)
+        => SendAsync<LegalAcceptResponse>(HttpMethod.Post, "legal/aceptar", request, ct);
+
     public Task LogoutAsync(CancellationToken ct = default)
         => SendAsync<JsonElement>(HttpMethod.Post, "auth/logout", null, ct);
 

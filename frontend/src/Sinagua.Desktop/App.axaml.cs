@@ -56,6 +56,7 @@ public partial class App : Application
     private static ServiceProvider BuildServices()
     {
         var settings = AppSettings.Load();
+        Sinagua.Desktop.Services.LegalLinks.Configure(settings.ApiBaseUrl);
         Directory.CreateDirectory(AppSettings.DataDirectory);
 
         var services = new ServiceCollection();

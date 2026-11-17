@@ -39,6 +39,16 @@ public class FakeApi : ISinaguaApi
 
     public string? CurrentToken { get; private set; }
 
+    /// <summary>Documentos legales que aceptó la cuenta en sesión (POST legal/aceptar).</summary>
+    public List<string> LegalAccepted { get; } = [];
+
+    public Task<LegalAcceptResponse> AcceptLegalAsync(LegalAcceptRequest request, CancellationToken ct = default)
+    {
+        ThrowIfOffline();
+        LegalAccepted.AddRange(request.Documentos);
+        return Task.FromResult(new LegalAcceptResponse([]));
+    }
+
     public UserInfo AddUser(string email, string password, string panel = "administrador", Guid? communityId = null)
     {
         var user = new UserInfo(Guid.NewGuid(), "Usuario " + email, email, [panel], panel,

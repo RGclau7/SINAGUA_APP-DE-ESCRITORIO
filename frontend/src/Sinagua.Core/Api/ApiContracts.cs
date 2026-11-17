@@ -16,7 +16,19 @@ public record LoginRequest(string Email, string Password, Guid? DeviceId, string
 
 public record CommunityInfo(Guid Id, string Name);
 
-public record UserInfo(Guid Id, string Name, string Email, IReadOnlyList<string> Roles, string? Panel, CommunityInfo? Community);
+public record UserInfo(Guid Id, string Name, string Email, IReadOnlyList<string> Roles, string? Panel, CommunityInfo? Community,
+    IReadOnlyList<string>? LegalPendiente = null);
+
+/// <summary>Documentos legales que la cuenta debe aceptar (POST legal/aceptar).</summary>
+public static class LegalDocs
+{
+    public const string Aviso = "aviso_privacidad";
+    public const string Acuerdo = "acuerdo_encargo";
+}
+
+public record LegalAcceptRequest(IReadOnlyList<string> Documentos);
+
+public record LegalAcceptResponse(IReadOnlyList<string> LegalPendiente);
 
 public record LoginResponse(string Token, string TokenType, DateTimeOffset? ExpiresAt, int IdleTimeoutMinutes, UserInfo User);
 

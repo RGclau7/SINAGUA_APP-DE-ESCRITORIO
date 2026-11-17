@@ -72,6 +72,19 @@ public partial class MainViewModel : ViewModelBase
 
     private void OnLoggedIn(UserSession session)
     {
+        // Aviso de privacidad (y acuerdo del comité si es administrador) antes de entrar. Solo se
+        // sabe con internet; sin red se pide la próxima vez que entre en línea.
+        if (session.PendingLegal.Count > 0)
+        {
+            CurrentPage = new LegalConsentViewModel(_api, session, () => OpenShell(session), () => _auth.LogoutAsync());
+            return;
+        }
+
+        OpenShell(session);
+    }
+
+    private void OpenShell(UserSession session)
+    {
         ShellViewModel? shell = null;
         void Go(string key, string? action) => _ = shell?.NavigateAsync(key, async page =>
         {

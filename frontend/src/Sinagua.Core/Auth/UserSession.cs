@@ -19,7 +19,11 @@ public record UserSession(
     IReadOnlyList<string> Roles,
     Guid? CommunityId,
     string? CommunityName,
-    bool StartedOffline);
+    bool StartedOffline)
+{
+    /// <summary>Documentos legales que faltan aceptar (solo se sabe al entrar con internet).</summary>
+    public IReadOnlyList<string> PendingLegal { get; init; } = [];
+}
 
 public enum SessionEndReason
 {

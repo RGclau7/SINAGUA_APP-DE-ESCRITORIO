@@ -261,7 +261,7 @@ public sealed class AuthService : IDisposable
         await SaveCredentialAsync(user, password, ct);
 
         return Start(new UserSession(user.Id, user.Name, user.Email, user.Panel, user.Roles,
-            user.Community?.Id, user.Community?.Name, StartedOffline: false), password);
+            user.Community?.Id, user.Community?.Name, StartedOffline: false) { PendingLegal = user.LegalPendiente ?? [] }, password);
     }
 
     private async Task<LoginResult> LoginOfflineAsync(string email, string password, CancellationToken ct)

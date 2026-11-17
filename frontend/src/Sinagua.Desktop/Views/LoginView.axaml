@@ -108,6 +108,10 @@
 
                 <TextBlock Classes="muted small" TextWrapping="Wrap" Margin="0,8,0,0" TextAlignment="Center"
                            Text="Sin conexión solo pueden entrar usuarios que ya iniciaron sesión antes en este equipo." />
+
+                <Button Classes="ghost" Command="{Binding OpenPrivacyCommand}" HorizontalAlignment="Center" Margin="0,4,0,0">
+                    <TextBlock Classes="small" Text="Aviso de privacidad" />
+                </Button>
             </StackPanel>
 
             <!-- Activar mi cuenta (primer acceso con el PIN del correo) -->

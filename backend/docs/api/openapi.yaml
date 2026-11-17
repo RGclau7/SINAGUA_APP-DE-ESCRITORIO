@@ -210,6 +210,43 @@ paths:
                       logged_out: { type: boolean, const: true }
         '401': { $ref: '#/components/responses/Unauthorized' }
 
+  /legal/aceptar:
+    post:
+      tags: [Autenticación]
+      summary: Aceptar el aviso de privacidad y el acuerdo del comité
+      description: >-
+        Registra la aceptación (con versión, fecha, IP y equipo) de los documentos que la cuenta
+        tiene en `legal_pendiente` (respuesta de login y /auth/me). El acuerdo del comité solo lo
+        puede aceptar un administrador; lo que no le toca se ignora.
+      operationId: legalAceptar
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [documentos]
+              properties:
+                documentos:
+                  type: array
+                  minItems: 1
+                  maxItems: 2
+                  items: { type: string, enum: [aviso_privacidad, acuerdo_encargo] }
+      responses:
+        '200':
+          description: Lo que sigue pendiente (vacío si ya aceptó todo).
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      legal_pendiente: { type: array, items: { type: string } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+
   /devices:
     post:
       tags: [Equipos y sincronización]
@@ -1915,6 +1952,26 @@ paths:
         '200':
           description: Sesión cerrada.
         '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /app/legal/aceptar:
+    post:
+      tags: [App móvil]
+      summary: Aceptar el aviso de privacidad desde el teléfono
+      operationId: appLegalAceptar
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [aviso_privacidad]
+              properties:
+                aviso_privacidad: { type: boolean, const: true }
+      responses:
+        '200':
+          description: Aviso aceptado; `legal_pendiente` queda vacío.
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '422': { $ref: '#/components/responses/ValidationError' }
 
   /app/finanzas:
     get:

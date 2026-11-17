@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Accounts\AccountActivation;
 use App\Exceptions\ApiException;
+use App\Legal\Legales;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
@@ -19,10 +20,12 @@ class ActivarCuentaController extends Controller
         return view('activar.form', ['email' => (string) $request->query('correo', ''), 'errors_list' => [], 'done' => false]);
     }
 
-    public function store(Request $request, AccountActivation $activation): View
+    public function store(Request $request, AccountActivation $activation, Legales $legales): View
     {
         try {
+            $request->validate(['acepto_aviso' => ['accepted']], ['acepto_aviso.accepted' => 'Para activar tu cuenta, acepta el aviso de privacidad.']);
             $user = $activation->activate([...$request->only(['email', 'pin', 'password', 'password_confirmation']), 'photo' => $request->file('photo')]);
+            $legales->aceptarUsuario($user, [Legales::AVISO], 'web', $request->ip(), $request->userAgent());
 
             return view('activar.form', ['email' => $user->email, 'errors_list' => [], 'done' => true, 'name' => $user->name]);
         } catch (ValidationException $e) {

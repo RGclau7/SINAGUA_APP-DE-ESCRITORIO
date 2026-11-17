@@ -113,6 +113,10 @@ public partial class LoginViewModel(AuthService auth, Action<UserSession> onLogg
     }
 
     /// <summary>Vuelve a pedir el código (manda uno nuevo al correo).</summary>
+    /// <summary>Abre el aviso de privacidad de SINAGUA en el navegador.</summary>
+    [RelayCommand]
+    private static void OpenPrivacy() => Services.LegalLinks.Open(Services.LegalLinks.Plataforma);
+
     [RelayCommand]
     private async Task ResendCodeAsync()
     {

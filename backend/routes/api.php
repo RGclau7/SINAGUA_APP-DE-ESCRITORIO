@@ -15,6 +15,7 @@ use App\Http\Controllers\Api\V1\EntregasController;
 use App\Http\Controllers\Api\V1\FamiliaAppController;
 use App\Http\Controllers\Api\V1\GastosController;
 use App\Http\Controllers\Api\V1\HealthController;
+use App\Http\Controllers\Api\V1\LegalController;
 use App\Http\Controllers\Api\V1\IngresosController;
 use App\Http\Controllers\Api\V1\MovementController;
 use App\Http\Controllers\Api\V1\PadronController;
@@ -40,6 +41,7 @@ Route::middleware('throttle:familia-pin')->group(function () {
 Route::middleware('app')->group(function () {
     Route::get('/app/yo', [FamiliaAppController::class, 'yo'])->name('app.yo');
     Route::post('/app/salir', [FamiliaAppController::class, 'salir'])->name('app.salir');
+    Route::post('/app/legal/aceptar', [FamiliaAppController::class, 'aceptarAviso'])->name('app.legal.aceptar');
     Route::get('/app/finanzas', [FamiliaAppController::class, 'finanzas'])->name('app.finanzas');
     Route::post('/app/tiempo-real/auth', [FamiliaAppController::class, 'autorizarCanal'])->name('app.tiempo-real.auth');
 });
@@ -66,6 +68,7 @@ Route::middleware(['auth:api', 'active'])->group(function () {
     Route::get('/auth/me', [AuthController::class, 'me'])->name('auth.me');
     Route::post('/auth/refresh', [AuthController::class, 'refresh'])->name('auth.refresh');
     Route::post('/auth/logout', [AuthController::class, 'logout'])->name('auth.logout');
+    Route::post('/legal/aceptar', [LegalController::class, 'aceptar'])->name('legal.aceptar');
 
     // Datos de una comunidad: la comunidad sale siempre del usuario autenticado.
     Route::middleware('community')->group(function () {

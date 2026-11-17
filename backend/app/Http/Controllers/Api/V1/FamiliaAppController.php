@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers\Api\V1;
 
+use App\Legal\Legales;
+
 use App\FamiliaApp\CuentaFamilia;
 use App\FamiliaApp\FamiliaAuth;
 use App\FamiliaApp\ReportesService;
@@ -192,7 +194,33 @@ class FamiliaAppController extends Controller
         return ($session->familia !== null
             ? ['tipo' => FamiliaAuth::FAMILIA, 'familia' => self::presentFamilia($session->familia)]
             : ['tipo' => FamiliaAuth::PERSONAL, 'usuario' => self::presentUsuario($session->user)])
-            + ['tiempo_real' => $this->tiempoReal->conexion()];
+            + ['tiempo_real' => $this->tiempoReal->conexion(), 'legal_pendiente' => $this->avisoPendiente($session)];
+    }
+
+    /** En el teléfono solo se pide el aviso de privacidad (el acuerdo del comité se acepta en el escritorio). */
+    private function avisoPendiente(FamiliaSession $session): array
+    {
+        $legales = app(Legales::class);
+        $pendientes = $session->familia !== null
+            ? $legales->pendientesFamilia($session->familia)
+            : $legales->pendientesUsuario($session->user);
+
+        return array_values(array_intersect($pendientes, [Legales::AVISO]));
+    }
+
+    /** POST /api/v1/app/legal/aceptar {aviso_privacidad: true} — acepta el aviso de privacidad desde el teléfono. */
+    public function aceptarAviso(Request $request): JsonResponse
+    {
+        $request->validate(['aviso_privacidad' => ['accepted']], ['aviso_privacidad.accepted' => 'Para continuar, acepta el aviso de privacidad.']);
+        $session = $this->session($request);
+        $legales = app(Legales::class);
+        if ($session->familia !== null) {
+            $legales->aceptarFamilia($session->familia, 'movil', $request->ip(), $request->userAgent());
+        } else {
+            $legales->aceptarUsuario($session->user, [Legales::AVISO], 'movil', $request->ip(), $request->userAgent());
+        }
+
+        return ApiResponse::ok(['legal_pendiente' => $this->avisoPendiente($session)]);
     }
 
     public static function presentFamilia(Familia $familia): array

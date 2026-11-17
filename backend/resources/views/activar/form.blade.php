@@ -26,6 +26,9 @@
     .errores ul { margin:0; padding-left:18px; }
     .listo { background:var(--verde-suave); color:var(--verde); border-radius:8px; padding:14px; line-height:1.4; }
     small { color:var(--gris); }
+    .casilla { display:flex; gap:10px; align-items:flex-start; font-weight:400; font-size:15px; margin-top:18px; }
+    .casilla input { width:20px; height:20px; margin:2px 0 0; flex:none; }
+    .casilla a { color:var(--azul); }
   </style>
 </head>
 <body>
@@ -53,6 +56,7 @@
       <input id="password_confirmation" name="password_confirmation" type="password" minlength="10" required autocomplete="new-password">
       <label for="photo">Tu foto o tu identificación <small>(JPG o PNG, máximo 5 MB)</small></label>
       <input id="photo" name="photo" type="file" accept="image/jpeg,image/png" capture="user" required>
+      <label class="casilla"><input type="checkbox" name="acepto_aviso" value="1" required> <span>He leído y acepto el <a href="{{ route('privacidad') }}" target="_blank" rel="noopener">aviso de privacidad</a>.</span></label>
       <button type="submit">Activar mi cuenta</button>
     </form>
   @endif

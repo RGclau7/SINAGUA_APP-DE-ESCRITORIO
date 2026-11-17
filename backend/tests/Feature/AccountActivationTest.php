@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Mail\ActivationPinMail;
 use App\Mail\LoginPinMail;
 use App\Mail\StaffPinMail;
+use App\Models\AceptacionLegal;
 use App\Models\AuditLog;
 use App\Models\Community;
 use App\Models\OneTimeCode;
@@ -236,15 +237,23 @@ class AccountActivationTest extends TestCase
 
         $this->get('/activar?correo=nuevo%40salto.mx')->assertOk()->assertSee('Activar mi cuenta')->assertSee('nuevo@salto.mx');
 
-        $this->withoutMiddleware(ValidateCsrfToken::class)
-            ->post('/activar', ['email' => 'nuevo@salto.mx', 'pin' => '99999x', 'password' => 'mi-clave-segura', 'password_confirmation' => 'mi-clave-segura',
-                'photo' => self::png()])
-            ->assertOk()->assertSee('El PIN no es correcto');
-
+        // Sin aceptar el aviso de privacidad no se activa (ni se gasta un intento del PIN).
         $this->withoutMiddleware(ValidateCsrfToken::class)
             ->post('/activar', ['email' => 'nuevo@salto.mx', 'pin' => $pin, 'password' => 'mi-clave-segura', 'password_confirmation' => 'mi-clave-segura',
                 'photo' => self::png()])
+            ->assertOk()->assertSee('acepta el aviso de privacidad');
+
+        $this->withoutMiddleware(ValidateCsrfToken::class)
+            ->post('/activar', ['email' => 'nuevo@salto.mx', 'pin' => '99999x', 'password' => 'mi-clave-segura', 'password_confirmation' => 'mi-clave-segura',
+                'photo' => self::png(), 'acepto_aviso' => '1'])
+            ->assertOk()->assertSee('El PIN no es correcto');
+        $this->assertSame(0, AceptacionLegal::count());
+
+        $this->withoutMiddleware(ValidateCsrfToken::class)
+            ->post('/activar', ['email' => 'nuevo@salto.mx', 'pin' => $pin, 'password' => 'mi-clave-segura', 'password_confirmation' => 'mi-clave-segura',
+                'photo' => self::png(), 'acepto_aviso' => '1'])
             ->assertOk()->assertSee('Tu cuenta ya está activa');
+        $this->assertSame(1, AceptacionLegal::where('documento', 'aviso_privacidad')->where('medio', 'web')->count());
     }
 
     public function test_admin_confirms_a_new_device_with_an_emailed_code_once(): void
