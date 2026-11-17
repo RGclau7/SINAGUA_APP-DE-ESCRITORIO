@@ -58,9 +58,12 @@ public partial class PaginaWebViewModel : ViewModelBase
     [NotifyCanExecuteChangedFor(nameof(SaveCommand), nameof(QuitarFotoCommand))]
     private bool _isBusy;
 
-    public PaginaWebViewModel(ISinaguaApi api)
+    private readonly HttpClient _web;
+
+    public PaginaWebViewModel(ISinaguaApi api, HttpMessageHandler? web = null)
     {
         _api = api;
+        _web = new HttpClient(web ?? new HttpClientHandler { AllowAutoRedirect = false }) { Timeout = TimeSpan.FromSeconds(15) };
         _ = RefreshAsync();
     }
 
@@ -123,7 +126,34 @@ public partial class PaginaWebViewModel : ViewModelBase
     private async Task SaveAsync()
     {
         Notice = null;
-        if (!PaginaWeb.TryParseUbicacion(Ubicacion, out var lat, out var lng))
+        double? lat, lng;
+        if (PaginaWeb.EsEnlaceCorto(Ubicacion))
+        {
+            // Enlace corto de "Compartir": se abre para ver a dónde lleva.
+            IsBusy = true;
+            Error = null;
+            (double Lat, double Lng)? punto = null;
+            try
+            {
+                punto = await PaginaWeb.ResolverEnlaceCortoAsync(_web, Ubicacion);
+            }
+            catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
+            {
+                Error = "Sin conexión: no se pudo abrir el enlace de Google Maps.";
+                return;
+            }
+            finally
+            {
+                IsBusy = false;
+            }
+            if (punto is null)
+            {
+                Error = "Ese enlace de Google Maps no trae la ubicación exacta. En Google Maps mantenga presionado el lugar (o clic derecho en la computadora) y copie las coordenadas que aparecen.";
+                return;
+            }
+            (lat, lng) = (punto.Value.Lat, punto.Value.Lng);
+        }
+        else if (!PaginaWeb.TryParseUbicacion(Ubicacion, out lat, out lng))
         {
             Error = "No se entiende la ubicación. Pegue el enlace de Google Maps o escriba algo como 21.1561, -100.9312.";
             return;

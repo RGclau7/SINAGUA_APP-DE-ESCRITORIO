@@ -65,6 +65,27 @@ public class PaginaWebViewTests
         Assert.Null(app.Api.FotoSubida);
     }
 
+    private sealed class MapsFake : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
+            => Task.FromResult(new HttpResponseMessage(System.Net.HttpStatusCode.Found)
+            { Headers = { Location = new Uri("https://www.google.com/maps/place/San+Isidro/@21.1561,-100.9312,15z") } });
+    }
+
+    [AvaloniaFact]
+    public async Task Short_google_maps_link_is_followed_to_get_the_location()
+    {
+        using var app = PerfilesScreenshotTests.Start();
+        var vm = new PaginaWebViewModel(app.Api, new MapsFake());
+        await vm.RefreshAsync();
+        vm.Ubicacion = "https://maps.app.goo.gl/AbC123xyz";
+        await vm.SaveCommand.ExecuteAsync(null);
+        Assert.False(vm.HasError);
+        Assert.Equal(21.1561, app.Api.PaginaWeb.Lat);
+        Assert.Equal(-100.9312, app.Api.PaginaWeb.Lng);
+        Assert.Equal("21.1561, -100.9312", vm.Ubicacion);
+    }
+
     [AvaloniaFact]
     public async Task Without_internet_it_says_so()
     {
