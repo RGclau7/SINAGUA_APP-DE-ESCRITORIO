@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+using System.Threading.Tasks;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Sinagua.Core.Api;
@@ -143,6 +144,7 @@ public partial class MainViewModel : ViewModelBase
             ModuleViewModel.CommunitiesKey => new CommunitiesViewModel(_api),
             ModuleViewModel.AutorizacionesKey => new AutorizacionesViewModel(_api),
             ModuleViewModel.PaginaWebKey => new PaginaWebViewModel(_api),
+            ModuleViewModel.PerfilKey => Perfil(shell!, s),
             ModuleViewModel.AuditKey => new BitacoraViewModel(_audit, s, _sync),
             ModuleViewModel.PadronKey => new PadronViewModel(_padron, s, _connection, _sync),
             ModuleViewModel.CuotasKey => new CuotasViewModel(_cuotas, _voider, _padron, s, _connection, _sync, _ajustes),
@@ -154,6 +156,7 @@ public partial class MainViewModel : ViewModelBase
             _ => null,
         }, _ajustes, _sync);
         CurrentPage = shell;
+        _ = LoadAvatarAsync(shell);
         _ = shell.StartGuideAsync();
         _ = _connection.SyncNowCommand.ExecuteAsync(null);
     }
@@ -168,4 +171,26 @@ public partial class MainViewModel : ViewModelBase
         SessionEndReason.LegalPending => "Para continuar necesitas aceptar el aviso de privacidad. Entra con internet y te lo mostraremos.",
         _ => null,
     };
+
+    private ProfileViewModel Perfil(ShellViewModel shell, UserSession s)
+    {
+        var perfil = new ProfileViewModel(_api, s);
+        perfil.PhotoLoaded += (_, photo) => shell.AvatarPhoto = photo;
+        return perfil;
+    }
+
+    /// <summary>La foto de la cuenta para el círculo de abajo del menú; sin internet o sin foto, iniciales.</summary>
+    private async Task LoadAvatarAsync(ShellViewModel shell)
+    {
+        try
+        {
+            var bytes = await _api.DownloadFotoPerfilAsync();
+            using var stream = new System.IO.MemoryStream(bytes);
+            shell.AvatarPhoto = new Avalonia.Media.Imaging.Bitmap(stream);
+        }
+        catch (Exception)
+        {
+            // Se quedan las iniciales.
+        }
+    }
 }

@@ -123,6 +123,24 @@ class AccountActivationTest extends TestCase
         $this->activate(['pin' => $pin])->assertStatus(409)->assertJsonPath('error.code', 'already_active');
     }
 
+    public function test_profile_shows_the_data_and_the_photo_uploaded_on_activation(): void
+    {
+        $this->activate(['pin' => $this->invite()])->assertOk();
+        $user = User::where('email', 'nuevo@salto.mx')->firstOrFail();
+        $this->actingAs($user, 'api');
+
+        $this->getJson('/api/v1/perfil')->assertOk()
+            ->assertJsonPath('data.email', 'nuevo@salto.mx')
+            ->assertJsonPath('data.role', 'cobrador')
+            ->assertJsonPath('data.tiene_foto', true)
+            ->assertJsonMissingPath('data.photo_path');
+        $foto = $this->get('/api/v1/perfil/foto')->assertOk();
+        $this->assertStringStartsWith('image/', (string) $foto->headers->get('Content-Type'));
+
+        // Solo lectura: no hay forma de cambiar el perfil desde aquí.
+        $this->patchJson('/api/v1/perfil', ['name' => 'Otro'])->assertStatus(405);
+    }
+
     public function test_wrong_pin_counts_attempts_and_then_stops_working(): void
     {
         $pin = $this->invite();

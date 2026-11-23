@@ -218,6 +218,10 @@ public record CreateAutorizacionRequest(Guid CobradorId, long MaxAmountCents, st
 
 public record RedeemAutorizacionRequest(string Codigo, Guid GastoId, long AmountCents);
 
+/// <summary>Mi perfil (GET perfil): datos de la cuenta y si tiene la foto que subió al activarla. Solo lectura.</summary>
+public record PerfilInfo(string Name, string? GivenNames, string? PaternalSurname, string? MaternalSurname, string Email,
+    string? Phone, string? Address, string? Role, string? Community, DateTimeOffset? ActivatedAt, DateTimeOffset? LastLoginAt, bool TieneFoto);
+
 /// <summary>Página web pública: si la comunidad publica sus totales, su pin en el mapa y si tiene foto (de GET/PATCH /ajustes).</summary>
 public record PaginaWebInfo(string Name, bool PublicarWeb, double? Lat, double? Lng, bool TieneFoto, string? PaginaWeb);
 

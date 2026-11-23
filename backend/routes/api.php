@@ -18,6 +18,7 @@ use App\Http\Controllers\Api\V1\HealthController;
 use App\Http\Controllers\Api\V1\LegalController;
 use App\Http\Controllers\Api\V1\IngresosController;
 use App\Http\Controllers\Api\V1\MovementController;
+use App\Http\Controllers\Api\V1\PerfilController;
 use App\Http\Controllers\Api\V1\PadronController;
 use App\Http\Controllers\Api\V1\PersonalAppController;
 use App\Http\Controllers\Api\V1\PublicoController;
@@ -73,6 +74,8 @@ Route::post('/activation', ActivationController::class)->middleware('throttle:pi
 // auth:api = middleware JWT (App\Auth\Jwt\JwtGuard); active = el usuario sigue activo.
 Route::middleware(['auth:api', 'active'])->group(function () {
     Route::get('/auth/me', [AuthController::class, 'me'])->name('auth.me');
+    Route::get('/perfil', [PerfilController::class, 'show'])->name('perfil.show');
+    Route::get('/perfil/foto', [PerfilController::class, 'foto'])->name('perfil.foto');
     Route::post('/auth/refresh', [AuthController::class, 'refresh'])->name('auth.refresh');
     Route::post('/auth/logout', [AuthController::class, 'logout'])->name('auth.logout');
     Route::post('/legal/aceptar', [LegalController::class, 'aceptar'])->name('legal.aceptar');
@@ -114,6 +117,7 @@ Route::middleware(['auth:api', 'active'])->group(function () {
         // Ajustes de cobro: los ve toda la comunidad; los cambia el administrador.
         Route::get('/ajustes', [AjustesController::class, 'show'])->name('ajustes.show');
         Route::patch('/ajustes', [AjustesController::class, 'update'])->middleware('perm:'.Permissions::PADRON_GESTIONAR)->name('ajustes.update');
+        Route::get('/ajustes/foto', [AjustesController::class, 'verFoto'])->name('ajustes.foto.show');
         Route::post('/ajustes/foto', [AjustesController::class, 'subirFoto'])->middleware('perm:'.Permissions::PADRON_GESTIONAR)->name('ajustes.foto');
         Route::delete('/ajustes/foto', [AjustesController::class, 'quitarFoto'])->middleware('perm:'.Permissions::PADRON_GESTIONAR)->name('ajustes.foto.destroy');
 

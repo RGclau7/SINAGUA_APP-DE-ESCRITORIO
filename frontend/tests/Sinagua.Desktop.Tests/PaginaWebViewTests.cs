@@ -73,6 +73,30 @@ public class PaginaWebViewTests
     }
 
     [AvaloniaFact]
+    public async Task A_photo_saved_before_is_shown_when_opening_the_module()
+    {
+        using var app = PerfilesScreenshotTests.Start();
+        // Foto subida en otra ocasión (u otra computadora): el escritorio la trae del servidor.
+        app.Api.PaginaWeb = app.Api.PaginaWeb with { TieneFoto = true };
+        app.Api.FotoGuardada = Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==");
+        var vm = await Open(app);
+        Assert.True(vm.TieneFoto);
+        Assert.NotNull(vm.Preview);
+        Assert.True(vm.HasPreview);
+    }
+
+    [AvaloniaFact]
+    public async Task If_the_photo_cannot_be_downloaded_the_initials_stay()
+    {
+        using var app = PerfilesScreenshotTests.Start();
+        app.Api.PaginaWeb = app.Api.PaginaWeb with { TieneFoto = true }; // sin bytes: el servidor responde 404
+        var vm = await Open(app);
+        Assert.True(vm.IsReady);
+        Assert.False(vm.HasPreview);
+        Assert.False(vm.HasError);
+    }
+
+    [AvaloniaFact]
     public async Task Short_google_maps_link_is_followed_to_get_the_location()
     {
         using var app = PerfilesScreenshotTests.Start();

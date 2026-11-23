@@ -43,6 +43,9 @@ public partial class ModuleViewModel(string title, string milestone, string desc
     /// <summary>Cómo aparece la comunidad en la página web pública.</summary>
     public const string PaginaWebKey = "Página web";
 
+    /// <summary>Datos de la cuenta y su foto (se abre desde el nombre, abajo del menú).</summary>
+    public const string PerfilKey = "Mi perfil";
+
     public string Title { get; } = title;
 
     public string Milestone { get; } = milestone;

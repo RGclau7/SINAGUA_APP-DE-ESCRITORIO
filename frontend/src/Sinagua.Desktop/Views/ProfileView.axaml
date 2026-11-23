@@ -1,0 +1,58 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Sinagua.Desktop.ViewModels"
+             x:Class="Sinagua.Desktop.Views.ProfileView"
+             x:DataType="vm:ProfileViewModel">
+    <!-- Mi perfil: foto y datos, solo lectura. -->
+    <ScrollViewer>
+        <StackPanel MaxWidth="640" Spacing="20" Margin="32,32">
+
+            <Border Classes="notice" IsVisible="{Binding HasNotice}">
+                <Grid ColumnDefinitions="*,Auto">
+                    <TextBlock Text="{Binding Notice}" TextWrapping="Wrap" VerticalAlignment="Center" />
+                    <Button Grid.Column="1" Classes="outline" Content="Reintentar" Command="{Binding RefreshCommand}" />
+                </Grid>
+            </Border>
+
+            <!-- Encabezado con foto -->
+            <Border Classes="card" CornerRadius="16" Padding="28">
+                <Grid ColumnDefinitions="Auto,24,*">
+                    <Border Width="112" Height="112" CornerRadius="56" ClipToBounds="True" Background="{DynamicResource AccentSoft}">
+                        <Panel>
+                            <TextBlock Text="{Binding Initials}" FontSize="36" FontWeight="SemiBold" Foreground="{DynamicResource AccentText}"
+                                       HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding !HasPhoto}" />
+                            <Image Source="{Binding Photo}" Stretch="UniformToFill" IsVisible="{Binding HasPhoto}" />
+                        </Panel>
+                    </Border>
+                    <StackPanel Grid.Column="2" VerticalAlignment="Center" Spacing="6">
+                        <TextBlock Text="{Binding Name}" FontSize="24" FontWeight="SemiBold" TextWrapping="Wrap" LetterSpacing="-0.3" />
+                        <Border Classes="pill accent" HorizontalAlignment="Left">
+                            <TextBlock Text="{Binding RoleLabel}" />
+                        </Border>
+                    </StackPanel>
+                </Grid>
+            </Border>
+
+            <!-- Datos -->
+            <Border Classes="card" CornerRadius="16" Padding="0">
+                <ItemsControl ItemsSource="{Binding Fields}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:ProfileField">
+                            <Border BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1" Padding="24,14">
+                                <Grid ColumnDefinitions="180,*">
+                                    <TextBlock Classes="muted" Text="{Binding Label}" VerticalAlignment="Top" />
+                                    <SelectableTextBlock Grid.Column="1" Text="{Binding Value}" TextWrapping="Wrap" FontWeight="Medium" />
+                                </Grid>
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </Border>
+
+            <StackPanel Orientation="Horizontal" Spacing="8">
+                <PathIcon Data="{StaticResource IconShieldCheck}" Width="16" Height="16" Foreground="{DynamicResource TextMuted}" VerticalAlignment="Top" />
+                <TextBlock Classes="muted small" TextWrapping="Wrap" MaxWidth="560" Text="{Binding HelpText}" />
+            </StackPanel>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

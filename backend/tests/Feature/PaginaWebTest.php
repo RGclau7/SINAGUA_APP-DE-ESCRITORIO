@@ -139,6 +139,16 @@ class PaginaWebTest extends TestCase
         $this->getJson('/api/v1/publico/comunidades/san-isidro/foto')->assertNotFound();
     }
 
+    public function test_desktop_sees_the_saved_photo_even_if_not_published(): void
+    {
+        $this->getJson('/api/v1/ajustes/foto')->assertNotFound();
+        $this->post('/api/v1/ajustes/foto', ['foto' => UploadedFile::fake()->createWithContent('pozo.png', self::png(800, 400))], ['Accept' => 'application/json'])
+            ->assertOk()->assertJsonPath('data.publicar_web', false);
+
+        $this->get('/api/v1/ajustes/foto')->assertOk()->assertHeader('Content-Type', 'image/png');
+        $this->getJson('/api/v1/publico/comunidades/san-isidro/foto')->assertNotFound(); // sin publicar no es pública
+    }
+
     public function test_rejects_files_that_are_not_photos_or_too_small(): void
     {
         $this->post('/api/v1/ajustes/foto', ['foto' => UploadedFile::fake()->createWithContent('pozo.png', '<?php echo 1;')], ['Accept' => 'application/json'])

@@ -97,6 +97,10 @@ public partial class PaginaWebViewModel : ViewModelBase
         {
             Apply(await _api.GetPaginaWebAsync());
             Status = null;
+            if (TieneFoto && Preview is null)
+            {
+                await LoadPreviewAsync();
+            }
         }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
         {
@@ -117,6 +121,22 @@ public partial class PaginaWebViewModel : ViewModelBase
         TieneFoto = info.TieneFoto;
         Enlace = info.PaginaWeb;
         _loading = false;
+    }
+
+    /// <summary>Trae del servidor la foto ya guardada, para que se vea aquí y no solo las iniciales.</summary>
+    private async Task LoadPreviewAsync()
+    {
+        try
+        {
+            var bytes = await _api.DownloadFotoComunidadAsync();
+            using var stream = new MemoryStream(bytes);
+            Preview = new Avalonia.Media.Imaging.Bitmap(stream);
+        }
+        catch (Exception)
+        {
+            // Sin la foto a la mano se queda el color con las iniciales; la foto sigue guardada.
+            Preview = null;
+        }
     }
 
     private bool CanSave() => !IsBusy;

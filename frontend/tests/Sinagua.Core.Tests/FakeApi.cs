@@ -79,6 +79,38 @@ public class FakeApi : ISinaguaApi
         return Task.FromResult(PaginaWeb);
     }
 
+    /// <summary>Perfil que devuelve GET perfil (si es null, se arma con el usuario que entró).</summary>
+    public PerfilInfo? Perfil { get; set; }
+
+    /// <summary>Foto de perfil guardada (null: el servidor responde 404).</summary>
+    public byte[]? FotoPerfil { get; set; }
+
+    public Task<PerfilInfo> GetPerfilAsync(CancellationToken ct = default)
+    {
+        ThrowIfOffline();
+        return Task.FromResult(Perfil ?? new PerfilInfo("Usuario de prueba", null, null, null, "prueba@sinagua.mx", null, null, "administrador", "San Isidro", null, null, FotoPerfil is not null));
+    }
+
+    public Task<byte[]> DownloadFotoPerfilAsync(CancellationToken ct = default)
+    {
+        ThrowIfOffline();
+        return FotoPerfil is null
+            ? throw new ApiException(System.Net.HttpStatusCode.NotFound, "not_found", "Esta cuenta no tiene foto.")
+            : Task.FromResult(FotoPerfil);
+    }
+
+    /// <summary>Bytes de la foto que "tiene" el servidor; si es null y hay foto subida, se lee ese archivo.</summary>
+    public byte[]? FotoGuardada { get; set; }
+
+    public Task<byte[]> DownloadFotoComunidadAsync(CancellationToken ct = default)
+    {
+        ThrowIfOffline();
+        var bytes = FotoGuardada ?? (FotoSubida is { } f ? File.ReadAllBytes(f) : null);
+        return bytes is null
+            ? throw new ApiException(System.Net.HttpStatusCode.NotFound, "not_found", "Esta comunidad no tiene foto.")
+            : Task.FromResult(bytes);
+    }
+
     public Task<PaginaWebInfo> DeleteFotoComunidadAsync(CancellationToken ct = default)
     {
         ThrowIfOffline();

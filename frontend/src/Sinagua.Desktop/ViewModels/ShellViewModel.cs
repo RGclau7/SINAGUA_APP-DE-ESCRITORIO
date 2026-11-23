@@ -29,6 +29,7 @@ public partial class ShellViewModel : ViewModelBase
         new(ModuleViewModel.PaginaWebKey, "M15", "Publicar los totales de la comunidad en la página web, su foto y su ubicación.", ModuleIcons.Globe, Panels.Admin),
         new(ModuleViewModel.UsersKey, "M2", "Cuentas, roles y permisos.", ModuleIcons.Shield, Panels.Admin),
         new(ModuleViewModel.CommunitiesKey, "M1", "Alta de comunidades y de su primer administrador (requiere conexión).", ModuleIcons.Building, Panels.SuperAdmin),
+        new(ModuleViewModel.PerfilKey, "M2", "Sus datos y su foto.", ModuleIcons.Shield, Panels.Admin, Panels.Cobrador, Panels.SuperAdmin) { InMenu = false },
     ];
 
     private readonly AuthService _auth;
@@ -103,7 +104,7 @@ public partial class ShellViewModel : ViewModelBase
     {
         foreach (var m in Modules)
         {
-            m.IsLocked = Guide.IsSetup && m.Title != ModuleViewModel.CuotasKey;
+            m.IsLocked = Guide.IsSetup && m.Title != ModuleViewModel.CuotasKey && m.Title != ModuleViewModel.PerfilKey;
         }
 
         OnPropertyChanged(nameof(IsBellEnabled));
@@ -157,6 +158,22 @@ public partial class ShellViewModel : ViewModelBase
     private void OpenPrivacy() => Services.LegalLinks.Open(Session.CommunityId is { } id
         ? Services.LegalLinks.Comunidad(id)
         : Services.LegalLinks.Plataforma);
+
+    /// <summary>Foto de la cuenta para el círculo de abajo del menú (si no hay, salen las iniciales).</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasAvatarPhoto))]
+    private Avalonia.Media.Imaging.Bitmap? _avatarPhoto;
+
+    public bool HasAvatarPhoto => AvatarPhoto is not null;
+
+    [RelayCommand]
+    private void OpenPerfil()
+    {
+        if (Modules.FirstOrDefault(m => m.Title == ModuleViewModel.PerfilKey) is { } perfil)
+        {
+            SelectedModule = perfil;
+        }
+    }
 
     [RelayCommand]
     private void OpenAlertas()

@@ -108,6 +108,23 @@ public class SinaguaApiClient(HttpClient http, ITokenStore tokens) : ISinaguaApi
     public Task<PaginaWebInfo> DeleteFotoComunidadAsync(CancellationToken ct = default)
         => SendAsync<PaginaWebInfo>(HttpMethod.Delete, "ajustes/foto", null, ct);
 
+    public Task<PerfilInfo> GetPerfilAsync(CancellationToken ct = default)
+        => SendAsync<PerfilInfo>(HttpMethod.Get, "perfil", null, ct);
+
+    public async Task<byte[]> DownloadFotoPerfilAsync(CancellationToken ct = default)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Get, "perfil/foto");
+        using var response = await SendRawAsync(request, ct);
+        return await response.Content.ReadAsByteArrayAsync(ct);
+    }
+
+    public async Task<byte[]> DownloadFotoComunidadAsync(CancellationToken ct = default)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Get, "ajustes/foto");
+        using var response = await SendRawAsync(request, ct);
+        return await response.Content.ReadAsByteArrayAsync(ct);
+    }
+
     public async Task<PaginaWebInfo> UploadFotoComunidadAsync(string filePath, CancellationToken ct = default)
     {
         await using var stream = File.OpenRead(filePath);

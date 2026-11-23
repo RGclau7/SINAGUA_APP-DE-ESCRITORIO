@@ -77,4 +77,13 @@ public interface ISinaguaApi
     Task<PaginaWebInfo> UploadFotoComunidadAsync(string filePath, CancellationToken ct = default) => throw new NotSupportedException();
 
     Task<PaginaWebInfo> DeleteFotoComunidadAsync(CancellationToken ct = default) => throw new NotSupportedException();
+
+    /// <summary>Mi perfil: datos de la cuenta (solo lectura).</summary>
+    Task<PerfilInfo> GetPerfilAsync(CancellationToken ct = default) => throw new NotSupportedException();
+
+    /// <summary>La foto que la persona subió al activar su cuenta.</summary>
+    Task<byte[]> DownloadFotoPerfilAsync(CancellationToken ct = default) => throw new NotSupportedException();
+
+    /// <summary>La foto de portada guardada en el servidor (para verla en el escritorio).</summary>
+    Task<byte[]> DownloadFotoComunidadAsync(CancellationToken ct = default) => throw new NotSupportedException();
 }
