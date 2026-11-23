@@ -3,55 +3,128 @@
              xmlns:vm="using:Sinagua.Desktop.ViewModels"
              x:Class="Sinagua.Desktop.Views.LegalConsentView"
              x:DataType="vm:LegalConsentViewModel">
+    <!-- Una sola columna centrada: encabezado, tarjeta con lo que cuidamos y tarjeta de aceptación. -->
+    <UserControl.Styles>
+        <Style Selector="Border.icotile">
+            <Setter Property="Width" Value="36" />
+            <Setter Property="Height" Value="36" />
+            <Setter Property="CornerRadius" Value="10" />
+            <Setter Property="Background" Value="{DynamicResource AccentSoft}" />
+            <Setter Property="VerticalAlignment" Value="Top" />
+        </Style>
+        <Style Selector="Border.icotile PathIcon">
+            <Setter Property="Width" Value="18" />
+            <Setter Property="Height" Value="18" />
+            <Setter Property="Foreground" Value="{DynamicResource AccentText}" />
+        </Style>
+        <Style Selector="Grid.punto TextBlock.tit">
+            <Setter Property="FontSize" Value="14" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+        </Style>
+        <Style Selector="Grid.punto TextBlock.txt">
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+            <Setter Property="Foreground" Value="{DynamicResource TextMuted}" />
+        </Style>
+        <Style Selector="Border.sep">
+            <Setter Property="Height" Value="1" />
+            <Setter Property="Background" Value="{DynamicResource Line}" />
+            <Setter Property="Margin" Value="50,0,0,0" />
+        </Style>
+        <Style Selector="Button.link">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Padding" Value="6,4" />
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="Foreground" Value="{DynamicResource AccentText}" />
+        </Style>
+        <Style Selector="Button.link:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource AccentSoft}" />
+            <Setter Property="Foreground" Value="{DynamicResource AccentText}" />
+        </Style>
+    </UserControl.Styles>
+
     <ScrollViewer>
-        <StackPanel Width="560" VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="10" Margin="24,48">
-            <StackPanel Orientation="Horizontal" Spacing="12">
-                <Border Width="40" Height="40" CornerRadius="10" Background="#0B6FA4">
-                    <PathIcon Data="{StaticResource IconDrop}" Width="20" Height="20" Foreground="White" />
+        <StackPanel Width="560" Spacing="20" Margin="24,48" HorizontalAlignment="Center" VerticalAlignment="Center">
+
+            <StackPanel Spacing="6">
+                <StackPanel Orientation="Horizontal" Spacing="10" Margin="0,0,0,14">
+                    <Border Width="32" Height="32" CornerRadius="9" Background="{DynamicResource Accent}">
+                        <PathIcon Data="{StaticResource IconDrop}" Width="16" Height="16" Foreground="White" />
+                    </Border>
+                    <TextBlock Text="SINAGUA" FontSize="17" FontWeight="Bold" VerticalAlignment="Center" LetterSpacing="1" />
+                </StackPanel>
+                <TextBlock Text="Antes de continuar" FontSize="26" FontWeight="SemiBold" LetterSpacing="-0.4" />
+                <TextBlock Classes="muted" TextWrapping="Wrap" FontSize="14"
+                           Text="Aquí se guardan datos de las familias de la comunidad. Léelo y acéptalo para usar SINAGUA; solo se pide una vez." />
+            </StackPanel>
+
+            <!-- Lo que cuidamos -->
+            <Border Classes="card" CornerRadius="14" Padding="20,16">
+                <StackPanel Spacing="14">
+                    <Grid Classes="punto" ColumnDefinitions="36,14,*">
+                        <Border Classes="icotile"><PathIcon Data="{StaticResource IconFamily}" /></Border>
+                        <StackPanel Grid.Column="2" Spacing="2">
+                            <TextBlock Classes="tit" Text="El comité es responsable" />
+                            <TextBlock Classes="txt" Text="Cada comité del agua responde por los datos de sus familias." />
+                        </StackPanel>
+                    </Grid>
+                    <Border Classes="sep" />
+                    <Grid Classes="punto" ColumnDefinitions="36,14,*">
+                        <Border Classes="icotile"><PathIcon Data="{StaticResource IconShieldCheck}" /></Border>
+                        <StackPanel Grid.Column="2" Spacing="2">
+                            <TextBlock Classes="tit" Text="Solo por encargo" />
+                            <TextBlock Classes="txt" Text="SINAGUA los guarda para el comité: no los publica, no los vende y no los usa para otra cosa." />
+                        </StackPanel>
+                    </Grid>
+                    <Border Classes="sep" />
+                    <Grid Classes="punto" ColumnDefinitions="36,14,*">
+                        <Border Classes="icotile"><PathIcon Data="{StaticResource IconPersonOff}" /></Border>
+                        <StackPanel Grid.Column="2" Spacing="2">
+                            <TextBlock Classes="tit" Text="Nada personal en público" />
+                            <TextBlock Classes="txt" Text="En la página pública solo aparecen totales, nunca nombres ni adeudos." />
+                        </StackPanel>
+                    </Grid>
+                    <Border Classes="sep" />
+                    <Grid Classes="punto" ColumnDefinitions="36,14,*">
+                        <Border Classes="icotile"><PathIcon Data="{StaticResource IconKey}" /></Border>
+                        <StackPanel Grid.Column="2" Spacing="2">
+                            <TextBlock Classes="tit" Text="Tu cuenta es solo tuya" />
+                            <TextBlock Classes="txt" Text="No compartas tu contraseña ni tu PIN con nadie." />
+                        </StackPanel>
+                    </Grid>
+                </StackPanel>
+            </Border>
+
+            <!-- Aceptación -->
+            <StackPanel Spacing="12">
+                <StackPanel Spacing="2" IsVisible="{Binding NeedsAviso}">
+                    <CheckBox IsChecked="{Binding AcceptsAviso}">
+                        <TextBlock TextWrapping="Wrap" Text="He leído y acepto el aviso de privacidad." />
+                    </CheckBox>
+                    <StackPanel Orientation="Horizontal" Spacing="4" Margin="22,0,0,0">
+                        <Button Classes="link" Content="Leer el aviso de mi comunidad" Command="{Binding OpenAvisoCommand}" IsVisible="{Binding HasCommunity}" />
+                        <Button Classes="link" Content="Leer el aviso de SINAGUA" Command="{Binding OpenPlataformaCommand}" />
+                    </StackPanel>
+                </StackPanel>
+
+                <StackPanel Spacing="2" IsVisible="{Binding NeedsAcuerdo}">
+                    <CheckBox IsChecked="{Binding AcceptsAcuerdo}">
+                        <TextBlock TextWrapping="Wrap" Text="{Binding AcuerdoText}" />
+                    </CheckBox>
+                    <Button Classes="link" Content="Leer el acuerdo completo" Command="{Binding OpenAcuerdoCommand}" Margin="22,0,0,0" />
+                </StackPanel>
+
+                <Border Classes="securityalert"
+                        IsVisible="{Binding ErrorMessage, Converter={x:Static ObjectConverters.IsNotNull}}">
+                    <TextBlock Text="{Binding ErrorMessage}" TextWrapping="Wrap" />
                 </Border>
-                <TextBlock Text="SINAGUA" FontSize="20" FontWeight="Bold" VerticalAlignment="Center" LetterSpacing="1" />
+
+                <Button Classes="primary" Command="{Binding AcceptCommand}" IsDefault="True" HorizontalAlignment="Stretch" Padding="14,11" Margin="0,4,0,0">
+                    <TextBlock Text="Aceptar y continuar" HorizontalAlignment="Center" FontSize="14" />
+                </Button>
+                <Button Classes="ghost" Content="Ahora no, cerrar sesión" Command="{Binding ExitCommand}" HorizontalAlignment="Center" />
             </StackPanel>
-
-            <TextBlock Classes="h1" Text="Antes de continuar" Margin="0,16,0,0" />
-            <TextBlock Classes="muted" TextWrapping="Wrap"
-                       Text="Aquí se guardan datos de las familias de la comunidad. Para usar SINAGUA, lee y acepta lo siguiente. Solo se pide una vez." />
-
-            <Border Classes="notice" Margin="0,8,0,0">
-                <StackPanel Spacing="6">
-                    <TextBlock FontWeight="SemiBold" Text="En pocas palabras" />
-                    <TextBlock TextWrapping="Wrap" Text="• Cada comité es responsable de los datos de sus familias." />
-                    <TextBlock TextWrapping="Wrap" Text="• SINAGUA los guarda por encargo del comité: no los publica, no los vende y no los usa para otra cosa." />
-                    <TextBlock TextWrapping="Wrap" Text="• En la página pública solo aparecen totales, nunca nombres ni adeudos." />
-                    <TextBlock TextWrapping="Wrap" Text="• Usa solo tu cuenta y no compartas tu contraseña ni tu PIN." />
-                </StackPanel>
-            </Border>
-
-            <StackPanel Spacing="4" Margin="0,12,0,0" IsVisible="{Binding NeedsAviso}">
-                <CheckBox IsChecked="{Binding AcceptsAviso}">
-                    <TextBlock TextWrapping="Wrap" Text="He leído y acepto el aviso de privacidad." />
-                </CheckBox>
-                <StackPanel Orientation="Horizontal" Spacing="4" Margin="28,0,0,0">
-                    <Button Classes="ghost" Foreground="#0B6FA4" Content="Leer el aviso de mi comunidad" Command="{Binding OpenAvisoCommand}" IsVisible="{Binding HasCommunity}" />
-                    <Button Classes="ghost" Foreground="#0B6FA4" Content="Leer el aviso de SINAGUA" Command="{Binding OpenPlataformaCommand}" />
-                </StackPanel>
-            </StackPanel>
-
-            <StackPanel Spacing="4" Margin="0,8,0,0" IsVisible="{Binding NeedsAcuerdo}">
-                <CheckBox IsChecked="{Binding AcceptsAcuerdo}">
-                    <TextBlock TextWrapping="Wrap" Text="{Binding AcuerdoText}" />
-                </CheckBox>
-                <Button Classes="ghost" Foreground="#0B6FA4" Content="Leer el acuerdo completo" Command="{Binding OpenAcuerdoCommand}" Margin="28,0,0,0" />
-            </StackPanel>
-
-            <Border Classes="securityalert" Margin="0,8,0,0"
-                    IsVisible="{Binding ErrorMessage, Converter={x:Static ObjectConverters.IsNotNull}}">
-                <TextBlock Text="{Binding ErrorMessage}" TextWrapping="Wrap" />
-            </Border>
-
-            <Button Classes="primary" Command="{Binding AcceptCommand}" IsDefault="True" HorizontalAlignment="Stretch" Margin="0,12,0,0">
-                <TextBlock Text="Aceptar y continuar" HorizontalAlignment="Center" />
-            </Button>
-            <Button Classes="ghost" Content="Ahora no, cerrar sesión" Command="{Binding ExitCommand}" HorizontalAlignment="Center" />
         </StackPanel>
     </ScrollViewer>
 </UserControl>
