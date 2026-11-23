@@ -135,18 +135,42 @@
 
             <!-- Cada pantalla maneja su propio desplazamiento (las tablas tienen el suyo y el botón "+" queda fijo). -->
             <!-- Paso 1 de la guía (obligatorio): decir cómo se cobra -->
-            <Border Grid.Row="1" IsVisible="{Binding Guide.IsSetup}" Background="{DynamicResource AccentSoft}"
-                    BorderBrush="{DynamicResource Accent}" BorderThickness="0,0,0,1" Padding="28,14">
-                <Grid ColumnDefinitions="Auto,*">
-                    <Border Width="34" Height="34" CornerRadius="17" Background="{DynamicResource Accent}" VerticalAlignment="Top">
-                        <TextBlock Text="1" FontWeight="Bold" Foreground="{DynamicResource OnAccent}" HorizontalAlignment="Center" VerticalAlignment="Center" />
-                    </Border>
-                    <StackPanel Grid.Column="1" Margin="14,0,0,0" Spacing="2">
-                        <TextBlock Text="Bienvenido. Antes de empezar, diga cómo se cobra en su comunidad" FontWeight="SemiBold" FontSize="15" TextWrapping="Wrap" />
-                        <TextBlock Classes="muted" TextWrapping="Wrap"
-                                   Text="Ponga la cuota de cada paquete y los días de pago, y pulse Guardar. Esto es obligatorio y queda guardado aquí, en Cómo se cobra. Después se abre el resto del menú y la guía le enseña cada herramienta." />
-                    </StackPanel>
-                </Grid>
+            <Border Grid.Row="1" IsVisible="{Binding Guide.IsSetup}" Background="{DynamicResource AppBg}" Padding="28,20,28,0">
+                <Border Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Line}" BorderThickness="1"
+                        CornerRadius="14" Padding="22,18" BoxShadow="0 6 18 -12 #400F1C2E">
+                    <Grid ColumnDefinitions="Auto,18,*,24,Auto">
+                        <Border Width="46" Height="46" CornerRadius="12" Background="{DynamicResource AccentSoft}" VerticalAlignment="Top">
+                            <PathIcon Data="{StaticResource IconCalendar}" Width="22" Height="22" Foreground="{DynamicResource AccentText}" />
+                        </Border>
+                        <StackPanel Grid.Column="2" Spacing="4" VerticalAlignment="Center">
+                            <TextBlock Text="BIENVENIDO" FontSize="11" FontWeight="SemiBold" LetterSpacing="1.4" Foreground="{DynamicResource AccentText}" />
+                            <TextBlock Text="Antes de empezar, diga cómo se cobra en su comunidad" FontWeight="SemiBold" FontSize="17" TextWrapping="Wrap" LetterSpacing="-0.2" />
+                            <TextBlock Classes="muted" TextWrapping="Wrap" LineHeight="20" MaxWidth="720" HorizontalAlignment="Left"
+                                       Text="Ponga la cuota de cada paquete y los días de pago, y pulse Guardar. Esto es obligatorio y queda guardado aquí, en Cómo se cobra. Después se abre el resto del menú y la guía le enseña cada herramienta." />
+                        </StackPanel>
+                        <!-- Avance de la guía -->
+                        <StackPanel Grid.Column="4" Spacing="10" VerticalAlignment="Center" MinWidth="190">
+                            <StackPanel Orientation="Horizontal" Spacing="10">
+                                <Border Width="22" Height="22" CornerRadius="11" Background="{DynamicResource Accent}">
+                                    <TextBlock Text="1" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource OnAccent}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                </Border>
+                                <TextBlock Text="Cómo se cobra" FontWeight="SemiBold" VerticalAlignment="Center" />
+                            </StackPanel>
+                            <StackPanel Orientation="Horizontal" Spacing="10">
+                                <Border Width="22" Height="22" CornerRadius="11" BorderBrush="{DynamicResource Line}" BorderThickness="1.5">
+                                    <TextBlock Text="2" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource TextMuted}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                </Border>
+                                <TextBlock Classes="muted" Text="Recorrido por el menú" VerticalAlignment="Center" />
+                            </StackPanel>
+                            <StackPanel Orientation="Horizontal" Spacing="10">
+                                <Border Width="22" Height="22" CornerRadius="11" BorderBrush="{DynamicResource Line}" BorderThickness="1.5">
+                                    <TextBlock Text="3" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource TextMuted}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                </Border>
+                                <TextBlock Classes="muted" Text="Listo para cobrar" VerticalAlignment="Center" />
+                            </StackPanel>
+                        </StackPanel>
+                    </Grid>
+                </Border>
             </Border>
 
             <ContentControl Grid.Row="2" Content="{Binding CurrentContent}" ClipToBounds="True" ZIndex="1" />
