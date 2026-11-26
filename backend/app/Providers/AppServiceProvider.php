@@ -33,6 +33,7 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
+use Illuminate\Support\Str;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -111,10 +112,19 @@ class AppServiceProvider extends ServiceProvider
         // PIN de seguridad, PIN de activación y códigos: además del bloqueo por intentos de cada uno.
         // App móvil: freno general por IP. El bloqueo tras 5 PIN incorrectos de un mismo correo
         // está en App\FamiliaApp\AppLoginLock; este límite es más alto para que se vea ese aviso.
-        RateLimiter::for('familia-pin', fn (Request $request) => [
-            Limit::perMinute(10)->by('familia-pin:m:'.$request->ip()),
-            Limit::perHour(20)->by('familia-pin:h:'.$request->ip()),
-        ]);
+        // Se cuenta por correo + IP: varias familias que entran desde el mismo Wi-Fi (una
+        // comunidad con un solo internet, una exposición) no se bloquean entre sí. El tope por IP
+        // sola queda alto (30 por minuto, 300 por hora), solo contra alguien que pruebe muchos correos.
+        RateLimiter::for('familia-pin', function (Request $request) {
+            $correo = Str::lower(trim((string) $request->input('email')));
+
+            return [
+                Limit::perMinute(10)->by('familia-pin:m:'.$request->ip().'|'.$correo),
+                Limit::perHour(20)->by('familia-pin:h:'.$request->ip().'|'.$correo),
+                Limit::perMinute(30)->by('familia-pin:ip:m:'.$request->ip()),
+                Limit::perHour(300)->by('familia-pin:ip:h:'.$request->ip()),
+            ];
+        });
         // Reportes desde la app: que nadie llene la bandeja del comité.
         RateLimiter::for('app-reportes', fn (Request $request) => Limit::perHour(10)->by('app-reportes:'.$request->bearerToken()));
         // Chat de los reportes: conversación normal, pero sin inundar.

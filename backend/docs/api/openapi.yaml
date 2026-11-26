@@ -204,6 +204,52 @@ paths:
               example: { error: { code: account_locked, message: Demasiados intentos fallidos. Intente de nuevo en 15 min., details: { retry_after_seconds: 900 } } }
         '429': { $ref: '#/components/responses/TooManyRequests' }
 
+  /perfil:
+    get:
+      tags: [Autenticación]
+      summary: Mi perfil
+      description: Datos de la cuenta que inició sesión, para la pantalla «Mi perfil».
+      operationId: getPerfil
+      responses:
+        '200':
+          description: Datos de la cuenta.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      name: { type: string }
+                      given_names: { type: [string, 'null'] }
+                      paternal_surname: { type: [string, 'null'] }
+                      maternal_surname: { type: [string, 'null'] }
+                      email: { type: string, format: email }
+                      phone: { type: [string, 'null'] }
+                      address: { type: [string, 'null'] }
+                      role: { type: string }
+                      community: { type: [string, 'null'] }
+                      activated_at: { type: [string, 'null'], format: date-time }
+                      last_login_at: { type: [string, 'null'], format: date-time }
+                      tiene_foto: { type: boolean }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /perfil/foto:
+    get:
+      tags: [Autenticación]
+      summary: Foto de mi cuenta
+      operationId: getPerfilFoto
+      responses:
+        '200':
+          description: La imagen.
+          content:
+            image/jpeg: { schema: { type: string, format: binary } }
+            image/png: { schema: { type: string, format: binary } }
+            image/webp: { schema: { type: string, format: binary } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
   /auth/me:
     get:
       tags: [Autenticación]
@@ -818,6 +864,20 @@ paths:
         '422': { $ref: '#/components/responses/ValidationError' }
 
   /ajustes/foto:
+    get:
+      tags: [Ajustes]
+      summary: Ver la foto de portada de la comunidad
+      description: Devuelve la imagen tal cual (JPG, PNG o WebP) para mostrarla en el escritorio.
+      operationId: getFotoComunidad
+      responses:
+        '200':
+          description: La imagen.
+          content:
+            image/jpeg: { schema: { type: string, format: binary } }
+            image/png: { schema: { type: string, format: binary } }
+            image/webp: { schema: { type: string, format: binary } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
     post:
       tags: [Ajustes]
       summary: Subir la foto de portada de la página web (administrador)

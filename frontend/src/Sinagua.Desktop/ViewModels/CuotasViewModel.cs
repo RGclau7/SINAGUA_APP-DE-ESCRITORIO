@@ -44,7 +44,7 @@ public partial class CuotasViewModel : ViewModelBase
         Periodos = new PeriodosViewModel(this, cuotas, voider, session, connection);
         Multas = new MultasViewModel(this, cuotas, voider, padron, session, connection);
         Cuotas = new CuotasListViewModel(this, cuotas, session, connection);
-        sync.Completed += (_, _) => Dispatcher.UIThread.Post(() => _ = RefreshAsync());
+        ReloadOnSync(sync, RefreshAsync);
         _ = RefreshAsync();
     }
 

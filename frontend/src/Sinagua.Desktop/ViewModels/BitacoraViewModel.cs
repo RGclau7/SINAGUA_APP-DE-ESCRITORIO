@@ -111,7 +111,7 @@ public partial class BitacoraViewModel : ViewModelBase
         _userFilter = AllUsers;
         _categoryFilter = AllCategories;
         Categories = [AllCategories, .. AuditQuery.Categories.Select(c => new CategoryOption(c.Key, c.Value))];
-        sync.Completed += (_, _) => Dispatcher.UIThread.Post(() => _ = RefreshAsync());
+        ReloadOnSync(sync, RefreshAsync);
         _ = RefreshAsync();
     }
 

@@ -207,6 +207,18 @@ public partial class ShellViewModel : ViewModelBase
         return page;
     }
 
+    /// <summary>Al cerrar la sesión se cierran también sus pantallas (dejan de recargarse solas).</summary>
+    protected override void Dispose(bool disposing)
+    {
+        foreach (var page in _pageCache.Values)
+        {
+            page?.Dispose();
+        }
+
+        _pageCache.Clear();
+        Guide.Dispose();
+    }
+
     /// <summary>Pantalla del módulo elegido; los que aún no existen muestran su descripción.</summary>
     public ViewModelBase CurrentContent
     {

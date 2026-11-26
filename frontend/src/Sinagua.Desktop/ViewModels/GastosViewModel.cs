@@ -186,7 +186,7 @@ public partial class GastosViewModel : ViewModelBase
         _session = session;
         _connection = connection;
         _api = api;
-        sync.Completed += (_, _) => Dispatcher.UIThread.Post(() => _ = RefreshAsync());
+        ReloadOnSync(sync, RefreshAsync);
         _ = RefreshAsync();
     }
 

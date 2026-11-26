@@ -180,8 +180,9 @@ class FamiliaAppTest extends TestCase
     {
         [, $pin] = $this->registerFamily();
 
-        // Diez correos distintos desde la misma IP: el freno general por IP también actúa.
-        for ($i = 0; $i < 10; $i++) {
+        // Treinta correos distintos en un minuto desde la misma IP: el freno general por IP actúa.
+        // (Es alto a propósito: varias familias pueden entrar desde el mismo Wi-Fi.)
+        for ($i = 0; $i < 30; $i++) {
             $this->enter($this->wrongPin($pin), "otro{$i}@correo.mx")->assertStatus(401);
         }
         $this->enter($pin)

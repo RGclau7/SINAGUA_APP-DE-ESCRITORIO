@@ -34,7 +34,7 @@ public partial class PadronViewModel : ViewModelBase
         Familias = new FamiliasViewModel(this, padron, session, connection);
         Habitantes = new HabitantesViewModel(this, padron, session, connection);
         Viviendas = new ViviendasViewModel(this, padron, session, connection);
-        sync.Completed += (_, _) => Dispatcher.UIThread.Post(() => _ = RefreshAsync());
+        ReloadOnSync(sync, RefreshAsync);
         _ = RefreshAsync();
     }
 

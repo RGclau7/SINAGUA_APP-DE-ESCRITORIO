@@ -529,11 +529,14 @@ cd ~/Desktop/SINAGUA_ESCRITORIO/frontend
 docker run --rm -v "$PWD":/src -w /src mcr.microsoft.com/dotnet/sdk:8.0 sh -c \
   'dotnet publish src/Sinagua.Desktop -c Release -r osx-arm64 --self-contained -o dist/mac/SINAGUA.app/Contents/MacOS && \
    dotnet publish src/Sinagua.Desktop -c Release -r win-x64 --self-contained -o dist/windows/SINAGUA'
+mkdir -p dist/mac/SINAGUA.app/Contents/Resources
+cp packaging/mac/Info.plist dist/mac/SINAGUA.app/Contents/Info.plist
+cp packaging/mac/SINAGUA.icns dist/mac/SINAGUA.app/Contents/Resources/SINAGUA.icns
 codesign --force --deep -s - dist/mac/SINAGUA.app
 ```
 
-(La primera vez también hay que crear `dist/mac/SINAGUA.app/Contents/Info.plist`; si falta,
-pídeme que lo genere.)
+`packaging/mac` trae el `Info.plist` y el ícono de SINAGUA (la gota con agua). Si el Dock sigue
+mostrando el ícono viejo, cierra la app y vuelve a abrirla (o reinicia el Dock con `killall Dock`).
 
 **Ver lo que quedó en la bitácora** del servidor:
 

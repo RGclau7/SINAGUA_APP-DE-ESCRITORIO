@@ -33,6 +33,8 @@ class ReportesService
 {
     public const MAX_FOTO_KB = 8 * 1024;
 
+    public const MAX_HISTORIAL = 500;
+
     public const MAX_MENSAJE = 2000;
 
     public function __construct(private readonly TiempoReal $tiempoReal) {}
@@ -124,11 +126,15 @@ class ReportesService
         return $reporte;
     }
 
-    /** Conversación del reporte, del mensaje más viejo al más nuevo. */
+    /**
+     * Conversación del reporte, del mensaje más viejo al más nuevo. Si es muy larga, llegan los
+     * últimos MAX_HISTORIAL (antes llegaban los primeros y los nuevos ya no se veían).
+     */
     public function mensajes(Reporte $reporte): array
     {
         return ReporteMensaje::with(['user', 'reporte.familia'])->where('reporte_id', $reporte->id)
-            ->orderBy('created_at')->orderBy('id')->limit(500)->get()
+            ->orderByDesc('created_at')->orderByDesc('id')->limit(self::MAX_HISTORIAL)->get()
+            ->reverse()->values()
             ->map(fn (ReporteMensaje $m) => self::presentMensaje($m))->all();
     }
 

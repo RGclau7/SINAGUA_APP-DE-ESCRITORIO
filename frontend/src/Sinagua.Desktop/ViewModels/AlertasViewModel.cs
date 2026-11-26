@@ -54,7 +54,7 @@ public partial class AlertasViewModel : ViewModelBase
         _alertas = alertas;
         _session = session;
         _go = go;
-        sync.Completed += (_, _) => Dispatcher.UIThread.Post(() => _ = RefreshAsync());
+        ReloadOnSync(sync, RefreshAsync);
         _ = RefreshAsync();
     }
 

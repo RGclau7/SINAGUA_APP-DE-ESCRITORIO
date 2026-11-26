@@ -43,7 +43,7 @@ public partial class ReportesViewModel : ViewModelBase
         _session = session;
         _time = time ?? TimeProvider.System;
         EsteMes();
-        sync.Completed += (_, _) => Dispatcher.UIThread.Post(() => _ = RefreshAsync());
+        ReloadOnSync(sync, RefreshAsync);
     }
 
     public static ReporteOpcion[] Opciones { get; } =

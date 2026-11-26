@@ -92,7 +92,7 @@ public partial class GuideViewModel : ViewModelBase
         if (sync is not null)
         {
             // Primera vez en el equipo: los ajustes llegan con la primera sincronización.
-            sync.Completed += (_, _) => Dispatcher.UIThread.Post(() => _ = CheckSetupAsync());
+            ReloadOnSync(sync, CheckSetupAsync);
         }
     }
 

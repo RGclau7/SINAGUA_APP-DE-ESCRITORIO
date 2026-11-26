@@ -21,15 +21,22 @@ public partial class GastosView : UserControl
             return;
         }
 
-        var files = await storage.OpenFilePickerAsync(new FilePickerOpenOptions
+        try
         {
-            Title = "Comprobante del gasto",
-            AllowMultiple = false,
-            FileTypeFilter = [new FilePickerFileType("Foto o PDF") { Patterns = ["*.jpg", "*.jpeg", "*.png", "*.pdf"] }],
-        });
-        if (files.Count > 0 && files[0].TryGetLocalPath() is { } path)
+            var files = await storage.OpenFilePickerAsync(new FilePickerOpenOptions
+            {
+                Title = "Comprobante del gasto",
+                AllowMultiple = false,
+                FileTypeFilter = [new FilePickerFileType("Foto o PDF") { Patterns = ["*.jpg", "*.jpeg", "*.png", "*.pdf"] }],
+            });
+            if (files.Count > 0 && files[0].TryGetLocalPath() is { } path)
+            {
+                await vm.UseComprobanteAsync(path);
+            }
+        }
+        catch (Exception ex)
         {
-            await vm.UseComprobanteAsync(path);
+            vm.Message = $"No se pudo usar ese archivo: {ex.Message}";
         }
     }
 }

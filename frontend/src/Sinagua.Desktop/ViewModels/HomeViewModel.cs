@@ -60,7 +60,7 @@ public partial class HomeViewModel : ViewModelBase
         _session = session;
         _today = today ?? (() => DateTime.Today);
         CanSeeMoney = session.Panel == Panels.Admin && gastos is not null;
-        sync.Completed += (_, _) => Dispatcher.UIThread.Post(() => _ = RefreshAsync());
+        ReloadOnSync(sync, RefreshAsync);
         _ = RefreshAsync();
     }
 

@@ -52,6 +52,11 @@ return Application::configure(basePath: dirname(__DIR__))
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
+        // Avisos normales para la persona (PIN equivocado, falta un dato…) no son fallas del
+        // sistema: no se anotan en el registro. Solo los 5xx (por ejemplo, no se pudo guardar
+        // una foto) siguen quedando para revisarlos.
+        $exceptions->dontReportWhen(fn (Throwable $e) => $e instanceof ApiException && $e->status < 500);
+
         // Toda respuesta de error bajo /api tiene la forma { "error": { code, message, details? } }.
         $exceptions->render(function (Throwable $e, Request $request) {
             if (! $request->is('api/*') && ! $request->expectsJson()) {

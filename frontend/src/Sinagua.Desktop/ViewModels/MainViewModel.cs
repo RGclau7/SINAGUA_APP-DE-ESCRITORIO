@@ -40,6 +40,16 @@ public partial class MainViewModel : ViewModelBase
     [ObservableProperty]
     private ViewModelBase _currentPage;
 
+    // La pantalla que se deja (por ejemplo, todo el menú al cerrar sesión) se cierra para que
+    // no siga trabajando en segundo plano con la sesión anterior.
+    partial void OnCurrentPageChanged(ViewModelBase? oldValue, ViewModelBase newValue)
+    {
+        if (!ReferenceEquals(oldValue, newValue))
+        {
+            oldValue?.Dispose();
+        }
+    }
+
     public MainViewModel(ConnectionStatusViewModel connection, AuthService auth, UserDirectory users, SyncService sync,
         ThemeViewModel theme, PreferencesStore preferences, ISinaguaApi api, AuditQuery audit, PadronDirectory padron,
         CuotasDirectory cuotas, MovementVoider voider, CobranzaDirectory cobranza,

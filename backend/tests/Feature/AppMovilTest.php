@@ -7,7 +7,9 @@ use App\Mail\NuevoReporteMail;
 use App\Mail\StaffPinMail;
 use App\Models\AuditLog;
 use App\Models\Community;
+use App\FamiliaApp\ReportesService;
 use App\Models\Reporte;
+use App\Models\ReporteMensaje;
 use App\Models\Roles;
 use App\Models\User;
 use Database\Seeders\RoleSeeder;
@@ -16,8 +18,10 @@ use Illuminate\Http\Client\Request as HttpRequest;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Tests\TestCase;
 
 /**
@@ -332,6 +336,55 @@ class AppMovilTest extends TestCase
         $id = $this->report($ana);
         $this->withToken($ana)->postJson("/api/v1/app/reportes/{$id}/mensajes", ['texto' => 'Hola'])->assertCreated();
         $this->withToken($ana)->getJson("/api/v1/app/reportes/{$id}/mensajes")->assertJsonCount(1, 'data');
+    }
+
+    public function test_long_conversation_shows_the_latest_messages(): void
+    {
+        $ana = $this->enter($this->ana['email'], $this->ana['pin']);
+        $id = $this->report($ana);
+        $reporte = Reporte::findOrFail($id);
+        $viejos = [];
+        for ($i = 1; $i <= ReportesService::MAX_HISTORIAL + 5; $i++) {
+            $viejos[] = [
+                'id' => (string) Str::uuid7(now()->subDay()->addSeconds($i)),
+                'community_id' => $reporte->community_id,
+                'reporte_id' => $id,
+                'autor' => ReporteMensaje::FAMILIA,
+                'texto' => "viejo {$i}",
+                'created_at' => now()->subDay()->addSeconds($i),
+            ];
+        }
+        foreach (array_chunk($viejos, 100) as $parte) {
+            ReporteMensaje::insert($parte);
+        }
+
+        $this->withToken($ana)->postJson("/api/v1/app/reportes/{$id}/mensajes", ['texto' => 'El más nuevo'])->assertCreated();
+
+        $mensajes = $this->withToken($ana)->getJson("/api/v1/app/reportes/{$id}/mensajes")->assertOk()->json('data');
+        $this->assertCount(ReportesService::MAX_HISTORIAL, $mensajes);
+        $this->assertSame('El más nuevo', end($mensajes)['texto']);
+        $this->assertSame('viejo 7', $mensajes[0]['texto']);
+    }
+
+    public function test_families_on_the_same_wifi_do_not_block_each_other(): void
+    {
+        Cache::flush();
+        // Muchas entradas de la misma familia sí se frenan…
+        for ($i = 0; $i < 10; $i++) {
+            $this->postJson('/api/v1/app/pedir-pin', ['email' => $this->ana['email']])->assertOk();
+        }
+        $this->postJson('/api/v1/app/pedir-pin', ['email' => $this->ana['email']])->assertStatus(429);
+        // …pero otra familia desde la misma red entra sin problema.
+        $this->postJson('/api/v1/app/entrar', ['email' => $this->beto['email'], 'pin' => $this->beto['pin']])->assertOk();
+    }
+
+    public function test_wrong_pin_is_not_written_to_the_error_log(): void
+    {
+        Log::spy();
+
+        $this->postJson('/api/v1/app/entrar', ['email' => $this->ana['email'], 'pin' => '000000'])->assertUnauthorized();
+
+        Log::shouldNotHaveReceived('error');
     }
 
     public function test_family_that_lost_its_pin_gets_a_new_one_by_email(): void

@@ -4,6 +4,8 @@
     <TargetFramework>net8.0</TargetFramework>
     <Nullable>enable</Nullable>
     <ApplicationManifest>app.manifest</ApplicationManifest>
+    <!-- Ícono del .exe en Windows (en la Mac va en SINAGUA.app, ver frontend/packaging/mac). -->
+    <ApplicationIcon>Assets\sinagua.ico</ApplicationIcon>
     <AssemblyName>SINAGUA</AssemblyName>
     <RootNamespace>Sinagua.Desktop</RootNamespace>
     <!-- Avalonia 12 requiere un compilador más nuevo que el SDK de .NET 8; se usa la línea 11.3. -->

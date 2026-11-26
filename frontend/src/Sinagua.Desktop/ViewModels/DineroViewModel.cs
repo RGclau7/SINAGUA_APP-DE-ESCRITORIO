@@ -24,6 +24,8 @@ public partial class DineroViewModel : ViewModelBase
         Salidas = salidas;
         entradas.Owner = this;
         salidas.Owner = this;
+        OnDispose(entradas.Dispose);
+        OnDispose(salidas.Dispose);
     }
 
     public IngresosViewModel Entradas { get; }

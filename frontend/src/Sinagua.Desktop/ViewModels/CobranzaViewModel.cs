@@ -33,7 +33,7 @@ public partial class CobranzaViewModel : ViewModelBase
     {
         Cobrar = new CobrarViewModel(this, cobranza, session, connection, ajustes);
         Recibos = new RecibosViewModel(this, cobranza, voider, session, connection);
-        sync.Completed += (_, _) => Dispatcher.UIThread.Post(() => _ = RefreshAsync());
+        ReloadOnSync(sync, RefreshAsync);
         _ = RefreshAsync();
     }
 
