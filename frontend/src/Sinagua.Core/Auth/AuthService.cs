@@ -171,10 +171,25 @@ public sealed class AuthService : IDisposable
     /// <summary>Lo llama la interfaz con cada tecla o movimiento del ratón.</summary>
     public void TouchActivity() => _lastActivity = _time.GetUtcNow();
 
-    /// <summary>Cierra la sesión si lleva más del tiempo de inactividad sin uso. Devuelve true si la cerró.</summary>
+    /// <summary>
+    /// Cierra la sesión si lleva más del tiempo de inactividad sin uso. Devuelve true si la cerró.
+    /// Sin internet nunca se cierra: en campo no habría forma segura de volver a validar la cuenta
+    /// y se cortaría el trabajo; el tiempo vuelve a contar desde que regresa la conexión.
+    /// </summary>
     public async Task<bool> CheckIdleAsync()
     {
-        if (Current is null || _time.GetUtcNow() - _lastActivity < Options.IdleTimeout)
+        if (Current is null)
+        {
+            return false;
+        }
+
+        if (!_connectivity.IsOnline)
+        {
+            _lastActivity = _time.GetUtcNow();
+            return false;
+        }
+
+        if (_time.GetUtcNow() - _lastActivity < Options.IdleTimeout)
         {
             return false;
         }
@@ -400,7 +415,9 @@ public sealed class AuthService : IDisposable
                 End(SessionEndReason.Expired);
                 break;
             default:
-                End(SessionEndReason.Expired);
+                // Errores del servidor, límites de intentos, servidor despertando…: no se cierra
+                // la sesión; se sigue trabajando sin conexión y se reintenta después.
+                _logger.LogWarning("El servidor rechazó la sesión con {Code}; se sigue sin conexión.", code);
                 break;
         }
     }

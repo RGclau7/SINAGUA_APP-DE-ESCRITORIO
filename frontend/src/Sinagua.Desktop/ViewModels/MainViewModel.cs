@@ -163,7 +163,7 @@ public partial class MainViewModel : ViewModelBase
 
     private static string? Notice(SessionEndReason reason) => reason switch
     {
-        SessionEndReason.Idle => "La sesión se cerró tras 30 minutos sin actividad.",
+        SessionEndReason.Idle => "La sesión se cerró tras 30 minutos sin actividad con internet.",
         SessionEndReason.Deactivated => "Su cuenta fue desactivada. Consulte al administrador.",
         SessionEndReason.CommunityInactive => "Tu comunidad está desactivada por ahora. Habla con el superadministrador para volver a activarla.",
         SessionEndReason.Expired => "La sesión expiró; vuelva a iniciar sesión.",

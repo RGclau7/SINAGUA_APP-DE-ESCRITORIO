@@ -123,6 +123,7 @@ public sealed class AuthServiceTests : IDisposable
     public async Task Session_closes_after_30_minutes_without_activity()
     {
         await _auth.LoginAsync(Email, Password);
+        await _connectivity.CheckNowAsync(); // con internet
 
         _time.Advance(TimeSpan.FromMinutes(20));
         _auth.TouchActivity();
@@ -134,6 +135,37 @@ public sealed class AuthServiceTests : IDisposable
         Assert.Null(_auth.Current);
         Assert.Equal([SessionEndReason.Idle], _ended);
         Assert.Equal(1, _api.Logouts);
+    }
+
+    [Fact]
+    public async Task Without_internet_the_session_never_closes_for_inactivity()
+    {
+        await _auth.LoginAsync(Email, Password);
+        _api.Offline = true;
+        await _connectivity.CheckNowAsync();
+
+        _time.Advance(TimeSpan.FromHours(5));
+        Assert.False(await _auth.CheckIdleAsync());
+        Assert.NotNull(_auth.Current);
+        Assert.Empty(_ended);
+
+        // Al volver la conexión, los 30 minutos empiezan a contar desde ese momento.
+        _api.Offline = false;
+        await _connectivity.CheckNowAsync();
+        _time.Advance(TimeSpan.FromMinutes(20));
+        Assert.False(await _auth.CheckIdleAsync());
+        Assert.NotNull(_auth.Current);
+    }
+
+    [Fact]
+    public async Task Server_errors_do_not_close_the_session()
+    {
+        await _auth.LoginAsync(Email, Password);
+        _tokens.Token = null;
+        _api.LoginError = "server_error";
+        await _auth.ReauthenticateAsync();
+        Assert.NotNull(_auth.Current);
+        Assert.Empty(_ended);
     }
 
     [Fact]

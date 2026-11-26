@@ -179,7 +179,9 @@ Habitante y público no tienen permisos en el escritorio; el superadministrador 
 - La contraseña se conserva solo en memoria mientras dure la sesión, para pedir un token nuevo
   al volver la red o cuando expira. Si la API responde que el usuario fue desactivado, se cierra
   la sesión y se borra su credencial local.
-- Cierre de sesión automático tras 30 minutos sin teclado ni ratón.
+- Cierre de sesión automático tras 30 minutos sin teclado ni ratón, solo con internet: sin conexión la
+  sesión nunca se cierra sola (el tiempo vuelve a contar al reconectar). Errores del servidor o límites
+  de intentos tampoco cierran la sesión; solo desactivación, contraseña cambiada u otra comunidad.
 
 ## Varias comunidades
 
