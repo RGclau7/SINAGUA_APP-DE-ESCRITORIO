@@ -7,8 +7,11 @@
 
     <!--
       "Cómo se cobra": a la izquierda las preguntas en secciones y los paquetes de casa como
-      tarjetas; a la derecha, siempre a la vista, el resumen "Así quedará" con el botón Guardar.
+      tarjetas; a la derecha, siempre a la vista, el resumen y los botones. Todo se ve guardado
+      (solo lectura); con «Editar» se cambia lo que haga falta y «Revisar y guardar todo» muestra
+      qué cambió antes de guardarlo, todo junto.
     -->
+    <Panel>
     <Grid ColumnDefinitions="*,336">
         <ScrollViewer>
             <StackPanel Margin="28,24,8,24" Spacing="16">
@@ -18,7 +21,7 @@
                         <TextBlock Classes="h2" Text="Empiece aquí: todavía no se ha configurado cómo se cobra" FontSize="16" TextWrapping="Wrap" />
                         <TextBlock TextWrapping="Wrap" Text="1. Abajo, en Paquetes de casa, ponga cuánto paga al mes cada paquete." />
                         <TextBlock TextWrapping="Wrap" Text="2. Marque los días del mes en que se recibe el pago y, si hay, la multa y los pagos adelantados." />
-                        <TextBlock TextWrapping="Wrap" Text="3. Revise «Así quedará» a la derecha y pulse Guardar cómo se cobra (también guarda los paquetes)." />
+                        <TextBlock TextWrapping="Wrap" Text="3. Revise «Así quedará» a la derecha y pulse Revisar y guardar todo." />
                         <TextBlock Classes="muted small" TextWrapping="Wrap" Text="Si falta algo, la app le dirá qué es antes de guardar." />
                     </StackPanel>
                 </Border>
@@ -130,8 +133,8 @@
                             </StackPanel>
                         </Grid>
                         <StackPanel Spacing="6" Width="240" HorizontalAlignment="Left">
-                            <TextBlock Classes="label" Text="Tope sin autorización" />
-                            <TextBox Name="FormTope" Text="{Binding FormTope}" Watermark="Vacío = sin tope" IsEnabled="{Binding CanEdit}">
+                            <TextBlock Classes="label" Text="Límite autorizado para cobradores" />
+                            <TextBox Name="FormTope" Text="{Binding FormTope}" Watermark="Vacío = sin límite" IsEnabled="{Binding CanEdit}">
                                 <TextBox.InnerLeftContent>
                                     <TextBlock Text="$" Classes="muted" VerticalAlignment="Center" Margin="10,0,0,0" />
                                 </TextBox.InnerLeftContent>
@@ -158,9 +161,6 @@
                                         <PathIcon Data="{StaticResource IconPlus}" Width="13" Height="13" />
                                         <TextBlock Text="Agregar paquete" />
                                     </StackPanel>
-                                </Button>
-                                <Button Classes="primary" Command="{Binding SavePaquetesCommand}" Padding="18,8">
-                                    <TextBlock Text="Guardar paquetes" FontWeight="SemiBold" />
                                 </Button>
                             </StackPanel>
                         </Grid>
@@ -221,17 +221,41 @@
         <!-- Resumen y guardar: no se desplaza con las preguntas -->
         <ScrollViewer Grid.Column="1">
             <StackPanel Margin="8,24,28,24" Spacing="16">
+                <!-- Guardado / editando -->
+                <Border Classes="card" IsVisible="{Binding IsAdmin}">
+                    <StackPanel Spacing="10">
+                        <StackPanel Spacing="10" IsVisible="{Binding ShowEditButton}">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <PathIcon Data="{StaticResource IconShieldCheck}" Width="15" Height="15" Classes="muted" />
+                                <TextBlock Classes="muted small" Text="Solo lectura" VerticalAlignment="Center" />
+                            </StackPanel>
+                            <TextBlock Text="{Binding SavedLabel}" TextWrapping="Wrap" />
+                            <Button Name="EditButton" Classes="primary" Command="{Binding EditCommand}" HorizontalAlignment="Stretch"
+                                    HorizontalContentAlignment="Center" Padding="0,10">
+                                <TextBlock Text="Editar" FontWeight="SemiBold" />
+                            </Button>
+                        </StackPanel>
+                        <StackPanel Spacing="10" IsVisible="{Binding IsEditing}">
+                            <TextBlock Classes="muted small" TextWrapping="Wrap" Text="Está editando. Nada se guarda hasta que revise y confirme los cambios." />
+                            <Border IsVisible="{Binding HasMessage}" Classes="okbox errorbox">
+                                <TextBlock Text="{Binding Message}" TextWrapping="Wrap" />
+                            </Border>
+                            <Button Name="ReviewButton" Classes="primary" Command="{Binding ReviewCommand}" HorizontalAlignment="Stretch"
+                                    HorizontalContentAlignment="Center" Padding="0,10">
+                                <TextBlock Text="Revisar y guardar todo" FontWeight="SemiBold" />
+                            </Button>
+                            <Button Classes="outline" Command="{Binding CancelEditCommand}" HorizontalAlignment="Stretch"
+                                    HorizontalContentAlignment="Center" Padding="0,10" IsVisible="{Binding !NeedsSetup}">
+                                <TextBlock Text="Cancelar" />
+                            </Button>
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
+
                 <Border Classes="card summary">
                     <StackPanel Spacing="12">
-                        <TextBlock Classes="label" Text="ASÍ QUEDARÁ" />
+                        <TextBlock Classes="label" Text="{Binding PreviewTitle}" />
                         <TextBlock Text="{Binding Preview}" TextWrapping="Wrap" FontSize="15" LineHeight="22" />
-                        <Border IsVisible="{Binding HasMessage}" Classes="okbox errorbox">
-                            <TextBlock Text="{Binding Message}" TextWrapping="Wrap" />
-                        </Border>
-                        <Button Classes="primary" Command="{Binding SaveCommand}" IsVisible="{Binding CanEdit}" HorizontalAlignment="Stretch"
-                                HorizontalContentAlignment="Center" Padding="0,10">
-                            <TextBlock Text="Guardar cómo se cobra" FontWeight="SemiBold" />
-                        </Button>
                     </StackPanel>
                 </Border>
 
@@ -245,5 +269,44 @@
             </StackPanel>
         </ScrollViewer>
     </Grid>
+
+    <!-- ¿Guardar estos cambios? Qué cambia, cómo estaba y cómo quedará -->
+    <Border Classes="formalert-scrim" IsVisible="{Binding IsConfirming}">
+        <Border Classes="formalert" Width="540" HorizontalAlignment="Center" VerticalAlignment="Center">
+            <StackPanel Spacing="14">
+                <TextBlock Classes="h2" Text="¿Guardar estos cambios?" FontSize="17" />
+                <TextBlock Classes="muted small" TextWrapping="Wrap" Text="Revise lo que cambia antes de guardar. Se guarda todo junto y queda anotado en la Bitácora." />
+                <Border BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="10" Padding="14,8">
+                    <StackPanel Spacing="2">
+                        <Grid ColumnDefinitions="2*,1.4*,1.4*" Margin="0,4,0,6">
+                            <TextBlock Classes="label" Text="QUÉ CAMBIA" />
+                            <TextBlock Grid.Column="1" Classes="label" Text="CÓMO ESTABA" />
+                            <TextBlock Grid.Column="2" Classes="label" Text="CÓMO QUEDARÁ" />
+                        </Grid>
+                        <ScrollViewer MaxHeight="320">
+                            <ItemsControl ItemsSource="{Binding Cambios}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:CambioRow">
+                                        <Grid ColumnDefinitions="2*,1.4*,1.4*" Margin="0,7">
+                                            <TextBlock Text="{Binding What}" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,10,0" />
+                                            <TextBlock Grid.Column="1" Text="{Binding Before}" Classes="muted" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,10,0" />
+                                            <TextBlock Grid.Column="2" Text="{Binding After}" FontWeight="SemiBold" Foreground="{DynamicResource AccentText}" TextWrapping="Wrap" VerticalAlignment="Center" />
+                                        </Grid>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </ScrollViewer>
+                    </StackPanel>
+                </Border>
+                <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
+                    <Button Classes="outline" Content="Volver a editar" Command="{Binding BackToEditCommand}" />
+                    <Button Name="ConfirmButton" Classes="primary" Command="{Binding ConfirmSaveCommand}" Padding="18,8">
+                        <TextBlock Text="Sí, guardar cambios" FontWeight="SemiBold" />
+                    </Button>
+                </StackPanel>
+            </StackPanel>
+        </Border>
+    </Border>
+    </Panel>
 
 </UserControl>

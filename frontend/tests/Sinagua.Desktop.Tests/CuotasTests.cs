@@ -246,6 +246,13 @@ public class CuotasTests
         var a = vm.Ajustes;
         Assert.Equal("150", a.FormCuota);
         Assert.Equal(10, a.Days.Count(d => d.IsChecked));
+
+        // Se ve guardado: nada se puede escribir hasta pulsar Editar.
+        Assert.False(a.IsEditing);
+        Assert.False(a.CanEdit);
+        Assert.True(a.ShowEditButton);
+        a.EditCommand.Execute(null);
+        Assert.True(a.CanEdit);
         a.FormPeriodicidad = Sinagua.Desktop.ViewModels.AjustesViewModel.Periodicidades.Single(p => p.Meses == 2);
         a.NoDaysCommand.Execute(null);
         a.Days[4].IsChecked = true;   // 5
@@ -253,8 +260,14 @@ public class CuotasTests
         a.FueraNo = true;
         Assert.Equal("Se cobra cada 2 meses, los días 5 y 20 de cada mes. Fuera de esos días no se cobra. Si no paga a tiempo, multa de $50.00. Se pueden adelantar hasta 3 periodos.", a.Preview);
 
-        await a.SaveCommand.ExecuteAsync(null);
-        Assert.StartsWith("Listo: así se cobrará en la comunidad.", a.Notice);
+        await a.ReviewCommand.ExecuteAsync(null);
+        Assert.True(a.IsConfirming);
+        Assert.Contains(a.Cambios, c => c.What == "Días de pago" && c.Before == "Del 1 al 10" && c.After == "5, 20");
+        Assert.Contains(a.Cambios, c => c.What == "Cada cuándo" && c.After == "Cada 2 meses");
+        await a.ConfirmSaveCommand.ExecuteAsync(null);
+        Assert.StartsWith("Listo: todo quedó guardado.", a.Notice);
+        Assert.False(a.IsEditing);
+        Assert.False(a.IsConfirming);
         var saved = await new Sinagua.Core.Comunidad.AjustesDirectory(db).GetAsync();
         Assert.Equal([5, 20], saved.DiasPago);
         Assert.False(saved.CobroFueraDeDias);
@@ -295,7 +308,8 @@ public class CuotasTests
             Avalonia.Application.Current!.RequestedThemeVariant = Avalonia.Styling.ThemeVariant.Light;
         }
 
-        await a.SaveCommand.ExecuteAsync(null);
+        Assert.True(a.IsEditing);   // la primera vez se empieza editando
+        await a.ReviewCommand.ExecuteAsync(null);
         Assert.True(FormAlertViewModel.Current.IsOpen);
         Assert.Equal(["PayDays", a.Paquetes[0].CuotaField, a.Paquetes[1].CuotaField, a.Paquetes[2].CuotaField],
             FormAlertViewModel.Current.Issues.Select(i => i.Field));
@@ -305,11 +319,92 @@ public class CuotasTests
         a.Paquetes[0].Cuota = "150";
         a.Paquetes[1].Cuota = "250";
         a.Paquetes[2].Activo = false;
-        await a.SaveCommand.ExecuteAsync(null);
+        await a.ReviewCommand.ExecuteAsync(null);
+        Assert.True(a.IsConfirming);
+        await a.ConfirmSaveCommand.ExecuteAsync(null);
         Assert.Null(a.Message);
         Assert.False(a.NeedsSetup);
         var saved = await new Sinagua.Core.Comunidad.AjustesDirectory(db).GetAsync();
         Assert.Equal(10, saved.DiasPago.Count);
         Assert.Equal([15000L, 25000L], saved.Paquetes.Where(p => p.Activo).Select(p => p.CuotaCents!.Value));
+    }
+
+    [AvaloniaFact]
+    public async Task The_collector_limit_stays_saved_when_packages_change_at_the_same_time()
+    {
+        using var db = new TestDb();
+        await using (var ctx = db.CreateDbContext())
+        {
+            ctx.Ajustes.Add(new Sinagua.Core.Comunidad.LocalAjustes
+            {
+                Id = Admin.CommunityId!.Value, MultaCents = 5000, DiasPago = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10], TopeEgresoCents = 50000,
+                Paquetes = [new("p1", "Paquete 1", 1, 15000), new("p2", "Paquete 2", 2, 25000)],
+            });
+            await ctx.SaveChangesAsync();
+        }
+        var api = new FakeApi { Offline = true };
+        var connectivity = new ConnectivityMonitor(api);
+        var sync = new SyncService(db, api, []);
+        var connection = new ConnectionStatusViewModel(connectivity, sync, new SyncScheduler(sync, connectivity));
+        var vm = new CuotasViewModel(new CuotasDirectory(db), new MovementVoider(db), new PadronDirectory(db, new NoDebts()), Admin, connection, sync,
+            new Sinagua.Core.Comunidad.AjustesDirectory(db));
+        await vm.RefreshAsync();
+        var a = vm.Ajustes;
+        Assert.Equal("500", a.FormTope);
+        Snapshot(a, "como-se-cobra-guardado");
+
+        // Cancelar deja todo como estaba guardado.
+        a.EditCommand.Execute(null);
+        a.FormTope = "999";
+        await a.CancelEditCommand.ExecuteAsync(null);
+        Assert.Equal("500", a.FormTope);
+        Assert.False(a.IsEditing);
+
+        // Límite y paquete cambiados juntos: se guardan los dos y el límite no se borra.
+        a.EditCommand.Execute(null);
+        a.FormTope = "800";
+        a.Paquetes[1].Cuota = "280";
+        await vm.RefreshAsync();   // una sincronización a medias no borra lo que se está escribiendo
+        Assert.Equal("800", a.FormTope);
+        Snapshot(a, "como-se-cobra-editando");
+        await a.ReviewCommand.ExecuteAsync(null);
+        Snapshot(a, "como-se-cobra-confirmar");
+        Assert.Equal(2, a.Cambios.Count);
+        Assert.Contains(a.Cambios, c => c.What == "Límite autorizado para cobradores" && c.Before == "$500.00" && c.After == "$800.00");
+        Assert.Contains(a.Cambios, c => c.What == "Paquete 2 · cuota al mes");
+        await a.ConfirmSaveCommand.ExecuteAsync(null);
+
+        Assert.Null(a.Message);
+        Assert.Equal("800", a.FormTope);
+        var saved = await new Sinagua.Core.Comunidad.AjustesDirectory(db).GetAsync();
+        Assert.Equal(80000, saved.TopeEgresoCents);
+        Assert.Equal(28000, saved.Paquetes.Single(p => p.Id == "p2").CuotaCents);
+
+        // Sin cambios no se pide confirmar.
+        a.EditCommand.Execute(null);
+        await a.ReviewCommand.ExecuteAsync(null);
+        Assert.False(a.IsConfirming);
+        Assert.False(a.IsEditing);
+    }
+
+    /// <summary>Captura en claro y oscuro si se pide con SINAGUA_SNAPSHOTS.</summary>
+    private static void Snapshot(Sinagua.Desktop.ViewModels.AjustesViewModel a, string name)
+    {
+        if (Environment.GetEnvironmentVariable("SINAGUA_SNAPSHOTS") is not { } dir)
+        {
+            return;
+        }
+        foreach (var (mode, suffix) in new[] { (Avalonia.Styling.ThemeVariant.Light, "claro"), (Avalonia.Styling.ThemeVariant.Dark, "oscuro") })
+        {
+            Avalonia.Application.Current!.RequestedThemeVariant = mode;
+            var w = new Avalonia.Controls.Window { Content = new Sinagua.Desktop.Views.AjustesView { DataContext = a }, Width = 1366, Height = 900 };
+            w.Show();
+            Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+            Avalonia.Headless.AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+            Directory.CreateDirectory(dir);
+            Avalonia.Headless.HeadlessWindowExtensions.CaptureRenderedFrame(w)?.Save(Path.Combine(dir, $"{name}-{suffix}.png"));
+            w.Close();
+        }
+        Avalonia.Application.Current!.RequestedThemeVariant = Avalonia.Styling.ThemeVariant.Light;
     }
 }
