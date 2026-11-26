@@ -376,6 +376,9 @@ public class CuotasTests
 
         Assert.Null(a.Message);
         Assert.Equal("800", a.FormTope);
+        Assert.Equal("$800.00", a.VerTope);
+        Assert.Equal("$280.00", a.Paquetes[1].CuotaLabel);
+        Snapshot(a, "como-se-cobra-despues-de-guardar");
         var saved = await new Sinagua.Core.Comunidad.AjustesDirectory(db).GetAsync();
         Assert.Equal(80000, saved.TopeEgresoCents);
         Assert.Equal(28000, saved.Paquetes.Single(p => p.Id == "p2").CuotaCents);

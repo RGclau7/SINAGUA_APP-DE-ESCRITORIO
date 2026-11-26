@@ -26,6 +26,13 @@
                     </StackPanel>
                 </Border>
 
+                <Border Classes="okbox" IsVisible="{Binding !IsEditing}">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <PathIcon Data="{StaticResource IconShieldCheck}" Width="15" Height="15" />
+                        <TextBlock Text="{Binding SavedLabel}" TextWrapping="Wrap" />
+                    </StackPanel>
+                </Border>
+
                 <Border Classes="okbox" IsVisible="{Binding Notice, Converter={x:Static ObjectConverters.IsNotNull}}">
                     <TextBlock Text="{Binding Notice}" TextWrapping="Wrap" />
                 </Border>
@@ -43,6 +50,23 @@
                             </StackPanel>
                         </Grid>
 
+                        <!-- Guardado: en texto -->
+                        <WrapPanel IsVisible="{Binding !IsEditing}">
+                            <StackPanel Spacing="4" Margin="0,0,40,8" MinWidth="150">
+                                <TextBlock Classes="label" Text="Cada cuándo" />
+                                <TextBlock Text="{Binding VerCada}" FontSize="15" FontWeight="SemiBold" TextWrapping="Wrap" />
+                            </StackPanel>
+                            <StackPanel Spacing="4" Margin="0,0,40,8" MinWidth="150">
+                                <TextBlock Classes="label" Text="Días de pago" />
+                                <TextBlock Text="{Binding VerDias}" FontSize="15" FontWeight="SemiBold" TextWrapping="Wrap" />
+                            </StackPanel>
+                            <StackPanel Spacing="4" Margin="0,0,40,8" MinWidth="150">
+                                <TextBlock Classes="label" Text="¿Se cobra fuera de esos días?" />
+                                <TextBlock Text="{Binding VerFuera}" FontSize="15" FontWeight="SemiBold" TextWrapping="Wrap" />
+                            </StackPanel>
+                        </WrapPanel>
+
+                        <StackPanel Spacing="16" IsVisible="{Binding IsEditing}">
                         <WrapPanel>
                             <StackPanel Spacing="6" Margin="0,0,32,8">
                                 <TextBlock Classes="label" Text="Cada cuándo" />
@@ -88,6 +112,7 @@
                                 </StackPanel>
                             </Grid>
                         </StackPanel>
+                        </StackPanel>
                     </StackPanel>
                 </Border>
 
@@ -103,7 +128,17 @@
                                 <TextBlock Classes="muted small" Text="La multa se suma sola cuando pasa el último día de pago." />
                             </StackPanel>
                         </Grid>
-                        <WrapPanel>
+                        <WrapPanel IsVisible="{Binding !IsEditing}">
+                            <StackPanel Spacing="4" Margin="0,0,40,8" MinWidth="150">
+                                <TextBlock Classes="label" Text="Multa por periodo atrasado" />
+                                <TextBlock Text="{Binding VerMulta}" FontSize="15" FontWeight="SemiBold" TextWrapping="Wrap" />
+                            </StackPanel>
+                            <StackPanel Spacing="4" Margin="0,0,40,8" MinWidth="150">
+                                <TextBlock Classes="label" Text="Periodos que se pueden adelantar" />
+                                <TextBlock Text="{Binding VerAdelanto}" FontSize="15" FontWeight="SemiBold" TextWrapping="Wrap" />
+                            </StackPanel>
+                        </WrapPanel>
+                        <WrapPanel IsVisible="{Binding IsEditing}">
                             <StackPanel Spacing="6" Margin="0,0,32,0" Width="240">
                                 <TextBlock Classes="label" Text="Multa por periodo atrasado" />
                                 <TextBox Text="{Binding FormMulta}" Watermark="0 = sin multa" IsEnabled="{Binding CanEdit}">
@@ -132,7 +167,13 @@
                                 <TextBlock Classes="muted small" TextWrapping="Wrap" Text="{Binding TopeHint}" />
                             </StackPanel>
                         </Grid>
-                        <StackPanel Spacing="6" Width="240" HorizontalAlignment="Left">
+                        <WrapPanel IsVisible="{Binding !IsEditing}">
+                            <StackPanel Spacing="4" Margin="0,0,40,8" MinWidth="150">
+                                <TextBlock Classes="label" Text="Límite autorizado para cobradores" />
+                                <TextBlock Text="{Binding VerTope}" FontSize="15" FontWeight="SemiBold" TextWrapping="Wrap" />
+                            </StackPanel>
+                        </WrapPanel>
+                        <StackPanel Spacing="6" Width="240" HorizontalAlignment="Left" IsVisible="{Binding IsEditing}">
                             <TextBlock Classes="label" Text="Límite autorizado para cobradores" />
                             <TextBox Name="FormTope" Text="{Binding FormTope}" Watermark="Vacío = sin límite" IsEnabled="{Binding CanEdit}">
                                 <TextBox.InnerLeftContent>
@@ -165,7 +206,36 @@
                             </StackPanel>
                         </Grid>
 
-                        <ItemsControl ItemsSource="{Binding Paquetes}">
+                        <!-- Guardado: tarjetas con el precio grande -->
+                        <ItemsControl ItemsSource="{Binding Paquetes}" IsVisible="{Binding !IsEditing}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <WrapPanel />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="vm:PaqueteRowViewModel">
+                                    <Border Classes="paquete" Classes.inactive="{Binding IsInactive}" Width="214" Margin="0,0,12,12">
+                                        <StackPanel Spacing="4">
+                                            <Grid ColumnDefinitions="*,Auto">
+                                                <TextBlock Text="{Binding Name}" FontWeight="SemiBold" FontSize="15" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                                <Border Grid.Column="1" Classes="pill" Classes.success="{Binding Activo}" Margin="8,0,0,0" VerticalAlignment="Center">
+                                                    <Panel>
+                                                        <TextBlock Text="Activo" IsVisible="{Binding Activo}" />
+                                                        <TextBlock Text="Inactivo" IsVisible="{Binding IsInactive}" />
+                                                    </Panel>
+                                                </Border>
+                                            </Grid>
+                                            <TextBlock Classes="muted small" Text="Cuota al mes" Margin="0,6,0,0" />
+                                            <TextBlock Text="{Binding CuotaLabel}" FontSize="24" FontWeight="Bold" />
+                                            <TextBlock Classes="muted" Text="{Binding FamiliasLabel}" />
+                                        </StackPanel>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+
+                        <ItemsControl ItemsSource="{Binding Paquetes}" IsVisible="{Binding IsEditing}">
                             <ItemsControl.ItemsPanel>
                                 <ItemsPanelTemplate>
                                     <WrapPanel />
@@ -229,7 +299,7 @@
                                 <PathIcon Data="{StaticResource IconShieldCheck}" Width="15" Height="15" Classes="muted" />
                                 <TextBlock Classes="muted small" Text="Solo lectura" VerticalAlignment="Center" />
                             </StackPanel>
-                            <TextBlock Text="{Binding SavedLabel}" TextWrapping="Wrap" />
+                            <TextBlock Text="Para cambiar algo, pulse Editar. Nada se guarda sin que usted lo confirme." TextWrapping="Wrap" />
                             <Button Name="EditButton" Classes="primary" Command="{Binding EditCommand}" HorizontalAlignment="Stretch"
                                     HorizontalContentAlignment="Center" Padding="0,10">
                                 <TextBlock Text="Editar" FontWeight="SemiBold" />

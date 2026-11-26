@@ -957,11 +957,18 @@ public partial class PaqueteRowViewModel(string id, bool isNew) : ObservableObje
     private string _name = "";
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(FamiliasLabel))]
     private int _familias = 1;
 
     /// <summary>Pesos al mes (obligatorio en un paquete activo).</summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CuotaLabel))]
     private string _cuota = "";
+
+    /// <summary>Para verlo guardado: "$150.00".</summary>
+    public string CuotaLabel => CuotasDirectory.ParseMoney(Cuota) is { } c ? PadronDirectory.Money(c) : "Sin cuota";
+
+    public string FamiliasLabel => Familias == 1 ? "Cabe 1 familia" : $"Caben {Familias} familias";
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsInactive))]
@@ -1050,6 +1057,25 @@ public partial class AjustesViewModel : CuotasPageViewModel
     /// <summary>Cuándo y quién guardó por última vez (texto para la pantalla).</summary>
     [ObservableProperty]
     private string _savedLabel = "";
+
+    // Cómo se ve guardado (solo lectura): los datos en texto, sin cajas.
+    [ObservableProperty]
+    private string _verCada = "";
+
+    [ObservableProperty]
+    private string _verDias = "";
+
+    [ObservableProperty]
+    private string _verFuera = "";
+
+    [ObservableProperty]
+    private string _verMulta = "";
+
+    [ObservableProperty]
+    private string _verAdelanto = "";
+
+    [ObservableProperty]
+    private string _verTope = "";
 
     /// <summary>Lo que cambió respecto a lo guardado, para confirmar antes de guardar.</summary>
     public ObservableCollection<CambioRow> Cambios { get; } = [];
@@ -1169,9 +1195,16 @@ public partial class AjustesViewModel : CuotasPageViewModel
             FormTope = a.TopeEgresoCents is { } t ? Pesos(t) : "";
             Summary = Sinagua.Core.Comunidad.AjustesDirectory.Describe(a);
             NeedsSetup = Sinagua.Core.Comunidad.AjustesDirectory.NeedsSetup(a);
+            var when = a.UpdatedAt.ToLocalTime().ToString("d 'de' MMMM 'a las' HH:mm", new System.Globalization.CultureInfo("es-MX"));
             SavedLabel = NeedsSetup
                 ? "Todavía no se ha guardado cómo se cobra."
-                : "Todo lo que ve aquí está guardado. Para cambiar algo, pulse Editar.";
+                : $"Guardado el {when}. Todo lo que ve aquí está guardado.";
+            VerCada = FormPeriodicidad.Label;
+            VerDias = DiasLabel(a.DiasPago);
+            VerFuera = a.CobroFueraDeDias ? "Sí, cualquier día" : "No, solo esos días";
+            VerMulta = a.MultaCents == 0 ? "Sin multa" : PadronDirectory.Money(a.MultaCents);
+            VerAdelanto = a.MesesAdelanto switch { 0 => "No se adelanta", 1 => "1 periodo", var n => $"{n} periodos" };
+            VerTope = a.TopeEgresoCents is { } tc ? PadronDirectory.Money(tc) : "Sin límite";
             Paquetes.Clear();
             foreach (var p in a.Paquetes)
             {
@@ -1319,6 +1352,11 @@ public partial class AjustesViewModel : CuotasPageViewModel
             FueraSi, FormMulta, FormAdelanto, FormTope ?? "");
         if (await DoneAsync(result.Success, result.Error, "Listo: todo quedó guardado.", close: false))
         {
+            // El aviso verde de arriba ya dice que está guardado; solo se deja el aviso sin internet.
+            if (Notice is { } n && !n.Contains("internet"))
+            {
+                Notice = null;
+            }
             IsEditing = false;
             await RefreshAsync(force: true);
         }
