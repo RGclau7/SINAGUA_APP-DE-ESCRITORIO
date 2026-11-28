@@ -2,8 +2,10 @@
 
 Esta guía explica, sin palabras técnicas de más, cómo poner el **servidor** de SINAGUA en internet
 para que la app de escritorio (y luego el teléfono y la web) se conecten desde cualquier lugar.
-**Todavía no se ha publicado nada.** El servidor ya está preparado; falta crear las cuentas y
-copiar unos datos.
+**Publicado el 28 de noviembre de 2026 en https://sinagua.onrender.com** (Render + Neon + Cloudflare R2 + Brevo).
+La app de escritorio y la móvil ya apuntan ahí. Para probar contra el servidor de tu computadora:
+escritorio con la variable `SINAGUA_API_URL=http://localhost:8081/api/v1/`; móvil dejando vacío
+`API_URL_MANUAL` en `src/config.ts`.
 
 > Los límites de abajo se revisaron en las páginas oficiales de cada servicio el **8 de noviembre
 > de 2026**. Las empresas los cambian seguido: antes de empezar, vuelve a revisar los enlaces.
