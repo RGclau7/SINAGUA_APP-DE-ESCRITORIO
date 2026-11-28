@@ -103,7 +103,8 @@ public partial class App : Application
         services.AddHttpClient<ISinaguaApi, SinaguaApiClient>(http =>
         {
             http.BaseAddress = new Uri(settings.ApiBaseUrl);
-            http.Timeout = TimeSpan.FromSeconds(30);
+            // 90 s: el servidor gratis de Render tarda cerca de un minuto en despertar.
+            http.Timeout = TimeSpan.FromSeconds(90);
         });
 
         services.AddSingleton(new PreferencesStore(Path.Combine(AppSettings.DataDirectory, "preferencias.json")));
