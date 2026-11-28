@@ -21,6 +21,8 @@ services:
         sync: false
       - key: SINAGUA_PUBLIC_URL # la misma dirección que APP_URL
         sync: false
+      - key: SINAGUA_WEB_URL    # página pública de transparencia (enlaces "ver en la página web")
+        value: https://sinagua-web.sinagua-pozo.workers.dev
       - key: TRUSTED_PROXIES
         value: "*"
       - key: LOG_LEVEL
