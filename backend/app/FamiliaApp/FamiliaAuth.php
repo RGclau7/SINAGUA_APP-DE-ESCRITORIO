@@ -2,14 +2,17 @@
 
 namespace App\FamiliaApp;
 
+use App\Accounts\AccountInvitations;
 use App\Exceptions\ApiException;
 use App\Models\AuditLog;
 use App\Models\Familia;
 use App\Models\FamiliaSession;
+use App\Models\OneTimeCode;
 use App\Models\User;
 use App\Padron\FamilyPins;
 use App\Padron\PadronService;
 use App\Tenancy\CurrentCommunity;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 
 /**
@@ -35,6 +38,7 @@ class FamiliaAuth
         private readonly StaffPins $staffPins,
         private readonly FamilyPins $familyPins,
         private readonly AppLoginLock $lock,
+        private readonly AccountInvitations $invitations,
     ) {}
 
     /** @return array{0: FamiliaSession, 1: string} la sesión y el token para el teléfono */
@@ -60,6 +64,7 @@ class FamiliaAuth
         }
 
         if ($familia === null && $user === null) {
+            $this->wrongCodeHint($email, $pin);
             $this->failed($email, $ip);
         }
 
@@ -142,15 +147,89 @@ class FamiliaAuth
     {
         $email = mb_strtolower(trim($email));
         $this->context->runAsSystem(function () use ($email) {
-            $user = User::where('email', $email)->first();
+            $user = User::with('community')->where('email', $email)->first();
             if ($user !== null && StaffPins::eligible($user)) {
                 $this->staffPins->issue($user);
+            } elseif ($user !== null) {
+                $this->resendActivation($user);
             }
 
             Familia::with('community')->whereRaw('lower(email) = ?', [$email])->where('is_active', true)->get()
                 ->filter(fn (Familia $f) => (bool) $f->community?->is_active)
                 ->each(fn (Familia $f) => $this->familyPins->issue(null, $f, true));
         });
+    }
+
+    /**
+     * Error común: el administrador o cobrador escribe en la app el PIN de «activa tu cuenta» o el
+     * código de «entrar en un equipo nuevo» (los dos son del escritorio y también tienen 6 números).
+     * Si el PIN coincide con uno de esos códigos de ese mismo correo, se le dice cuál correo buscar.
+     * No cuenta como intento fallido: quien lo escribe ya tiene ese código, así que no revela nada.
+     */
+    private function wrongCodeHint(string $email, string $pin): void
+    {
+        if (strlen($pin) !== 6) {
+            return;
+        }
+
+        $message = $this->context->runAsSystem(function () use ($email, $pin) {
+            $user = User::where('email', $email)->first();
+            if ($user === null) {
+                return null;
+            }
+
+            foreach ([OneTimeCode::ACTIVATION, OneTimeCode::LOGIN] as $purpose) {
+                $code = OneTimeCode::where('user_id', $user->id)->where('purpose', $purpose)
+                    ->where('created_at', '>=', now()->subDays(30))
+                    ->orderByDesc('created_at')->orderByDesc('id')->first();
+                if ($code === null || ! Hash::check($pin, $code->code_hash)) {
+                    continue;
+                }
+
+                if ($user->activated_at === null) {
+                    return 'Ese es el PIN para activar tu cuenta, no el de la app. Primero activa tu cuenta '
+                        .'(con el botón del correo o en el escritorio, en «Activar mi cuenta»). Al terminar te llega '
+                        .'otro correo, «SINAGUA: tu PIN para la app del celular», con el PIN para entrar aquí.';
+                }
+
+                return StaffPins::eligible($user)
+                    ? 'Ese código es del programa de la computadora, no de la app. El PIN de la app llega en el correo '
+                        .'«SINAGUA: tu PIN para la app del celular». Si no lo encuentras, toca «¿No encuentras tu PIN?».'
+                    : 'Ese código es del programa de la computadora. Tu cuenta no entra a la app del celular.';
+            }
+
+            return null;
+        });
+
+        if ($message !== null) {
+            throw new ApiException('desktop_code', $message, 401);
+        }
+    }
+
+    /**
+     * Administrador o cobrador que todavía no activa su cuenta: aún no tiene PIN de la app (llega al
+     * activarla), así que se le reenvía el PIN para activar, que dice que el de la app llega después.
+     * Como mucho uno cada 2 minutos, para no llenarle el correo.
+     */
+    private function resendActivation(User $user): void
+    {
+        $role = $user->getRoleNames()->first(fn (string $r) => in_array($r, AccountInvitations::ROLES, true));
+        if ($user->activated_at !== null || $user->invited_at === null || ! $user->is_active
+            || $role === null || ! $user->community?->is_active) {
+            return;
+        }
+
+        $reciente = OneTimeCode::where('user_id', $user->id)->where('purpose', OneTimeCode::ACTIVATION)
+            ->where('created_at', '>', now()->subMinutes(2))->exists();
+        if ($reciente) {
+            return;
+        }
+
+        try {
+            $this->invitations->enviarPin($user, $role, $user->community->name);
+        } catch (\Throwable $e) {
+            report($e);
+        }
     }
 
     /** PIN o correo incorrecto: cuenta el fallo y, al quinto, bloquea el correo y lo anota en la bitácora. */

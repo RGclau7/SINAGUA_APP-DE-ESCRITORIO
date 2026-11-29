@@ -6,4 +6,5 @@
 <p>Al activarla vas a crear tu contraseña y subir una foto tuya o de tu identificación.</p>
 <p style="text-align:center;margin:24px 0"><a href="{{ $link }}" style="background:#0B6FA4;color:#ffffff;text-decoration:none;padding:12px 22px;border-radius:8px;font-weight:bold">Activar mi cuenta</a></p>
 <p>También puedes hacerlo desde la app de escritorio, en «Activar mi cuenta». El PIN sirve una sola vez y vence en {{ $hours }} horas.</p>
+<p><strong>Este PIN no es para la app del celular.</strong> En cuanto actives tu cuenta te llega otro correo, «SINAGUA: tu PIN para la app del celular», con el PIN de la app.</p>
 @endsection
