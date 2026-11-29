@@ -15,9 +15,11 @@ return [
         'acuerdo_encargo' => 'v1',
     ],
 
-    // Quien opera SINAGUA (responsable de la plataforma). Llenar en el .env antes de publicar.
-    'titular' => env('SINAGUA_TITULAR', '[NOMBRE DEL TITULAR DE SINAGUA]'),
-    'domicilio' => env('SINAGUA_DOMICILIO', '[DOMICILIO PARA NOTIFICACIONES]'),
-    'correo' => env('SINAGUA_CORREO_PRIVACIDAD', '[CORREO DE CONTACTO]'),
-    'fecha' => env('SINAGUA_FECHA_AVISO', '[FECHA DE PUBLICACIÓN]'),
+    // Quien opera SINAGUA (responsable de la plataforma). Son datos públicos del aviso: si la
+    // variable no existe o quedó vacía en el servidor (p. ej. en Render), se usan estos valores
+    // para que el aviso nunca salga con huecos.
+    'titular' => env('SINAGUA_TITULAR') ?: 'CLAUDIA ABIGAIL RAMIREZ GONZALEZ Y JORDAN CAZARES ELIAS',
+    'domicilio' => env('SINAGUA_DOMICILIO') ?: 'San Miguel de Allende, Guanajuato',
+    'correo' => env('SINAGUA_CORREO_PRIVACIDAD') ?: 'sinagua.pozo@gmail.com',
+    'fecha' => env('SINAGUA_FECHA_AVISO') ?: '16 de noviembre de 2026',
 ];
