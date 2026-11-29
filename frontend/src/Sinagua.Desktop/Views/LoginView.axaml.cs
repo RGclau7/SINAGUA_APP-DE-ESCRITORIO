@@ -1,3 +1,4 @@
+using System;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
@@ -20,15 +21,23 @@ public partial class LoginView : UserControl
             return;
         }
 
-        var files = await storage.OpenFilePickerAsync(new FilePickerOpenOptions
+        // async void: si algo falla aquí y no se atrapa, se cierra la app.
+        try
         {
-            Title = "Tu foto o tu identificación",
-            AllowMultiple = false,
-            FileTypeFilter = [new FilePickerFileType("Foto (JPG o PNG)") { Patterns = ["*.jpg", "*.jpeg", "*.png"] }],
-        });
-        if (files.Count > 0 && files[0].TryGetLocalPath() is { } path && vm.SetPhoto(path) is { } error)
+            var files = await storage.OpenFilePickerAsync(new FilePickerOpenOptions
+            {
+                Title = "Tu foto o tu identificación",
+                AllowMultiple = false,
+                FileTypeFilter = [new FilePickerFileType("Foto (JPG o PNG)") { Patterns = ["*.jpg", "*.jpeg", "*.png"] }],
+            });
+            if (files.Count > 0 && files[0].TryGetLocalPath() is { } path && vm.SetPhoto(path) is { } error)
+            {
+                FormAlertViewModel.Current.ShowError(error, "PhotoButton");
+            }
+        }
+        catch (Exception ex)
         {
-            FormAlertViewModel.Current.ShowError(error, "PhotoButton");
+            FormAlertViewModel.Current.ShowError($"No se pudo usar esa foto: {ex.Message}", "PhotoButton");
         }
     }
 }
