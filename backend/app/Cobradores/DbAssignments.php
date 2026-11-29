@@ -9,15 +9,19 @@ use App\Models\Familia;
 use App\Models\Habitante;
 use App\Models\Pago;
 use App\Models\User;
+use App\Models\Vivienda;
 
 /**
- * Viviendas asignadas a un cobrador según las asignaciones vigentes (M6).
+ * Casas a las que entra un cobrador. Desde 2026-11-29 (pedido del comité) cualquier cobrador de la
+ * comunidad ve y cobra TODAS las casas de su comunidad; las asignaciones (M6) quedan solo como
+ * referencia de quién suele pasar a cada casa (countAssigned las sigue contando).
  */
 class DbAssignments implements Assignments
 {
     public function isAssigned(User $cobrador, string $viviendaId): bool
     {
-        return Asignacion::vigentes()->where('cobrador_id', $cobrador->id)->where('vivienda_id', $viviendaId)->exists();
+        return $cobrador->community_id !== null
+            && Vivienda::where('community_id', $cobrador->community_id)->whereKey($viviendaId)->exists();
     }
 
     public function countAssigned(User $cobrador): int
@@ -28,7 +32,8 @@ class DbAssignments implements Assignments
     /** @return list<string> */
     public function viviendaIds(User $cobrador): array
     {
-        return Asignacion::vigentes()->where('cobrador_id', $cobrador->id)->pluck('vivienda_id')->all();
+        return $cobrador->community_id === null ? []
+            : Vivienda::where('community_id', $cobrador->community_id)->pluck('id')->all();
     }
 
     /**

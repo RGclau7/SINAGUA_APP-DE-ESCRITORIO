@@ -4,7 +4,6 @@ namespace App\FamiliaApp;
 
 use App\Exceptions\ApiException;
 use App\Mail\NuevoReporteMail;
-use App\Models\Asignacion;
 use App\Models\AuditLog;
 use App\Models\Familia;
 use App\Models\Reporte;
@@ -93,17 +92,11 @@ class ReportesService
         return $reporte;
     }
 
-    /** Reportes que ve esta persona del personal: todos (administrador) o los de sus viviendas (cobrador). */
+    /** Reportes que ve esta persona del personal: todos los de su comunidad (administrador o cobrador). */
     public function visiblesPara(User $user): Builder
     {
-        $query = Reporte::query()->with(['familia', 'vivienda', 'respondidoPor'])->conUltimoMensaje();
-        if ($user->hasRole(Roles::ADMIN)) {
-            return $query;
-        }
-
-        $viviendas = Asignacion::vigentes()->where('cobrador_id', $user->id)->pluck('vivienda_id');
-
-        return $query->whereIn('vivienda_id', $viviendas);
+        return Reporte::query()->with(['familia', 'vivienda', 'respondidoPor'])->conUltimoMensaje()
+            ->where('community_id', $user->community_id);
     }
 
     public function responder(User $user, Reporte $reporte, string $estado, ?string $respuesta): Reporte
@@ -260,7 +253,7 @@ class ReportesService
         $reporte->forceFill(['foto_path' => $path, 'foto_mime' => $mime])->save();
     }
 
-    /** Correo a los administradores y al cobrador asignado a la vivienda del reporte. */
+    /** Correo a los administradores y cobradores de la comunidad. */
     private function avisar(string $reporteId): void
     {
         $reporte = Reporte::with(['familia', 'vivienda'])->find($reporteId);
@@ -268,11 +261,10 @@ class ReportesService
             return;
         }
 
-        $cobradores = $reporte->vivienda_id === null ? collect()
-            : Asignacion::vigentes()->where('vivienda_id', $reporte->vivienda_id)->pluck('cobrador_id');
+        // A todo el personal de la comunidad: cualquier cobrador o administrador puede hacerse cargo.
         $destinatarios = User::where('community_id', $reporte->community_id)
             ->where('is_active', true)
-            ->where(fn ($q) => $q->role(Roles::ADMIN)->orWhereIn('id', $cobradores))
+            ->role([Roles::ADMIN, Roles::COBRADOR])
             ->get();
 
         foreach ($destinatarios as $user) {

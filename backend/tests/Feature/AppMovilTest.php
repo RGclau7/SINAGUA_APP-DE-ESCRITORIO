@@ -178,7 +178,8 @@ class AppMovilTest extends TestCase
 
         Mail::assertSent(NuevoReporteMail::class, fn (NuevoReporteMail $m) => $m->hasTo('admin@sanisidro.mx') && $m->tipo === 'Fuga de agua');
         Mail::assertSent(NuevoReporteMail::class, fn (NuevoReporteMail $m) => $m->hasTo('jose@sanisidro.mx'));
-        Mail::assertNotSent(NuevoReporteMail::class, fn (NuevoReporteMail $m) => $m->hasTo('rosa@sanisidro.mx'));
+        // Todos los cobradores de la comunidad reciben el aviso, aunque la casa no sea de su ruta.
+        Mail::assertSent(NuevoReporteMail::class, fn (NuevoReporteMail $m) => $m->hasTo('rosa@sanisidro.mx'));
 
         $this->withToken($token)->getJson('/api/v1/app/reportes')->assertOk()
             ->assertJsonPath('data.0.id', $id)
@@ -241,21 +242,22 @@ class AppMovilTest extends TestCase
         $jose = $this->enter('jose@sanisidro.mx', $this->staffPin('jose@sanisidro.mx'));
         $admin = $this->enter('admin@sanisidro.mx', $this->staffPin('admin@sanisidro.mx'));
 
+        // Cualquier cobrador de la comunidad ve todos los reportes, aunque la casa no sea de su ruta.
         $this->withToken($jose)->getJson('/api/v1/app/personal/reportes')->assertOk()
-            ->assertJsonCount(1, 'data')
-            ->assertJsonPath('data.0.id', $anaReport)
-            ->assertJsonPath('data.0.familia', 'Familia Ana')
-            ->assertJsonPath('meta.sin_atender', 1);
+            ->assertJsonCount(2, 'data')
+            ->assertJsonPath('meta.sin_atender', 2);
         $this->withToken($admin)->getJson('/api/v1/app/personal/reportes')->assertJsonCount(2, 'data')->assertJsonPath('meta.sin_atender', 2);
 
-        // José no puede contestar el reporte de una vivienda que no es suya.
-        $this->withToken($jose)->postJson("/api/v1/app/personal/reportes/{$betoReport}/responder", ['estado' => 'resuelto'])->assertNotFound();
+        // José se hace cargo del reporte de Beto (no es de su ruta): queda en proceso a su nombre.
+        $this->withToken($jose)->postJson("/api/v1/app/personal/reportes/{$betoReport}/responder", ['estado' => 'en_revision'])->assertOk()
+            ->assertJsonPath('data.respondido_por', 'José Cobrador');
+        $this->withToken($admin)->getJson('/api/v1/app/personal/reportes')->assertJsonPath('meta.sin_atender', 1);
 
         $this->withToken($jose)->postJson("/api/v1/app/personal/reportes/{$anaReport}/responder", [
             'estado' => 'en_revision', 'respuesta' => 'Mañana pasa el fontanero.',
         ])->assertOk()->assertJsonPath('data.estado', 'en_revision')->assertJsonPath('data.respondido_por', 'José Cobrador');
         $this->withToken($jose)->postJson("/api/v1/app/personal/reportes/{$anaReport}/responder", ['estado' => 'cerrado'])->assertStatus(422);
-        $this->assertSame(1, AuditLog::where('action', 'reporte.answered')->count());
+        $this->assertSame(2, AuditLog::where('action', 'reporte.answered')->count());
 
         $this->withToken($anaToken)->getJson('/api/v1/app/reportes')
             ->assertJsonPath('data.0.estado', 'en_revision')
@@ -321,11 +323,10 @@ class AppMovilTest extends TestCase
         $this->withToken($ana)->postJson('/api/v1/app/tiempo-real/auth', $canal)->assertOk()
             ->assertExactJson(['auth' => 'llave:'.hash_hmac('sha256', "123.456:private-reporte.{$id}", 'secreto')]);
         $this->withToken($jose)->postJson('/api/v1/app/tiempo-real/auth', $canal)->assertOk();
-        $this->withToken($rosa)->postJson('/api/v1/app/tiempo-real/auth', $canal)->assertForbidden();
+        // Rosa también es cobradora de la comunidad: ahora ve todos los reportes.
+        $this->withToken($rosa)->postJson('/api/v1/app/tiempo-real/auth', $canal)->assertOk();
         $this->withToken($this->enter($this->beto['email'], $this->beto['pin']))->postJson('/api/v1/app/tiempo-real/auth', $canal)->assertForbidden();
-        // Rosa tampoco lee ni escribe en esa conversación.
-        $this->withToken($rosa)->getJson("/api/v1/app/personal/reportes/{$id}/mensajes")->assertNotFound();
-        $this->withToken($rosa)->postJson("/api/v1/app/personal/reportes/{$id}/mensajes", ['texto' => 'hola'])->assertNotFound();
+        $this->withToken($rosa)->getJson("/api/v1/app/personal/reportes/{$id}/mensajes")->assertOk();
         $this->withToken($ana)->postJson("/api/v1/app/reportes/{$id}/mensajes", ['texto' => ''])->assertStatus(422);
     }
 
@@ -500,5 +501,18 @@ class AppMovilTest extends TestCase
 
         $this->assertSame(1, Reporte::count());
         Mail::assertSent(NuevoReporteMail::class, fn (NuevoReporteMail $m) => $m->hasTo('jose@sanisidro.mx'));
+    }
+
+    public function test_cobrador_of_another_community_does_not_see_the_reports(): void
+    {
+        $id = $this->report($this->enter($this->ana['email'], $this->ana['pin']));
+        $otra = Community::factory()->create(['name' => 'El Llano']);
+        User::factory()->forCommunity($otra)
+            ->create(['name' => 'Lalo', 'email' => 'lalo@llano.mx', 'is_active' => true, 'activated_at' => now()])->assignRole(Roles::COBRADOR);
+        $lalo = $this->enter('lalo@llano.mx', $this->staffPin('lalo@llano.mx'));
+
+        $this->withToken($lalo)->getJson('/api/v1/app/personal/reportes')->assertOk()->assertJsonCount(0, 'data');
+        $this->withToken($lalo)->getJson("/api/v1/app/personal/reportes/{$id}/mensajes")->assertNotFound();
+        $this->withToken($lalo)->postJson("/api/v1/app/personal/reportes/{$id}/responder", ['estado' => 'resuelto'])->assertNotFound();
     }
 }
