@@ -193,7 +193,7 @@ class AppMovilTest extends TestCase
     {
         $token = $this->enter($this->ana['email'], $this->ana['pin']);
 
-        $this->withToken($token)->postJson('/api/v1/app/reportes', ['tipo' => 'otro', 'descripcion' => 'x'])
+        $this->withToken($token)->postJson('/api/v1/app/reportes', ['tipo' => 'inventado', 'descripcion' => 'x'])
             ->assertStatus(422)->assertJsonValidationErrors(['tipo', 'descripcion', 'ubicacion'], 'error.details');
         $this->assertSame(0, Reporte::count());
 
@@ -429,9 +429,14 @@ class AppMovilTest extends TestCase
             ->create(['email' => 'luis@sanisidro.mx', 'is_active' => true, 'invited_at' => now(), 'activated_at' => null])
             ->assignRole(Roles::COBRADOR);
         $activar = $codes->issue($luis, OneTimeCode::ACTIVATION, now()->addHours(48));
-        $this->postJson('/api/v1/app/entrar', ['email' => 'LUIS@sanisidro.mx ', 'pin' => $activar])->assertStatus(401)
-            ->assertJsonPath('error.code', 'desktop_code')
-            ->assertJsonPath('error.message', fn ($m) => str_contains($m, 'Primero activa tu cuenta'));
+        $this->postJson('/api/v1/app/entrar', ['email' => 'LUIS@sanisidro.mx ', 'pin' => $activar])->assertStatus(403)
+            ->assertJsonPath('error.code', 'account_not_activated');
+        // Con cualquier otro PIN también se le dice que primero active su cuenta (y no cuenta como intento).
+        for ($i = 0; $i < 6; $i++) {
+            $this->postJson('/api/v1/app/entrar', ['email' => 'luis@sanisidro.mx', 'pin' => '123456'])->assertStatus(403)
+                ->assertJsonPath('error.code', 'account_not_activated')
+                ->assertJsonPath('error.message', fn ($m) => str_contains($m, 'Activar mi cuenta'));
+        }
 
         // El código de otra persona no da pista: es un PIN incorrecto normal.
         $this->postJson('/api/v1/app/entrar', ['email' => 'rosa@sanisidro.mx', 'pin' => $login])->assertStatus(401)
@@ -467,5 +472,14 @@ class AppMovilTest extends TestCase
         $this->travel(3)->minutes();
         $this->postJson('/api/v1/app/pedir-pin', ['email' => 'luis@sanisidro.mx'])->assertOk();
         $this->assertSame(2, OneTimeCode::where('user_id', $luis->id)->where('purpose', OneTimeCode::ACTIVATION)->count());
+    }
+
+    public function test_family_can_report_something_else(): void
+    {
+        $this->withToken($this->enter($this->ana['email'], $this->ana['pin']))
+            ->post('/api/v1/app/reportes', ['tipo' => 'otro', 'descripcion' => 'Se rompió la tapa del registro', 'ubicacion' => 'Calle 1'], ['Accept' => 'application/json'])
+            ->assertCreated()
+            ->assertJsonPath('data.tipo', 'otro')
+            ->assertJsonPath('data.tipo_texto', 'Otra cosa');
     }
 }

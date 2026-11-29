@@ -17,7 +17,7 @@ class Reporte extends Model
 {
     use BelongsToCommunity, HasUuids;
 
-    public const TIPOS = ['fuga' => 'Fuga de agua', 'presion' => 'Falta de presión', 'atencion' => 'Mala atención', 'sugerencia' => 'Sugerencia'];
+    public const TIPOS = ['fuga' => 'Fuga de agua', 'presion' => 'Falta de presión', 'atencion' => 'Mala atención', 'sugerencia' => 'Sugerencia', 'otro' => 'Otra cosa'];
 
     public const ESTADOS = ['recibido', 'en_revision', 'resuelto'];
 

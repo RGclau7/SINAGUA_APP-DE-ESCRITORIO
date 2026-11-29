@@ -278,7 +278,10 @@ class ReportesService
                     $reporte->descripcion,
                 ));
             } catch (Throwable $e) {
+                // Si el servidor de correo no responde, no se espera otra vez por cada destinatario.
                 report($e);
+
+                return;
             }
         }
     }

@@ -64,6 +64,7 @@ class FamiliaAuth
         }
 
         if ($familia === null && $user === null) {
+            $this->ensureActivated($email);
             $this->wrongCodeHint($email, $pin);
             $this->failed($email, $ip);
         }
@@ -161,6 +162,34 @@ class FamiliaAuth
     }
 
     /**
+     * Administrador o cobrador dado de alta que todavía no activa su cuenta: aún no tiene PIN de la
+     * app, así que se le dice que primero la active (lo puede hacer desde la misma app).
+     * No cuenta como intento fallido: con esa cuenta no hay ningún PIN de la app que adivinar.
+     */
+    private function ensureActivated(string $email): void
+    {
+        $pendiente = $this->context->runAsSystem(function () use ($email) {
+            $user = User::with('community')->where('email', $email)->first();
+
+            return $user !== null && self::pendingStaff($user);
+        });
+
+        if ($pendiente) {
+            throw new ApiException('account_not_activated',
+                'Primero tienes que activar tu cuenta. Toca «Activar mi cuenta» y usa el PIN del correo «SINAGUA: activa tu cuenta».',
+                403);
+        }
+    }
+
+    /** ¿Es alguien del personal (administrador o cobrador) dado de alta que aún no activa su cuenta? */
+    public static function pendingStaff(User $user): bool
+    {
+        return $user->activated_at === null && $user->invited_at !== null && $user->is_active
+            && $user->community_id !== null && (bool) $user->community?->is_active
+            && $user->hasAnyRole(AccountInvitations::ROLES);
+    }
+
+    /**
      * Error común: el administrador o cobrador escribe en la app el PIN de «activa tu cuenta» o el
      * código de «entrar en un equipo nuevo» (los dos son del escritorio y también tienen 6 números).
      * Si el PIN coincide con uno de esos códigos de ese mismo correo, se le dice cuál correo buscar.
@@ -186,12 +215,6 @@ class FamiliaAuth
                     continue;
                 }
 
-                if ($user->activated_at === null) {
-                    return 'Ese es el PIN para activar tu cuenta, no el de la app. Primero activa tu cuenta '
-                        .'(con el botón del correo o en el escritorio, en «Activar mi cuenta»). Al terminar te llega '
-                        .'otro correo, «SINAGUA: tu PIN para la app del celular», con el PIN para entrar aquí.';
-                }
-
                 return StaffPins::eligible($user)
                     ? 'Ese código es del programa de la computadora, no de la app. El PIN de la app llega en el correo '
                         .'«SINAGUA: tu PIN para la app del celular». Si no lo encuentras, toca «¿No encuentras tu PIN?».'
@@ -214,8 +237,7 @@ class FamiliaAuth
     private function resendActivation(User $user): void
     {
         $role = $user->getRoleNames()->first(fn (string $r) => in_array($r, AccountInvitations::ROLES, true));
-        if ($user->activated_at !== null || $user->invited_at === null || ! $user->is_active
-            || $role === null || ! $user->community?->is_active) {
+        if ($role === null || ! self::pendingStaff($user)) {
             return;
         }
 

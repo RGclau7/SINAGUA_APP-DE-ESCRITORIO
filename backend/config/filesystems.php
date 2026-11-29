@@ -56,6 +56,9 @@ return [
             'url' => env('AWS_URL'),
             'endpoint' => env('AWS_ENDPOINT'),
             'use_path_style_endpoint' => env('AWS_USE_PATH_STYLE_ENDPOINT', false),
+            // Que una falla del almacenamiento responda rápido en vez de dejar esperando al teléfono.
+            'http' => ['connect_timeout' => 5, 'timeout' => 30],
+            'retries' => 1,
             'throw' => false,
             'report' => false,
         ],
