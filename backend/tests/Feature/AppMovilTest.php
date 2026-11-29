@@ -515,4 +515,34 @@ class AppMovilTest extends TestCase
         $this->withToken($lalo)->getJson("/api/v1/app/personal/reportes/{$id}/mensajes")->assertNotFound();
         $this->withToken($lalo)->postJson("/api/v1/app/personal/reportes/{$id}/responder", ['estado' => 'resuelto'])->assertNotFound();
     }
+
+    public function test_unread_counter_for_family_and_staff(): void
+    {
+        $ana = $this->enter($this->ana['email'], $this->ana['pin']);
+        $id = $this->report($ana);
+        $jose = $this->enter('jose@sanisidro.mx', $this->staffPin('jose@sanisidro.mx'));
+        $rosa = $this->enter('rosa@sanisidro.mx', $this->staffPin('rosa@sanisidro.mx'));
+
+        // Reporte nuevo: para el personal cuenta como 1 sin leer hasta que lo abren.
+        $this->withToken($jose)->getJson('/api/v1/app/personal/reportes')->assertJsonPath('data.0.no_leidos', 1);
+        $this->withToken($jose)->getJson("/api/v1/app/personal/reportes/{$id}/mensajes")->assertOk();
+        $this->withToken($jose)->getJson('/api/v1/app/personal/reportes')->assertJsonPath('data.0.no_leidos', 0);
+        // Cada persona del comité lleva su cuenta.
+        $this->withToken($rosa)->getJson('/api/v1/app/personal/reportes')->assertJsonPath('data.0.no_leidos', 1);
+
+        // José contesta dos veces: la familia tiene 2 sin leer; José ninguno.
+        $this->travel(1)->seconds();
+        $this->withToken($jose)->postJson("/api/v1/app/personal/reportes/{$id}/mensajes", ['texto' => 'Vamos para allá'])->assertCreated();
+        $this->withToken($jose)->postJson("/api/v1/app/personal/reportes/{$id}/mensajes", ['texto' => 'Llegamos en 10 min'])->assertCreated();
+        $this->withToken($ana)->getJson('/api/v1/app/reportes')->assertJsonPath('data.0.no_leidos', 2);
+        $this->withToken($jose)->getJson('/api/v1/app/personal/reportes')->assertJsonPath('data.0.no_leidos', 0);
+
+        // La familia abre la conversación y responde: ella queda en 0 y José con 1.
+        $this->travel(1)->seconds();
+        $this->withToken($ana)->getJson("/api/v1/app/reportes/{$id}/mensajes")->assertOk();
+        $this->withToken($ana)->getJson('/api/v1/app/reportes')->assertJsonPath('data.0.no_leidos', 0);
+        $this->travel(1)->seconds();
+        $this->withToken($ana)->postJson("/api/v1/app/reportes/{$id}/mensajes", ['texto' => 'Gracias'])->assertCreated();
+        $this->withToken($jose)->getJson('/api/v1/app/personal/reportes')->assertJsonPath('data.0.no_leidos', 1);
+    }
 }

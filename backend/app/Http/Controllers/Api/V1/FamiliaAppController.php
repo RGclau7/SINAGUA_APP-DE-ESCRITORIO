@@ -102,8 +102,10 @@ class FamiliaAppController extends Controller
     /** GET /api/v1/app/reportes — reportes de la familia, el más reciente primero. */
     public function reportes(Request $request): JsonResponse
     {
-        $reportes = Reporte::with('respondidoPor')->conUltimoMensaje()->where('familia_id', $this->familia($request)->id)
+        $familia = $this->familia($request);
+        $reportes = Reporte::with('respondidoPor')->conUltimoMensaje()->where('familia_id', $familia->id)
             ->orderByDesc('created_at')->limit(50)->get();
+        $this->reportes->contarNoLeidos($reportes, ReportesService::lector($familia, null), false);
 
         return ApiResponse::ok($reportes->map(fn (Reporte $r) => ReportesService::present($r))->all());
     }
@@ -144,7 +146,10 @@ class FamiliaAppController extends Controller
     /** GET /api/v1/app/reportes/{id}/mensajes — conversación de un reporte de la familia. */
     public function mensajes(Request $request, string $id): JsonResponse
     {
-        return ApiResponse::ok($this->reportes->mensajes($this->reporteDeLaFamilia($request, $id)));
+        $reporte = $this->reporteDeLaFamilia($request, $id);
+        $this->reportes->marcarLeido($reporte, ReportesService::lector($this->familia($request), null));
+
+        return ApiResponse::ok($this->reportes->mensajes($reporte));
     }
 
     /** POST /api/v1/app/reportes/{id}/mensajes {texto} */
@@ -152,8 +157,10 @@ class FamiliaAppController extends Controller
     {
         $data = $request->validate(['texto' => ['required', 'string', 'max:'.ReportesService::MAX_MENSAJE]]);
         $reporte = $this->reporteDeLaFamilia($request, $id);
+        $mensaje = $this->reportes->enviarMensaje($reporte, ReporteMensaje::FAMILIA, null, $data['texto']);
+        $this->reportes->marcarLeido($reporte, ReportesService::lector($this->familia($request), null));
 
-        return ApiResponse::ok($this->reportes->enviarMensaje($reporte, ReporteMensaje::FAMILIA, null, $data['texto']), 201);
+        return ApiResponse::ok($mensaje, 201);
     }
 
     /**

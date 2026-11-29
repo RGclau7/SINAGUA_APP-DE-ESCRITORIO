@@ -194,6 +194,55 @@ class ReportesService
         ]);
     }
 
+    /** Quién lee: la familia (todos sus teléfonos comparten la cuenta) o cada persona del comité. */
+    public static function lector(?Familia $familia, ?User $user): string
+    {
+        return $familia !== null ? 'familia:'.$familia->id : 'user:'.$user?->id;
+    }
+
+    /** Marca la conversación como leída hasta ahora por ese lector. */
+    public function marcarLeido(Reporte $reporte, string $lector): void
+    {
+        DB::table('reporte_lecturas')->updateOrInsert(
+            ['reporte_id' => $reporte->id, 'lector' => $lector],
+            ['community_id' => $reporte->community_id, 'leido_at' => now()],
+        );
+    }
+
+    /**
+     * Pone en cada reporte cuántos mensajes del otro lado no ha leído ese lector (no_leidos).
+     * Para el personal, un reporte nuevo que nadie de ellos ha abierto cuenta como 1.
+     *
+     * @param  iterable<Reporte>  $reportes
+     */
+    public function contarNoLeidos(iterable $reportes, string $lector, bool $paraPersonal): void
+    {
+        $reportes = collect($reportes);
+        if ($reportes->isEmpty()) {
+            return;
+        }
+        $ids = $reportes->pluck('id')->all();
+        $autorOtro = $paraPersonal ? ReporteMensaje::FAMILIA : ReporteMensaje::PERSONAL;
+
+        $leidos = DB::table('reporte_lecturas')->whereIn('reporte_id', $ids)->where('lector', $lector)->pluck('leido_at', 'reporte_id');
+        $conteo = DB::table('reporte_mensajes as m')
+            ->leftJoin('reporte_lecturas as l', fn ($j) => $j->on('l.reporte_id', '=', 'm.reporte_id')->where('l.lector', '=', $lector))
+            ->whereIn('m.reporte_id', $ids)
+            ->where('m.autor', $autorOtro)
+            ->where(fn ($q) => $q->whereNull('l.leido_at')->orWhereColumn('m.created_at', '>', 'l.leido_at'))
+            ->groupBy('m.reporte_id')
+            ->selectRaw('m.reporte_id, count(*) as n')
+            ->pluck('n', 'reporte_id');
+
+        foreach ($reportes as $r) {
+            $n = (int) ($conteo[$r->id] ?? 0);
+            if ($paraPersonal && $n === 0 && ! isset($leidos[$r->id])) {
+                $n = 1;
+            }
+            $r->setAttribute('no_leidos', $n);
+        }
+    }
+
     public static function present(Reporte $r, bool $paraPersonal = false): array
     {
         $data = [
@@ -205,6 +254,7 @@ class ReportesService
             'latitud' => $r->latitud,
             'longitud' => $r->longitud,
             'tiene_foto' => $r->foto_path !== null,
+            'no_leidos' => (int) ($r->getAttribute('no_leidos') ?? 0),
             'estado' => $r->estado,
             'respuesta' => $r->respuesta,
             'respondido_por' => $r->respondidoPor?->name,

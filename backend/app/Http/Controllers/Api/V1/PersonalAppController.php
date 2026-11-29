@@ -32,6 +32,7 @@ class PersonalAppController extends Controller
             ->when($filtro === 'resueltos', fn ($q) => $q->where('estado', 'resuelto'));
 
         $reportes = $query->orderByDesc('created_at')->limit(100)->get();
+        $this->reportes->contarNoLeidos($reportes, ReportesService::lector(null, $this->user($request)), true);
         $sinLeer = $this->reportes->visiblesPara($this->user($request))->where('estado', 'recibido')->count();
 
         return response()->json([
@@ -67,7 +68,11 @@ class PersonalAppController extends Controller
     /** GET /api/v1/app/personal/reportes/{id}/mensajes */
     public function mensajes(Request $request, string $id): JsonResponse
     {
-        return ApiResponse::ok($this->reportes->mensajes($this->reportes->visiblesPara($this->user($request))->findOrFail($id)));
+        $user = $this->user($request);
+        $reporte = $this->reportes->visiblesPara($user)->findOrFail($id);
+        $this->reportes->marcarLeido($reporte, ReportesService::lector(null, $user));
+
+        return ApiResponse::ok($this->reportes->mensajes($reporte));
     }
 
     /** POST /api/v1/app/personal/reportes/{id}/mensajes {texto} */
@@ -77,7 +82,10 @@ class PersonalAppController extends Controller
         $user = $this->user($request);
         $reporte = $this->reportes->visiblesPara($user)->findOrFail($id);
 
-        return ApiResponse::ok($this->reportes->enviarMensaje($reporte, ReporteMensaje::PERSONAL, $user, $data['texto']), 201);
+        $mensaje = $this->reportes->enviarMensaje($reporte, ReporteMensaje::PERSONAL, $user, $data['texto']);
+        $this->reportes->marcarLeido($reporte, ReportesService::lector(null, $user));
+
+        return ApiResponse::ok($mensaje, 201);
     }
 
     private function user(Request $request): User
