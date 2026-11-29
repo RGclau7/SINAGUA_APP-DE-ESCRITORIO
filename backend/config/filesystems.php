@@ -60,7 +60,8 @@ return [
             'http' => ['connect_timeout' => 5, 'timeout' => 30],
             'retries' => 1,
             'throw' => false,
-            'report' => false,
+            // Que un error de R2 quede en los registros del servidor (antes fallaba sin dejar rastro).
+            'report' => true,
         ],
 
     ],

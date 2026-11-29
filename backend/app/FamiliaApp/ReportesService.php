@@ -18,6 +18,7 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
+use RuntimeException;
 use Throwable;
 
 /**
@@ -77,7 +78,13 @@ class ReportesService
         });
 
         if ($foto !== null) {
-            $this->guardarFoto($reporte, $foto, $mime, $ext);
+            try {
+                $this->guardarFoto($reporte, $foto, $mime, $ext);
+            } catch (Throwable $e) {
+                // Si el almacenamiento de fotos falla, el reporte igual llega al comité (sin foto):
+                // antes se quedaba guardado a medias, sin aviso, y la familia lo volvía a mandar.
+                report($e);
+            }
         }
 
         $reporteId = $reporte->id;
@@ -248,7 +255,7 @@ class ReportesService
     {
         $path = "{$reporte->community_id}/reportes/{$reporte->id}.{$ext}";
         if (! Storage::disk(self::disk())->putFileAs(dirname($path), $foto, basename($path))) {
-            throw new ApiException('storage_error', 'No se pudo guardar la foto. Intenta de nuevo en unos minutos.', 503);
+            throw new RuntimeException('No se pudo guardar la foto del reporte en el disco «'.self::disk().'». Revisa AWS_* (R2) en el servidor.');
         }
         $reporte->forceFill(['foto_path' => $path, 'foto_mime' => $mime])->save();
     }

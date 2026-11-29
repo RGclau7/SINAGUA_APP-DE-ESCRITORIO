@@ -482,4 +482,23 @@ class AppMovilTest extends TestCase
             ->assertJsonPath('data.tipo', 'otro')
             ->assertJsonPath('data.tipo_texto', 'Otra cosa');
     }
+
+    public function test_report_arrives_even_if_the_photo_cannot_be_saved(): void
+    {
+        $token = $this->enter($this->ana['email'], $this->ana['pin']);
+        $disk = \Mockery::mock(\Illuminate\Contracts\Filesystem\Filesystem::class);
+        $disk->shouldReceive('putFileAs')->andReturn(false);
+        Storage::shouldReceive('disk')->andReturn($disk);
+
+        $this->withToken($token)->post('/api/v1/app/reportes', [
+            'tipo' => 'fuga', 'descripcion' => 'Fuga en la esquina', 'ubicacion' => 'Calle 1',
+            'foto' => UploadedFile::fake()->createWithContent('fuga.png', base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==')),
+        ], ['Accept' => 'application/json'])
+            ->assertCreated()
+            ->assertJsonPath('data.foto_guardada', false)
+            ->assertJsonPath('data.tiene_foto', false);
+
+        $this->assertSame(1, Reporte::count());
+        Mail::assertSent(NuevoReporteMail::class, fn (NuevoReporteMail $m) => $m->hasTo('jose@sanisidro.mx'));
+    }
 }

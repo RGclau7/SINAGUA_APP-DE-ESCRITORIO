@@ -125,7 +125,11 @@ class FamiliaAppController extends Controller
 
         $reporte = $this->reportes->crear($this->familia($request), $data, $request->file('foto'));
 
-        return ApiResponse::ok(ReportesService::present($reporte->fresh('respondidoPor')), 201);
+        return ApiResponse::ok([
+            ...ReportesService::present($reporte->fresh('respondidoPor')),
+            // false: el reporte se envió, pero la foto no se pudo guardar (el teléfono lo avisa).
+            'foto_guardada' => ! $request->hasFile('foto') || $reporte->foto_path !== null,
+        ], 201);
     }
 
     /** GET /api/v1/app/reportes/{id}/foto — foto de un reporte de la propia familia. */
