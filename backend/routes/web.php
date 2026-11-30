@@ -25,4 +25,6 @@ Route::middleware(['throttle:60,1', PaginaSegura::class])->group(function () {
     Route::get('/privacidad', [AvisosController::class, 'plataforma'])->name('privacidad');
     Route::get('/privacidad/comunidad/{community}', [AvisosController::class, 'comunidad'])->whereUuid('community')->name('privacidad.comunidad');
     Route::get('/acuerdo-comite', [AvisosController::class, 'acuerdo'])->name('acuerdo');
+    // Cómo pedir el borrado de una cuenta (Google Play pide esta página pública).
+    Route::get('/eliminar-cuenta', [AvisosController::class, 'eliminarCuenta'])->name('eliminar-cuenta');
 });

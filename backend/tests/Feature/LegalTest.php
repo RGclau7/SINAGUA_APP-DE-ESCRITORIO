@@ -147,6 +147,9 @@ class LegalTest extends TestCase
             ->assertOk()->assertSee('Comité del Agua de San Isidro')->assertSee('comite@sanisidro.mx');
         $this->get('/privacidad/comunidad/00000000-0000-0000-0000-000000000000')->assertNotFound();
         $this->get('/privacidad/comunidad/no-es-uuid')->assertNotFound();
+        $this->get('/privacidad')->assertSee('Ubicación del problema reportado')->assertSee('/eliminar-cuenta');
+        $this->get('/eliminar-cuenta')->assertOk()->assertSee('Cómo eliminar tu cuenta de SINAGUA')
+            ->assertSee('sinagua.pozo@gmail.com')->assertHeader('X-Frame-Options', 'DENY');
     }
 
     public function test_community_name_is_escaped_in_its_aviso(): void

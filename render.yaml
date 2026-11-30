@@ -30,7 +30,7 @@ services:
       - key: SINAGUA_DOMICILIO
         value: San Miguel de Allende, Guanajuato
       - key: SINAGUA_FECHA_AVISO
-        value: 16 de noviembre de 2026
+        value: 30 de noviembre de 2026
       - key: TRUSTED_PROXIES
         value: "*"
       - key: LOG_LEVEL

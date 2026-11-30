@@ -21,5 +21,5 @@ return [
     'titular' => env('SINAGUA_TITULAR') ?: 'CLAUDIA ABIGAIL RAMIREZ GONZALEZ Y JORDAN CAZARES ELIAS',
     'domicilio' => env('SINAGUA_DOMICILIO') ?: 'San Miguel de Allende, Guanajuato',
     'correo' => env('SINAGUA_CORREO_PRIVACIDAD') ?: 'sinagua.pozo@gmail.com',
-    'fecha' => env('SINAGUA_FECHA_AVISO') ?: '16 de noviembre de 2026',
+    'fecha' => env('SINAGUA_FECHA_AVISO') ?: '30 de noviembre de 2026',
 ];

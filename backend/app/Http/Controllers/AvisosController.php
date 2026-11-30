@@ -31,6 +31,11 @@ class AvisosController extends Controller
         return view('legal.acuerdo', $this->comunes(Legales::ACUERDO));
     }
 
+    public function eliminarCuenta(): View
+    {
+        return view('legal.eliminar-cuenta', $this->comunes(Legales::AVISO));
+    }
+
     private function comunes(string $documento): array
     {
         return [

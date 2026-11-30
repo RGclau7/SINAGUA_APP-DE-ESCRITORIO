@@ -17,6 +17,8 @@
 <ul>
   <li>Cuentas del sistema: nombre, correo, teléfono, contraseña (guardada cifrada, nunca legible), foto o identificación para verificar la identidad y bitácora de acciones.</li>
   <li>Familias: nombre del titular y habitantes, domicilio o vivienda, correo, pagos, recibos, adeudos, multas, reportes con foto y mensajes con el comité.</li>
+  <li>Ubicación del problema reportado: solo cuando la persona toca «Usar mi ubicación» al crear un reporte en la app móvil. Se guarda únicamente la ubicación de ese reporte para que el comité llegue al lugar; la app no sigue tu ubicación ni la consulta en segundo plano.</li>
+  <li>Fotos de evidencia: solo la foto que la persona toma con la cámara o elige de su galería para un reporte. La app no revisa ni sube otras fotos.</li>
   <li>Datos técnicos: dirección IP, equipo y fecha y hora de acceso, para seguridad.</li>
 </ul>
 <p>No se tratan datos personales sensibles. La foto de identificación se usa solo para verificar quién activa una cuenta.</p>
@@ -38,6 +40,7 @@
 
 <h2>6. Derechos ARCO y revocación</h2>
 <p>Puedes pedir el acceso, la rectificación, la cancelación u oposición al uso de tus datos, o revocar tu consentimiento. Si eres de una familia, dirígete al comité de tu comunidad (los datos de contacto están en su aviso). Para cuentas del sistema o si el comité no te responde, escribe a {{ $correo }}. Se responderá en los plazos que marca la ley.</p>
+<p>Para pedir que se borre tu cuenta y tus datos, consulta <a href="{{ route('eliminar-cuenta') }}">cómo eliminar tu cuenta</a>.</p>
 
 <h2>7. Conservación</h2>
 <p>Los movimientos de dinero y la bitácora se conservan mientras la comunidad use SINAGUA y el tiempo que exijan las obligaciones aplicables; después se eliminan o se anonimizan.</p>
