@@ -73,6 +73,12 @@ public class SuperAdminsTests
         Assert.Equal("415 555 0101", nuevo.Phone);
         Assert.Equal("Todos los permisos", vm.Rows.Single(r => r.Info.IsMe).PermisosLabel);
         Assert.Equal("2 superadministradores", vm.ListStatus);
+
+        vm.IsFilterPending = true;
+        Assert.Equal("jordan@sinagua.mx", Assert.Single(vm.Rows).Email);
+        vm.IsFilterAll = true;
+        vm.Search = "claudia";
+        Assert.Single(vm.Rows);
     }
 
     [AvaloniaFact]

@@ -223,7 +223,38 @@ public partial class SuperAdminsViewModel : ViewModelBase
         _ = RefreshAsync();
     }
 
+    private readonly System.Collections.Generic.List<SuperAdminRowViewModel> _all = [];
+
+    /// <summary>Filas que se ven (con búsqueda y filtro aplicados).</summary>
     public ObservableCollection<SuperAdminRowViewModel> Rows { get; } = [];
+
+    [ObservableProperty] private string _search = "";
+
+    /// <summary>"todos", "activos" o "pendientes".</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsFilterAll), nameof(IsFilterActive), nameof(IsFilterPending))]
+    private string _filter = "todos";
+
+    public bool IsFilterAll { get => Filter == "todos"; set { if (value) Filter = "todos"; } }
+
+    public bool IsFilterActive { get => Filter == "activos"; set { if (value) Filter = "activos"; } }
+
+    public bool IsFilterPending { get => Filter == "pendientes"; set { if (value) Filter = "pendientes"; } }
+
+    partial void OnSearchChanged(string value) => ApplyFilter();
+
+    partial void OnFilterChanged(string value) => ApplyFilter();
+
+    private void ApplyFilter()
+    {
+        Rows.Clear();
+        foreach (var r in _all.Where(r => (Filter == "todos" || (Filter == "activos" ? r.IsActive : r.IsPending))
+                     && Sinagua.Core.Padron.PadronDirectory.SearchMatches(Search, r.Name + " " + r.Email)))
+        {
+            Rows.Add(r);
+        }
+        ListStatus = Rows.Count == 1 ? "1 superadministrador" : $"{Rows.Count} superadministradores";
+    }
 
     /// <summary>Casillas de permisos del formulario.</summary>
     public ObservableCollection<PermisoOptionViewModel> PermisoOptions { get; }
@@ -271,7 +302,7 @@ public partial class SuperAdminsViewModel : ViewModelBase
     }
 
     /// <summary>Mis permisos (de mi fila en la lista).</summary>
-    public IReadOnlyList<string> MisPermisos => Rows.FirstOrDefault(r => r.Info.IsMe)?.Permisos ?? [];
+    public IReadOnlyList<string> MisPermisos => _all.FirstOrDefault(r => r.Info.IsMe)?.Permisos ?? [];
 
     /// <summary>¿Puedo agregar y editar a otros superadministradores?</summary>
     public bool CanManage => MisPermisos.Contains(SuperPermisos.SuperAdmins);
@@ -291,12 +322,12 @@ public partial class SuperAdminsViewModel : ViewModelBase
         try
         {
             var list = await _api.GetSuperAdminsAsync();
-            Rows.Clear();
+            _all.Clear();
             foreach (var s in list)
             {
-                Rows.Add(new SuperAdminRowViewModel(s));
+                _all.Add(new SuperAdminRowViewModel(s));
             }
-            ListStatus = Rows.Count == 1 ? "1 superadministrador" : $"{Rows.Count} superadministradores";
+            ApplyFilter();
             OnPropertyChanged(nameof(MisPermisos));
             OnPropertyChanged(nameof(CanManage));
             NewCommand.NotifyCanExecuteChanged();

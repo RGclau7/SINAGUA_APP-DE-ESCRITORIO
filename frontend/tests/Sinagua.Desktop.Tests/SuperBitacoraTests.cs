@@ -50,6 +50,15 @@ public class SuperBitacoraTests
         Assert.Equal(2, vm.Rows.Count);
         Assert.All(vm.Rows, r => Assert.Equal("Claudia Ramírez", r.Who));
 
+        vm.Filtro = vm.Filtros[0];
+        await vm.RefreshAsync();
+        vm.IsTabComunidades = true;
+        Assert.Equal("Desactivó la comunidad", Assert.Single(vm.Rows).What);
+        vm.IsTabTodo = true;
+        vm.Search = "jordan@sinagua";
+        Assert.Equal("user.invited", Assert.Single(vm.Rows).Entry.Action);
+        vm.Search = "";
+
         var mucho = new SuperBitacoraViewModel(Api(extra: 40));
         await mucho.RefreshAsync();
         Assert.Equal(30, mucho.Rows.Count);

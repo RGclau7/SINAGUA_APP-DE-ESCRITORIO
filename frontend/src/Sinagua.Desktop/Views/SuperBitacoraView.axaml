@@ -8,10 +8,24 @@
     <c:ListPageLayout>
 
         <c:ListPageLayout.Toolbar>
-            <Grid ColumnDefinitions="*,Auto,Auto">
-                <ComboBox Grid.Column="1" ItemsSource="{Binding Filtros}" SelectedItem="{Binding Filtro}" MinWidth="200"
-                          ToolTip.Tip="Ver solo lo de una persona" />
-                <Button Grid.Column="2" Classes="outline icon" Margin="8,0,0,0" Command="{Binding RefreshCommand}" ToolTip.Tip="Actualizar">
+            <Grid ColumnDefinitions="*,Auto,Auto,Auto">
+                <TextBox Text="{Binding Search}" Watermark="Buscar por persona, acción o comunidad"
+                         MaxWidth="420" MinWidth="220" HorizontalAlignment="Left">
+                    <TextBox.InnerLeftContent>
+                        <PathIcon Data="{StaticResource IconSearch}" Width="15" Height="15" Margin="10,0,0,0" />
+                    </TextBox.InnerLeftContent>
+                </TextBox>
+                <Border Grid.Column="1" Classes="segmented tabs" Margin="12,0,0,0" VerticalAlignment="Center">
+                    <StackPanel Orientation="Horizontal" Spacing="2">
+                        <ToggleButton IsChecked="{Binding IsTabTodo}" Content="Todo" />
+                        <ToggleButton IsChecked="{Binding IsTabComunidades}" Content="Comunidades" />
+                        <ToggleButton IsChecked="{Binding IsTabCuentas}" Content="Cuentas" />
+                        <ToggleButton IsChecked="{Binding IsTabAccesos}" Content="Accesos" />
+                    </StackPanel>
+                </Border>
+                <ComboBox Grid.Column="2" ItemsSource="{Binding Filtros}" SelectedItem="{Binding Filtro}" MinWidth="180" Margin="12,0,0,0"
+                          VerticalAlignment="Center" ToolTip.Tip="Ver solo lo de una persona" />
+                <Button Grid.Column="3" Classes="outline icon" Margin="8,0,0,0" Command="{Binding RefreshCommand}" ToolTip.Tip="Actualizar">
                     <PathIcon Data="{StaticResource IconSync}" Width="16" Height="16" />
                 </Button>
             </Grid>
@@ -22,22 +36,36 @@
                 <Grid RowDefinitions="Auto,*,Auto">
                     <Border Background="{DynamicResource SurfaceAlt}" Padding="28,10" CornerRadius="8,8,0,0"
                             BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1">
-                        <Grid ColumnDefinitions="150,200,*">
-                            <TextBlock Classes="label" Text="FECHA" />
-                            <TextBlock Grid.Column="1" Classes="label" Text="QUIÉN" />
-                            <TextBlock Grid.Column="2" Classes="label" Text="QUÉ HIZO" />
+                        <Grid ColumnDefinitions="*,1.4*,150">
+                            <TextBlock Classes="label" Text="QUIÉN" />
+                            <TextBlock Grid.Column="1" Classes="label" Text="ACCIÓN" />
+                            <TextBlock Grid.Column="2" Classes="label" Text="FECHA" />
                         </Grid>
                     </Border>
                     <ListBox Grid.Row="1" Classes="rows" ItemsSource="{Binding Rows}" Margin="8,8,8,8">
                         <ListBox.ItemTemplate>
                             <DataTemplate x:DataType="vm:SuperBitacoraRowViewModel">
-                                <Grid ColumnDefinitions="150,200,*">
-                                    <TextBlock Text="{Binding When}" Classes="mono" VerticalAlignment="Center" />
-                                    <TextBlock Grid.Column="1" Text="{Binding Who}" FontWeight="SemiBold" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,0,12,0" />
-                                    <StackPanel Grid.Column="2" VerticalAlignment="Center">
-                                        <TextBlock Text="{Binding What}" TextTrimming="CharacterEllipsis" />
-                                        <TextBlock Text="{Binding Detail}" IsVisible="{Binding HasDetail}" Classes="muted small" TextWrapping="Wrap" />
-                                    </StackPanel>
+                                <Grid ColumnDefinitions="*,1.4*,150">
+                                    <Grid ColumnDefinitions="Auto,*" VerticalAlignment="Center" Margin="0,0,12,0">
+                                        <Border Classes="avatar" Margin="0,0,10,0">
+                                            <TextBlock Text="{Binding Initials}" />
+                                        </Border>
+                                        <TextBlock Grid.Column="1" Text="{Binding Who}" FontWeight="SemiBold" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                    </Grid>
+                                    <Grid Grid.Column="1" ColumnDefinitions="Auto,*" VerticalAlignment="Center" Margin="0,0,12,0">
+                                        <Border Width="30" Height="30" CornerRadius="8" Background="{DynamicResource SurfaceAlt}" Margin="0,0,10,0" VerticalAlignment="Center">
+                                            <Panel>
+                                                <PathIcon Data="{StaticResource IconHouse}" Width="14" Height="14" Foreground="{DynamicResource AccentText}" IsVisible="{Binding IsComunidad}" />
+                                                <PathIcon Data="{StaticResource IconPerson}" Width="14" Height="14" Foreground="{DynamicResource AccentText}" IsVisible="{Binding IsCuenta}" />
+                                                <PathIcon Data="{StaticResource IconKey}" Width="14" Height="14" Foreground="{DynamicResource AccentText}" IsVisible="{Binding IsAcceso}" />
+                                            </Panel>
+                                        </Border>
+                                        <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding What}" TextTrimming="CharacterEllipsis" />
+                                            <TextBlock Text="{Binding Detail}" IsVisible="{Binding HasDetail}" Classes="muted small" TextTrimming="CharacterEllipsis" />
+                                        </StackPanel>
+                                    </Grid>
+                                    <TextBlock Grid.Column="2" Text="{Binding When}" Classes="muted small mono" VerticalAlignment="Center" />
                                 </Grid>
                             </DataTemplate>
                         </ListBox.ItemTemplate>

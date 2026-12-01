@@ -23,6 +23,24 @@ public class SuperBitacoraRowViewModel(SuperBitacoraEntry e)
     public string Detail => string.Join(" · ", new[] { e.CommunityName is { } c ? "Comunidad: " + c : null, e.Detail }.Where(x => !string.IsNullOrWhiteSpace(x)));
 
     public bool HasDetail => Detail != "";
+
+    public string Initials => SuperAdminsViewModel.InitialsOf(e.UserName ?? "Sistema");
+
+    /// <summary>"accesos", "comunidades" o "cuentas".</summary>
+    public string Category => e.Action switch
+    {
+        var a when a.StartsWith("auth.") || a.StartsWith("security_pin.") => "accesos",
+        var a when a.StartsWith("community.") => "comunidades",
+        _ => "cuentas",
+    };
+
+    public bool IsAcceso => Category == "accesos";
+
+    public bool IsComunidad => Category == "comunidades";
+
+    public bool IsCuenta => Category == "cuentas";
+
+    public bool Matches(string search) => Sinagua.Core.Padron.PadronDirectory.SearchMatches(search, string.Join(" ", Who, What, Detail));
 }
 
 /// <summary>Una persona para filtrar la bitácora («Todos» es null).</summary>
@@ -58,7 +76,41 @@ public partial class SuperBitacoraViewModel : ViewModelBase
         _ = RefreshAsync();
     }
 
+    private readonly System.Collections.Generic.List<SuperBitacoraRowViewModel> _all = [];
+
+    /// <summary>Renglones que se ven (con la búsqueda y la pestaña aplicadas).</summary>
     public ObservableCollection<SuperBitacoraRowViewModel> Rows { get; } = [];
+
+    [ObservableProperty] private string _search = "";
+
+    /// <summary>"todo", "accesos", "comunidades" o "cuentas".</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsTabTodo), nameof(IsTabAccesos), nameof(IsTabComunidades), nameof(IsTabCuentas))]
+    private string _tab = "todo";
+
+    public bool IsTabTodo { get => Tab == "todo"; set { if (value) Tab = "todo"; } }
+
+    public bool IsTabAccesos { get => Tab == "accesos"; set { if (value) Tab = "accesos"; } }
+
+    public bool IsTabComunidades { get => Tab == "comunidades"; set { if (value) Tab = "comunidades"; } }
+
+    public bool IsTabCuentas { get => Tab == "cuentas"; set { if (value) Tab = "cuentas"; } }
+
+    partial void OnSearchChanged(string value) => ApplyFilter();
+
+    partial void OnTabChanged(string value) => ApplyFilter();
+
+    private void ApplyFilter()
+    {
+        Rows.Clear();
+        foreach (var r in _all.Where(r => (Tab == "todo" || r.Category == Tab) && r.Matches(Search)))
+        {
+            Rows.Add(r);
+        }
+        ListStatus = _all.Count == 0 ? "Todavía no hay registros."
+            : Rows.Count == 0 ? "Nada coincide con la búsqueda."
+            : $"{Rows.Count} registros" + (HasMore ? " (hay más)" : "");
+    }
 
     public ObservableCollection<SuperBitacoraFiltro> Filtros { get; } = [];
 
@@ -83,7 +135,7 @@ public partial class SuperBitacoraViewModel : ViewModelBase
     public async Task RefreshAsync()
     {
         _page = 1;
-        Rows.Clear();
+        _all.Clear();
         await LoadAsync();
     }
 
@@ -101,10 +153,10 @@ public partial class SuperBitacoraViewModel : ViewModelBase
             var items = await _api.GetSuperBitacoraAsync(_page, Filtro?.Id);
             foreach (var e in items)
             {
-                Rows.Add(new SuperBitacoraRowViewModel(e));
+                _all.Add(new SuperBitacoraRowViewModel(e));
             }
             HasMore = items.Count == 30;
-            ListStatus = Rows.Count == 0 ? "Todavía no hay registros." : $"{Rows.Count} registros" + (HasMore ? " (hay más)" : "");
+            ApplyFilter();
         }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
         {
