@@ -242,6 +242,12 @@ public partial class ShellViewModel : ViewModelBase
 
     public string Subtitle => Session.CommunityName is null ? RoleLabel : $"{RoleLabel} · {Session.CommunityName}";
 
+    public bool IsSuperAdminPanel => Session.Panel == Panels.SuperAdmin;
+
+    public bool IsAdminPanel => Session.Panel == Panels.Admin;
+
+    public bool IsCobradorPanel => Session.Panel == Panels.Cobrador;
+
     public string RoleLabel => Session.Panel switch
     {
         Panels.SuperAdmin => "Superadministrador",

@@ -22,6 +22,23 @@
             <Setter Property="Width" Value="330" />
             <Setter Property="BoxShadow" Value="0 8 24 0 #33000000" />
         </Style>
+        <!-- Color del tipo de cuenta: franja de arriba y etiqueta del rol (el resto sigue azul SINAGUA). -->
+        <Style Selector="Border.rolestripe.super"><Setter Property="Background" Value="{DynamicResource RoleSuperAdmin}" /></Style>
+        <Style Selector="Border.rolestripe.admin"><Setter Property="Background" Value="{DynamicResource RoleAdmin}" /></Style>
+        <Style Selector="Border.rolestripe.cobrador"><Setter Property="Background" Value="{DynamicResource RoleCobrador}" /></Style>
+        <Style Selector="Border.rolepill">
+            <Setter Property="CornerRadius" Value="999" />
+            <Setter Property="Padding" Value="8,1" />
+            <Setter Property="HorizontalAlignment" Value="Left" />
+            <Setter Property="Margin" Value="0,2,0,0" />
+        </Style>
+        <Style Selector="Border.rolepill TextBlock"><Setter Property="FontSize" Value="11" /><Setter Property="FontWeight" Value="SemiBold" /></Style>
+        <Style Selector="Border.rolepill.super"><Setter Property="Background" Value="{DynamicResource RoleSuperAdminSoft}" /></Style>
+        <Style Selector="Border.rolepill.super TextBlock"><Setter Property="Foreground" Value="{DynamicResource RoleSuperAdmin}" /></Style>
+        <Style Selector="Border.rolepill.admin"><Setter Property="Background" Value="{DynamicResource RoleAdminSoft}" /></Style>
+        <Style Selector="Border.rolepill.admin TextBlock"><Setter Property="Foreground" Value="{DynamicResource RoleAdmin}" /></Style>
+        <Style Selector="Border.rolepill.cobrador"><Setter Property="Background" Value="{DynamicResource RoleCobradorSoft}" /></Style>
+        <Style Selector="Border.rolepill.cobrador TextBlock"><Setter Property="Foreground" Value="{DynamicResource RoleCobrador}" /></Style>
     </UserControl.Styles>
 
     <Panel>
@@ -68,7 +85,9 @@
                                 </Border>
                                 <StackPanel Grid.Column="1" Margin="10,0,0,0" VerticalAlignment="Center" Classes="navtext">
                                     <TextBlock Text="{Binding UserName}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
-                                    <TextBlock Text="{Binding RoleLabel}" Classes="muted small" />
+                                    <Border Classes="rolepill" Classes.super="{Binding IsSuperAdminPanel}" Classes.admin="{Binding IsAdminPanel}" Classes.cobrador="{Binding IsCobradorPanel}">
+                                        <TextBlock Text="{Binding RoleLabel}" />
+                                    </Border>
                                 </StackPanel>
                             </Grid>
                         </Button>
@@ -203,6 +222,9 @@
             </StackPanel>
         </Border>
     </Canvas>
+        <!-- Franja del color del tipo de cuenta -->
+        <Border Classes="rolestripe" Classes.super="{Binding IsSuperAdminPanel}" Classes.admin="{Binding IsAdminPanel}" Classes.cobrador="{Binding IsCobradorPanel}"
+                Height="4" VerticalAlignment="Top" IsHitTestVisible="False" />
     </Panel>
 
 </UserControl>

@@ -27,6 +27,13 @@
                     <SolidColorBrush x:Key="AccentText" Color="#0B6FA4" />
                     <SolidColorBrush x:Key="AccentSoft" Color="#E2EFF7" />
                     <SolidColorBrush x:Key="OnAccent" Color="#FFFFFF" />
+                    <!-- Color de cada tipo de cuenta (franja de arriba y etiqueta del rol) -->
+                    <SolidColorBrush x:Key="RoleSuperAdmin" Color="#7C3AED" />
+                    <SolidColorBrush x:Key="RoleSuperAdminSoft" Color="#EFE7FD" />
+                    <SolidColorBrush x:Key="RoleAdmin" Color="#0B6FA4" />
+                    <SolidColorBrush x:Key="RoleAdminSoft" Color="#E2EFF7" />
+                    <SolidColorBrush x:Key="RoleCobrador" Color="#0F8A7E" />
+                    <SolidColorBrush x:Key="RoleCobradorSoft" Color="#DFF3F0" />
                     <SolidColorBrush x:Key="SuccessText" Color="#1E7A45" />
                     <SolidColorBrush x:Key="SuccessSoft" Color="#E2F4E9" />
                     <SolidColorBrush x:Key="SuccessDot" Color="#2E9E5B" />
@@ -50,6 +57,12 @@
                     <SolidColorBrush x:Key="AccentText" Color="#6DB9E8" />
                     <SolidColorBrush x:Key="AccentSoft" Color="#14324A" />
                     <SolidColorBrush x:Key="OnAccent" Color="#FFFFFF" />
+                    <SolidColorBrush x:Key="RoleSuperAdmin" Color="#A78BFA" />
+                    <SolidColorBrush x:Key="RoleSuperAdminSoft" Color="#2A2145" />
+                    <SolidColorBrush x:Key="RoleAdmin" Color="#4FA8DA" />
+                    <SolidColorBrush x:Key="RoleAdminSoft" Color="#14324A" />
+                    <SolidColorBrush x:Key="RoleCobrador" Color="#2DD4BF" />
+                    <SolidColorBrush x:Key="RoleCobradorSoft" Color="#103A36" />
                     <SolidColorBrush x:Key="SuccessText" Color="#62CF91" />
                     <SolidColorBrush x:Key="SuccessSoft" Color="#12301F" />
                     <SolidColorBrush x:Key="SuccessDot" Color="#3DBA70" />
