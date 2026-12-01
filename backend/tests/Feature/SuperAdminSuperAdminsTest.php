@@ -189,7 +189,7 @@ class SuperAdminSuperAdminsTest extends TestCase
         $this->getJson('/api/v1/admin/communities')->assertOk();
         $this->getJson('/api/v1/admin/estadisticas?meses=3')->assertOk();
         $this->postJson('/api/v1/admin/communities', [])->assertForbidden()
-            ->assertJsonPath('error.message', 'Su cuenta no tiene permiso para esto: dar de alta comunidades. Pídaselo a otro superadministrador.');
+            ->assertJsonPath('error.message', 'Su cuenta no tiene permiso para esto: crear comunidades. Pídaselo a otro superadministrador.');
         $this->postJson("/api/v1/admin/communities/{$c->id}/deactivate", ['pin' => '000000'])->assertForbidden();
         $this->postJson("/api/v1/admin/communities/{$c->id}/admin", ['pin' => '000000'])->assertForbidden();
         $this->postJson('/api/v1/admin/superadmins', ['phone' => '4151234567', 'name' => 'Otro', 'email' => 'o@x.mx', 'pin' => '000000', 'permisos' => ['estadisticas']])->assertForbidden();

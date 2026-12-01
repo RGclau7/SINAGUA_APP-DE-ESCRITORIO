@@ -150,12 +150,12 @@ public static class SuperPermisos
     /// <summary>En el orden en que se muestran, con cómo se le explica a la persona.</summary>
     public static readonly IReadOnlyList<(string Key, string Label)> Todos =
     [
-        (ComunidadesAlta, "Dar de alta comunidades"),
-        (ComunidadesAdministrador, "Cambiar al administrador de una comunidad e invitar a su gente"),
+        (ComunidadesAlta, "Crear comunidades"),
+        (ComunidadesAdministrador, "Cambiar administradores y dar de alta personal"),
         (ComunidadesActivar, "Activar y desactivar comunidades"),
-        (Estadisticas, "Ver estadísticas y comparar comunidades"),
-        (SuperAdmins, "Agregar superadministradores y editar sus datos y permisos"),
-        (Bitacora, "Ver la bitácora de superadministradores"),
+        (Estadisticas, "Ver estadísticas"),
+        (SuperAdmins, "Gestionar superadministradores"),
+        (Bitacora, "Ver la bitácora"),
     ];
 }
 

@@ -23,12 +23,12 @@ final class SuperPermisos
 
     /** @var array<string, string> permiso => cómo se le explica a la persona */
     public const ETIQUETAS = [
-        self::COMUNIDADES_ALTA => 'Dar de alta comunidades',
-        self::COMUNIDADES_ADMINISTRADOR => 'Cambiar al administrador de una comunidad e invitar a su gente',
+        self::COMUNIDADES_ALTA => 'Crear comunidades',
+        self::COMUNIDADES_ADMINISTRADOR => 'Cambiar administradores y dar de alta personal',
         self::COMUNIDADES_ACTIVAR => 'Activar y desactivar comunidades',
-        self::ESTADISTICAS => 'Ver estadísticas y comparar comunidades',
-        self::SUPERADMINS => 'Agregar superadministradores y editar sus datos y permisos',
-        self::BITACORA => 'Ver la bitácora de superadministradores',
+        self::ESTADISTICAS => 'Ver estadísticas',
+        self::SUPERADMINS => 'Gestionar superadministradores',
+        self::BITACORA => 'Ver la bitácora',
     ];
 
     /** @return list<string> */
