@@ -22,10 +22,7 @@
             <Setter Property="Width" Value="330" />
             <Setter Property="BoxShadow" Value="0 8 24 0 #33000000" />
         </Style>
-        <!-- Color del tipo de cuenta: franja de arriba y etiqueta del rol (el resto sigue azul SINAGUA). -->
-        <Style Selector="Border.rolestripe.super"><Setter Property="Background" Value="{DynamicResource RoleSuperAdmin}" /></Style>
-        <Style Selector="Border.rolestripe.admin"><Setter Property="Background" Value="{DynamicResource RoleAdmin}" /></Style>
-        <Style Selector="Border.rolestripe.cobrador"><Setter Property="Background" Value="{DynamicResource RoleCobrador}" /></Style>
+        <!-- Color del tipo de cuenta en la etiqueta del rol (el resto sigue azul SINAGUA). -->
         <Style Selector="Border.rolepill">
             <Setter Property="CornerRadius" Value="999" />
             <Setter Property="Padding" Value="8,1" />
@@ -222,9 +219,6 @@
             </StackPanel>
         </Border>
     </Canvas>
-        <!-- Franja del color del tipo de cuenta -->
-        <Border Classes="rolestripe" Classes.super="{Binding IsSuperAdminPanel}" Classes.admin="{Binding IsAdminPanel}" Classes.cobrador="{Binding IsCobradorPanel}"
-                Height="4" VerticalAlignment="Top" IsHitTestVisible="False" />
     </Panel>
 
 </UserControl>
