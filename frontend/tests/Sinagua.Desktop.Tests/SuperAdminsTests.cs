@@ -35,8 +35,15 @@ public class SuperAdminsTests
         vm.NewCommand.Execute(null);
         Assert.All(vm.PermisoOptions, o => Assert.False(o.IsChecked));
         Assert.All(vm.PermisoOptions, o => Assert.True(o.IsEnabled));
+        Assert.Equal(false, vm.TodosLosPermisos);
+        vm.TodosLosPermisos = true;
+        Assert.All(vm.PermisoOptions, o => Assert.True(o.IsChecked));
+        vm.TodosLosPermisos = false;
         vm.PermisoOptions.Single(o => o.Key == SuperPermisos.Estadisticas).IsChecked = true;
         vm.PermisoOptions.Single(o => o.Key == SuperPermisos.ComunidadesAlta).IsChecked = true;
+        Assert.Null(vm.TodosLosPermisos); // solo algunos
+        Assert.Equal("Teléfono *", vm.PhoneLabel);
+        vm.FormPhone = "415 555 0101";
         vm.FormName = "Jordan Cázares";
         vm.FormEmail = "Jordan@Sinagua.mx";
         vm.FormPin = "482913";
@@ -62,6 +69,7 @@ public class SuperAdminsTests
         Assert.Equal("Falta activar", nuevo.EstadoLabel);
         Assert.Equal([SuperPermisos.ComunidadesAlta, SuperPermisos.Estadisticas], api.SuperAdmins.Single(x => x.Email == "jordan@sinagua.mx").Permisos);
         Assert.Equal("2 permisos de 5", nuevo.PermisosLabel);
+        Assert.Equal("415 555 0101", nuevo.Phone);
         Assert.Equal("Todos los permisos", vm.Rows.Single(r => r.Info.IsMe).PermisosLabel);
         Assert.Equal("2 superadministradores", vm.ListStatus);
     }

@@ -62,13 +62,15 @@
                 <TextBox Name="FormName" Text="{Binding FormName}" Watermark="Ej. Jordan Cázares Elías" MaxLength="160" Margin="0,0,0,6" />
                 <TextBlock Classes="label" Text="Correo *" />
                 <TextBox Name="FormEmail" Text="{Binding FormEmail}" Watermark="correo@ejemplo.com" MaxLength="190" Margin="0,0,0,6" />
-                <StackPanel Spacing="6" IsVisible="{Binding IsEditing}">
-                    <TextBlock Classes="label" Text="Teléfono (opcional)" />
-                    <TextBox Name="FormPhone" Text="{Binding FormPhone}" Watermark="10 dígitos" MaxLength="16" Margin="0,0,0,6" />
-                </StackPanel>
-                <TextBlock Classes="label" Text="Permisos" Margin="0,4,0,0" />
+                <TextBlock Classes="label" Text="{Binding PhoneLabel}" />
+                <TextBox Name="FormPhone" Text="{Binding FormPhone}" Watermark="10 dígitos" MaxLength="16" Margin="0,0,0,6" />
+                <TextBlock Classes="label" Text="Permisos *" Margin="0,4,0,0" />
                 <TextBlock Classes="muted small" TextWrapping="Wrap" Text="{Binding PermisosHelp}" />
-                <ItemsControl ItemsSource="{Binding PermisoOptions}" Margin="0,2,0,8">
+                <CheckBox Name="Permisos" IsThreeState="True" IsChecked="{Binding TodosLosPermisos}" IsEnabled="{Binding CanToggleTodos}" Margin="0,4,0,0">
+                    <TextBlock Text="Todos los permisos" FontWeight="SemiBold" />
+                </CheckBox>
+                <Border Height="1" Background="{DynamicResource Line}" Margin="0,2" />
+                <ItemsControl ItemsSource="{Binding PermisoOptions}" Margin="0,0,0,8">
                     <ItemsControl.ItemTemplate>
                         <DataTemplate x:DataType="vm:PermisoOptionViewModel">
                             <CheckBox IsChecked="{Binding IsChecked}" IsEnabled="{Binding IsEnabled}" Margin="0,2">

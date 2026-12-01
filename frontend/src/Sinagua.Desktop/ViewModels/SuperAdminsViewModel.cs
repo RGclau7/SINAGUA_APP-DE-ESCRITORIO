@@ -48,8 +48,10 @@ public class SuperAdminRowViewModel(SuperAdminInfo s)
 }
 
 /// <summary>Un permiso en el formulario: se marca para darlo; solo se puede dar lo que uno tiene.</summary>
-public partial class PermisoOptionViewModel(string key, string label) : ObservableObject
+public partial class PermisoOptionViewModel(string key, string label, Action? changed = null) : ObservableObject
 {
+    partial void OnIsCheckedChanged(bool value) => changed?.Invoke();
+
     public string Key { get; } = key;
 
     public string Label { get; } = label;
@@ -81,7 +83,7 @@ public partial class SuperAdminsViewModel : ViewModelBase
 
     /// <summary>A quién se le están corrigiendo los datos; null si se da de alta a alguien nuevo.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsEditing), nameof(IsAdding), nameof(FormTitle), nameof(SendLabel), nameof(FormIntro), nameof(PermisosHelp))]
+    [NotifyPropertyChangedFor(nameof(IsEditing), nameof(IsAdding), nameof(FormTitle), nameof(SendLabel), nameof(FormIntro), nameof(PermisosHelp), nameof(PhoneLabel))]
     private SuperAdminInfo? _editing;
 
     /// <summary>Fila elegida en la lista: abre la corrección de sus datos y se vuelve a limpiar.</summary>
@@ -96,7 +98,7 @@ public partial class SuperAdminsViewModel : ViewModelBase
     public string SendLabel => Editing is null ? "Dar de alta" : "Guardar cambios";
 
     public string FormIntro => Editing is null
-        ? "Tendrá los mismos permisos que usted. Le llega un PIN por correo para activar su cuenta con su contraseña y su foto."
+        ? "Tendrá solo los permisos que usted le dé. Le llega un PIN por correo para activar su cuenta con su contraseña y su foto."
         : "Corrija lo que haga falta. El cambio queda en la bitácora con su nombre.";
 
     partial void OnSelectedRowChanged(SuperAdminRowViewModel? value)
@@ -135,14 +137,44 @@ public partial class SuperAdminsViewModel : ViewModelBase
     public SuperAdminsViewModel(ISinaguaApi api)
     {
         _api = api;
+        PermisoOptions = new(SuperPermisos.Todos.Select(p => new PermisoOptionViewModel(p.Key, p.Label, PermisoChanged)));
         _ = RefreshAsync();
     }
 
     public ObservableCollection<SuperAdminRowViewModel> Rows { get; } = [];
 
     /// <summary>Casillas de permisos del formulario.</summary>
-    public ObservableCollection<PermisoOptionViewModel> PermisoOptions { get; } =
-        new(SuperPermisos.Todos.Select(p => new PermisoOptionViewModel(p.Key, p.Label)));
+    public ObservableCollection<PermisoOptionViewModel> PermisoOptions { get; }
+
+    private bool _syncingTodos;
+
+    /// <summary>«Todos los permisos»: marca o desmarca todas las casillas que uno puede dar.</summary>
+    public bool? TodosLosPermisos
+    {
+        get
+        {
+            var marcados = PermisoOptions.Count(o => o.IsChecked);
+            return marcados == PermisoOptions.Count ? true : marcados == 0 ? false : null;
+        }
+        set
+        {
+            _syncingTodos = true;
+            foreach (var o in PermisoOptions.Where(o => o.IsEnabled))
+            {
+                o.IsChecked = value == true;
+            }
+            _syncingTodos = false;
+            OnPropertyChanged(nameof(TodosLosPermisos));
+        }
+    }
+
+    /// <summary>La casilla «Todos» se puede tocar si hay algo que dar o quitar.</summary>
+    public bool CanToggleTodos => PermisoOptions.Any(o => o.IsEnabled);
+
+    private void PermisoChanged()
+    {
+        if (!_syncingTodos) OnPropertyChanged(nameof(TodosLosPermisos));
+    }
 
     /// <summary>Mis permisos (de mi fila en la lista).</summary>
     public IReadOnlyList<string> MisPermisos => Rows.FirstOrDefault(r => r.Info.IsMe)?.Permisos ?? [];
@@ -151,9 +183,11 @@ public partial class SuperAdminsViewModel : ViewModelBase
     public bool CanManage => MisPermisos.Contains(SuperPermisos.SuperAdmins);
 
     /// <summary>Al editarme a mí mismo, los permisos solo se ven (los cambia otro superadministrador).</summary>
+    public string PhoneLabel => IsAdding ? "Teléfono *" : "Teléfono (opcional)";
+
     public string PermisosHelp => Editing?.IsMe == true
         ? "Sus propios permisos los cambia otro superadministrador."
-        : "Marque lo que podrá hacer. Solo puede dar los permisos que usted tiene. Ver la lista de comunidades siempre se puede.";
+        : "Elija si le da todos los permisos o solo algunos. Solo puede dar los que usted tiene. Ver la lista de comunidades siempre se puede.";
 
     public bool HasError => Error is not null;
 
@@ -192,6 +226,8 @@ public partial class SuperAdminsViewModel : ViewModelBase
             // Solo se puede dar o quitar lo que uno tiene.
             o.IsEnabled = editable && mios.Contains(o.Key);
         }
+        OnPropertyChanged(nameof(TodosLosPermisos));
+        OnPropertyChanged(nameof(CanToggleTodos));
     }
 
     [RelayCommand(CanExecute = nameof(CanManage))]
@@ -221,7 +257,9 @@ public partial class SuperAdminsViewModel : ViewModelBase
         var check = FormCheck.New()
             .When(FormName.Trim().Length < 3, "FormName", "Escriba el nombre completo")
             .When(!Registration.IsEmail(FormEmail.Trim()), "FormEmail", "Escriba un correo válido")
+            .When(IsAdding && phone.Length != 10, "FormPhone", "Escriba el teléfono (10 dígitos)")
             .When(IsEditing && phone.Length is not (0 or 10), "FormPhone", "El teléfono debe tener 10 dígitos")
+            .When(IsAdding && !PermisoOptions.Any(o => o.IsChecked), "Permisos", "Elija qué permisos le da: todos o solo algunos")
             .Text(FormPin, "FormPin", "Escriba su PIN de seguridad (6 números)");
         if (check.Warn())
         {
@@ -245,7 +283,7 @@ public partial class SuperAdminsViewModel : ViewModelBase
             }
             else
             {
-                var nuevo = await _api.InviteSuperAdminAsync(new InviteSuperAdminRequest(FormName.Trim(), email, FormPin.Trim(), permisos));
+                var nuevo = await _api.InviteSuperAdminAsync(new InviteSuperAdminRequest(FormName.Trim(), email, FormPin.Trim(), permisos, phone));
                 Notice = $"Listo. A {nuevo.Email} le llegó un PIN para activar su cuenta de superadministrador. Queda en la bitácora que usted lo dio de alta.";
             }
             IsFormOpen = false;

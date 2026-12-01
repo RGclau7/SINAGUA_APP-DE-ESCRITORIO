@@ -2698,12 +2698,13 @@ paths:
           application/json:
             schema:
               type: object
-              required: [name, email, pin, permisos]
+              required: [name, email, phone, pin, permisos]
               properties:
                 name: { type: string, minLength: 3, maxLength: 160 }
                 email: { type: string, format: email }
+                phone: { type: string, description: '10 dígitos' }
                 pin: { type: string, pattern: '^\d{6}$' }
-                permisos: { type: array, items: { type: string, enum: [comunidades.alta, comunidades.administrador, comunidades.activar, estadisticas, superadmins] }, description: 'Solo los que tiene quien da de alta.' }
+                permisos: { type: array, items: { type: string, enum: [comunidades.alta, comunidades.administrador, comunidades.activar, estadisticas, superadmins] }, minItems: 1, description: 'Al menos uno; solo los que tiene quien da de alta.' }
       responses:
         '201': { description: 'Cuenta pendiente creada y PIN de activación enviado.' }
         '401': { $ref: '#/components/responses/Unauthorized' }

@@ -91,7 +91,7 @@ class AccountInvitations
      * que a un administrador. Invitar otra vez a un correo pendiente le manda un PIN nuevo.
      */
     /** @param  list<string>  $permisos */
-    public function inviteSuperAdmin(string $name, string $email, User $actor, array $permisos = []): User
+    public function inviteSuperAdmin(string $name, string $email, User $actor, array $permisos = [], ?string $phone = null): User
     {
         $email = mb_strtolower(trim($email));
         $user = $this->context->runAsSystem(fn () => User::where('email', $email)->first());
@@ -103,7 +103,7 @@ class AccountInvitations
             $resend = true;
         }
 
-        return DB::transaction(fn () => $this->context->runAsSystem(function () use ($name, $email, $actor, $user, $resend, $permisos) {
+        return DB::transaction(fn () => $this->context->runAsSystem(function () use ($name, $email, $actor, $user, $resend, $permisos, $phone) {
             if ($user === null) {
                 $clean = preg_replace('/\s+/u', ' ', trim($name));
                 $user = new User([
@@ -118,6 +118,9 @@ class AccountInvitations
             $user->invited_at = now();
             $user->activated_at = null;
             $user->super_permisos = $permisos;
+            if ($phone !== null) {
+                $user->phone = $phone;
+            }
             $user->save();
             $user->syncRoles([Role::findOrCreate(Roles::SUPERADMIN, 'web')]);
 

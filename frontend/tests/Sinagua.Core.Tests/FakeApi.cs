@@ -316,7 +316,7 @@ public class FakeApi : ISinaguaApi
         {
             throw new ApiException(System.Net.HttpStatusCode.UnprocessableEntity, "validation_error", "Ese correo ya está registrado.");
         }
-        var nuevo = new SuperAdminInfo(Guid.NewGuid(), request.Name, request.Email, "pending", false, null, request.Permisos);
+        var nuevo = new SuperAdminInfo(Guid.NewGuid(), request.Name, request.Email, "pending", false, request.Phone, request.Permisos);
         SuperAdmins.Add(nuevo);
         return Task.FromResult(nuevo);
     }

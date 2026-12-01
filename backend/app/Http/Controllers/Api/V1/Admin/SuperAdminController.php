@@ -44,11 +44,15 @@ class SuperAdminController extends Controller
         if (isset($input['email']) && is_string($input['email'])) {
             $input['email'] = mb_strtolower(trim($input['email']));
         }
+        if (array_key_exists('phone', $input)) {
+            $input['phone'] = PersonData::normalizePhone($input['phone']);
+        }
         $data = Validator::make($input, [
             'name' => ['required', 'string', 'min:3', 'max:160'],
             'email' => ['required', 'email', 'max:190'],
+            'phone' => ['required', 'string', 'regex:'.PersonData::PHONE_PATTERN],
             'pin' => ['required', 'string'],
-            'permisos' => ['present', 'array'],
+            'permisos' => ['required', 'array', 'min:1'],
             'permisos.*' => ['string', 'in:'.implode(',', SuperPermisos::todos())],
         ], [
             'name.required' => 'Escriba el nombre completo.',
@@ -56,14 +60,17 @@ class SuperAdminController extends Controller
             'email.required' => 'Escriba el correo.',
             'email.email' => 'El correo no es válido.',
             'pin.required' => 'Escriba su PIN de seguridad.',
-            'permisos.present' => 'Elija qué permisos le da.',
+            'phone.required' => 'Escriba el teléfono (10 dígitos).',
+            'phone.regex' => 'El teléfono debe tener 10 dígitos.',
+            'permisos.required' => 'Elija qué permisos le da: todos o solo algunos.',
+            'permisos.min' => 'Elija qué permisos le da: todos o solo algunos.',
             'permisos.*.in' => 'Ese permiso no existe.',
         ])->validate();
 
         $actor = $request->user();
         $permisos = $this->permisosQuePuedeDar($actor, $data['permisos']);
         $this->pin->verify($actor, $data['pin']);
-        $user = $this->invitations->inviteSuperAdmin($data['name'], $data['email'], $actor, $permisos);
+        $user = $this->invitations->inviteSuperAdmin($data['name'], $data['email'], $actor, $permisos, $data['phone']);
 
         return ApiResponse::ok(self::present($user->fresh(), $actor) + [
             'expires_hours' => (int) config('sinagua.codes.activation_hours'),
