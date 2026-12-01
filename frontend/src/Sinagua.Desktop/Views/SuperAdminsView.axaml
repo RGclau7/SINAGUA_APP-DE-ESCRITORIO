@@ -86,28 +86,70 @@
                 </StackPanel>
 
                 <!-- Alta o edición -->
-                <StackPanel Spacing="6" IsVisible="{Binding IsFormMode}">
-                    <TextBlock Classes="label" Text="Nombre completo" />
-                    <TextBox Name="FormName" Text="{Binding FormName}" MaxLength="160" Margin="0,0,0,8" />
-                    <TextBlock Classes="label" Text="Correo" />
-                    <TextBox Name="FormEmail" Text="{Binding FormEmail}" Watermark="correo@ejemplo.com" MaxLength="190" Margin="0,0,0,8" />
-                    <TextBlock Classes="label" Text="{Binding PhoneLabel}" />
-                    <TextBox Name="FormPhone" Text="{Binding FormPhone}" Watermark="10 dígitos" MaxLength="16" Margin="0,0,0,8" />
-                    <TextBlock Classes="label" Text="Permisos" />
-                    <TextBlock Classes="muted small" TextWrapping="Wrap" Text="{Binding PermisosHelp}" IsVisible="{Binding ShowPermisosHelp}" />
-                    <CheckBox Name="Permisos" IsThreeState="True" IsChecked="{Binding TodosLosPermisos}" IsEnabled="{Binding CanToggleTodos}">
-                        <TextBlock Text="Todos" FontWeight="SemiBold" />
-                    </CheckBox>
-                    <ItemsControl ItemsSource="{Binding PermisoOptions}" Margin="0,0,0,8">
-                        <ItemsControl.ItemTemplate>
-                            <DataTemplate x:DataType="vm:PermisoOptionViewModel">
-                                <CheckBox IsChecked="{Binding IsChecked}" IsEnabled="{Binding IsEnabled}" Content="{Binding Label}" />
-                            </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                    </ItemsControl>
-                    <TextBlock Classes="label" Text="Su PIN de seguridad" />
-                    <TextBox Name="FormPin" Text="{Binding FormPin}" PasswordChar="•" MaxLength="6" Watermark="6 números" />
-                    <Border IsVisible="{Binding HasError}" Classes="okbox errorbox" Margin="0,8,0,0">
+                <StackPanel Spacing="22" IsVisible="{Binding IsFormMode}">
+                    <StackPanel.Styles>
+                        <Style Selector="TextBlock.section">
+                            <Setter Property="FontSize" Value="11" />
+                            <Setter Property="FontWeight" Value="SemiBold" />
+                            <Setter Property="LetterSpacing" Value="0.6" />
+                            <Setter Property="Foreground" Value="{DynamicResource TextMuted}" />
+                        </Style>
+                        <Style Selector="ToggleButton.chip">
+                            <Setter Property="CornerRadius" Value="999" />
+                            <Setter Property="Padding" Value="12,6" />
+                            <Setter Property="Margin" Value="0,0,6,6" />
+                            <Setter Property="FontSize" Value="13" />
+                            <Setter Property="Background" Value="Transparent" />
+                            <Setter Property="BorderThickness" Value="1" />
+                            <Setter Property="BorderBrush" Value="{DynamicResource Line}" />
+                            <Setter Property="Foreground" Value="{DynamicResource Text}" />
+                        </Style>
+                        <Style Selector="ToggleButton.chip:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+                            <Setter Property="Background" Value="{DynamicResource SurfaceHover}" />
+                        </Style>
+                        <Style Selector="ToggleButton.chip:checked /template/ ContentPresenter#PART_ContentPresenter">
+                            <Setter Property="Background" Value="{DynamicResource AccentSoft}" />
+                            <Setter Property="BorderBrush" Value="{DynamicResource Accent}" />
+                            <Setter Property="Foreground" Value="{DynamicResource AccentText}" />
+                        </Style>
+                        <Style Selector="ToggleButton.chip:disabled /template/ ContentPresenter#PART_ContentPresenter">
+                            <Setter Property="Opacity" Value="0.55" />
+                        </Style>
+                    </StackPanel.Styles>
+
+                    <StackPanel Spacing="10">
+                        <TextBlock Classes="section" Text="DATOS" />
+                        <TextBox Name="FormName" Text="{Binding FormName}" Watermark="Nombre completo" MaxLength="160" />
+                        <TextBox Name="FormEmail" Text="{Binding FormEmail}" Watermark="Correo" MaxLength="190" />
+                        <TextBox Name="FormPhone" Text="{Binding FormPhone}" Watermark="Teléfono (10 dígitos)" MaxLength="16" />
+                    </StackPanel>
+
+                    <StackPanel Spacing="10">
+                        <TextBlock Classes="section" Text="PERMISOS" />
+                        <TextBlock Classes="muted small" TextWrapping="Wrap" Text="{Binding PermisosHelp}" IsVisible="{Binding ShowPermisosHelp}" />
+                        <StackPanel Name="Permisos">
+                            <ToggleButton Classes="chip" Content="Todos" IsChecked="{Binding TodosChip}" IsEnabled="{Binding CanToggleTodos}" FontWeight="SemiBold" HorizontalAlignment="Left" />
+                            <ItemsControl ItemsSource="{Binding PermisoOptions}">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <WrapPanel />
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:PermisoOptionViewModel">
+                                        <ToggleButton Classes="chip" Content="{Binding Label}" IsChecked="{Binding IsChecked}" IsEnabled="{Binding IsEnabled}" />
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+                    </StackPanel>
+
+                    <StackPanel Spacing="10">
+                        <TextBlock Classes="section" Text="CONFIRMACIÓN" />
+                        <TextBox Name="FormPin" Text="{Binding FormPin}" PasswordChar="•" MaxLength="6" Watermark="Su PIN de seguridad" />
+                    </StackPanel>
+
+                    <Border IsVisible="{Binding HasError}" Classes="okbox errorbox">
                         <TextBlock Text="{Binding Error}" TextWrapping="Wrap" />
                     </Border>
                 </StackPanel>

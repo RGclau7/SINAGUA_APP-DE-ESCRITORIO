@@ -158,10 +158,10 @@ public partial class SuperAdminsViewModel : ViewModelBase
 
     public bool IsAdding => Editing is null;
 
-    public string FormTitle => Viewing is { } v ? (v.IsMe ? "Mis datos" : v.Name)
-        : Editing is null ? "Agregar superadministrador" : Editing.IsMe ? "Editar mis datos" : "Editar a " + Editing.Name;
+    public string FormTitle => Viewing is { } v ? v.Name
+        : Editing is null ? "Nuevo superadministrador" : "Editar superadministrador";
 
-    public string SendLabel => Editing is null ? "Dar de alta" : "Guardar cambios";
+    public string SendLabel => Editing is null ? "Crear" : "Guardar";
 
     public string FormIntro => Editing is null
         ? "Tendrá solo los permisos que usted le dé. Le llega un PIN por correo para activar su cuenta con su contraseña y su foto."
@@ -232,7 +232,15 @@ public partial class SuperAdminsViewModel : ViewModelBase
             }
             _syncingTodos = false;
             OnPropertyChanged(nameof(TodosLosPermisos));
+            OnPropertyChanged(nameof(TodosChip));
         }
+    }
+
+    /// <summary>Botón «Todos»: encendido solo si están todos.</summary>
+    public bool TodosChip
+    {
+        get => TodosLosPermisos == true;
+        set => TodosLosPermisos = value;
     }
 
     /// <summary>La casilla «Todos» se puede tocar si hay algo que dar o quitar.</summary>
@@ -240,7 +248,11 @@ public partial class SuperAdminsViewModel : ViewModelBase
 
     private void PermisoChanged()
     {
-        if (!_syncingTodos) OnPropertyChanged(nameof(TodosLosPermisos));
+        if (!_syncingTodos)
+        {
+            OnPropertyChanged(nameof(TodosLosPermisos));
+            OnPropertyChanged(nameof(TodosChip));
+        }
     }
 
     /// <summary>Mis permisos (de mi fila en la lista).</summary>
@@ -250,10 +262,10 @@ public partial class SuperAdminsViewModel : ViewModelBase
     public bool CanManage => MisPermisos.Contains(SuperPermisos.SuperAdmins);
 
     /// <summary>Al editarme a mí mismo, los permisos solo se ven (los cambia otro superadministrador).</summary>
-    public string PhoneLabel => IsAdding ? "Teléfono" : "Teléfono (opcional)";
+    public string PhoneLabel => "Teléfono";
 
     public string PermisosHelp => Editing?.IsMe == true
-        ? "Sus permisos los cambia otro superadministrador."
+        ? "Solo otro superadministrador puede cambiar sus permisos."
         : "Elija si le da todos los permisos o solo algunos. Solo puede dar los que usted tiene. Ver la lista de comunidades siempre se puede.";
 
     public bool HasError => Error is not null;
@@ -294,6 +306,7 @@ public partial class SuperAdminsViewModel : ViewModelBase
             o.IsEnabled = editable && mios.Contains(o.Key);
         }
         OnPropertyChanged(nameof(TodosLosPermisos));
+        OnPropertyChanged(nameof(TodosChip));
         OnPropertyChanged(nameof(CanToggleTodos));
     }
 
@@ -326,9 +339,9 @@ public partial class SuperAdminsViewModel : ViewModelBase
         var check = FormCheck.New()
             .When(FormName.Trim().Length < 3, "FormName", "Escriba el nombre completo")
             .When(!Registration.IsEmail(FormEmail.Trim()), "FormEmail", "Escriba un correo válido")
-            .When(IsAdding && phone.Length != 10, "FormPhone", "Escriba el teléfono (10 dígitos)")
+            .When(IsAdding && phone.Length != 10, "FormPhone", "Escriba un teléfono de 10 dígitos")
             .When(IsEditing && phone.Length is not (0 or 10), "FormPhone", "El teléfono debe tener 10 dígitos")
-            .When(IsAdding && !PermisoOptions.Any(o => o.IsChecked), "Permisos", "Elija qué permisos le da: todos o solo algunos")
+            .When(IsAdding && !PermisoOptions.Any(o => o.IsChecked), "Permisos", "Elija al menos un permiso")
             .Text(FormPin, "FormPin", "Escriba su PIN de seguridad (6 números)");
         if (check.Warn())
         {

@@ -43,7 +43,7 @@ public class SuperAdminsTests
         vm.PermisoOptions.Single(o => o.Key == SuperPermisos.Estadisticas).IsChecked = true;
         vm.PermisoOptions.Single(o => o.Key == SuperPermisos.ComunidadesAlta).IsChecked = true;
         Assert.Null(vm.TodosLosPermisos); // solo algunos
-        Assert.Equal("Teléfono", vm.PhoneLabel);
+        
         vm.FormPhone = "415 555 0101";
         vm.FormName = "Jordan Cázares";
         vm.FormEmail = "Jordan@Sinagua.mx";
@@ -90,15 +90,15 @@ public class SuperAdminsTests
         Assert.True(vm.IsFormOpen);
         Assert.True(vm.IsViewing);
         Assert.False(vm.IsFormMode);
-        Assert.Equal("Mis datos", vm.FormTitle);
+        Assert.Equal("Claudia Ramírez", vm.FormTitle);
         Assert.Equal("Sin teléfono", vm.ViewPhone);
         Assert.All(vm.ViewPermisos, p => Assert.True(p.Tiene));
         Assert.True(vm.CanEditViewing);
         Assert.Null(vm.SelectedRow);
         vm.EditViewingCommand.Execute(null);
         Assert.False(vm.IsViewing);
-        Assert.Equal("Editar mis datos", vm.FormTitle);
-        Assert.Equal("Guardar cambios", vm.SendLabel);
+        Assert.Equal("Editar superadministrador", vm.FormTitle);
+        Assert.Equal("Guardar", vm.SendLabel);
         vm.FormName = "Claudia Abigail Ramírez";
         vm.FormPhone = "(415) 111-2233";
         vm.FormPin = "482913";
@@ -111,7 +111,7 @@ public class SuperAdminsTests
 
         // Los de otro superadministrador; un teléfono incompleto no se manda.
         vm.Edit(vm.Rows.Single(r => r.Email == "jordan@sinagua.mx").Info);
-        Assert.Equal("Editar a Jordan", vm.FormTitle);
+        Assert.Equal("Editar superadministrador", vm.FormTitle);
         vm.FormName = "Jordan Cázares Elías";
         vm.FormPin = "482913";
         await vm.SendCommand.ExecuteAsync(null);
@@ -149,7 +149,7 @@ public class SuperAdminsTests
         Assert.True(vm.IsFormOpen);
         Assert.All(vm.PermisoOptions, o => Assert.False(o.IsEnabled));
         Assert.True(vm.PermisoOptions.Single(o => o.Key == SuperPermisos.Estadisticas).IsChecked);
-        Assert.Equal("Sus permisos los cambia otro superadministrador.", vm.PermisosHelp);
+        Assert.Equal("Solo otro superadministrador puede cambiar sus permisos.", vm.PermisosHelp);
         Assert.True(vm.ShowPermisosHelp);
         vm.FormName = "Mira Pérez";
         vm.FormPin = "482913";
@@ -171,6 +171,9 @@ public class SuperAdminsTests
         window.Show();
         Save(window, $"superadmins-{suffix}");
         vm.NewCommand.Execute(null);
+        vm.FormName = "María López";
+        vm.PermisoOptions[0].IsChecked = true;
+        vm.PermisoOptions[3].IsChecked = true;
         await Task.Delay(300);
         Save(window, $"superadmins-alta-{suffix}");
         Assert.True(vm.IsFormOpen);

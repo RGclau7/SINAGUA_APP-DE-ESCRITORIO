@@ -151,11 +151,11 @@ public static class SuperPermisos
     public static readonly IReadOnlyList<(string Key, string Label)> Todos =
     [
         (ComunidadesAlta, "Crear comunidades"),
-        (ComunidadesAdministrador, "Cambiar administradores y dar de alta personal"),
-        (ComunidadesActivar, "Activar y desactivar comunidades"),
-        (Estadisticas, "Ver estadísticas"),
-        (SuperAdmins, "Gestionar superadministradores"),
-        (Bitacora, "Ver la bitácora"),
+        (ComunidadesAdministrador, "Administradores y personal"),
+        (ComunidadesActivar, "Activar comunidades"),
+        (Estadisticas, "Estadísticas"),
+        (SuperAdmins, "Superadministradores"),
+        (Bitacora, "Bitácora"),
     ];
 }
 
