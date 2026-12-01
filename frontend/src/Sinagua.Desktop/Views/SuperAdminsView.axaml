@@ -195,9 +195,18 @@
                             <PathIcon Data="{StaticResource IconPerson}" Width="14" Height="14" Foreground="{DynamicResource AccentText}" />
                             <TextBlock Classes="section" Text="DATOS" VerticalAlignment="Center" />
                         </StackPanel>
-                        <TextBox Name="FormName" Text="{Binding FormName}" Watermark="Nombre completo" MaxLength="160" />
-                        <TextBox Name="FormEmail" Text="{Binding FormEmail}" Watermark="Correo" MaxLength="190" />
-                        <TextBox Name="FormPhone" Text="{Binding FormPhone}" Watermark="Teléfono (10 dígitos)" MaxLength="16" />
+                        <StackPanel Spacing="4">
+                            <TextBlock Classes="label" Text="Nombre completo" />
+                            <TextBox Name="FormName" Text="{Binding FormName}" MaxLength="160" />
+                        </StackPanel>
+                        <StackPanel Spacing="4">
+                            <TextBlock Classes="label" Text="Correo" />
+                            <TextBox Name="FormEmail" Text="{Binding FormEmail}" Watermark="correo@ejemplo.com" MaxLength="190" />
+                        </StackPanel>
+                        <StackPanel Spacing="4">
+                            <TextBlock Classes="label" Text="Teléfono" />
+                            <TextBox Name="FormPhone" Text="{Binding FormPhone}" Watermark="10 dígitos" MaxLength="16" />
+                        </StackPanel>
                     </StackPanel>
                     </Border>
 
@@ -208,17 +217,15 @@
                             <TextBlock Classes="section" Text="PERMISOS" VerticalAlignment="Center" />
                         </StackPanel>
                         <TextBlock Classes="muted small" TextWrapping="Wrap" Text="{Binding PermisosHelp}" IsVisible="{Binding ShowPermisosHelp}" />
-                        <StackPanel Name="Permisos">
-                            <ToggleButton Classes="chip" Content="Todos" IsChecked="{Binding TodosChip}" IsEnabled="{Binding CanToggleTodos}" FontWeight="SemiBold" HorizontalAlignment="Left" />
+                        <StackPanel Name="Permisos" Spacing="2">
+                            <CheckBox IsThreeState="True" IsChecked="{Binding TodosLosPermisos}" IsEnabled="{Binding CanToggleTodos}">
+                                <TextBlock Text="Todos" FontWeight="SemiBold" />
+                            </CheckBox>
+                            <Border Height="1" Background="{DynamicResource Line}" Margin="0,4" />
                             <ItemsControl ItemsSource="{Binding PermisoOptions}">
-                                <ItemsControl.ItemsPanel>
-                                    <ItemsPanelTemplate>
-                                        <WrapPanel />
-                                    </ItemsPanelTemplate>
-                                </ItemsControl.ItemsPanel>
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate x:DataType="vm:PermisoOptionViewModel">
-                                        <ToggleButton Classes="chip" Content="{Binding Label}" IsChecked="{Binding IsChecked}" IsEnabled="{Binding IsEnabled}" />
+                                        <CheckBox IsChecked="{Binding IsChecked}" IsEnabled="{Binding IsEnabled}" Content="{Binding Label}" />
                                     </DataTemplate>
                                 </ItemsControl.ItemTemplate>
                             </ItemsControl>
@@ -232,7 +239,10 @@
                             <PathIcon Data="{StaticResource IconKey}" Width="14" Height="14" Foreground="{DynamicResource AccentText}" />
                             <TextBlock Classes="section" Text="CONFIRMACIÓN" VerticalAlignment="Center" />
                         </StackPanel>
-                        <TextBox Name="FormPin" Text="{Binding FormPin}" PasswordChar="•" MaxLength="6" Watermark="Su PIN de seguridad" />
+                        <StackPanel Spacing="4">
+                            <TextBlock Classes="label" Text="Su PIN de seguridad" />
+                            <TextBox Name="FormPin" Text="{Binding FormPin}" PasswordChar="•" MaxLength="6" Watermark="6 números" />
+                        </StackPanel>
                     </StackPanel>
                     </Border>
 

@@ -174,7 +174,7 @@ public class SuperAdminsTests
         new ThemeViewModel(Sinagua.Desktop.PreferencesStore.InMemory()).SetModeCommand.Execute(mode);
         var vm = new SuperAdminsViewModel(api);
         await vm.RefreshAsync();
-        var window = new Window { Width = 1100, Height = 640, Content = new SuperAdminsView { DataContext = vm } };
+        var window = new Window { Width = 1100, Height = 900, Content = new SuperAdminsView { DataContext = vm } };
         window.Show();
         Save(window, $"superadmins-{suffix}");
         vm.NewCommand.Execute(null);
