@@ -2685,7 +2685,7 @@ paths:
       summary: Lista de superadministradores
       operationId: listSuperAdmins
       responses:
-        '200': { description: '`[{ id, name, email, status: active|pending|inactive, is_me }]`' }
+        '200': { description: '`[{ id, name, email, phone, status: active|pending|inactive, is_me, permisos: [comunidades.alta|comunidades.administrador|comunidades.activar|estadisticas|superadmins] }]`' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
     post:
@@ -2698,11 +2698,12 @@ paths:
           application/json:
             schema:
               type: object
-              required: [name, email, pin]
+              required: [name, email, pin, permisos]
               properties:
                 name: { type: string, minLength: 3, maxLength: 160 }
                 email: { type: string, format: email }
                 pin: { type: string, pattern: '^\d{6}$' }
+                permisos: { type: array, items: { type: string, enum: [comunidades.alta, comunidades.administrador, comunidades.activar, estadisticas, superadmins] }, description: 'Solo los que tiene quien da de alta.' }
       responses:
         '201': { description: 'Cuenta pendiente creada y PIN de activación enviado.' }
         '401': { $ref: '#/components/responses/Unauthorized' }
@@ -2729,6 +2730,7 @@ paths:
                 email: { type: string, format: email }
                 phone: { type: string, nullable: true, description: '10 dígitos' }
                 pin: { type: string, pattern: '^\d{6}$' }
+                permisos: { type: array, items: { type: string }, description: 'Solo al editar a otra persona (requiere el permiso superadmins); no se pueden cambiar los propios.' }
       responses:
         '200': { description: 'Datos guardados (queda en la bitácora). Si la cuenta estaba pendiente y cambió el correo, se manda un PIN nuevo.' }
         '401': { $ref: '#/components/responses/Unauthorized' }

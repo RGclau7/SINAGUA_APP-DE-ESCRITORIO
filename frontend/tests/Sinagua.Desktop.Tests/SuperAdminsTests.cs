@@ -31,7 +31,12 @@ public class SuperAdminsTests
         Assert.Equal("1 superadministrador", vm.ListStatus);
 
         // Sin PIN de seguridad: dice dónde crearlo.
+        Assert.True(vm.CanManage);
         vm.NewCommand.Execute(null);
+        Assert.All(vm.PermisoOptions, o => Assert.False(o.IsChecked));
+        Assert.All(vm.PermisoOptions, o => Assert.True(o.IsEnabled));
+        vm.PermisoOptions.Single(o => o.Key == SuperPermisos.Estadisticas).IsChecked = true;
+        vm.PermisoOptions.Single(o => o.Key == SuperPermisos.ComunidadesAlta).IsChecked = true;
         vm.FormName = "Jordan Cázares";
         vm.FormEmail = "Jordan@Sinagua.mx";
         vm.FormPin = "482913";
@@ -55,6 +60,9 @@ public class SuperAdminsTests
         Assert.Equal(2, vm.Rows.Count);
         var nuevo = vm.Rows.Single(r => r.Email == "jordan@sinagua.mx");
         Assert.Equal("Falta activar", nuevo.EstadoLabel);
+        Assert.Equal([SuperPermisos.ComunidadesAlta, SuperPermisos.Estadisticas], api.SuperAdmins.Single(x => x.Email == "jordan@sinagua.mx").Permisos);
+        Assert.Equal("2 permisos de 5", nuevo.PermisosLabel);
+        Assert.Equal("Todos los permisos", vm.Rows.Single(r => r.Info.IsMe).PermisosLabel);
         Assert.Equal("2 superadministradores", vm.ListStatus);
     }
 
@@ -94,13 +102,41 @@ public class SuperAdminsTests
         Assert.Contains(vm.Rows, r => r.Name == "Jordan Cázares Elías");
     }
 
+    [AvaloniaFact]
+    public async Task Without_the_permission_only_edits_own_data_and_cannot_change_own_permissions()
+    {
+        var api = new FakeApi { SecurityPin = "482913" };
+        api.SuperAdmins.Add(new SuperAdminInfo(Guid.NewGuid(), "Mira", "mira@sinagua.mx", "active", true, null, [SuperPermisos.Estadisticas]));
+        api.SuperAdmins.Add(new SuperAdminInfo(Guid.NewGuid(), "Claudia", "claudia@sinagua.mx", "active", false));
+        var vm = new SuperAdminsViewModel(api);
+        await vm.RefreshAsync();
+
+        Assert.False(vm.CanManage);
+        Assert.False(vm.NewCommand.CanExecute(null));
+        Assert.Equal("1 permiso de 5", vm.Rows.Single(r => r.Info.IsMe).PermisosLabel);
+
+        vm.Edit(vm.Rows.Single(r => r.Email == "claudia@sinagua.mx").Info);
+        Assert.False(vm.IsFormOpen);
+        Assert.Contains("no tiene permiso", vm.Notice);
+
+        vm.Edit(vm.Rows.Single(r => r.Info.IsMe).Info);
+        Assert.True(vm.IsFormOpen);
+        Assert.All(vm.PermisoOptions, o => Assert.False(o.IsEnabled));
+        Assert.True(vm.PermisoOptions.Single(o => o.Key == SuperPermisos.Estadisticas).IsChecked);
+        Assert.Equal("Sus propios permisos los cambia otro superadministrador.", vm.PermisosHelp);
+        vm.FormName = "Mira Pérez";
+        vm.FormPin = "482913";
+        await vm.SendCommand.ExecuteAsync(null);
+        Assert.Equal([SuperPermisos.Estadisticas], api.SuperAdmins.Single(x => x.IsMe).Permisos);
+    }
+
     [AvaloniaTheory]
     [InlineData(ThemeMode.Light, "claro")]
     [InlineData(ThemeMode.Dark, "oscuro")]
     public async Task Page_renders_list_and_form(ThemeMode mode, string suffix)
     {
         var api = Api();
-        api.SuperAdmins.Add(new SuperAdminInfo(Guid.NewGuid(), "Jordan Cázares", "jordan@sinagua.mx", "pending", false));
+        api.SuperAdmins.Add(new SuperAdminInfo(Guid.NewGuid(), "Jordan Cázares", "jordan@sinagua.mx", "pending", false, null, [SuperPermisos.ComunidadesAlta, SuperPermisos.Estadisticas]));
         new ThemeViewModel(Sinagua.Desktop.PreferencesStore.InMemory()).SetModeCommand.Execute(mode);
         var vm = new SuperAdminsViewModel(api);
         await vm.RefreshAsync();
@@ -113,7 +149,7 @@ public class SuperAdminsTests
         Assert.True(vm.IsFormOpen);
         vm.CloseFormCommand.Execute(null);
         await Task.Delay(300);
-        vm.Edit(vm.Rows[0].Info);
+        vm.Edit(vm.Rows.Single(r => r.Email == "jordan@sinagua.mx").Info);
         await Task.Delay(300);
         Save(window, $"superadmins-editar-{suffix}");
     }

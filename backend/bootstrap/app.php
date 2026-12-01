@@ -45,6 +45,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->alias([
             'community' => SetCommunityContext::class,
             'superadmin' => EnsureSuperAdmin::class,
+            'superperm' => \App\Http\Middleware\EnsureSuperPermission::class,
             'active' => EnsureUserIsActive::class,
             'perm' => EnsurePermission::class,
             'app' => EnsureAppSession::class,

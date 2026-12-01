@@ -55,7 +55,7 @@ class SuperAdminSuperAdminsTest extends TestCase
     public function test_superadmin_invites_another_superadmin_who_activates_and_logs_in(): void
     {
         $this->withPin();
-        $this->postJson('/api/v1/admin/superadmins', ['name' => '  Jordan   Cázares ', 'email' => 'Jordan@Sinagua.mx', 'pin' => '482913'])
+        $this->postJson('/api/v1/admin/superadmins', ['name' => '  Jordan   Cázares ', 'email' => 'Jordan@Sinagua.mx', 'pin' => '482913', 'permisos' => ['comunidades.alta', 'superadmins']])
             ->assertCreated()->assertJsonPath('data.status', 'pending')->assertJsonPath('data.name', 'Jordan Cázares');
 
         $nuevo = User::where('email', 'jordan@sinagua.mx')->firstOrFail();
@@ -87,11 +87,11 @@ class SuperAdminSuperAdminsTest extends TestCase
 
     public function test_requires_the_security_pin(): void
     {
-        $this->postJson('/api/v1/admin/superadmins', ['name' => 'Jordan', 'email' => 'j@sinagua.mx', 'pin' => '111111'])
+        $this->postJson('/api/v1/admin/superadmins', ['name' => 'Jordan', 'email' => 'j@sinagua.mx', 'pin' => '111111', 'permisos' => ['comunidades.alta', 'superadmins']])
             ->assertStatus(409)->assertJsonPath('error.code', 'pin_not_set');
 
         $this->withPin();
-        $this->postJson('/api/v1/admin/superadmins', ['name' => 'Jordan', 'email' => 'j@sinagua.mx', 'pin' => '111111'])
+        $this->postJson('/api/v1/admin/superadmins', ['name' => 'Jordan', 'email' => 'j@sinagua.mx', 'pin' => '111111', 'permisos' => ['comunidades.alta', 'superadmins']])
             ->assertUnprocessable()->assertJsonPath('error.code', 'pin_invalid');
         $this->assertNull(User::where('email', 'j@sinagua.mx')->first());
         Mail::assertNothingSent();
@@ -103,12 +103,12 @@ class SuperAdminSuperAdminsTest extends TestCase
         $c = Community::factory()->create();
         User::factory()->forCommunity($c)->create(['email' => 'cobrador@salto.mx'])->assignRole(Roles::COBRADOR);
 
-        $this->postJson('/api/v1/admin/superadmins', ['name' => 'Alguien', 'email' => 'cobrador@salto.mx', 'pin' => '482913'])
+        $this->postJson('/api/v1/admin/superadmins', ['name' => 'Alguien', 'email' => 'cobrador@salto.mx', 'pin' => '482913', 'permisos' => ['comunidades.alta', 'superadmins']])
             ->assertUnprocessable()->assertJsonPath('error.details.email.0', 'Ese correo ya está registrado.');
         $this->assertFalse(User::where('email', 'cobrador@salto.mx')->first()->isSuperAdmin());
 
-        $this->postJson('/api/v1/admin/superadmins', ['name' => 'Jordan', 'email' => 'j@sinagua.mx', 'pin' => '482913'])->assertCreated();
-        $this->postJson('/api/v1/admin/superadmins', ['name' => 'Jordan', 'email' => 'j@sinagua.mx', 'pin' => '482913'])->assertCreated();
+        $this->postJson('/api/v1/admin/superadmins', ['name' => 'Jordan', 'email' => 'j@sinagua.mx', 'pin' => '482913', 'permisos' => ['comunidades.alta', 'superadmins']])->assertCreated();
+        $this->postJson('/api/v1/admin/superadmins', ['name' => 'Jordan', 'email' => 'j@sinagua.mx', 'pin' => '482913', 'permisos' => ['comunidades.alta', 'superadmins']])->assertCreated();
         Mail::assertSent(ActivationPinMail::class, 2);
         $this->assertSame(1, User::where('email', 'j@sinagua.mx')->count());
     }
@@ -121,7 +121,7 @@ class SuperAdminSuperAdminsTest extends TestCase
         $this->useCommunity($c);
 
         $this->getJson('/api/v1/admin/superadmins')->assertForbidden();
-        $this->postJson('/api/v1/admin/superadmins', ['name' => 'Yo', 'email' => 'yo@x.mx', 'pin' => '000000'])->assertForbidden();
+        $this->postJson('/api/v1/admin/superadmins', ['name' => 'Yo', 'email' => 'yo@x.mx', 'pin' => '000000', 'permisos' => ['comunidades.alta', 'superadmins']])->assertForbidden();
     }
 
     public function test_superadmin_edits_own_data_and_another_superadmin(): void
@@ -163,11 +163,63 @@ class SuperAdminSuperAdminsTest extends TestCase
     public function test_changing_the_email_of_a_pending_account_sends_a_new_pin_there(): void
     {
         $this->withPin();
-        $this->postJson('/api/v1/admin/superadmins', ['name' => 'Jordan', 'email' => 'mal@sinagua.mx', 'pin' => '482913'])->assertCreated();
+        $this->postJson('/api/v1/admin/superadmins', ['name' => 'Jordan', 'email' => 'mal@sinagua.mx', 'pin' => '482913', 'permisos' => ['comunidades.alta', 'superadmins']])->assertCreated();
         $id = User::where('email', 'mal@sinagua.mx')->value('id');
 
         $this->patchJson("/api/v1/admin/superadmins/{$id}", ['name' => 'Jordan', 'email' => 'bien@sinagua.mx', 'pin' => '482913'])
             ->assertOk()->assertJsonPath('data.status', 'pending');
         $this->sentPin('bien@sinagua.mx');
+    }
+
+    public function test_permissions_are_chosen_on_invite_and_enforced(): void
+    {
+        $this->withPin();
+        $this->postJson('/api/v1/admin/superadmins', ['name' => 'Solo Mira', 'email' => 'mira@sinagua.mx', 'pin' => '482913', 'permisos' => ['estadisticas']])
+            ->assertCreated()->assertJsonPath('data.permisos', ['estadisticas']);
+        $mira = User::where('email', 'mira@sinagua.mx')->firstOrFail();
+        $mira->forceFill(['activated_at' => now(), 'password' => 'clave-de-mira'])->save();
+
+        // El existente (sin lista) tiene todos.
+        $this->getJson('/api/v1/admin/superadmins')->assertOk()
+            ->assertJsonPath('data.0.permisos', \App\Models\SuperPermisos::todos())
+            ->assertJsonPath('data.1.permisos', ['estadisticas']);
+
+        $this->actingAs($mira, 'api');
+        $c = Community::factory()->create();
+        $this->getJson('/api/v1/admin/communities')->assertOk();
+        $this->getJson('/api/v1/admin/estadisticas?meses=3')->assertOk();
+        $this->postJson('/api/v1/admin/communities', [])->assertForbidden()
+            ->assertJsonPath('error.message', 'Su cuenta no tiene permiso para esto: dar de alta comunidades. Pídaselo a otro superadministrador.');
+        $this->postJson("/api/v1/admin/communities/{$c->id}/deactivate", ['pin' => '000000'])->assertForbidden();
+        $this->postJson("/api/v1/admin/communities/{$c->id}/admin", ['pin' => '000000'])->assertForbidden();
+        $this->postJson('/api/v1/admin/superadmins', ['name' => 'Otro', 'email' => 'o@x.mx', 'pin' => '000000', 'permisos' => []])->assertForbidden();
+
+        // Sus propios datos sí; los de otro no; y no puede darse permisos.
+        $this->putJson('/api/v1/admin/security-pin', ['password' => 'clave-de-mira', 'pin' => '135790', 'pin_confirmation' => '135790'])->assertOk();
+        $this->patchJson("/api/v1/admin/superadmins/{$mira->id}", ['name' => 'Mira Pérez', 'email' => 'mira@sinagua.mx', 'pin' => '135790'])->assertOk();
+        $this->patchJson("/api/v1/admin/superadmins/{$mira->id}", ['name' => 'Mira Pérez', 'email' => 'mira@sinagua.mx', 'pin' => '135790', 'permisos' => ['estadisticas', 'superadmins']])
+            ->assertUnprocessable()->assertJsonPath('error.details.permisos.0', 'No puede cambiar sus propios permisos.');
+        $this->patchJson("/api/v1/admin/superadmins/{$this->super->id}", ['name' => 'X', 'email' => 'x@sinagua.mx', 'pin' => '135790'])->assertForbidden();
+    }
+
+    public function test_editing_permissions_of_another_and_only_granting_own_ones(): void
+    {
+        $this->withPin();
+        $otro = User::factory()->superAdmin()->create(['email' => 'otro@sinagua.mx', 'super_permisos' => ['estadisticas']]);
+
+        $this->patchJson("/api/v1/admin/superadmins/{$otro->id}", ['name' => $otro->name, 'email' => 'otro@sinagua.mx', 'pin' => '482913', 'permisos' => ['comunidades.activar', 'superadmins']])
+            ->assertOk()->assertJsonPath('data.permisos', ['comunidades.activar', 'superadmins']);
+        $log = app(\App\Tenancy\CurrentCommunity::class)->runAsSystem(fn () => AuditLog::where('action', 'user.updated')->where('entity_id', $otro->id)->firstOrFail());
+        $this->assertSame(['estadisticas'], $log->data['before']['super_permisos']);
+
+        // Quien solo tiene algunos permisos no puede dar los que no tiene.
+        $limitado = User::factory()->superAdmin()->create(['password' => 'clave-limitada', 'super_permisos' => ['superadmins']]);
+        $this->actingAs($limitado, 'api');
+        $this->putJson('/api/v1/admin/security-pin', ['password' => 'clave-limitada', 'pin' => '246802', 'pin_confirmation' => '246802'])->assertOk();
+        $this->postJson('/api/v1/admin/superadmins', ['name' => 'Nuevo', 'email' => 'n@sinagua.mx', 'pin' => '246802', 'permisos' => ['comunidades.alta']])
+            ->assertUnprocessable()->assertJsonPath('error.details.permisos.0', 'Solo puede dar permisos que usted tiene.');
+        // Y al editar a otro le respeta los permisos que ya tenía aunque él no los tenga.
+        $this->patchJson("/api/v1/admin/superadmins/{$otro->id}", ['name' => $otro->name, 'email' => 'otro@sinagua.mx', 'pin' => '246802', 'permisos' => ['comunidades.activar']])
+            ->assertOk()->assertJsonPath('data.permisos', ['comunidades.activar']);
     }
 }

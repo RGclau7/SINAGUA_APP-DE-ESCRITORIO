@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Linq;
 using System.Net.Http;
@@ -32,7 +33,30 @@ public class SuperAdminRowViewModel(SuperAdminInfo s)
 
     public bool IsActive => s.Status == "active";
 
+    /// <summary>Permisos que tiene (sin lista = todos).</summary>
+    public IReadOnlyList<string> Permisos => s.Permisos ?? SuperPermisos.Todos.Select(p => p.Key).ToList();
+
+    public string PermisosLabel => Permisos.Count switch
+    {
+        0 => "Sin permisos: solo ve las comunidades",
+        var n when n == SuperPermisos.Todos.Count => "Todos los permisos",
+        1 => "1 permiso de " + SuperPermisos.Todos.Count,
+        var n => $"{n} permisos de {SuperPermisos.Todos.Count}",
+    };
+
     public bool IsPending => s.Status == "pending";
+}
+
+/// <summary>Un permiso en el formulario: se marca para darlo; solo se puede dar lo que uno tiene.</summary>
+public partial class PermisoOptionViewModel(string key, string label) : ObservableObject
+{
+    public string Key { get; } = key;
+
+    public string Label { get; } = label;
+
+    [ObservableProperty] private bool _isChecked;
+
+    [ObservableProperty] private bool _isEnabled = true;
 }
 
 /// <summary>
@@ -57,7 +81,7 @@ public partial class SuperAdminsViewModel : ViewModelBase
 
     /// <summary>A quién se le están corrigiendo los datos; null si se da de alta a alguien nuevo.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsEditing), nameof(IsAdding), nameof(FormTitle), nameof(SendLabel), nameof(FormIntro))]
+    [NotifyPropertyChangedFor(nameof(IsEditing), nameof(IsAdding), nameof(FormTitle), nameof(SendLabel), nameof(FormIntro), nameof(PermisosHelp))]
     private SuperAdminInfo? _editing;
 
     /// <summary>Fila elegida en la lista: abre la corrección de sus datos y se vuelve a limpiar.</summary>
@@ -85,7 +109,13 @@ public partial class SuperAdminsViewModel : ViewModelBase
     /// <summary>Abre la corrección de datos de un superadministrador (el propio o el de otro).</summary>
     public void Edit(SuperAdminInfo who)
     {
+        if (!who.IsMe && !CanManage)
+        {
+            Notice = "Su cuenta no tiene permiso para editar a otros superadministradores. Puede corregir sus propios datos.";
+            return;
+        }
         Error = null;
+        LoadPermisos(who.Permisos ?? SuperPermisos.Todos.Select(p => p.Key).ToList(), editable: !who.IsMe);
         Editing = who;
         FormName = who.Name;
         FormEmail = who.Email;
@@ -110,6 +140,21 @@ public partial class SuperAdminsViewModel : ViewModelBase
 
     public ObservableCollection<SuperAdminRowViewModel> Rows { get; } = [];
 
+    /// <summary>Casillas de permisos del formulario.</summary>
+    public ObservableCollection<PermisoOptionViewModel> PermisoOptions { get; } =
+        new(SuperPermisos.Todos.Select(p => new PermisoOptionViewModel(p.Key, p.Label)));
+
+    /// <summary>Mis permisos (de mi fila en la lista).</summary>
+    public IReadOnlyList<string> MisPermisos => Rows.FirstOrDefault(r => r.Info.IsMe)?.Permisos ?? [];
+
+    /// <summary>¿Puedo agregar y editar a otros superadministradores?</summary>
+    public bool CanManage => MisPermisos.Contains(SuperPermisos.SuperAdmins);
+
+    /// <summary>Al editarme a mí mismo, los permisos solo se ven (los cambia otro superadministrador).</summary>
+    public string PermisosHelp => Editing?.IsMe == true
+        ? "Sus propios permisos los cambia otro superadministrador."
+        : "Marque lo que podrá hacer. Solo puede dar los permisos que usted tiene. Ver la lista de comunidades siempre se puede.";
+
     public bool HasError => Error is not null;
 
     [RelayCommand]
@@ -124,6 +169,9 @@ public partial class SuperAdminsViewModel : ViewModelBase
                 Rows.Add(new SuperAdminRowViewModel(s));
             }
             ListStatus = Rows.Count == 1 ? "1 superadministrador" : $"{Rows.Count} superadministradores";
+            OnPropertyChanged(nameof(MisPermisos));
+            OnPropertyChanged(nameof(CanManage));
+            NewCommand.NotifyCanExecuteChanged();
         }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
         {
@@ -135,11 +183,23 @@ public partial class SuperAdminsViewModel : ViewModelBase
         }
     }
 
-    [RelayCommand]
+    private void LoadPermisos(IReadOnlyList<string> marcados, bool editable)
+    {
+        var mios = MisPermisos;
+        foreach (var o in PermisoOptions)
+        {
+            o.IsChecked = marcados.Contains(o.Key);
+            // Solo se puede dar o quitar lo que uno tiene.
+            o.IsEnabled = editable && mios.Contains(o.Key);
+        }
+    }
+
+    [RelayCommand(CanExecute = nameof(CanManage))]
     private void New()
     {
         Error = null;
         Editing = null;
+        LoadPermisos([], editable: true);
         FormName = FormEmail = FormPin = FormPhone = "";
         IsFormOpen = true;
     }
@@ -173,9 +233,10 @@ public partial class SuperAdminsViewModel : ViewModelBase
         try
         {
             var email = FormEmail.Trim().ToLowerInvariant();
+            var permisos = PermisoOptions.Where(o => o.IsChecked).Select(o => o.Key).ToList();
             if (Editing is { } who)
             {
-                var saved = await _api.UpdateSuperAdminAsync(who.Id, new UpdateSuperAdminRequest(FormName.Trim(), email, phone == "" ? null : phone, FormPin.Trim()));
+                var saved = await _api.UpdateSuperAdminAsync(who.Id, new UpdateSuperAdminRequest(FormName.Trim(), email, phone == "" ? null : phone, FormPin.Trim(), permisos));
                 Notice = saved.IsMe ? "Sus datos quedaron guardados." : $"Los datos de {saved.Name} quedaron guardados.";
                 if (saved.Status == "pending" && !string.Equals(who.Email, saved.Email, StringComparison.OrdinalIgnoreCase))
                 {
@@ -184,7 +245,7 @@ public partial class SuperAdminsViewModel : ViewModelBase
             }
             else
             {
-                var nuevo = await _api.InviteSuperAdminAsync(new InviteSuperAdminRequest(FormName.Trim(), email, FormPin.Trim()));
+                var nuevo = await _api.InviteSuperAdminAsync(new InviteSuperAdminRequest(FormName.Trim(), email, FormPin.Trim(), permisos));
                 Notice = $"Listo. A {nuevo.Email} le llegó un PIN para activar su cuenta de superadministrador. Queda en la bitácora que usted lo dio de alta.";
             }
             IsFormOpen = false;

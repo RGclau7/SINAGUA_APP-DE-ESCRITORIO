@@ -135,13 +135,33 @@ public record ChangeAdminResponse(CommunityAdmin Admin, int PreviousCount);
 public record SecurityPinStatus(bool IsSet);
 
 /// <summary>Un superadministrador de la lista. Status: "active", "pending" (falta activar con el PIN del correo) o "inactive".</summary>
-public record SuperAdminInfo(Guid Id, string Name, string Email, string Status, bool IsMe, string? Phone = null);
+public record SuperAdminInfo(Guid Id, string Name, string Email, string Status, bool IsMe, string? Phone = null, IReadOnlyList<string>? Permisos = null);
+
+/// <summary>Permisos que se dan o se quitan a cada superadministrador (ver la lista de comunidades siempre se puede).</summary>
+public static class SuperPermisos
+{
+    public const string ComunidadesAlta = "comunidades.alta";
+    public const string ComunidadesAdministrador = "comunidades.administrador";
+    public const string ComunidadesActivar = "comunidades.activar";
+    public const string Estadisticas = "estadisticas";
+    public const string SuperAdmins = "superadmins";
+
+    /// <summary>En el orden en que se muestran, con cómo se le explica a la persona.</summary>
+    public static readonly IReadOnlyList<(string Key, string Label)> Todos =
+    [
+        (ComunidadesAlta, "Dar de alta comunidades"),
+        (ComunidadesAdministrador, "Cambiar al administrador de una comunidad e invitar a su gente"),
+        (ComunidadesActivar, "Activar y desactivar comunidades"),
+        (Estadisticas, "Ver estadísticas y comparar comunidades"),
+        (SuperAdmins, "Agregar superadministradores y editar sus datos y permisos"),
+    ];
+}
 
 /// <summary>Alta de otro superadministrador: nombre, correo y el PIN de seguridad de quien lo da de alta.</summary>
-public record InviteSuperAdminRequest(string Name, string Email, string Pin);
+public record InviteSuperAdminRequest(string Name, string Email, string Pin, IReadOnlyList<string> Permisos);
 
 /// <summary>Corregir los datos de un superadministrador (el propio o el de otro): pide el PIN de seguridad.</summary>
-public record UpdateSuperAdminRequest(string Name, string Email, string? Phone, string Pin);
+public record UpdateSuperAdminRequest(string Name, string Email, string? Phone, string Pin, IReadOnlyList<string> Permisos);
 
 /// <summary>Alta por correo: nombre, correo y rol ("administrador" o "cobrador").</summary>
 public record InviteRequest(string Name, string Email, string Role);

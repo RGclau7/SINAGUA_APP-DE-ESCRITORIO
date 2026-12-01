@@ -25,7 +25,7 @@
                     <Border Background="{DynamicResource SurfaceAlt}" Padding="28,10" CornerRadius="8,8,0,0"
                             BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1">
                         <Grid ColumnDefinitions="*,*,140">
-                            <TextBlock Classes="label" Text="NOMBRE" />
+                            <TextBlock Classes="label" Text="NOMBRE Y PERMISOS" />
                             <TextBlock Grid.Column="1" Classes="label" Text="CORREO Y TELÉFONO" />
                             <TextBlock Grid.Column="2" Classes="label" Text="ESTADO" />
                         </Grid>
@@ -34,7 +34,10 @@
                         <ListBox.ItemTemplate>
                             <DataTemplate x:DataType="vm:SuperAdminRowViewModel">
                                 <Grid ColumnDefinitions="*,*,140">
-                                    <TextBlock Text="{Binding Name}" FontWeight="SemiBold" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,0,12,0" />
+                                    <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                                        <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                        <TextBlock Text="{Binding PermisosLabel}" Classes="muted small" TextTrimming="CharacterEllipsis" />
+                                    </StackPanel>
                                     <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,12,0">
                                         <TextBlock Text="{Binding Email}" TextTrimming="CharacterEllipsis" />
                                         <TextBlock Text="{Binding Phone}" IsVisible="{Binding HasPhone}" Classes="muted small" />
@@ -63,6 +66,17 @@
                     <TextBlock Classes="label" Text="Teléfono (opcional)" />
                     <TextBox Name="FormPhone" Text="{Binding FormPhone}" Watermark="10 dígitos" MaxLength="16" Margin="0,0,0,6" />
                 </StackPanel>
+                <TextBlock Classes="label" Text="Permisos" Margin="0,4,0,0" />
+                <TextBlock Classes="muted small" TextWrapping="Wrap" Text="{Binding PermisosHelp}" />
+                <ItemsControl ItemsSource="{Binding PermisoOptions}" Margin="0,2,0,8">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:PermisoOptionViewModel">
+                            <CheckBox IsChecked="{Binding IsChecked}" IsEnabled="{Binding IsEnabled}" Margin="0,2">
+                                <TextBlock Text="{Binding Label}" TextWrapping="Wrap" />
+                            </CheckBox>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
                 <TextBlock Classes="label" Text="Su PIN de seguridad *" />
                 <TextBox Name="FormPin" Text="{Binding FormPin}" PasswordChar="•" MaxLength="6" Watermark="6 números" />
                 <Border IsVisible="{Binding HasError}" Classes="okbox errorbox" Margin="0,8,0,0">

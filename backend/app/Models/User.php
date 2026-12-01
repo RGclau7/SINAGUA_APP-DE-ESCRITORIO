@@ -57,6 +57,7 @@ class User extends Authenticatable
             'pin_locked_until' => 'datetime',
             'invited_at' => 'datetime',
             'activated_at' => 'datetime',
+            'super_permisos' => 'array',
             'app_pin_sent_at' => 'datetime',
         ];
     }

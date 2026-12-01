@@ -204,17 +204,17 @@ Route::middleware(['auth:api', 'active'])->group(function () {
     // Superadministrador: gestiona comunidades, sin acceso a sus movimientos.
     Route::middleware('superadmin')->prefix('admin')->name('admin.')->group(function () {
         Route::get('/communities', [CommunityController::class, 'index'])->name('communities.index');
-        Route::post('/communities', [CommunityController::class, 'store'])->name('communities.store');
+        Route::post('/communities', [CommunityController::class, 'store'])->middleware('superperm:comunidades.alta')->name('communities.store');
         Route::get('/communities/{id}', [CommunityController::class, 'show'])->whereUuid('id')->name('communities.show');
-        Route::get('/communities/{id}/estadisticas', [EstadisticasController::class, 'show'])->whereUuid('id')->name('communities.estadisticas');
-        Route::get('/estadisticas', [EstadisticasController::class, 'index'])->name('estadisticas');
+        Route::get('/communities/{id}/estadisticas', [EstadisticasController::class, 'show'])->whereUuid('id')->middleware('superperm:estadisticas')->name('communities.estadisticas');
+        Route::get('/estadisticas', [EstadisticasController::class, 'index'])->middleware('superperm:estadisticas')->name('estadisticas');
         Route::get('/communities/{id}/users', [CommunityController::class, 'users'])->whereUuid('id')->name('communities.users');
-        Route::post('/communities/{id}/invitations', [CommunityController::class, 'invite'])->whereUuid('id')->name('communities.invitations');
-        Route::post('/communities/{id}/admin', [CommunityController::class, 'changeAdmin'])->whereUuid('id')->middleware('throttle:pin')->name('communities.admin');
-        Route::post('/communities/{id}/activate', [CommunityController::class, 'activate'])->whereUuid('id')->middleware('throttle:pin')->name('communities.activate');
-        Route::post('/communities/{id}/deactivate', [CommunityController::class, 'deactivate'])->whereUuid('id')->middleware('throttle:pin')->name('communities.deactivate');
+        Route::post('/communities/{id}/invitations', [CommunityController::class, 'invite'])->whereUuid('id')->middleware('superperm:comunidades.administrador')->name('communities.invitations');
+        Route::post('/communities/{id}/admin', [CommunityController::class, 'changeAdmin'])->whereUuid('id')->middleware(['superperm:comunidades.administrador', 'throttle:pin'])->name('communities.admin');
+        Route::post('/communities/{id}/activate', [CommunityController::class, 'activate'])->whereUuid('id')->middleware(['superperm:comunidades.activar', 'throttle:pin'])->name('communities.activate');
+        Route::post('/communities/{id}/deactivate', [CommunityController::class, 'deactivate'])->whereUuid('id')->middleware(['superperm:comunidades.activar', 'throttle:pin'])->name('communities.deactivate');
         Route::get('/superadmins', [SuperAdminController::class, 'index'])->name('superadmins.index');
-        Route::post('/superadmins', [SuperAdminController::class, 'store'])->middleware('throttle:pin')->name('superadmins.store');
+        Route::post('/superadmins', [SuperAdminController::class, 'store'])->middleware(['superperm:superadmins', 'throttle:pin'])->name('superadmins.store');
         Route::patch('/superadmins/{id}', [SuperAdminController::class, 'update'])->whereUuid('id')->middleware('throttle:pin')->name('superadmins.update');
         Route::get('/security-pin', [CommunityController::class, 'pinStatus'])->name('security-pin.show');
         Route::put('/security-pin', [CommunityController::class, 'setPin'])->middleware('throttle:pin')->name('security-pin.update');

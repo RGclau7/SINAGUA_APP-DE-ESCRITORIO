@@ -316,7 +316,7 @@ public class FakeApi : ISinaguaApi
         {
             throw new ApiException(System.Net.HttpStatusCode.UnprocessableEntity, "validation_error", "Ese correo ya está registrado.");
         }
-        var nuevo = new SuperAdminInfo(Guid.NewGuid(), request.Name, request.Email, "pending", false);
+        var nuevo = new SuperAdminInfo(Guid.NewGuid(), request.Name, request.Email, "pending", false, null, request.Permisos);
         SuperAdmins.Add(nuevo);
         return Task.FromResult(nuevo);
     }
@@ -330,7 +330,7 @@ public class FakeApi : ISinaguaApi
             throw new ApiException(System.Net.HttpStatusCode.UnprocessableEntity, "pin_invalid", $"El PIN no es correcto. Le quedan {5 - PinFailures} intentos.");
         }
         var i = SuperAdmins.FindIndex(s => s.Id == id);
-        var updated = SuperAdmins[i] with { Name = request.Name, Email = request.Email, Phone = request.Phone };
+        var updated = SuperAdmins[i] with { Name = request.Name, Email = request.Email, Phone = request.Phone, Permisos = request.Permisos };
         SuperAdmins[i] = updated;
         return Task.FromResult(updated);
     }

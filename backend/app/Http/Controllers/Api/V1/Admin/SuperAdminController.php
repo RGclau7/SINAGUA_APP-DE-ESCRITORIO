@@ -8,6 +8,7 @@ use App\Models\AuditLog;
 use App\Support\PersonData;
 use App\Http\Controllers\Controller;
 use App\Models\Roles;
+use App\Models\SuperPermisos;
 use App\Models\User;
 use App\Security\SecurityPin;
 use App\Support\ApiResponse;
@@ -32,16 +33,9 @@ class SuperAdminController extends Controller
     public function index(Request $request): JsonResponse
     {
         $users = $this->context->runAsSystem(fn () => User::role(Roles::SUPERADMIN)->whereNull('community_id')
-            ->orderBy('name')->get(['id', 'name', 'email', 'phone', 'is_active', 'activated_at', 'created_at']));
+            ->orderBy('name')->get());
 
-        return ApiResponse::ok($users->map(fn (User $u) => [
-            'id' => $u->id,
-            'name' => $u->name,
-            'email' => $u->email,
-            'phone' => $u->phone,
-            'status' => ! $u->is_active ? 'inactive' : ($u->activated_at === null ? 'pending' : 'active'),
-            'is_me' => $u->id === $request->user()->id,
-        ])->values()->all());
+        return ApiResponse::ok($users->map(fn (User $u) => self::present($u, $request->user()))->values()->all());
     }
 
     public function store(Request $request): JsonResponse
@@ -54,24 +48,24 @@ class SuperAdminController extends Controller
             'name' => ['required', 'string', 'min:3', 'max:160'],
             'email' => ['required', 'email', 'max:190'],
             'pin' => ['required', 'string'],
+            'permisos' => ['present', 'array'],
+            'permisos.*' => ['string', 'in:'.implode(',', SuperPermisos::todos())],
         ], [
             'name.required' => 'Escriba el nombre completo.',
             'name.min' => 'Escriba el nombre completo.',
             'email.required' => 'Escriba el correo.',
             'email.email' => 'El correo no es válido.',
             'pin.required' => 'Escriba su PIN de seguridad.',
+            'permisos.present' => 'Elija qué permisos le da.',
+            'permisos.*.in' => 'Ese permiso no existe.',
         ])->validate();
 
-        $this->pin->verify($request->user(), $data['pin']);
-        $user = $this->invitations->inviteSuperAdmin($data['name'], $data['email'], $request->user());
+        $actor = $request->user();
+        $permisos = $this->permisosQuePuedeDar($actor, $data['permisos']);
+        $this->pin->verify($actor, $data['pin']);
+        $user = $this->invitations->inviteSuperAdmin($data['name'], $data['email'], $actor, $permisos);
 
-        return ApiResponse::ok([
-            'id' => $user->id,
-            'name' => $user->name,
-            'email' => $user->email,
-            'phone' => null,
-            'status' => 'pending',
-            'is_me' => false,
+        return ApiResponse::ok(self::present($user->fresh(), $actor) + [
             'expires_hours' => (int) config('sinagua.codes.activation_hours'),
         ], 201);
     }
@@ -85,6 +79,12 @@ class SuperAdminController extends Controller
     {
         $target = $this->context->runAsSystem(fn () => User::role(Roles::SUPERADMIN)->whereNull('community_id')->find($id))
             ?? throw new ApiException('not_found', 'Ese superadministrador no existe.', 404);
+        $actor = $request->user();
+        $esYo = $target->id === $actor->id;
+        // Sus propios datos los corrige cualquiera; los de otra persona, solo quien tiene ese permiso.
+        if (! $esYo && ! SuperPermisos::tiene($actor, SuperPermisos::SUPERADMINS)) {
+            throw new ApiException('forbidden', 'Su cuenta no tiene permiso para editar a otros superadministradores. Pídaselo a otro superadministrador.', 403);
+        }
 
         $input = $request->all();
         if (isset($input['email']) && is_string($input['email'])) {
@@ -98,7 +98,10 @@ class SuperAdminController extends Controller
             'email' => ['required', 'email', 'max:190', 'unique:users,email,'.$target->id],
             'phone' => ['nullable', 'string', 'regex:'.PersonData::PHONE_PATTERN],
             'pin' => ['required', 'string'],
+            'permisos' => ['sometimes', 'array'],
+            'permisos.*' => ['string', 'in:'.implode(',', SuperPermisos::todos())],
         ], [
+            'permisos.*.in' => 'Ese permiso no existe.',
             'name.required' => 'Escriba el nombre completo.',
             'name.min' => 'Escriba el nombre completo.',
             'email.required' => 'Escriba el correo.',
@@ -108,7 +111,17 @@ class SuperAdminController extends Controller
             'pin.required' => 'Escriba su PIN de seguridad.',
         ])->validate();
 
-        $actor = $request->user();
+        $permisos = null;
+        if (array_key_exists('permisos', $data)) {
+            $nuevos = array_values(array_intersect(SuperPermisos::todos(), $data['permisos']));
+            if ($esYo) {
+                if ($nuevos !== SuperPermisos::de($actor)) {
+                    throw new ApiException('validation_error', 'No puede cambiar sus propios permisos; los cambia otro superadministrador.', 422, ['permisos' => ['No puede cambiar sus propios permisos.']]);
+                }
+            } else {
+                $permisos = $this->permisosQuePuedeDar($actor, $nuevos, SuperPermisos::de($target));
+            }
+        }
         $this->pin->verify($actor, $data['pin']);
 
         $before = ['name' => $target->name, 'email' => $target->email, 'phone' => $target->phone];
@@ -117,7 +130,11 @@ class SuperAdminController extends Controller
             'email' => $data['email'],
             'phone' => ($data['phone'] ?? '') === '' ? null : $data['phone'],
         ];
-        $changes = array_filter(array_keys($after), fn ($k) => $before[$k] !== $after[$k]);
+        if ($permisos !== null) {
+            $before['super_permisos'] = SuperPermisos::de($target);
+            $after['super_permisos'] = $permisos;
+        }
+        $changes = array_values(array_filter(array_keys($after), fn ($k) => $before[$k] !== $after[$k]));
 
         if ($changes !== []) {
             DB::transaction(fn () => $this->context->runAsSystem(function () use ($target, $before, $after, $changes, $actor) {
@@ -146,15 +163,39 @@ class SuperAdminController extends Controller
             }
         }
 
-        $target->refresh();
+        return ApiResponse::ok(self::present($target->refresh(), $actor));
+    }
 
-        return ApiResponse::ok([
-            'id' => $target->id,
-            'name' => $target->name,
-            'email' => $target->email,
-            'phone' => $target->phone,
-            'status' => ! $target->is_active ? 'inactive' : ($target->activated_at === null ? 'pending' : 'active'),
-            'is_me' => $target->id === $actor->id,
-        ]);
+    /**
+     * Solo se dan permisos que uno mismo tiene. Los que la persona ya tenía y uno no tiene se le
+     * respetan (no se le quitan por accidente).
+     *
+     * @param  list<string>  $pedidos
+     * @param  list<string>  $yaTenia
+     * @return list<string>
+     */
+    private function permisosQuePuedeDar(User $actor, array $pedidos, array $yaTenia = []): array
+    {
+        $mios = SuperPermisos::de($actor);
+        $ajenos = array_diff(array_intersect(SuperPermisos::todos(), $pedidos), $mios, $yaTenia);
+        if ($ajenos !== []) {
+            throw new ApiException('validation_error', 'Solo puede dar permisos que usted tiene.', 422, ['permisos' => ['Solo puede dar permisos que usted tiene.']]);
+        }
+        $respetados = array_diff($yaTenia, $mios);
+
+        return array_values(array_intersect(SuperPermisos::todos(), array_merge($pedidos, $respetados)));
+    }
+
+    private static function present(User $u, User $actor): array
+    {
+        return [
+            'id' => $u->id,
+            'name' => $u->name,
+            'email' => $u->email,
+            'phone' => $u->phone,
+            'status' => ! $u->is_active ? 'inactive' : ($u->activated_at === null ? 'pending' : 'active'),
+            'is_me' => $u->id === $actor->id,
+            'permisos' => SuperPermisos::de($u),
+        ];
     }
 }
