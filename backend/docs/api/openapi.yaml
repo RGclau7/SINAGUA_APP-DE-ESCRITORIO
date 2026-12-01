@@ -2710,6 +2710,33 @@ paths:
         '409': { description: 'Primero debe crear su PIN de seguridad (`pin_not_set`).' }
         '422': { $ref: '#/components/responses/ValidationError' }
         '423': { description: 'PIN bloqueado por intentos fallidos.' }
+  /admin/superadmins/{id}:
+    patch:
+      tags: [Superadministrador]
+      summary: Corregir nombre, correo o teléfono de un superadministrador (el propio u otro; pide el PIN de seguridad)
+      operationId: updateSuperAdmin
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, email, pin]
+              properties:
+                name: { type: string, minLength: 3, maxLength: 160 }
+                email: { type: string, format: email }
+                phone: { type: string, nullable: true, description: '10 dígitos' }
+                pin: { type: string, pattern: '^\d{6}$' }
+      responses:
+        '200': { description: 'Datos guardados (queda en la bitácora). Si la cuenta estaba pendiente y cambió el correo, se manda un PIN nuevo.' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { description: 'Primero debe crear su PIN de seguridad (`pin_not_set`).' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+        '423': { description: 'PIN bloqueado por intentos fallidos.' }
   /admin/security-pin:
     get:
       tags: [Superadministrador]

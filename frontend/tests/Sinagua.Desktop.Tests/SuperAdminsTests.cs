@@ -58,6 +58,42 @@ public class SuperAdminsTests
         Assert.Equal("2 superadministradores", vm.ListStatus);
     }
 
+    [AvaloniaFact]
+    public async Task Edits_own_data_and_another_superadmin_with_the_pin()
+    {
+        var api = Api();
+        var otro = new SuperAdminInfo(Guid.NewGuid(), "Jordan", "jordan@sinagua.mx", "active", false);
+        api.SuperAdmins.Add(otro);
+        api.SecurityPin = "482913";
+        var vm = new SuperAdminsViewModel(api);
+        await vm.RefreshAsync();
+
+        // Clic en su propia fila: sus datos.
+        vm.SelectedRow = vm.Rows.Single(r => r.Info.IsMe);
+        Assert.True(vm.IsFormOpen);
+        Assert.Equal("Mis datos", vm.FormTitle);
+        Assert.Equal("Guardar cambios", vm.SendLabel);
+        Assert.Null(vm.SelectedRow);
+        vm.FormName = "Claudia Abigail Ramírez";
+        vm.FormPhone = "(415) 111-2233";
+        vm.FormPin = "482913";
+        await vm.SendCommand.ExecuteAsync(null);
+        Assert.False(vm.IsFormOpen);
+        Assert.Equal("Sus datos quedaron guardados.", vm.Notice);
+        var yo = vm.Rows.Single(r => r.Info.IsMe);
+        Assert.Equal("Claudia Abigail Ramírez (usted)", yo.Name);
+        Assert.Equal("415 111 2233", yo.Phone);
+
+        // Los de otro superadministrador; un teléfono incompleto no se manda.
+        vm.Edit(vm.Rows.Single(r => r.Email == "jordan@sinagua.mx").Info);
+        Assert.Equal("Datos de Jordan", vm.FormTitle);
+        vm.FormName = "Jordan Cázares Elías";
+        vm.FormPin = "482913";
+        await vm.SendCommand.ExecuteAsync(null);
+        Assert.Equal("Los datos de Jordan Cázares Elías quedaron guardados.", vm.Notice);
+        Assert.Contains(vm.Rows, r => r.Name == "Jordan Cázares Elías");
+    }
+
     [AvaloniaTheory]
     [InlineData(ThemeMode.Light, "claro")]
     [InlineData(ThemeMode.Dark, "oscuro")]
@@ -75,6 +111,11 @@ public class SuperAdminsTests
         await Task.Delay(300);
         Save(window, $"superadmins-alta-{suffix}");
         Assert.True(vm.IsFormOpen);
+        vm.CloseFormCommand.Execute(null);
+        await Task.Delay(300);
+        vm.Edit(vm.Rows[0].Info);
+        await Task.Delay(300);
+        Save(window, $"superadmins-editar-{suffix}");
     }
 
     private static void Save(Window window, string name)

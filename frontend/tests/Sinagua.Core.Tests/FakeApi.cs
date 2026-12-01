@@ -321,6 +321,20 @@ public class FakeApi : ISinaguaApi
         return Task.FromResult(nuevo);
     }
 
+    public Task<SuperAdminInfo> UpdateSuperAdminAsync(Guid id, UpdateSuperAdminRequest request, CancellationToken ct = default)
+    {
+        ThrowIfOffline();
+        if (request.Pin != SecurityPin)
+        {
+            PinFailures++;
+            throw new ApiException(System.Net.HttpStatusCode.UnprocessableEntity, "pin_invalid", $"El PIN no es correcto. Le quedan {5 - PinFailures} intentos.");
+        }
+        var i = SuperAdmins.FindIndex(s => s.Id == id);
+        var updated = SuperAdmins[i] with { Name = request.Name, Email = request.Email, Phone = request.Phone };
+        SuperAdmins[i] = updated;
+        return Task.FromResult(updated);
+    }
+
     public Task<SecurityPinStatus> GetSecurityPinStatusAsync(CancellationToken ct = default)
     {
         ThrowIfOffline();

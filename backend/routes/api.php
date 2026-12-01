@@ -215,6 +215,7 @@ Route::middleware(['auth:api', 'active'])->group(function () {
         Route::post('/communities/{id}/deactivate', [CommunityController::class, 'deactivate'])->whereUuid('id')->middleware('throttle:pin')->name('communities.deactivate');
         Route::get('/superadmins', [SuperAdminController::class, 'index'])->name('superadmins.index');
         Route::post('/superadmins', [SuperAdminController::class, 'store'])->middleware('throttle:pin')->name('superadmins.store');
+        Route::patch('/superadmins/{id}', [SuperAdminController::class, 'update'])->whereUuid('id')->middleware('throttle:pin')->name('superadmins.update');
         Route::get('/security-pin', [CommunityController::class, 'pinStatus'])->name('security-pin.show');
         Route::put('/security-pin', [CommunityController::class, 'setPin'])->middleware('throttle:pin')->name('security-pin.update');
     });

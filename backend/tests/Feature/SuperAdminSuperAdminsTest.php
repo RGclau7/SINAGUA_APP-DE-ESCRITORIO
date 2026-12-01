@@ -123,4 +123,51 @@ class SuperAdminSuperAdminsTest extends TestCase
         $this->getJson('/api/v1/admin/superadmins')->assertForbidden();
         $this->postJson('/api/v1/admin/superadmins', ['name' => 'Yo', 'email' => 'yo@x.mx', 'pin' => '000000'])->assertForbidden();
     }
+
+    public function test_superadmin_edits_own_data_and_another_superadmin(): void
+    {
+        $this->withPin();
+        $otro = User::factory()->superAdmin()->create(['name' => 'Jordan', 'email' => 'jordan@sinagua.mx']);
+
+        // Sus propios datos.
+        $this->patchJson("/api/v1/admin/superadmins/{$this->super->id}", ['name' => 'Claudia Abigail', 'email' => 'claudia@sinagua.mx', 'phone' => '(415) 111-2233', 'pin' => '482913'])
+            ->assertOk()->assertJsonPath('data.is_me', true)->assertJsonPath('data.phone', '4151112233');
+        $this->assertSame('Claudia Abigail', $this->super->fresh()->name);
+        $this->assertSame('claudia@sinagua.mx', $this->super->fresh()->email);
+
+        // Los de otro superadministrador.
+        $this->patchJson("/api/v1/admin/superadmins/{$otro->id}", ['name' => 'Jordan Cázares Elías', 'email' => 'jordan@sinagua.mx', 'pin' => '482913'])
+            ->assertOk()->assertJsonPath('data.name', 'Jordan Cázares Elías')->assertJsonPath('data.is_me', false);
+
+        $logs = app(\App\Tenancy\CurrentCommunity::class)->runAsSystem(fn () => AuditLog::where('action', 'user.updated')->whereNull('community_id')->get());
+        $this->assertCount(2, $logs);
+        $this->assertSame(['name' => 'Jordan'], $logs->firstWhere('entity_id', $otro->id)->data['before']);
+    }
+
+    public function test_edit_needs_the_pin_a_free_email_and_a_superadmin_target(): void
+    {
+        $this->withPin();
+        $otro = User::factory()->superAdmin()->create(['email' => 'jordan@sinagua.mx']);
+        $c = Community::factory()->create();
+        $admin = User::factory()->forCommunity($c)->create(['email' => 'admin@salto.mx'])->assignRole(Roles::ADMIN);
+
+        $this->patchJson("/api/v1/admin/superadmins/{$otro->id}", ['name' => 'Jordan', 'email' => 'jordan@sinagua.mx', 'pin' => '000000'])
+            ->assertUnprocessable()->assertJsonPath('error.code', 'pin_invalid');
+        $this->patchJson("/api/v1/admin/superadmins/{$otro->id}", ['name' => 'Jordan', 'email' => 'admin@salto.mx', 'pin' => '482913'])
+            ->assertUnprocessable()->assertJsonPath('error.details.email.0', 'Ese correo ya está registrado.');
+        $this->patchJson("/api/v1/admin/superadmins/{$admin->id}", ['name' => 'Otro', 'email' => 'admin@salto.mx', 'pin' => '482913'])
+            ->assertNotFound();
+        $this->assertSame('jordan@sinagua.mx', $otro->fresh()->email);
+    }
+
+    public function test_changing_the_email_of_a_pending_account_sends_a_new_pin_there(): void
+    {
+        $this->withPin();
+        $this->postJson('/api/v1/admin/superadmins', ['name' => 'Jordan', 'email' => 'mal@sinagua.mx', 'pin' => '482913'])->assertCreated();
+        $id = User::where('email', 'mal@sinagua.mx')->value('id');
+
+        $this->patchJson("/api/v1/admin/superadmins/{$id}", ['name' => 'Jordan', 'email' => 'bien@sinagua.mx', 'pin' => '482913'])
+            ->assertOk()->assertJsonPath('data.status', 'pending');
+        $this->sentPin('bien@sinagua.mx');
+    }
 }
