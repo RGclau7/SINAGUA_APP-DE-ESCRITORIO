@@ -18,6 +18,8 @@ public class SuperAdminRowViewModel(SuperAdminInfo s)
 
     public string Name => s.Name;
 
+    public string Initials => SuperAdminsViewModel.InitialsOf(s.Name);
+
     /// <summary>Es la cuenta con la que se entró: se marca con la etiqueta «Tú».</summary>
     public bool IsMe => s.IsMe;
 
@@ -97,11 +99,24 @@ public partial class SuperAdminsViewModel : ViewModelBase
 
     /// <summary>A quién se está viendo (ficha solo para leer); null si se edita o se da de alta.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsViewing), nameof(IsFormMode), nameof(FormTitle), nameof(CanEditViewing), nameof(ViewName), nameof(ViewEmail),
+    [NotifyPropertyChangedFor(nameof(IsViewing), nameof(IsFormMode), nameof(FormTitle), nameof(ViewInitials), nameof(CanEditViewing), nameof(ViewName), nameof(ViewEmail),
         nameof(ViewPhone), nameof(ViewEstado), nameof(ViewPermisos), nameof(ViewPermisosResumen), nameof(ViewPermisosDados), nameof(ViewSinPermisos), nameof(ViewIsActive), nameof(ViewIsPending))]
     private SuperAdminInfo? _viewing;
 
     public bool IsViewing => Viewing is not null;
+
+    public string ViewInitials => InitialsOf(Viewing?.Name);
+
+    public static string InitialsOf(string? name)
+    {
+        var parts = (name ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        return parts.Length switch
+        {
+            0 => "?",
+            1 => parts[0][..1].ToUpperInvariant(),
+            _ => (parts[0][..1] + parts[1][..1]).ToUpperInvariant(),
+        };
+    }
 
     /// <summary>Solo los permisos que tiene, como etiquetas.</summary>
     public IReadOnlyList<string> ViewPermisosDados => ViewPermisos.Where(p => p.Tiene).Select(p => p.Label).ToList();
@@ -158,7 +173,7 @@ public partial class SuperAdminsViewModel : ViewModelBase
 
     public bool IsAdding => Editing is null;
 
-    public string FormTitle => Viewing is { } v ? v.Name
+    public string FormTitle => Viewing is not null ? "Superadministrador"
         : Editing is null ? "Nuevo superadministrador" : "Editar superadministrador";
 
     public string SendLabel => Editing is null ? "Crear" : "Guardar";

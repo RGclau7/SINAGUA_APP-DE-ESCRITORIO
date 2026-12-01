@@ -90,7 +90,8 @@ public class SuperAdminsTests
         Assert.True(vm.IsFormOpen);
         Assert.True(vm.IsViewing);
         Assert.False(vm.IsFormMode);
-        Assert.Equal("Claudia Ramírez", vm.FormTitle);
+        Assert.Equal("Superadministrador", vm.FormTitle);
+        Assert.Equal("CR", vm.ViewInitials);
         Assert.Equal("Sin teléfono", vm.ViewPhone);
         Assert.All(vm.ViewPermisos, p => Assert.True(p.Tiene));
         Assert.True(vm.CanEditViewing);
