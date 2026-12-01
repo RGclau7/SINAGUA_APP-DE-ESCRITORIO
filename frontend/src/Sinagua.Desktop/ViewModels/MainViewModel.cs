@@ -153,6 +153,7 @@ public partial class MainViewModel : ViewModelBase
             ModuleViewModel.UsersKey => new UsersViewModel(_users, s, _connection, _sync),
             ModuleViewModel.CommunitiesKey => new CommunitiesViewModel(_api),
             ModuleViewModel.SuperAdminsKey => new SuperAdminsViewModel(_api),
+            ModuleViewModel.SuperBitacoraKey => new SuperBitacoraViewModel(_api),
             ModuleViewModel.AutorizacionesKey => new AutorizacionesViewModel(_api),
             ModuleViewModel.PaginaWebKey => new PaginaWebViewModel(_api),
             ModuleViewModel.PerfilKey => Perfil(shell!, s),

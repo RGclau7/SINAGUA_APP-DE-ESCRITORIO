@@ -216,6 +216,7 @@ Route::middleware(['auth:api', 'active'])->group(function () {
         Route::get('/superadmins', [SuperAdminController::class, 'index'])->name('superadmins.index');
         Route::post('/superadmins', [SuperAdminController::class, 'store'])->middleware(['superperm:superadmins', 'throttle:pin'])->name('superadmins.store');
         Route::patch('/superadmins/{id}', [SuperAdminController::class, 'update'])->whereUuid('id')->middleware('throttle:pin')->name('superadmins.update');
+        Route::get('/bitacora', [\App\Http\Controllers\Api\V1\Admin\SuperBitacoraController::class, 'index'])->middleware('superperm:bitacora')->name('bitacora');
         Route::get('/security-pin', [CommunityController::class, 'pinStatus'])->name('security-pin.show');
         Route::put('/security-pin', [CommunityController::class, 'setPin'])->middleware('throttle:pin')->name('security-pin.update');
     });

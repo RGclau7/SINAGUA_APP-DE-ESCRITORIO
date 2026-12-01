@@ -2704,7 +2704,7 @@ paths:
                 email: { type: string, format: email }
                 phone: { type: string, description: '10 dígitos' }
                 pin: { type: string, pattern: '^\d{6}$' }
-                permisos: { type: array, items: { type: string, enum: [comunidades.alta, comunidades.administrador, comunidades.activar, estadisticas, superadmins] }, minItems: 1, description: 'Al menos uno; solo los que tiene quien da de alta.' }
+                permisos: { type: array, items: { type: string, enum: [comunidades.alta, comunidades.administrador, comunidades.activar, estadisticas, superadmins, bitacora] }, minItems: 1, description: 'Al menos uno; solo los que tiene quien da de alta.' }
       responses:
         '201': { description: 'Cuenta pendiente creada y PIN de activación enviado.' }
         '401': { $ref: '#/components/responses/Unauthorized' }
@@ -2740,6 +2740,18 @@ paths:
         '409': { description: 'Primero debe crear su PIN de seguridad (`pin_not_set`).' }
         '422': { $ref: '#/components/responses/ValidationError' }
         '423': { description: 'PIN bloqueado por intentos fallidos.' }
+  /admin/bitacora:
+    get:
+      tags: [Superadministrador]
+      summary: Bitácora de superadministradores (lo que hicieron los superadministradores y el sistema; no incluye lo de dentro de cada comunidad)
+      operationId: superBitacora
+      parameters:
+        - { name: user_id, in: query, required: false, schema: { type: string, format: uuid } }
+        - { name: page, in: query, required: false, schema: { type: integer, minimum: 1 } }
+      responses:
+        '200': { description: '`{ data: [{ id, created_at, action, label, user_id, user_name, community_name, detail }], meta: { page, last_page, total } }`' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
   /admin/security-pin:
     get:
       tags: [Superadministrador]

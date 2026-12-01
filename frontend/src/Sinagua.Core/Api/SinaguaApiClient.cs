@@ -66,6 +66,9 @@ public class SinaguaApiClient(HttpClient http, ITokenStore tokens) : ISinaguaApi
     public Task<SuperAdminInfo> UpdateSuperAdminAsync(Guid id, UpdateSuperAdminRequest request, CancellationToken ct = default)
         => SendAsync<SuperAdminInfo>(HttpMethod.Patch, $"admin/superadmins/{id}", request, ct);
 
+    public Task<IReadOnlyList<SuperBitacoraEntry>> GetSuperBitacoraAsync(int page, Guid? userId = null, CancellationToken ct = default)
+        => SendAsync<IReadOnlyList<SuperBitacoraEntry>>(HttpMethod.Get, $"admin/bitacora?page={page}" + (userId is { } id ? $"&user_id={id}" : ""), null, ct);
+
     public Task<SecurityPinStatus> GetSecurityPinStatusAsync(CancellationToken ct = default)
         => SendAsync<SecurityPinStatus>(HttpMethod.Get, "admin/security-pin", null, ct);
 

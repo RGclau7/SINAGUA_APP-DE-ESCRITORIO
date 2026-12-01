@@ -294,6 +294,15 @@ public class FakeApi : ISinaguaApi
 
     public List<SuperAdminInfo> SuperAdmins { get; } = [];
 
+    public List<SuperBitacoraEntry> SuperBitacora { get; } = [];
+
+    public Task<IReadOnlyList<SuperBitacoraEntry>> GetSuperBitacoraAsync(int page, Guid? userId = null, CancellationToken ct = default)
+    {
+        ThrowIfOffline();
+        return Task.FromResult<IReadOnlyList<SuperBitacoraEntry>>(SuperBitacora
+            .Where(e => userId is null || e.UserId == userId).OrderByDescending(e => e.Id).Skip((page - 1) * 30).Take(30).ToList());
+    }
+
     public Task<IReadOnlyList<SuperAdminInfo>> GetSuperAdminsAsync(CancellationToken ct = default)
     {
         ThrowIfOffline();

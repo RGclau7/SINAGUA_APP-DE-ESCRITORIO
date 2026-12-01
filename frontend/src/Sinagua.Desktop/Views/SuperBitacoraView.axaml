@@ -1,0 +1,56 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Sinagua.Desktop.ViewModels"
+             xmlns:c="using:Sinagua.Desktop.Controls"
+             x:Class="Sinagua.Desktop.Views.SuperBitacoraView"
+             x:DataType="vm:SuperBitacoraViewModel">
+
+    <c:ListPageLayout>
+
+        <c:ListPageLayout.Toolbar>
+            <Grid ColumnDefinitions="*,Auto,Auto">
+                <TextBlock Classes="muted" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,12,0"
+                           Text="Lo que hicieron los superadministradores. Lo que pasa dentro de cada comunidad queda en la bitácora de esa comunidad y no se ve aquí." />
+                <ComboBox Grid.Column="1" ItemsSource="{Binding Filtros}" SelectedItem="{Binding Filtro}" MinWidth="200"
+                          ToolTip.Tip="Ver solo lo de una persona" />
+                <Button Grid.Column="2" Classes="outline icon" Margin="8,0,0,0" Command="{Binding RefreshCommand}" ToolTip.Tip="Actualizar">
+                    <PathIcon Data="{StaticResource IconSync}" Width="16" Height="16" />
+                </Button>
+            </Grid>
+        </c:ListPageLayout.Toolbar>
+
+        <c:ListPageLayout.Table>
+            <Border Classes="card" Padding="0">
+                <Grid RowDefinitions="Auto,*,Auto">
+                    <Border Background="{DynamicResource SurfaceAlt}" Padding="28,10" CornerRadius="8,8,0,0"
+                            BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1">
+                        <Grid ColumnDefinitions="150,200,*">
+                            <TextBlock Classes="label" Text="FECHA" />
+                            <TextBlock Grid.Column="1" Classes="label" Text="QUIÉN" />
+                            <TextBlock Grid.Column="2" Classes="label" Text="QUÉ HIZO" />
+                        </Grid>
+                    </Border>
+                    <ListBox Grid.Row="1" Classes="rows" ItemsSource="{Binding Rows}" Margin="8,8,8,8">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate x:DataType="vm:SuperBitacoraRowViewModel">
+                                <Grid ColumnDefinitions="150,200,*">
+                                    <TextBlock Text="{Binding When}" Classes="mono" VerticalAlignment="Center" />
+                                    <TextBlock Grid.Column="1" Text="{Binding Who}" FontWeight="SemiBold" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,0,12,0" />
+                                    <StackPanel Grid.Column="2" VerticalAlignment="Center">
+                                        <TextBlock Text="{Binding What}" TextTrimming="CharacterEllipsis" />
+                                        <TextBlock Text="{Binding Detail}" IsVisible="{Binding HasDetail}" Classes="muted small" TextWrapping="Wrap" />
+                                    </StackPanel>
+                                </Grid>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                    <Grid Grid.Row="2" ColumnDefinitions="*,Auto" Margin="28,0,16,16">
+                        <TextBlock Text="{Binding ListStatus}" Classes="muted small" VerticalAlignment="Center" />
+                        <Button Grid.Column="1" Classes="outline" Content="Ver más" Command="{Binding MoreCommand}" IsVisible="{Binding HasMore}" />
+                    </Grid>
+                </Grid>
+            </Border>
+        </c:ListPageLayout.Table>
+    </c:ListPageLayout>
+
+</UserControl>

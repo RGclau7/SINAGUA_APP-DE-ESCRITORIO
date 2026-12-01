@@ -30,6 +30,7 @@ public partial class ShellViewModel : ViewModelBase
         new(ModuleViewModel.UsersKey, "M2", "Cuentas, roles y permisos.", ModuleIcons.Shield, Panels.Admin),
         new(ModuleViewModel.CommunitiesKey, "M1", "Alta de comunidades y de su primer administrador (requiere conexión).", ModuleIcons.Building, Panels.SuperAdmin),
         new(ModuleViewModel.SuperAdminsKey, "M1", "Quiénes más administran SINAGUA y alta de otro superadministrador (requiere conexión).", ModuleIcons.Key, Panels.SuperAdmin),
+        new(ModuleViewModel.SuperBitacoraKey, "M3", "Lo que hicieron los superadministradores: altas, cambios y entradas. No incluye lo de dentro de cada comunidad.", ModuleIcons.History, Panels.SuperAdmin),
         new(ModuleViewModel.PerfilKey, "M2", "Sus datos y su foto.", ModuleIcons.Shield, Panels.Admin, Panels.Cobrador, Panels.SuperAdmin) { InMenu = false },
     ];
 

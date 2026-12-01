@@ -58,6 +58,9 @@ public interface ISinaguaApi
     /// <summary>Superadministrador: corrige nombre, correo o teléfono de un superadministrador (pide su PIN de seguridad).</summary>
     Task<SuperAdminInfo> UpdateSuperAdminAsync(Guid id, UpdateSuperAdminRequest request, CancellationToken ct = default) => throw new NotSupportedException();
 
+    /// <summary>Superadministrador: bitácora de superadministradores (30 por página, la más reciente primero).</summary>
+    Task<IReadOnlyList<SuperBitacoraEntry>> GetSuperBitacoraAsync(int page, Guid? userId = null, CancellationToken ct = default) => throw new NotSupportedException();
+
     Task<SecurityPinStatus> GetSecurityPinStatusAsync(CancellationToken ct = default) => throw new NotSupportedException();
 
     Task<SecurityPinStatus> SetSecurityPinAsync(SetSecurityPinRequest request, CancellationToken ct = default) => throw new NotSupportedException();

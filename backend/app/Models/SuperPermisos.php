@@ -19,6 +19,8 @@ final class SuperPermisos
 
     public const SUPERADMINS = 'superadmins';
 
+    public const BITACORA = 'bitacora';
+
     /** @var array<string, string> permiso => cómo se le explica a la persona */
     public const ETIQUETAS = [
         self::COMUNIDADES_ALTA => 'Dar de alta comunidades',
@@ -26,6 +28,7 @@ final class SuperPermisos
         self::COMUNIDADES_ACTIVAR => 'Activar y desactivar comunidades',
         self::ESTADISTICAS => 'Ver estadísticas y comparar comunidades',
         self::SUPERADMINS => 'Agregar superadministradores y editar sus datos y permisos',
+        self::BITACORA => 'Ver la bitácora de superadministradores',
     ];
 
     /** @return list<string> */

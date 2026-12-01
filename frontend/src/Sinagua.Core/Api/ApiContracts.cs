@@ -145,6 +145,7 @@ public static class SuperPermisos
     public const string ComunidadesActivar = "comunidades.activar";
     public const string Estadisticas = "estadisticas";
     public const string SuperAdmins = "superadmins";
+    public const string Bitacora = "bitacora";
 
     /// <summary>En el orden en que se muestran, con cómo se le explica a la persona.</summary>
     public static readonly IReadOnlyList<(string Key, string Label)> Todos =
@@ -154,8 +155,12 @@ public static class SuperPermisos
         (ComunidadesActivar, "Activar y desactivar comunidades"),
         (Estadisticas, "Ver estadísticas y comparar comunidades"),
         (SuperAdmins, "Agregar superadministradores y editar sus datos y permisos"),
+        (Bitacora, "Ver la bitácora de superadministradores"),
     ];
 }
+
+/// <summary>Un registro de la bitácora de superadministradores.</summary>
+public record SuperBitacoraEntry(long Id, DateTimeOffset? CreatedAt, string Action, string Label, Guid? UserId, string? UserName, string? CommunityName, string? Detail);
 
 /// <summary>Alta de otro superadministrador: nombre, correo y el PIN de seguridad de quien lo da de alta.</summary>
 public record InviteSuperAdminRequest(string Name, string Email, string Pin, IReadOnlyList<string> Permisos, string? Phone = null);

@@ -68,7 +68,7 @@ public class SuperAdminsTests
         var nuevo = vm.Rows.Single(r => r.Email == "jordan@sinagua.mx");
         Assert.Equal("Falta activar", nuevo.EstadoLabel);
         Assert.Equal([SuperPermisos.ComunidadesAlta, SuperPermisos.Estadisticas], api.SuperAdmins.Single(x => x.Email == "jordan@sinagua.mx").Permisos);
-        Assert.Equal("2 permisos de 5", nuevo.PermisosLabel);
+        Assert.Equal("2 permisos de 6", nuevo.PermisosLabel);
         Assert.Equal("415 555 0101", nuevo.Phone);
         Assert.Equal("Todos los permisos", vm.Rows.Single(r => r.Info.IsMe).PermisosLabel);
         Assert.Equal("2 superadministradores", vm.ListStatus);
@@ -121,7 +121,7 @@ public class SuperAdminsTests
 
         Assert.False(vm.CanManage);
         Assert.False(vm.NewCommand.CanExecute(null));
-        Assert.Equal("1 permiso de 5", vm.Rows.Single(r => r.Info.IsMe).PermisosLabel);
+        Assert.Equal("1 permiso de 6", vm.Rows.Single(r => r.Info.IsMe).PermisosLabel);
 
         vm.Edit(vm.Rows.Single(r => r.Email == "claudia@sinagua.mx").Info);
         Assert.False(vm.IsFormOpen);
