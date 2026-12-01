@@ -12,7 +12,7 @@
         <c:ListPageLayout.Toolbar>
             <Grid ColumnDefinitions="*,Auto">
                 <TextBlock Classes="muted" VerticalAlignment="Center" TextWrapping="Wrap"
-                           Text="Los superadministradores dan de alta comunidades y cambian a sus administradores; no ven los cobros ni los datos de las familias. Haga clic en una persona para corregir sus datos." />
+                           Text="Los superadministradores dan de alta comunidades y cambian a sus administradores; no ven los cobros ni los datos de las familias. Haga clic en una persona para ver su ficha." />
                 <Button Grid.Column="1" Classes="outline icon" Margin="12,0,0,0" Command="{Binding RefreshCommand}" ToolTip.Tip="Actualizar lista">
                     <PathIcon Data="{StaticResource IconSync}" Width="16" Height="16" />
                 </Button>
@@ -56,7 +56,33 @@
         </c:ListPageLayout.Table>
 
         <c:ListPageLayout.Form>
-            <StackPanel Spacing="6">
+            <Panel>
+            <!-- Ficha solo para leer (al darle clic a una persona) -->
+            <StackPanel Spacing="4" IsVisible="{Binding IsViewing}">
+                <TextBlock Classes="label" Text="Nombre" />
+                <SelectableTextBlock Text="{Binding ViewName}" FontSize="15" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,0,0,10" />
+                <TextBlock Classes="label" Text="Correo" />
+                <SelectableTextBlock Text="{Binding ViewEmail}" TextWrapping="Wrap" Margin="0,0,0,10" />
+                <TextBlock Classes="label" Text="Teléfono" />
+                <SelectableTextBlock Text="{Binding ViewPhone}" Margin="0,0,0,10" />
+                <TextBlock Classes="label" Text="Estado" />
+                <TextBlock Text="{Binding ViewEstado}" Margin="0,0,0,10" />
+                <TextBlock Classes="label" Text="Permisos" />
+                <TextBlock Text="{Binding ViewPermisosResumen}" Classes="muted small" Margin="0,0,0,4" />
+                <ItemsControl ItemsSource="{Binding ViewPermisos}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:PermisoVistaViewModel">
+                            <Grid ColumnDefinitions="22,*" Margin="0,3">
+                                <TextBlock Text="✓" Foreground="{DynamicResource SuccessText}" FontWeight="Bold" IsVisible="{Binding Tiene}" />
+                                <TextBlock Text="✕" Classes="muted" IsVisible="{Binding NoTiene}" />
+                                <TextBlock Grid.Column="1" Text="{Binding Label}" TextWrapping="Wrap" Classes.muted="{Binding NoTiene}" />
+                            </Grid>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </StackPanel>
+
+            <StackPanel Spacing="6" IsVisible="{Binding IsFormMode}">
                 <TextBlock Classes="muted" TextWrapping="Wrap" Margin="0,0,0,6" Text="{Binding FormIntro}" />
                 <TextBlock Classes="label" Text="Nombre completo *" />
                 <TextBox Name="FormName" Text="{Binding FormName}" Watermark="Ej. Jordan Cázares Elías" MaxLength="160" Margin="0,0,0,6" />
@@ -85,15 +111,24 @@
                     <TextBlock Text="{Binding Error}" TextWrapping="Wrap" />
                 </Border>
             </StackPanel>
+            </Panel>
         </c:ListPageLayout.Form>
 
         <c:ListPageLayout.FormFooter>
-            <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
-                <Button Classes="ghost" Content="Cancelar" Command="{Binding CloseFormCommand}" />
-                <Button Classes="primary" Command="{Binding SendCommand}" Padding="22,8">
-                    <TextBlock Text="{Binding SendLabel}" FontWeight="SemiBold" />
-                </Button>
-            </StackPanel>
+            <Panel>
+                <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right" IsVisible="{Binding IsViewing}">
+                    <Button Classes="ghost" Content="Cerrar" Command="{Binding CloseFormCommand}" />
+                    <Button Classes="primary" Command="{Binding EditViewingCommand}" IsVisible="{Binding CanEditViewing}" Padding="22,8">
+                        <TextBlock Text="Editar" FontWeight="SemiBold" />
+                    </Button>
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right" IsVisible="{Binding IsFormMode}">
+                    <Button Classes="ghost" Content="Cancelar" Command="{Binding CloseFormCommand}" />
+                    <Button Classes="primary" Command="{Binding SendCommand}" Padding="22,8">
+                        <TextBlock Text="{Binding SendLabel}" FontWeight="SemiBold" />
+                    </Button>
+                </StackPanel>
+            </Panel>
         </c:ListPageLayout.FormFooter>
     </c:ListPageLayout>
 

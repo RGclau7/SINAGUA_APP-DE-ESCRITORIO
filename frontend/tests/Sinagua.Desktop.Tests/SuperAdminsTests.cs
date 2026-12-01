@@ -84,12 +84,20 @@ public class SuperAdminsTests
         var vm = new SuperAdminsViewModel(api);
         await vm.RefreshAsync();
 
-        // Clic en su propia fila: sus datos.
+        // Clic en su propia fila: primero la ficha solo para leer; «Editar» la abre para cambiarla.
         vm.SelectedRow = vm.Rows.Single(r => r.Info.IsMe);
         Assert.True(vm.IsFormOpen);
+        Assert.True(vm.IsViewing);
+        Assert.False(vm.IsFormMode);
         Assert.Equal("Mis datos", vm.FormTitle);
-        Assert.Equal("Guardar cambios", vm.SendLabel);
+        Assert.Equal("Sin teléfono", vm.ViewPhone);
+        Assert.All(vm.ViewPermisos, p => Assert.True(p.Tiene));
+        Assert.True(vm.CanEditViewing);
         Assert.Null(vm.SelectedRow);
+        vm.EditViewingCommand.Execute(null);
+        Assert.False(vm.IsViewing);
+        Assert.Equal("Editar mis datos", vm.FormTitle);
+        Assert.Equal("Guardar cambios", vm.SendLabel);
         vm.FormName = "Claudia Abigail Ramírez";
         vm.FormPhone = "(415) 111-2233";
         vm.FormPin = "482913";
@@ -102,7 +110,7 @@ public class SuperAdminsTests
 
         // Los de otro superadministrador; un teléfono incompleto no se manda.
         vm.Edit(vm.Rows.Single(r => r.Email == "jordan@sinagua.mx").Info);
-        Assert.Equal("Datos de Jordan", vm.FormTitle);
+        Assert.Equal("Editar a Jordan", vm.FormTitle);
         vm.FormName = "Jordan Cázares Elías";
         vm.FormPin = "482913";
         await vm.SendCommand.ExecuteAsync(null);
@@ -123,9 +131,18 @@ public class SuperAdminsTests
         Assert.False(vm.NewCommand.CanExecute(null));
         Assert.Equal("1 permiso de 6", vm.Rows.Single(r => r.Info.IsMe).PermisosLabel);
 
+        // Puede ver la ficha de otro, pero sin «Editar».
+        vm.SelectedRow = vm.Rows.Single(r => r.Email == "claudia@sinagua.mx");
+        Assert.True(vm.IsViewing);
+        Assert.False(vm.CanEditViewing);
+        vm.CloseFormCommand.Execute(null);
         vm.Edit(vm.Rows.Single(r => r.Email == "claudia@sinagua.mx").Info);
         Assert.False(vm.IsFormOpen);
         Assert.Contains("no tiene permiso", vm.Notice);
+        vm.SelectedRow = vm.Rows.Single(r => r.Info.IsMe);
+        Assert.Equal([false, false, false, true, false, false], vm.ViewPermisos.Select(p => p.Tiene).ToArray()); // solo estadísticas
+        Assert.True(vm.CanEditViewing);
+        vm.CloseFormCommand.Execute(null);
 
         vm.Edit(vm.Rows.Single(r => r.Info.IsMe).Info);
         Assert.True(vm.IsFormOpen);
@@ -157,7 +174,10 @@ public class SuperAdminsTests
         Assert.True(vm.IsFormOpen);
         vm.CloseFormCommand.Execute(null);
         await Task.Delay(300);
-        vm.Edit(vm.Rows.Single(r => r.Email == "jordan@sinagua.mx").Info);
+        vm.View(vm.Rows.Single(r => r.Email == "jordan@sinagua.mx").Info);
+        await Task.Delay(300);
+        Save(window, $"superadmins-ficha-{suffix}");
+        vm.EditViewingCommand.Execute(null);
         await Task.Delay(300);
         Save(window, $"superadmins-editar-{suffix}");
     }

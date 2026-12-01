@@ -61,9 +61,15 @@ public partial class PermisoOptionViewModel(string key, string label, Action? ch
     [ObservableProperty] private bool _isEnabled = true;
 }
 
+/// <summary>Un permiso en la ficha de solo lectura: lo tiene o no.</summary>
+public record PermisoVistaViewModel(string Label, bool Tiene)
+{
+    public bool NoTiene => !Tiene;
+}
+
 /// <summary>
 /// Superadministrador: quiénes más administran SINAGUA, alta de otro superadministrador y
-/// corrección de datos (los propios o los de otro; al darle clic a una fila).
+/// corrección de datos. Al darle clic a una fila se ve su ficha (solo para leer); «Editar» la abre para cambiarla.
 /// El alta pide el PIN de seguridad de quien la hace, porque da acceso a todas las comunidades;
 /// a la persona nueva le llega un PIN por correo para activar su cuenta (igual que a un administrador).
 /// Requiere conexión.
@@ -86,14 +92,59 @@ public partial class SuperAdminsViewModel : ViewModelBase
     [NotifyPropertyChangedFor(nameof(IsEditing), nameof(IsAdding), nameof(FormTitle), nameof(SendLabel), nameof(FormIntro), nameof(PermisosHelp), nameof(PhoneLabel))]
     private SuperAdminInfo? _editing;
 
-    /// <summary>Fila elegida en la lista: abre la corrección de sus datos y se vuelve a limpiar.</summary>
+    /// <summary>A quién se está viendo (ficha solo para leer); null si se edita o se da de alta.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsViewing), nameof(IsFormMode), nameof(FormTitle), nameof(CanEditViewing), nameof(ViewName), nameof(ViewEmail),
+        nameof(ViewPhone), nameof(ViewEstado), nameof(ViewPermisos), nameof(ViewPermisosResumen))]
+    private SuperAdminInfo? _viewing;
+
+    public bool IsViewing => Viewing is not null;
+
+    /// <summary>Formulario con campos (alta o edición).</summary>
+    public bool IsFormMode => Viewing is null;
+
+    /// <summary>«Editar» aparece en su propia ficha, o en la de otro si uno tiene el permiso.</summary>
+    public bool CanEditViewing => Viewing is { } v && (v.IsMe || CanManage);
+
+    public string ViewName => Viewing?.Name ?? "";
+
+    public string ViewEmail => Viewing?.Email ?? "";
+
+    public string ViewPhone => Viewing?.Phone is { Length: 10 } p ? $"{p[..3]} {p[3..6]} {p[6..]}" : "Sin teléfono";
+
+    public string ViewEstado => Viewing is { } v ? new SuperAdminRowViewModel(v).EstadoLabel : "";
+
+    public string ViewPermisosResumen => Viewing is { } v ? new SuperAdminRowViewModel(v).PermisosLabel : "";
+
+    /// <summary>Todos los permisos, con si los tiene o no.</summary>
+    public IReadOnlyList<PermisoVistaViewModel> ViewPermisos => Viewing is { } v
+        ? SuperPermisos.Todos.Select(p => new PermisoVistaViewModel(p.Label, new SuperAdminRowViewModel(v).Permisos.Contains(p.Key))).ToList()
+        : [];
+
+    /// <summary>Abre la ficha de un superadministrador, solo para leer.</summary>
+    public void View(SuperAdminInfo who)
+    {
+        Error = null;
+        Editing = null;
+        Viewing = who;
+        IsFormOpen = true;
+    }
+
+    [RelayCommand]
+    private void EditViewing()
+    {
+        if (Viewing is { } who) Edit(who);
+    }
+
+    /// <summary>Fila elegida en la lista: abre su ficha (solo para leer) y se vuelve a limpiar.</summary>
     [ObservableProperty] private SuperAdminRowViewModel? _selectedRow;
 
     public bool IsEditing => Editing is not null;
 
     public bool IsAdding => Editing is null;
 
-    public string FormTitle => Editing is null ? "Agregar superadministrador" : Editing.IsMe ? "Mis datos" : "Datos de " + Editing.Name;
+    public string FormTitle => Viewing is { } v ? (v.IsMe ? "Mis datos" : v.Name)
+        : Editing is null ? "Agregar superadministrador" : Editing.IsMe ? "Editar mis datos" : "Editar a " + Editing.Name;
 
     public string SendLabel => Editing is null ? "Dar de alta" : "Guardar cambios";
 
@@ -104,7 +155,7 @@ public partial class SuperAdminsViewModel : ViewModelBase
     partial void OnSelectedRowChanged(SuperAdminRowViewModel? value)
     {
         if (value is null) return;
-        Edit(value.Info);
+        View(value.Info);
         SelectedRow = null;
     }
 
@@ -118,6 +169,7 @@ public partial class SuperAdminsViewModel : ViewModelBase
         }
         Error = null;
         LoadPermisos(who.Permisos ?? SuperPermisos.Todos.Select(p => p.Key).ToList(), editable: !who.IsMe);
+        Viewing = null;
         Editing = who;
         FormName = who.Name;
         FormEmail = who.Email;
@@ -235,6 +287,7 @@ public partial class SuperAdminsViewModel : ViewModelBase
     {
         Error = null;
         Editing = null;
+        Viewing = null;
         LoadPermisos([], editable: true);
         FormName = FormEmail = FormPin = FormPhone = "";
         IsFormOpen = true;
@@ -245,6 +298,7 @@ public partial class SuperAdminsViewModel : ViewModelBase
     {
         IsFormOpen = false;
         Editing = null;
+        Viewing = null;
         FormPin = "";
     }
 
