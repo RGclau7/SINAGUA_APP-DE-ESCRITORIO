@@ -101,7 +101,8 @@
                             <TextBlock Text="{Binding CasaCupo}" Classes="muted small" TextWrapping="Wrap" />
                         </StackPanel>
                     </Border>
-                    <TextBlock Classes="h2" Text="Titular (quien paga el agua)" FontSize="14" Margin="0,0,0,4" />
+                    <c:FormSection Title="TITULAR (QUIEN PAGA EL AGUA)" Icon="{StaticResource IconPerson}">
+                    <StackPanel Spacing="5">
                     <TextBlock Classes="label" Text="Nombre(s) *" />
                     <TextBox Name="GivenNames" Text="{Binding Titular.GivenNames}" Margin="0,0,0,8" />
                     <Grid ColumnDefinitions="*,10,*" Margin="0,0,0,8">
@@ -118,11 +119,13 @@
                     <TextBox Name="Phone" Text="{Binding Titular.Phone}" Watermark="415 123 4567" Margin="0,0,0,8" />
                     <TextBlock Classes="label" Text="Correo de la familia *" />
                     <TextBox Name="Email" Text="{Binding Titular.Email}" Watermark="familia@gmail.com" Margin="0,0,0,2" />
-                    <TextBlock Text="Ahí le llegará su PIN para entrar en la app del celular." Classes="muted small" TextWrapping="Wrap" Margin="0,0,0,8" />
+                    <TextBlock Text="Ahí le llegará su PIN para entrar en la app del celular." Classes="muted small" TextWrapping="Wrap" />
+                    </StackPanel>
+                    </c:FormSection>
 
                     <!-- Casa nueva: el paquete, otros titulares y la dirección. En una casa ya registrada no se vuelve a pedir. -->
-                    <StackPanel Spacing="5" IsVisible="{Binding !IsAddingToHouse}">
-                        <TextBlock Classes="h2" Text="Paquete y casa" FontSize="14" Margin="0,8,0,4" />
+                    <c:FormSection Title="PAQUETE Y CASA" Icon="{StaticResource IconHouse}" IsVisible="{Binding !IsAddingToHouse}">
+                    <StackPanel Spacing="5">
                         <Border Classes="segmented" HorizontalAlignment="Left" Margin="0,0,0,8">
                             <StackPanel Orientation="Horizontal" Spacing="2">
                                 <ToggleButton IsChecked="{Binding UsesNewAddress}" Content="Casa nueva" />
@@ -204,10 +207,13 @@
                             </StackPanel>
                         </Border>
                     </StackPanel>
+                    </c:FormSection>
                 </StackPanel>
 
                 <!-- Edición -->
-                <StackPanel Spacing="5" IsVisible="{Binding IsEditing}">
+                <StackPanel Spacing="0" IsVisible="{Binding IsEditing}">
+                    <c:FormSection Title="FAMILIA" Icon="{StaticResource IconFamily}">
+                    <StackPanel Spacing="5">
                     <TextBlock Classes="label" Text="Nombre de la familia *" />
                     <TextBox Name="FormFamilyName" Text="{Binding FormFamilyName}" Margin="0,0,0,8" />
 
@@ -223,11 +229,13 @@
 
                     <TextBlock Classes="label" Text="Domicilio *" />
                     <c:SearchPicker Name="FormViviendaEdit" ItemsSource="{Binding Viviendas}" SelectedItem="{Binding FormVivienda}" HorizontalAlignment="Stretch"
-                                    Watermark="Escriba calle, número o barrio" Margin="0,0,0,8" />
+                                    Watermark="Escriba calle, número o barrio" />
+                    </StackPanel>
+                    </c:FormSection>
 
                     <!-- Titular: quien paga el agua; sus datos se corrigen aquí -->
-                    <StackPanel Spacing="5" IsVisible="{Binding HasEditHead}">
-                        <TextBlock Classes="h2" Text="Titular (quien paga el agua)" FontSize="14" Margin="0,4,0,4" />
+                    <c:FormSection Title="TITULAR (QUIEN PAGA EL AGUA)" Icon="{StaticResource IconPerson}" IsVisible="{Binding HasEditHead}">
+                    <StackPanel Spacing="5">
                         <TextBlock Classes="label" Text="Nombre(s) *" />
                         <TextBox Name="EditGivenNames" Text="{Binding EditTitular.GivenNames}" Margin="0,0,0,8" />
                         <Grid ColumnDefinitions="*,10,*" Margin="0,0,0,8">
@@ -241,27 +249,29 @@
                             </StackPanel>
                         </Grid>
                         <TextBlock Classes="label" Text="Teléfono (opcional)" />
-                        <TextBox Name="EditPhone" Text="{Binding EditTitular.Phone}" Watermark="415 123 4567" Margin="0,0,0,8" />
+                        <TextBox Name="EditPhone" Text="{Binding EditTitular.Phone}" Watermark="415 123 4567" />
                     </StackPanel>
+                    </c:FormSection>
 
                     <!-- Correo de la familia y su PIN para la app móvil (el PIN nunca se ve aquí) -->
-                    <TextBlock Classes="label" Text="Correo de la familia" Margin="0,4,0,0" />
+                    <c:FormSection Title="APP DEL CELULAR" Icon="{StaticResource IconMail}">
+                    <StackPanel Spacing="5">
+                    <TextBlock Classes="label" Text="Correo de la familia" />
                     <TextBox Name="EditEmail" Text="{Binding EditEmail}" Watermark="familia@gmail.com" Margin="0,0,0,4" />
                     <Grid ColumnDefinitions="*,Auto" Margin="0,0,0,8" IsVisible="{Binding HasPinStatus}">
                         <TextBlock Text="{Binding PinStatus}" Classes="muted small" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,8,0" />
                         <Button Grid.Column="1" Name="ResendPin" Classes="outline" Content="Reenviar PIN" Command="{Binding ResendPinCommand}"
                                 IsVisible="{Binding CanResendPin}" ToolTip.Tip="Envía un PIN nuevo a su correo; el anterior deja de servir" />
                     </Grid>
+                    </StackPanel>
+                    </c:FormSection>
 
                     <!-- Familias de la casa (las que cuenta el paquete) y agregar otra -->
-                    <Border Classes="listbox" Padding="12" Margin="0,6,0,8">
+                    <c:FormSection Title="FAMILIAS EN ESTA CASA" Icon="{StaticResource IconHouse}">
                         <StackPanel Spacing="8">
-                            <Grid ColumnDefinitions="*,Auto">
-                                <TextBlock Classes="label" Text="FAMILIAS EN ESTA CASA" VerticalAlignment="Center" />
-                                <Border Grid.Column="1" Classes="pill" Classes.success="{Binding EditCabeOtra}" Classes.warning="{Binding !EditCabeOtra}">
-                                    <TextBlock Text="{Binding EditCupo}" />
-                                </Border>
-                            </Grid>
+                            <Border Classes="pill" Classes.success="{Binding EditCabeOtra}" Classes.warning="{Binding !EditCabeOtra}">
+                                <TextBlock Text="{Binding EditCupo}" />
+                            </Border>
                             <ItemsControl ItemsSource="{Binding CasaFamilias}">
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate x:DataType="x:String">
@@ -276,7 +286,7 @@
                                 </StackPanel>
                             </Button>
                         </StackPanel>
-                    </Border>
+                    </c:FormSection>
                 </StackPanel>
 
                 <views:PadronRecordStatus />

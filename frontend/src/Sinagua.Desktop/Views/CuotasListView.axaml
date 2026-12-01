@@ -68,7 +68,9 @@
         </c:ListPageLayout.Table>
 
         <c:ListPageLayout.Form>
-            <StackPanel Spacing="5">
+            <StackPanel>
+                <c:FormSection Title="CUOTA" Icon="{StaticResource IconCash}">
+                <StackPanel Spacing="5">
                 <TextBlock Classes="label" Text="Monto al mes por familia (pesos) *" />
                 <TextBox Text="{Binding FormAmount}" Watermark="150.00" IsEnabled="{Binding CanEditAmount}" Margin="0,0,0,8">
                     <TextBox.InnerLeftContent>
@@ -89,7 +91,9 @@
                 </Grid>
 
                 <TextBlock Classes="label" Text="Nota (opcional)" />
-                <TextBox Text="{Binding FormNote}" Watermark="Ej. Acuerdo de asamblea del 5 de octubre" MaxLength="190" Margin="0,0,0,8" />
+                <TextBox Text="{Binding FormNote}" Watermark="Ej. Acuerdo de asamblea del 5 de octubre" MaxLength="190" />
+                </StackPanel>
+                </c:FormSection>
 
                 <Border Classes="infobox" IsVisible="{Binding LockedHint, Converter={x:Static ObjectConverters.IsNotNull}}">
                     <TextBlock Text="{Binding LockedHint}" TextWrapping="Wrap" />

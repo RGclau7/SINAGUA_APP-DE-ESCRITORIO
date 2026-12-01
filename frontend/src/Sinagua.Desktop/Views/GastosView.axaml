@@ -107,7 +107,9 @@
         <c:ListPageLayout.Form>
             <StackPanel Spacing="5">
                 <!-- Registrar gasto -->
-                <StackPanel Spacing="5" IsVisible="{Binding IsNuevo}">
+                <StackPanel IsVisible="{Binding IsNuevo}">
+                <c:FormSection Title="GASTO" Icon="{StaticResource IconCash}">
+                <StackPanel Spacing="5">
                     <TextBlock Classes="label" Text="¿De qué fondo sale? *" />
                     <ComboBox Name="FormFondo" ItemsSource="{Binding FondoOptions}" SelectedItem="{Binding FormFondo}" HorizontalAlignment="Stretch" Margin="0,0,0,8">
                         <ComboBox.ItemTemplate>
@@ -145,9 +147,13 @@
                     </Border>
 
                     <TextBlock Classes="label" Text="Nota (opcional)" />
-                    <TextBox Text="{Binding FormNote}" Watermark="Ej. Pagado en la tienda de don Luis" MaxLength="255" Margin="0,0,0,8" />
+                    <TextBox Text="{Binding FormNote}" Watermark="Ej. Pagado en la tienda de don Luis" MaxLength="255" />
+                </StackPanel>
+                </c:FormSection>
 
-                    <TextBlock Classes="label" Text="Comprobante (foto o PDF)" />
+                <c:FormSection Title="COMPROBANTE" Icon="{StaticResource IconReceipt}">
+                <StackPanel Spacing="5">
+                    <TextBlock Classes="label" Text="Foto o PDF" />
                     <Border Classes="listbox" Padding="12,8" Margin="0,0,0,8">
                         <Grid ColumnDefinitions="Auto,*,Auto,Auto">
                             <PathIcon Data="{StaticResource IconReceipt}" Width="15" Height="15" Margin="0,0,8,0" />
@@ -158,6 +164,8 @@
                     </Border>
                     <TextBlock Classes="muted small" TextWrapping="Wrap"
                                Text="Un gasto no se edita ni se borra. Si se registra mal, se anula con un motivo y el dinero vuelve a su fondo." />
+                </StackPanel>
+                </c:FormSection>
                 </StackPanel>
 
                 <!-- Detalle -->

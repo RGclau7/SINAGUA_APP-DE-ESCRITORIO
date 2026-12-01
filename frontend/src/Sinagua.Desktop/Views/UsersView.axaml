@@ -76,54 +76,62 @@
         </c:ListPageLayout.Table>
 
         <c:ListPageLayout.Form>
-            <StackPanel Spacing="5">
-                <TextBlock Classes="label" Text="Nombre(s) *" />
-                <TextBox Name="FormGivenNames" Text="{Binding FormGivenNames}" Margin="0,0,0,8" />
-
-                <Grid ColumnDefinitions="*,10,*" Margin="0,0,0,8">
-                    <StackPanel Spacing="6">
-                        <TextBlock Classes="label" Text="Apellido paterno *" />
-                        <TextBox Name="FormPaternalSurname" Text="{Binding FormPaternalSurname}" />
+            <StackPanel>
+                <c:FormSection Title="DATOS PERSONALES" Icon="{StaticResource IconPerson}">
+                    <StackPanel Spacing="10">
+                        <StackPanel Spacing="4">
+                            <TextBlock Classes="label" Text="Nombre(s) *" />
+                            <TextBox Name="FormGivenNames" Text="{Binding FormGivenNames}" />
+                        </StackPanel>
+                        <Grid ColumnDefinitions="*,10,*">
+                            <StackPanel Spacing="4">
+                                <TextBlock Classes="label" Text="Apellido paterno *" />
+                                <TextBox Name="FormPaternalSurname" Text="{Binding FormPaternalSurname}" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="2" Spacing="4">
+                                <TextBlock Classes="label" Text="Apellido materno" />
+                                <TextBox Text="{Binding FormMaternalSurname}" />
+                            </StackPanel>
+                        </Grid>
+                        <StackPanel Spacing="4">
+                            <TextBlock Classes="label" Text="Teléfono *" />
+                            <TextBox Name="FormPhone" Text="{Binding FormPhone}" Watermark="10 dígitos" />
+                        </StackPanel>
+                        <StackPanel Spacing="4">
+                            <TextBlock Classes="label" Text="Dirección *" />
+                            <TextBox Name="FormAddress" Text="{Binding FormAddress}" Watermark="Calle, número y localidad" />
+                        </StackPanel>
                     </StackPanel>
-                    <StackPanel Grid.Column="2" Spacing="6">
-                        <TextBlock Classes="label" Text="Apellido materno" />
-                        <TextBox Text="{Binding FormMaternalSurname}" />
+                </c:FormSection>
+
+                <c:FormSection Title="CUENTA" Icon="{StaticResource IconKey}">
+                    <StackPanel Spacing="10">
+                        <StackPanel Spacing="4">
+                            <TextBlock Classes="label" Text="Rol *" />
+                            <ComboBox Name="FormRole" ItemsSource="{Binding Roles}" SelectedItem="{Binding FormRole}" HorizontalAlignment="Stretch">
+                                <ComboBox.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:RoleOption">
+                                        <TextBlock Text="{Binding Label}" />
+                                    </DataTemplate>
+                                </ComboBox.ItemTemplate>
+                            </ComboBox>
+                        </StackPanel>
+                        <StackPanel Spacing="4">
+                            <TextBlock Classes="label" Text="Correo *" />
+                            <TextBox Name="FormEmail" Text="{Binding FormEmail}" Watermark="correo@ejemplo.com" />
+                        </StackPanel>
+                        <StackPanel IsVisible="{Binding IsEditing}" Spacing="4">
+                            <TextBlock Classes="label" Text="{Binding PasswordHint}" />
+                            <TextBox Name="FormPassword" Text="{Binding FormPassword}" PasswordChar="•" />
+                        </StackPanel>
+                        <Border Classes="notice" IsVisible="{Binding !IsEditing}">
+                            <TextBlock Text="{Binding NewUserHint}" TextWrapping="Wrap" />
+                        </Border>
                     </StackPanel>
-                </Grid>
-
-                <Grid ColumnDefinitions="*,10,*" Margin="0,0,0,8">
-                    <StackPanel Spacing="6">
-                        <TextBlock Classes="label" Text="Teléfono (10 dígitos) *" />
-                        <TextBox Name="FormPhone" Text="{Binding FormPhone}" Watermark="415 123 4567" />
-                    </StackPanel>
-                    <StackPanel Grid.Column="2" Spacing="6">
-                        <TextBlock Classes="label" Text="Rol *" />
-                        <ComboBox Name="FormRole" ItemsSource="{Binding Roles}" SelectedItem="{Binding FormRole}" HorizontalAlignment="Stretch">
-                            <ComboBox.ItemTemplate>
-                                <DataTemplate x:DataType="vm:RoleOption">
-                                    <TextBlock Text="{Binding Label}" />
-                                </DataTemplate>
-                            </ComboBox.ItemTemplate>
-                        </ComboBox>
-                    </StackPanel>
-                </Grid>
-
-                <TextBlock Classes="label" Text="Dirección *" />
-                <TextBox Name="FormAddress" Text="{Binding FormAddress}" Watermark="Calle, número y localidad" Margin="0,0,0,8" />
-
-                <TextBlock Classes="label" Text="Correo electrónico *" />
-                <TextBox Name="FormEmail" Text="{Binding FormEmail}" Margin="0,0,0,8" />
-
-                <StackPanel IsVisible="{Binding IsEditing}" Spacing="6">
-                    <TextBlock Classes="label" Text="{Binding PasswordHint}" />
-                    <TextBox Name="FormPassword" Text="{Binding FormPassword}" PasswordChar="•" Margin="0,0,0,8" />
-                </StackPanel>
-                <Border Classes="notice" IsVisible="{Binding !IsEditing}">
-                    <TextBlock Text="{Binding NewUserHint}" TextWrapping="Wrap" />
-                </Border>
+                </c:FormSection>
 
                 <Border Classes="notice" IsVisible="{Binding SelectedMessage, Converter={x:Static ObjectConverters.IsNotNull}}"
-                        Classes.errorbox="{Binding SelectedIsRejected}">
+                        Classes.errorbox="{Binding SelectedIsRejected}" Margin="0,0,0,8">
                     <TextBlock Text="{Binding SelectedMessage}" TextWrapping="Wrap" />
                 </Border>
 

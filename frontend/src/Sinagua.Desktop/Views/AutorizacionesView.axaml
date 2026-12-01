@@ -59,9 +59,10 @@
 
         <c:ListPageLayout.Form>
             <StackPanel Spacing="6">
-                <StackPanel Spacing="6" IsVisible="{Binding IsAsking}">
-                    <TextBlock Classes="muted" TextWrapping="Wrap" Margin="0,0,0,6"
-                               Text="El código sirve una sola vez, solo para ese cobrador y hasta el monto que escriba. Vence en 30 minutos." />
+                <c:FormSection Title="AUTORIZACIÓN" Icon="{StaticResource IconKey}" IsVisible="{Binding IsAsking}">
+                <StackPanel Spacing="6">
+                    <TextBlock Classes="muted small" TextWrapping="Wrap" Margin="0,0,0,4"
+                               Text="Sirve una sola vez, solo para ese cobrador y hasta el monto que escriba. Vence en 30 minutos." />
                     <TextBlock Classes="label" Text="Cobrador *" />
                     <ComboBox Name="FormCobrador" ItemsSource="{Binding Cobradores}" SelectedItem="{Binding FormCobrador}" HorizontalAlignment="Stretch"
                               PlaceholderText="Elija al cobrador" Margin="0,0,0,6">
@@ -80,6 +81,7 @@
                     <TextBlock Classes="label" Text="¿Para qué? (opcional)" />
                     <TextBox Text="{Binding FormMotivo}" Watermark="Ej. Refacción de la bomba" MaxLength="160" />
                 </StackPanel>
+                </c:FormSection>
 
                 <!-- Código generado -->
                 <StackPanel Spacing="12" IsVisible="{Binding HasCode}">

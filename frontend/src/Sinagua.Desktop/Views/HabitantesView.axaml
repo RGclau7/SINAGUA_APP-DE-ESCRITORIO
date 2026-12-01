@@ -75,7 +75,9 @@
         </c:ListPageLayout.Table>
 
         <c:ListPageLayout.Form>
-            <StackPanel Spacing="5">
+            <StackPanel>
+                <c:FormSection Title="INTEGRANTE" Icon="{StaticResource IconPerson}">
+                <StackPanel Spacing="5">
                 <TextBlock Classes="label" Text="Nombre(s) *" />
                 <TextBox Name="FormGivenNames" Text="{Binding FormGivenNames}" Margin="0,0,0,8" />
 
@@ -91,14 +93,20 @@
                 </Grid>
 
                 <TextBlock Classes="label" Text="Teléfono (opcional, 10 dígitos)" />
-                <TextBox Name="FormPhone" Text="{Binding FormPhone}" Watermark="415 123 4567" Margin="0,0,0,8" />
+                <TextBox Name="FormPhone" Text="{Binding FormPhone}" Watermark="415 123 4567" />
+                </StackPanel>
+                </c:FormSection>
 
+                <c:FormSection Title="FAMILIA" Icon="{StaticResource IconFamily}">
+                <StackPanel Spacing="5">
                 <TextBlock Classes="label" Text="Familia *" />
                 <TextBlock Classes="muted small" TextWrapping="Wrap" Text="Los integrantes son las personas de una familia; no cuentan para el paquete. Para otra familia en la misma casa, use Registrar familia." />
                 <c:SearchPicker Name="FormFamilia" ItemsSource="{Binding Familias}" SelectedItem="{Binding FormFamilia}" HorizontalAlignment="Stretch"
                                 Watermark="Escriba el nombre de la familia o el domicilio" Margin="0,0,0,8" />
-                <TextBlock Classes="muted small" TextWrapping="Wrap" Margin="0,0,0,8"
+                <TextBlock Classes="muted small" TextWrapping="Wrap"
                            Text="Para registrar una familia nueva con su titular, use la pestaña Familias." />
+                </StackPanel>
+                </c:FormSection>
 
                 <views:PadronRecordStatus />
             </StackPanel>

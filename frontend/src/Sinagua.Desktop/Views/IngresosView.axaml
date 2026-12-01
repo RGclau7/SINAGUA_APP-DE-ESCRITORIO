@@ -120,7 +120,8 @@
         <c:ListPageLayout.Form>
             <StackPanel Spacing="5">
                 <!-- Registrar ingreso -->
-                <StackPanel Spacing="5" IsVisible="{Binding IsNuevoIngreso}">
+                <c:FormSection Title="INGRESO" Icon="{StaticResource IconCash}" IsVisible="{Binding IsNuevoIngreso}">
+                <StackPanel Spacing="5">
                     <TextBlock Classes="label" Text="Categoría *" />
                     <ComboBox Name="FormCategoria" ItemsSource="{Binding ActiveCategorias}" SelectedItem="{Binding FormCategoria}" HorizontalAlignment="Stretch"
                               PlaceholderText="¿A qué fondo entra?" Margin="0,0,0,8">
@@ -151,6 +152,7 @@
                     <TextBlock Classes="muted small" TextWrapping="Wrap"
                                Text="Un ingreso no se edita ni se borra. Si se registra mal, se anula con un motivo y se vuelve a registrar." />
                 </StackPanel>
+                </c:FormSection>
 
                 <!-- Detalle de un ingreso -->
                 <StackPanel Spacing="10" IsVisible="{Binding IsIngreso}">
@@ -183,7 +185,8 @@
                 </StackPanel>
 
                 <!-- Categoría nueva o editar -->
-                <StackPanel Spacing="5" IsVisible="{Binding IsCategoria}">
+                <c:FormSection Title="CATEGORÍA" Icon="{StaticResource IconReceipt}" IsVisible="{Binding IsCategoria}">
+                <StackPanel Spacing="5">
                     <TextBlock Classes="label" Text="Nombre *" />
                     <TextBox Name="FormName" Text="{Binding FormName}" Watermark="Ej. Baños comunitarios" MaxLength="80" Margin="0,0,0,8" />
                     <TextBlock Classes="label" Text="Descripción (opcional)" />
@@ -195,6 +198,7 @@
                         <TextBlock Text="{Binding EditingSaldo}" FontWeight="SemiBold" TextWrapping="Wrap" />
                     </StackPanel>
                 </StackPanel>
+                </c:FormSection>
 
                 <Border IsVisible="{Binding HasMessage}" Classes="okbox errorbox" Margin="0,8,0,0">
                     <TextBlock Text="{Binding Message}" TextWrapping="Wrap" />

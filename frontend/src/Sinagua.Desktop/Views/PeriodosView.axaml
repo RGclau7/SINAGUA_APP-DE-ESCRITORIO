@@ -76,7 +76,8 @@
         <c:ListPageLayout.Form>
             <StackPanel Spacing="5">
                 <!-- Generar un mes -->
-                <StackPanel Spacing="5" IsVisible="{Binding IsGenerating}">
+                <c:FormSection Title="MES A GENERAR" Icon="{StaticResource IconCalendar}" IsVisible="{Binding IsGenerating}">
+                <StackPanel Spacing="5">
                     <Grid ColumnDefinitions="*,10,120" Margin="0,0,0,8">
                         <StackPanel Spacing="6">
                             <TextBlock Classes="label" Text="Mes *" />
@@ -104,6 +105,7 @@
                     <TextBlock Classes="muted small" TextWrapping="Wrap" Margin="0,0,0,8" IsVisible="{Binding AmountFixed}"
                                Text="Este mes ya tiene cuota; aquí solo se agregan las familias que falten." />
                 </StackPanel>
+                </c:FormSection>
 
                 <!-- Lo que se va a generar -->
                 <Border Classes="listbox" IsVisible="{Binding HasPreview}" Padding="16,12" Margin="0,0,0,8">

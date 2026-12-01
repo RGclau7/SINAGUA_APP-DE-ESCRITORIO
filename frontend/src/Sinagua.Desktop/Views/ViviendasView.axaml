@@ -76,7 +76,9 @@
         </c:ListPageLayout.Table>
 
         <c:ListPageLayout.Form>
-            <StackPanel Spacing="5">
+            <StackPanel>
+                <c:FormSection Title="CASA" Icon="{StaticResource IconHouse}">
+                <StackPanel Spacing="5">
                 <TextBlock Classes="label" Text="Paquete *" />
                 <ComboBox Name="FormPaquete" ItemsSource="{Binding Paquetes}" SelectedItem="{Binding FormPaquete}" HorizontalAlignment="Stretch" PlaceholderText="Elija el paquete de la casa" Margin="0,0,0,8">
                     <ComboBox.ItemTemplate>
@@ -93,12 +95,13 @@
                 <TextBox Text="{Binding FormNeighborhood}" Margin="0,0,0,8" />
 
                 <TextBlock Classes="label" Text="Referencia" />
-                <TextBox Text="{Binding FormReference}" Watermark="Frente a la capilla" Margin="0,0,0,8" />
+                <TextBox Text="{Binding FormReference}" Watermark="Frente a la capilla" />
+                </StackPanel>
+                </c:FormSection>
 
-
-                <StackPanel Spacing="5" IsVisible="{Binding IsEditing}">
-                    <Grid ColumnDefinitions="*,Auto" Margin="0,6,0,4">
-                        <TextBlock Classes="label" Text="FAMILIAS QUE VIVEN AQUÍ" VerticalAlignment="Center" />
+                <c:FormSection Title="FAMILIAS QUE VIVEN AQUÍ" Icon="{StaticResource IconFamily}" IsVisible="{Binding IsEditing}">
+                <StackPanel Spacing="5">
+                    <Grid ColumnDefinitions="*,Auto">
                         <Button Grid.Column="1" Classes="ghost" Command="{Binding AddFamilyCommand}" IsVisible="{Binding SelectedIsActive}">
                             <StackPanel Orientation="Horizontal" Spacing="6">
                                 <PathIcon Data="{StaticResource IconFamily}" Width="14" Height="14" />
@@ -106,7 +109,7 @@
                             </StackPanel>
                         </Button>
                     </Grid>
-                    <Border Classes="listbox" Margin="0,0,0,8">
+                    <Border Classes="listbox">
                         <StackPanel Spacing="4">
                             <ItemsControl ItemsSource="{Binding SelectedFamilias}">
                                 <ItemsControl.ItemTemplate>
@@ -119,6 +122,7 @@
                         </StackPanel>
                     </Border>
                 </StackPanel>
+                </c:FormSection>
 
                 <views:PadronRecordStatus />
             </StackPanel>

@@ -80,7 +80,9 @@
         <c:ListPageLayout.Form>
             <StackPanel Spacing="6">
                 <!-- Nueva multa -->
-                <StackPanel Spacing="6" IsVisible="{Binding IsNew}">
+                <StackPanel IsVisible="{Binding IsNew}">
+                <c:FormSection Title="MULTA" Icon="{StaticResource IconWarning}">
+                <StackPanel Spacing="6">
                     <TextBlock Classes="label" Text="Motivo *" />
                     <TextBox Name="FormDescription" Text="{Binding FormDescription}" Watermark="Ej. No asistió a la faena" MaxLength="190" />
                     <Grid ColumnDefinitions="*,10,*,10,100" Margin="0,4,0,4">
@@ -107,8 +109,11 @@
                             <ComboBox ItemsSource="{x:Static vm:CuotasViewModel.YearOptions}" SelectedItem="{Binding FormYear}" HorizontalAlignment="Stretch" />
                         </StackPanel>
                     </Grid>
+                </StackPanel>
+                </c:FormSection>
 
-                    <TextBlock Classes="label" Text="FAMILIAS *" Margin="0,6,0,0" />
+                <c:FormSection Title="FAMILIAS" Icon="{StaticResource IconFamily}">
+                <StackPanel Spacing="6">
                     <TextBox Name="FamiliaSearch" Text="{Binding FamiliaSearch}" Watermark="Buscar familia o domicilio">
                         <TextBox.InnerLeftContent>
                             <PathIcon Data="{StaticResource IconSearch}" Width="15" Height="15" Margin="10,0,0,0" />
@@ -126,6 +131,8 @@
                             <TextBlock Classes="muted small" Text="No hay familias que coincidan." Margin="6,4" IsVisible="{Binding !Familias.Count}" />
                         </StackPanel>
                     </Border>
+                </StackPanel>
+                </c:FormSection>
                 </StackPanel>
 
                 <!-- Detalle: anular -->

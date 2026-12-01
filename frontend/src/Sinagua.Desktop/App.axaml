@@ -12,6 +12,7 @@
         <ResourceDictionary>
             <ResourceDictionary.MergedDictionaries>
                 <ResourceInclude Source="avares://SINAGUA/Controls/ListPageLayout.axaml" />
+                <ResourceInclude Source="avares://SINAGUA/Controls/FormSection.axaml" />
             </ResourceDictionary.MergedDictionaries>
             <!-- Todos los colores salen de aquí; ningún control usa colores fijos. -->
             <ResourceDictionary.ThemeDictionaries>
