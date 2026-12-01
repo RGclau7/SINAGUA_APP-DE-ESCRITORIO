@@ -26,7 +26,8 @@ public class SuperAdminsTests
         var vm = new SuperAdminsViewModel(api);
         await vm.RefreshAsync();
         var me = Assert.Single(vm.Rows);
-        Assert.Equal("Claudia Ramírez (usted)", me.Name);
+        Assert.Equal("Claudia Ramírez", me.Name);
+        Assert.True(me.IsMe);
         Assert.Equal("Activo", me.EstadoLabel);
         Assert.Equal("1 superadministrador", vm.ListStatus);
 
@@ -105,7 +106,7 @@ public class SuperAdminsTests
         Assert.False(vm.IsFormOpen);
         Assert.Equal("Sus datos quedaron guardados.", vm.Notice);
         var yo = vm.Rows.Single(r => r.Info.IsMe);
-        Assert.Equal("Claudia Abigail Ramírez (usted)", yo.Name);
+        Assert.Equal("Claudia Abigail Ramírez", yo.Name);
         Assert.Equal("415 111 2233", yo.Phone);
 
         // Los de otro superadministrador; un teléfono incompleto no se manda.

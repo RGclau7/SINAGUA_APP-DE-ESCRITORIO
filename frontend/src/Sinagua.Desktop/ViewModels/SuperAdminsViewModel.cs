@@ -16,7 +16,10 @@ public class SuperAdminRowViewModel(SuperAdminInfo s)
 {
     public SuperAdminInfo Info { get; } = s;
 
-    public string Name => s.IsMe ? $"{s.Name} (usted)" : s.Name;
+    public string Name => s.Name;
+
+    /// <summary>Es la cuenta con la que se entró: se marca con la etiqueta «Tú».</summary>
+    public bool IsMe => s.IsMe;
 
     public string Email => s.Email;
 

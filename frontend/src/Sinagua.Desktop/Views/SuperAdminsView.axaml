@@ -35,7 +35,12 @@
                             <DataTemplate x:DataType="vm:SuperAdminRowViewModel">
                                 <Grid ColumnDefinitions="*,*,140">
                                     <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
-                                        <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                        <StackPanel Orientation="Horizontal" Spacing="8">
+                                            <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                            <Border Classes="pill accent" IsVisible="{Binding IsMe}" VerticalAlignment="Center" ToolTip.Tip="Su cuenta">
+                                                <TextBlock Text="Tú" />
+                                            </Border>
+                                        </StackPanel>
                                         <TextBlock Text="{Binding PermisosLabel}" Classes="muted small" TextTrimming="CharacterEllipsis" />
                                     </StackPanel>
                                     <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,12,0">
