@@ -48,7 +48,11 @@ public partial class ModuleViewModel(string title, string milestone, string desc
     /// <summary>Datos de la cuenta y su foto (se abre desde el nombre, abajo del menú).</summary>
     public const string PerfilKey = "Mi perfil";
 
+    /// <summary>Clave del módulo (no cambia).</summary>
     public string Title { get; } = title;
+
+    /// <summary>Nombre que se ve en el menú y arriba de la pantalla; si no se da, es la clave.</summary>
+    public string Label { get; init; } = title;
 
     public string Milestone { get; } = milestone;
 

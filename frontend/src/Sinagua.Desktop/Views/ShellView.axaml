@@ -61,9 +61,9 @@
                     <ListBox Name="NavList" Classes="nav" ItemsSource="{Binding MenuModules}" SelectedItem="{Binding MenuSelection}">
                         <ListBox.ItemTemplate>
                             <DataTemplate x:DataType="vm:ModuleViewModel">
-                                <StackPanel Orientation="Horizontal" Spacing="12" ToolTip.Tip="{Binding Title}">
+                                <StackPanel Orientation="Horizontal" Spacing="12" ToolTip.Tip="{Binding Label}">
                                     <PathIcon Data="{Binding Icon}" Width="17" Height="17" />
-                                    <TextBlock Text="{Binding Title}" VerticalAlignment="Center" Classes="navtext" />
+                                    <TextBlock Text="{Binding Label}" VerticalAlignment="Center" Classes="navtext" />
                                 </StackPanel>
                             </DataTemplate>
                         </ListBox.ItemTemplate>
@@ -110,7 +110,7 @@
                         <PathIcon Data="{StaticResource IconMenu}" Width="18" Height="18" />
                     </Button>
                     <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                        <TextBlock Classes="h2" Text="{Binding SelectedModule.Title}" FontSize="18" />
+                        <TextBlock Classes="h2" Text="{Binding SelectedModule.Label}" FontSize="18" />
                     </StackPanel>
 
                     <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">

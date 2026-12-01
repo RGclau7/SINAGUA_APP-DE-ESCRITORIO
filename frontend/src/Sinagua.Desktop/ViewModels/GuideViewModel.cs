@@ -44,7 +44,7 @@ public partial class GuideViewModel : ViewModelBase
     private static readonly Dictionary<string, (string Title, string Text)> Texts = new()
     {
         [ModuleViewModel.SuperAdminsKey] = ("Superadministradores", "Quiénes más administran SINAGUA. Con «Agregar superadministrador» da de alta a otra persona: le llega un PIN por correo para activar su cuenta."),
-        [ModuleViewModel.SuperBitacoraKey] = ("Bitácora general", "Altas, cambios y entradas de los superadministradores."),
+        [ModuleViewModel.SuperBitacoraKey] = ("Bitácora", "Altas, cambios y entradas de los superadministradores."),
         [ModuleViewModel.CommunitiesKey] = ("Comunidades", "Aquí están todas las comunidades. Haga clic en una para ver sus datos y estadísticas. Con los 3 puntos cambia el administrador o la activa y desactiva. «Comparar comunidades» las pone lado a lado."),
         [ModuleViewModel.HomeKey] = ("Inicio", "Aquí ve el mes con los días de cobro marcados y, si es administrador, cuánto dinero tiene la comunidad."),
         [ModuleViewModel.PadronKey] = ("Registro", "Aquí registra a cada familia con su titular (quien paga el agua), su paquete y su casa. En la columna Estado ve si está al día o si debe."),
