@@ -29,6 +29,7 @@ public partial class ShellViewModel : ViewModelBase
         new(ModuleViewModel.PaginaWebKey, "M15", "Publicar los totales de la comunidad en la página web, su foto y su ubicación.", ModuleIcons.Globe, Panels.Admin),
         new(ModuleViewModel.UsersKey, "M2", "Cuentas, roles y permisos.", ModuleIcons.Shield, Panels.Admin),
         new(ModuleViewModel.CommunitiesKey, "M1", "Alta de comunidades y de su primer administrador (requiere conexión).", ModuleIcons.Building, Panels.SuperAdmin),
+        new(ModuleViewModel.SuperAdminsKey, "M1", "Quiénes más administran SINAGUA y alta de otro superadministrador (requiere conexión).", ModuleIcons.Key, Panels.SuperAdmin),
         new(ModuleViewModel.PerfilKey, "M2", "Sus datos y su foto.", ModuleIcons.Shield, Panels.Admin, Panels.Cobrador, Panels.SuperAdmin) { InMenu = false },
     ];
 

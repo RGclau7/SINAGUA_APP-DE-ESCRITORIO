@@ -57,6 +57,12 @@ public class SinaguaApiClient(HttpClient http, ITokenStore tokens) : ISinaguaApi
     public Task<CommunitySummary> SetCommunityActiveAsync(Guid communityId, bool active, SetCommunityActiveRequest request, CancellationToken ct = default)
         => SendAsync<CommunitySummary>(HttpMethod.Post, $"admin/communities/{communityId}/{(active ? "activate" : "deactivate")}", request, ct);
 
+    public Task<IReadOnlyList<SuperAdminInfo>> GetSuperAdminsAsync(CancellationToken ct = default)
+        => SendAsync<IReadOnlyList<SuperAdminInfo>>(HttpMethod.Get, "admin/superadmins", null, ct);
+
+    public Task<SuperAdminInfo> InviteSuperAdminAsync(InviteSuperAdminRequest request, CancellationToken ct = default)
+        => SendAsync<SuperAdminInfo>(HttpMethod.Post, "admin/superadmins", request, ct);
+
     public Task<SecurityPinStatus> GetSecurityPinStatusAsync(CancellationToken ct = default)
         => SendAsync<SecurityPinStatus>(HttpMethod.Get, "admin/security-pin", null, ct);
 

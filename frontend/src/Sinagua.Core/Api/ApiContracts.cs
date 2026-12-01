@@ -134,6 +134,12 @@ public record ChangeAdminResponse(CommunityAdmin Admin, int PreviousCount);
 
 public record SecurityPinStatus(bool IsSet);
 
+/// <summary>Un superadministrador de la lista. Status: "active", "pending" (falta activar con el PIN del correo) o "inactive".</summary>
+public record SuperAdminInfo(Guid Id, string Name, string Email, string Status, bool IsMe);
+
+/// <summary>Alta de otro superadministrador: nombre, correo y el PIN de seguridad de quien lo da de alta.</summary>
+public record InviteSuperAdminRequest(string Name, string Email, string Pin);
+
 /// <summary>Alta por correo: nombre, correo y rol ("administrador" o "cobrador").</summary>
 public record InviteRequest(string Name, string Email, string Role);
 

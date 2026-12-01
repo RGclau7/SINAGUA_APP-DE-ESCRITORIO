@@ -2679,6 +2679,37 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
+  /admin/superadmins:
+    get:
+      tags: [Superadministrador]
+      summary: Lista de superadministradores
+      operationId: listSuperAdmins
+      responses:
+        '200': { description: '`[{ id, name, email, status: active|pending|inactive, is_me }]`' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      tags: [Superadministrador]
+      summary: Dar de alta otro superadministrador (pide el PIN de seguridad; le llega un PIN por correo para activar su cuenta)
+      operationId: inviteSuperAdmin
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, email, pin]
+              properties:
+                name: { type: string, minLength: 3, maxLength: 160 }
+                email: { type: string, format: email }
+                pin: { type: string, pattern: '^\d{6}$' }
+      responses:
+        '201': { description: 'Cuenta pendiente creada y PIN de activación enviado.' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { description: 'Primero debe crear su PIN de seguridad (`pin_not_set`).' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+        '423': { description: 'PIN bloqueado por intentos fallidos.' }
   /admin/security-pin:
     get:
       tags: [Superadministrador]

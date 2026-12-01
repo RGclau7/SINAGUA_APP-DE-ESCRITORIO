@@ -292,6 +292,35 @@ public class FakeApi : ISinaguaApi
 
     public List<(Guid Community, ChangeAdminRequest Request)> AdminChanges { get; } = [];
 
+    public List<SuperAdminInfo> SuperAdmins { get; } = [];
+
+    public Task<IReadOnlyList<SuperAdminInfo>> GetSuperAdminsAsync(CancellationToken ct = default)
+    {
+        ThrowIfOffline();
+        return Task.FromResult<IReadOnlyList<SuperAdminInfo>>(SuperAdmins.OrderBy(s => s.Name).ToList());
+    }
+
+    public Task<SuperAdminInfo> InviteSuperAdminAsync(InviteSuperAdminRequest request, CancellationToken ct = default)
+    {
+        ThrowIfOffline();
+        if (SecurityPin is null)
+        {
+            throw new ApiException(System.Net.HttpStatusCode.Conflict, "pin_not_set", "Primero cree su PIN de seguridad.");
+        }
+        if (request.Pin != SecurityPin)
+        {
+            PinFailures++;
+            throw new ApiException(System.Net.HttpStatusCode.UnprocessableEntity, "pin_invalid", $"El PIN no es correcto. Le quedan {5 - PinFailures} intentos.");
+        }
+        if (SuperAdmins.Any(s => s.Email == request.Email))
+        {
+            throw new ApiException(System.Net.HttpStatusCode.UnprocessableEntity, "validation_error", "Ese correo ya está registrado.");
+        }
+        var nuevo = new SuperAdminInfo(Guid.NewGuid(), request.Name, request.Email, "pending", false);
+        SuperAdmins.Add(nuevo);
+        return Task.FromResult(nuevo);
+    }
+
     public Task<SecurityPinStatus> GetSecurityPinStatusAsync(CancellationToken ct = default)
     {
         ThrowIfOffline();

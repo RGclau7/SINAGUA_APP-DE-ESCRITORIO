@@ -156,13 +156,18 @@ public class GuideTests
         var guide = new GuideViewModel(ShellViewModel.ModulesFor(Panels.SuperAdmin), null, super, PreferencesStore.InMemory());
 
         guide.RestartCommand.Execute(null); // botón de ayuda
-        Assert.Equal("Paso 1 de 2", guide.StepLabel);
+        Assert.Equal("Paso 1 de 3", guide.StepLabel);
         Assert.Equal(ModuleViewModel.CommunitiesKey, guide.Current.Target);
         Assert.Contains("Comparar comunidades", guide.Current.Text);
         Assert.True(guide.CanGoNext); // Comunidades ya está abierta
 
         guide.NextCommand.Execute(null);
-        Assert.Equal("Paso 2 de 2", guide.StepLabel);
+        Assert.Equal("Paso 2 de 3", guide.StepLabel);
+        Assert.Equal(ModuleViewModel.SuperAdminsKey, guide.Current.Target);
+        Assert.Contains("Agregar superadministrador", guide.Current.Text);
+        guide.OnModuleSelected(ModuleViewModel.SuperAdminsKey);
+        guide.NextCommand.Execute(null);
+        Assert.Equal("Paso 3 de 3", guide.StepLabel);
         Assert.Equal(GuideViewModel.HelpTarget, guide.Current.Target);
         guide.NextCommand.Execute(null);
         Assert.Equal(GuidePhase.Off, guide.Phase);

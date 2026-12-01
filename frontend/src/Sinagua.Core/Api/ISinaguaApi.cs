@@ -49,6 +49,12 @@ public interface ISinaguaApi
     /// <summary>Superadministrador: activa o desactiva una comunidad.</summary>
     Task<CommunitySummary> SetCommunityActiveAsync(Guid communityId, bool active, SetCommunityActiveRequest request, CancellationToken ct = default) => throw new NotSupportedException();
 
+    /// <summary>Superadministrador: lista de superadministradores.</summary>
+    Task<IReadOnlyList<SuperAdminInfo>> GetSuperAdminsAsync(CancellationToken ct = default) => throw new NotSupportedException();
+
+    /// <summary>Superadministrador: da de alta a otro (pide su PIN de seguridad; al nuevo le llega un PIN por correo).</summary>
+    Task<SuperAdminInfo> InviteSuperAdminAsync(InviteSuperAdminRequest request, CancellationToken ct = default) => throw new NotSupportedException();
+
     Task<SecurityPinStatus> GetSecurityPinStatusAsync(CancellationToken ct = default) => throw new NotSupportedException();
 
     Task<SecurityPinStatus> SetSecurityPinAsync(SetSecurityPinRequest request, CancellationToken ct = default) => throw new NotSupportedException();

@@ -1,0 +1,78 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Sinagua.Desktop.ViewModels"
+             xmlns:c="using:Sinagua.Desktop.Controls"
+             x:Class="Sinagua.Desktop.Views.SuperAdminsView"
+             x:DataType="vm:SuperAdminsViewModel">
+
+    <c:ListPageLayout IsFormOpen="{Binding IsFormOpen}" FormTitle="Agregar superadministrador"
+                      AddCommand="{Binding NewCommand}" AddLabel="Agregar superadministrador" CloseCommand="{Binding CloseFormCommand}"
+                      Notice="{Binding Notice}" FormWidth="420">
+
+        <c:ListPageLayout.Toolbar>
+            <Grid ColumnDefinitions="*,Auto">
+                <TextBlock Classes="muted" VerticalAlignment="Center" TextWrapping="Wrap"
+                           Text="Los superadministradores dan de alta comunidades y cambian a sus administradores. No ven los cobros ni los datos de las familias." />
+                <Button Grid.Column="1" Classes="outline icon" Margin="12,0,0,0" Command="{Binding RefreshCommand}" ToolTip.Tip="Actualizar lista">
+                    <PathIcon Data="{StaticResource IconSync}" Width="16" Height="16" />
+                </Button>
+            </Grid>
+        </c:ListPageLayout.Toolbar>
+
+        <c:ListPageLayout.Table>
+            <Border Classes="card" Padding="0">
+                <Grid RowDefinitions="Auto,*,Auto">
+                    <Border Background="{DynamicResource SurfaceAlt}" Padding="28,10" CornerRadius="8,8,0,0"
+                            BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1">
+                        <Grid ColumnDefinitions="*,*,140">
+                            <TextBlock Classes="label" Text="NOMBRE" />
+                            <TextBlock Grid.Column="1" Classes="label" Text="CORREO" />
+                            <TextBlock Grid.Column="2" Classes="label" Text="ESTADO" />
+                        </Grid>
+                    </Border>
+                    <ListBox Grid.Row="1" Classes="rows" ItemsSource="{Binding Rows}" Margin="8,8,8,80">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate x:DataType="vm:SuperAdminRowViewModel">
+                                <Grid ColumnDefinitions="*,*,140">
+                                    <TextBlock Text="{Binding Name}" FontWeight="SemiBold" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,0,12,0" />
+                                    <TextBlock Grid.Column="1" Text="{Binding Email}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,0,12,0" />
+                                    <Border Grid.Column="2" Classes="pill" Classes.success="{Binding IsActive}" Classes.accent="{Binding IsPending}"
+                                            HorizontalAlignment="Left" VerticalAlignment="Center">
+                                        <TextBlock Text="{Binding EstadoLabel}" />
+                                    </Border>
+                                </Grid>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                    <TextBlock Grid.Row="2" Text="{Binding ListStatus}" Classes="muted small" Margin="28,0,0,16" />
+                </Grid>
+            </Border>
+        </c:ListPageLayout.Table>
+
+        <c:ListPageLayout.Form>
+            <StackPanel Spacing="6">
+                <TextBlock Classes="muted" TextWrapping="Wrap" Margin="0,0,0,6"
+                           Text="Tendrá los mismos permisos que usted. Le llega un PIN por correo para activar su cuenta con su contraseña y su foto." />
+                <TextBlock Classes="label" Text="Nombre completo *" />
+                <TextBox Name="FormName" Text="{Binding FormName}" Watermark="Ej. Jordan Cázares Elías" MaxLength="160" Margin="0,0,0,6" />
+                <TextBlock Classes="label" Text="Correo *" />
+                <TextBox Name="FormEmail" Text="{Binding FormEmail}" Watermark="correo@ejemplo.com" MaxLength="190" Margin="0,0,0,6" />
+                <TextBlock Classes="label" Text="Su PIN de seguridad *" />
+                <TextBox Name="FormPin" Text="{Binding FormPin}" PasswordChar="•" MaxLength="6" Watermark="6 números" />
+                <Border IsVisible="{Binding HasError}" Classes="okbox errorbox" Margin="0,8,0,0">
+                    <TextBlock Text="{Binding Error}" TextWrapping="Wrap" />
+                </Border>
+            </StackPanel>
+        </c:ListPageLayout.Form>
+
+        <c:ListPageLayout.FormFooter>
+            <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
+                <Button Classes="ghost" Content="Cancelar" Command="{Binding CloseFormCommand}" />
+                <Button Classes="primary" Command="{Binding SendCommand}" Padding="22,8">
+                    <TextBlock Text="Dar de alta" FontWeight="SemiBold" />
+                </Button>
+            </StackPanel>
+        </c:ListPageLayout.FormFooter>
+    </c:ListPageLayout>
+
+</UserControl>

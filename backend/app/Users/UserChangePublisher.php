@@ -18,6 +18,11 @@ class UserChangePublisher
 
     public function publish(User $user, string $op): void
     {
+        // Los superadministradores no son de ninguna comunidad: no hay equipos a quién avisar.
+        if ($user->community_id === null) {
+            return;
+        }
+
         (new SyncChange)->forceFill([
             'community_id' => $user->community_id,
             'entity' => self::ENTITY,

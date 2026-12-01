@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Api\V1\ActivationController;
 use App\Http\Controllers\Api\V1\Admin\CommunityController;
+use App\Http\Controllers\Api\V1\Admin\SuperAdminController;
 use App\Http\Controllers\Api\V1\Admin\EstadisticasController;
 use App\Http\Controllers\Api\V1\AjustesController;
 use App\Http\Controllers\Api\V1\AuditLogController;
@@ -212,6 +213,8 @@ Route::middleware(['auth:api', 'active'])->group(function () {
         Route::post('/communities/{id}/admin', [CommunityController::class, 'changeAdmin'])->whereUuid('id')->middleware('throttle:pin')->name('communities.admin');
         Route::post('/communities/{id}/activate', [CommunityController::class, 'activate'])->whereUuid('id')->middleware('throttle:pin')->name('communities.activate');
         Route::post('/communities/{id}/deactivate', [CommunityController::class, 'deactivate'])->whereUuid('id')->middleware('throttle:pin')->name('communities.deactivate');
+        Route::get('/superadmins', [SuperAdminController::class, 'index'])->name('superadmins.index');
+        Route::post('/superadmins', [SuperAdminController::class, 'store'])->middleware('throttle:pin')->name('superadmins.store');
         Route::get('/security-pin', [CommunityController::class, 'pinStatus'])->name('security-pin.show');
         Route::put('/security-pin', [CommunityController::class, 'setPin'])->middleware('throttle:pin')->name('security-pin.update');
     });

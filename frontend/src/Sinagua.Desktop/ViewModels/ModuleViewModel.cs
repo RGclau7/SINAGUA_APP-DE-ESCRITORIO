@@ -17,6 +17,7 @@ public partial class ModuleViewModel(string title, string milestone, string desc
     public const string UsersKey = "Usuarios y permisos";
 
     public const string CommunitiesKey = "Comunidades";
+    public const string SuperAdminsKey = "Superadministradores";
 
     public const string AuditKey = "Bitácora";
 

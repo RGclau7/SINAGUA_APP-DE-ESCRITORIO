@@ -86,6 +86,54 @@ class AccountInvitations
     }
 
     /**
+     * Alta de otro superadministrador (lo hace un superadministrador con su PIN de seguridad).
+     * No pertenece a ninguna comunidad; le llega un PIN por correo para activar su cuenta, igual
+     * que a un administrador. Invitar otra vez a un correo pendiente le manda un PIN nuevo.
+     */
+    public function inviteSuperAdmin(string $name, string $email, User $actor): User
+    {
+        $email = mb_strtolower(trim($email));
+        $user = $this->context->runAsSystem(fn () => User::where('email', $email)->first());
+        $resend = false;
+        if ($user !== null) {
+            if ($user->activated_at !== null || $user->community_id !== null || ! $user->isSuperAdmin()) {
+                throw new ApiException('validation_error', 'Ese correo ya está registrado.', 422, ['email' => ['Ese correo ya está registrado.']]);
+            }
+            $resend = true;
+        }
+
+        return DB::transaction(fn () => $this->context->runAsSystem(function () use ($name, $email, $actor, $user, $resend) {
+            if ($user === null) {
+                $clean = preg_replace('/\s+/u', ' ', trim($name));
+                $user = new User([
+                    'name' => $clean,
+                    'given_names' => $clean,
+                    'email' => $email,
+                    // Nadie la conoce: la persona pone la suya al activar.
+                    'password' => Str::random(48),
+                ]);
+                $user->community_id = null;
+            }
+            $user->invited_at = now();
+            $user->activated_at = null;
+            $user->save();
+            $user->syncRoles([Role::findOrCreate(Roles::SUPERADMIN, 'web')]);
+
+            $hours = $this->enviarPin($user, Roles::SUPERADMIN, 'SINAGUA');
+
+            AuditLog::record($resend ? 'user.invitation_resent' : 'user.invited', [
+                'community_id' => null,
+                'user_id' => $actor->id,
+                'entity' => 'users',
+                'entity_id' => $user->id,
+                'data' => ['name' => $user->name, 'email' => $email, 'role' => Roles::SUPERADMIN, 'expires_hours' => $hours],
+            ]);
+
+            return $user;
+        }));
+    }
+
+    /**
      * Manda a la cuenta pendiente un PIN nuevo para activarla (el anterior deja de servir).
      * La usan esta alta y el alta de usuarios del administrador sin contraseña.
      *
@@ -105,6 +153,7 @@ class AccountInvitations
             match ($role) {
                 Roles::ADMIN => 'administrador',
                 Roles::COBRADOR => 'cobrador',
+                Roles::SUPERADMIN => 'superadministrador',
                 default => $role,
             },
         ));

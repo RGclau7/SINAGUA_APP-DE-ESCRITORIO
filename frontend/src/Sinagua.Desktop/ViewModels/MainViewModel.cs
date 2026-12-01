@@ -152,6 +152,7 @@ public partial class MainViewModel : ViewModelBase
             ModuleViewModel.AlertasKey when _alertas is not null => new AlertasViewModel(_alertas, s, _sync, key => Go(key, key == ModuleViewModel.DineroKey ? "salidas" : null)),
             ModuleViewModel.UsersKey => new UsersViewModel(_users, s, _connection, _sync),
             ModuleViewModel.CommunitiesKey => new CommunitiesViewModel(_api),
+            ModuleViewModel.SuperAdminsKey => new SuperAdminsViewModel(_api),
             ModuleViewModel.AutorizacionesKey => new AutorizacionesViewModel(_api),
             ModuleViewModel.PaginaWebKey => new PaginaWebViewModel(_api),
             ModuleViewModel.PerfilKey => Perfil(shell!, s),

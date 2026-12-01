@@ -1,0 +1,126 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Mail\ActivationPinMail;
+use App\Models\AuditLog;
+use App\Models\Community;
+use App\Models\Roles;
+use App\Models\User;
+use Database\Seeders\RoleSeeder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Storage;
+use Tests\TestCase;
+
+/** Un superadministrador da de alta a otro superadministrador (con su PIN de seguridad). */
+class SuperAdminSuperAdminsTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private User $super;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->seed(RoleSeeder::class);
+        Mail::fake();
+        Storage::fake('s3');
+        $this->super = User::factory()->superAdmin()->create(['name' => 'Claudia', 'password' => 'clave-del-super']);
+        $this->actingAs($this->super, 'api');
+    }
+
+    private function withPin(string $pin = '482913'): void
+    {
+        $this->putJson('/api/v1/admin/security-pin', ['password' => 'clave-del-super', 'pin' => $pin, 'pin_confirmation' => $pin])->assertOk();
+    }
+
+    private function sentPin(string $email): string
+    {
+        $pin = null;
+        Mail::assertSent(ActivationPinMail::class, function (ActivationPinMail $m) use ($email, &$pin) {
+            if ($m->hasTo($email)) {
+                $pin = $m->pin;
+
+                return true;
+            }
+
+            return false;
+        });
+
+        return $pin;
+    }
+
+    public function test_superadmin_invites_another_superadmin_who_activates_and_logs_in(): void
+    {
+        $this->withPin();
+        $this->postJson('/api/v1/admin/superadmins', ['name' => '  Jordan   Cázares ', 'email' => 'Jordan@Sinagua.mx', 'pin' => '482913'])
+            ->assertCreated()->assertJsonPath('data.status', 'pending')->assertJsonPath('data.name', 'Jordan Cázares');
+
+        $nuevo = User::where('email', 'jordan@sinagua.mx')->firstOrFail();
+        $this->assertTrue($nuevo->isSuperAdmin());
+        $this->assertNull($nuevo->community_id);
+        $this->assertNull($nuevo->activated_at);
+        Mail::assertSent(ActivationPinMail::class, fn ($m) => $m->roleLabel === 'superadministrador' && $m->communityName === 'SINAGUA');
+        $this->assertSame(1, app(\App\Tenancy\CurrentCommunity::class)->runAsSystem(fn () => AuditLog::where('action', 'user.invited')->whereNull('community_id')->where('user_id', $this->super->id)->count()));
+
+        $this->getJson('/api/v1/admin/superadmins')->assertOk()
+            ->assertJsonPath('data.0.name', 'Claudia')->assertJsonPath('data.0.is_me', true)->assertJsonPath('data.0.status', 'active')
+            ->assertJsonPath('data.1.email', 'jordan@sinagua.mx')->assertJsonPath('data.1.status', 'pending');
+
+        // Activa con el PIN del correo, su contraseña y su foto, y entra como superadministrador.
+        $pin = $this->sentPin('jordan@sinagua.mx');
+        $this->post('/api/v1/activation', [
+            'email' => 'jordan@sinagua.mx', 'pin' => $pin, 'password' => 'otra-clave-segura', 'password_confirmation' => 'otra-clave-segura',
+            'photo' => UploadedFile::fake()->createWithContent('yo.png', base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==')),
+        ], ['Accept' => 'application/json'])->assertOk();
+
+        $this->postJson('/api/v1/auth/login', ['email' => 'jordan@sinagua.mx', 'password' => 'otra-clave-segura'])
+            ->assertOk()->assertJsonPath('data.user.panel', Roles::SUPERADMIN);
+        $this->assertNotNull($nuevo->fresh()->activated_at);
+
+        // Y ya puede dar de alta a otros (después de crear su propio PIN).
+        $this->actingAs($nuevo->fresh(), 'api');
+        $this->getJson('/api/v1/admin/superadmins')->assertOk()->assertJsonCount(2, 'data');
+    }
+
+    public function test_requires_the_security_pin(): void
+    {
+        $this->postJson('/api/v1/admin/superadmins', ['name' => 'Jordan', 'email' => 'j@sinagua.mx', 'pin' => '111111'])
+            ->assertStatus(409)->assertJsonPath('error.code', 'pin_not_set');
+
+        $this->withPin();
+        $this->postJson('/api/v1/admin/superadmins', ['name' => 'Jordan', 'email' => 'j@sinagua.mx', 'pin' => '111111'])
+            ->assertUnprocessable()->assertJsonPath('error.code', 'pin_invalid');
+        $this->assertNull(User::where('email', 'j@sinagua.mx')->first());
+        Mail::assertNothingSent();
+    }
+
+    public function test_an_email_already_in_use_is_rejected_and_a_pending_one_gets_a_new_pin(): void
+    {
+        $this->withPin();
+        $c = Community::factory()->create();
+        User::factory()->forCommunity($c)->create(['email' => 'cobrador@salto.mx'])->assignRole(Roles::COBRADOR);
+
+        $this->postJson('/api/v1/admin/superadmins', ['name' => 'Alguien', 'email' => 'cobrador@salto.mx', 'pin' => '482913'])
+            ->assertUnprocessable()->assertJsonPath('error.details.email.0', 'Ese correo ya está registrado.');
+        $this->assertFalse(User::where('email', 'cobrador@salto.mx')->first()->isSuperAdmin());
+
+        $this->postJson('/api/v1/admin/superadmins', ['name' => 'Jordan', 'email' => 'j@sinagua.mx', 'pin' => '482913'])->assertCreated();
+        $this->postJson('/api/v1/admin/superadmins', ['name' => 'Jordan', 'email' => 'j@sinagua.mx', 'pin' => '482913'])->assertCreated();
+        Mail::assertSent(ActivationPinMail::class, 2);
+        $this->assertSame(1, User::where('email', 'j@sinagua.mx')->count());
+    }
+
+    public function test_only_superadmins_can_list_or_invite(): void
+    {
+        $c = Community::factory()->create();
+        $admin = User::factory()->forCommunity($c)->create()->assignRole(Roles::ADMIN);
+        $this->actingAs($admin, 'api');
+        $this->useCommunity($c);
+
+        $this->getJson('/api/v1/admin/superadmins')->assertForbidden();
+        $this->postJson('/api/v1/admin/superadmins', ['name' => 'Yo', 'email' => 'yo@x.mx', 'pin' => '000000'])->assertForbidden();
+    }
+}
