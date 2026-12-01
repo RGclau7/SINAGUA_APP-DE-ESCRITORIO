@@ -108,16 +108,18 @@
                                 ToolTip.Tip="Sincronizar ahora" AutomationProperties.Name="Sincronizar ahora">
                             <PathIcon Data="{StaticResource IconSync}" Width="16" Height="16" />
                         </Button>
-                        <!-- Alertas: campanita con el número de cosas por revisar -->
-                        <Button Name="BellButton" Classes="outline icon" Command="{Binding OpenAlertasCommand}" IsVisible="{Binding HasBell}" IsEnabled="{Binding IsBellEnabled}"
-                                ToolTip.Tip="{Binding AlertTip}" AutomationProperties.Name="{Binding AlertTip}">
-                            <Panel>
+                        <!-- Alertas: campanita con el número de cosas por revisar. El número va fuera del
+                             botón (encima de su esquina) para que el recuadro del botón no lo recorte. -->
+                        <Panel IsVisible="{Binding HasBell}" ClipToBounds="False">
+                            <Button Name="BellButton" Classes="outline icon" Command="{Binding OpenAlertasCommand}" IsEnabled="{Binding IsBellEnabled}"
+                                    ToolTip.Tip="{Binding AlertTip}" AutomationProperties.Name="{Binding AlertTip}">
                                 <PathIcon Data="{StaticResource IconBell}" Width="16" Height="16" />
-                                <Border Classes="badge" IsVisible="{Binding HasAlerts}" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,-9,-11,0">
-                                    <TextBlock Text="{Binding AlertCount}" />
-                                </Border>
-                            </Panel>
-                        </Button>
+                            </Button>
+                            <Border Classes="badge" IsVisible="{Binding HasAlerts}" IsHitTestVisible="False"
+                                    HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,-7,-7,0">
+                                <TextBlock Text="{Binding AlertCount}" />
+                            </Border>
+                        </Panel>
                         <!-- Aviso de privacidad, siempre a la mano -->
                         <Button Classes="outline icon" Command="{Binding OpenPrivacyCommand}"
                                 ToolTip.Tip="Aviso de privacidad" AutomationProperties.Name="Aviso de privacidad">
