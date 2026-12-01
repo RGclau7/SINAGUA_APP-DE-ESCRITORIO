@@ -9,8 +9,6 @@
 
         <c:ListPageLayout.Toolbar>
             <Grid ColumnDefinitions="*,Auto,Auto">
-                <TextBlock Classes="muted" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,12,0"
-                           Text="Lo que hicieron los superadministradores. Lo que pasa dentro de cada comunidad queda en la bitácora de esa comunidad y no se ve aquí." />
                 <ComboBox Grid.Column="1" ItemsSource="{Binding Filtros}" SelectedItem="{Binding Filtro}" MinWidth="200"
                           ToolTip.Tip="Ver solo lo de una persona" />
                 <Button Grid.Column="2" Classes="outline icon" Margin="8,0,0,0" Command="{Binding RefreshCommand}" ToolTip.Tip="Actualizar">

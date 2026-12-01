@@ -92,16 +92,28 @@ public partial class SuperAdminsViewModel : ViewModelBase
 
     /// <summary>A quién se le están corrigiendo los datos; null si se da de alta a alguien nuevo.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsEditing), nameof(IsAdding), nameof(FormTitle), nameof(SendLabel), nameof(FormIntro), nameof(PermisosHelp), nameof(PhoneLabel))]
+    [NotifyPropertyChangedFor(nameof(IsEditing), nameof(IsAdding), nameof(FormTitle), nameof(SendLabel), nameof(FormIntro), nameof(PermisosHelp), nameof(PhoneLabel), nameof(ShowPermisosHelp))]
     private SuperAdminInfo? _editing;
 
     /// <summary>A quién se está viendo (ficha solo para leer); null si se edita o se da de alta.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsViewing), nameof(IsFormMode), nameof(FormTitle), nameof(CanEditViewing), nameof(ViewName), nameof(ViewEmail),
-        nameof(ViewPhone), nameof(ViewEstado), nameof(ViewPermisos), nameof(ViewPermisosResumen))]
+        nameof(ViewPhone), nameof(ViewEstado), nameof(ViewPermisos), nameof(ViewPermisosResumen), nameof(ViewPermisosDados), nameof(ViewSinPermisos), nameof(ViewIsActive), nameof(ViewIsPending))]
     private SuperAdminInfo? _viewing;
 
     public bool IsViewing => Viewing is not null;
+
+    /// <summary>Solo los permisos que tiene, como etiquetas.</summary>
+    public IReadOnlyList<string> ViewPermisosDados => ViewPermisos.Where(p => p.Tiene).Select(p => p.Label).ToList();
+
+    public bool ViewSinPermisos => IsViewing && ViewPermisosDados.Count == 0;
+
+    public bool ViewIsActive => Viewing?.Status == "active";
+
+    public bool ViewIsPending => Viewing?.Status == "pending";
+
+    /// <summary>Al editarse a sí mismo se avisa que sus permisos los cambia otro.</summary>
+    public bool ShowPermisosHelp => Editing?.IsMe == true;
 
     /// <summary>Formulario con campos (alta o edición).</summary>
     public bool IsFormMode => Viewing is null;
@@ -238,10 +250,10 @@ public partial class SuperAdminsViewModel : ViewModelBase
     public bool CanManage => MisPermisos.Contains(SuperPermisos.SuperAdmins);
 
     /// <summary>Al editarme a mí mismo, los permisos solo se ven (los cambia otro superadministrador).</summary>
-    public string PhoneLabel => IsAdding ? "Teléfono *" : "Teléfono (opcional)";
+    public string PhoneLabel => IsAdding ? "Teléfono" : "Teléfono (opcional)";
 
     public string PermisosHelp => Editing?.IsMe == true
-        ? "Sus propios permisos los cambia otro superadministrador."
+        ? "Sus permisos los cambia otro superadministrador."
         : "Elija si le da todos los permisos o solo algunos. Solo puede dar los que usted tiene. Ver la lista de comunidades siempre se puede.";
 
     public bool HasError => Error is not null;
