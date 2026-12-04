@@ -308,6 +308,34 @@ class ReportesService
             ->exists();
     }
 
+    /**
+     * Palomitas del último mensaje de cada reporte, para la lista (como en la lista de chats de WhatsApp).
+     *
+     * @param  iterable<Reporte>  $reportes
+     */
+    public function estadoUltimos(iterable $reportes): void
+    {
+        $reportes = collect($reportes)->filter(fn (Reporte $r) => $r->getAttribute('ultimo_at') !== null);
+        if ($reportes->isEmpty()) {
+            return;
+        }
+        $filas = DB::table('reporte_lecturas')->whereIn('reporte_id', $reportes->pluck('id')->all())
+            ->get(['reporte_id', 'lector', 'leido_at', 'entregado_at'])->groupBy('reporte_id');
+
+        foreach ($reportes as $r) {
+            $prefijo = $r->getAttribute('ultimo_autor') === ReporteMensaje::PERSONAL ? 'familia:' : 'user:';
+            $delOtro = collect($filas[$r->id] ?? [])->filter(fn ($f) => str_starts_with($f->lector, $prefijo));
+            $leido = $delOtro->pluck('leido_at')->filter()->max();
+            $entregado = $delOtro->map(fn ($f) => max((string) $f->entregado_at, (string) $f->leido_at))->filter()->max();
+            $fecha = Carbon::parse($r->getAttribute('ultimo_at'));
+            $r->setAttribute('ultimo_estado', match (true) {
+                $leido !== null && $fecha->lte(Carbon::parse($leido)) => 'leido',
+                $entregado !== null && $fecha->lte(Carbon::parse($entregado)) => 'recibido',
+                default => 'enviado',
+            });
+        }
+    }
+
     /** Las palomitas cambian en vivo en el chat abierto del otro lado. */
     private function avisarLectura(Reporte $reporte): void
     {
@@ -367,6 +395,8 @@ class ReportesService
             'created_at' => $r->created_at?->toIso8601String(),
             'ultimo_mensaje' => $r->getAttribute('ultimo_texto') === null ? null : [
                 'autor' => $r->getAttribute('ultimo_autor'),
+                'user_id' => $r->getAttribute('ultimo_user'),
+                'estado' => $r->getAttribute('ultimo_estado') ?? 'enviado',
                 'texto' => $r->getAttribute('ultimo_texto'),
                 'created_at' => Carbon::parse($r->getAttribute('ultimo_at'))->toIso8601String(),
             ],

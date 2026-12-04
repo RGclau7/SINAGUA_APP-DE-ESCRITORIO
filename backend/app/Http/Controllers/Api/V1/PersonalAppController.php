@@ -36,6 +36,7 @@ class PersonalAppController extends Controller
         $lector = ReportesService::lector(null, $this->user($request));
         $this->reportes->contarNoLeidos($reportes, $lector, true);
         $this->reportes->marcarEntregado($reportes, $lector);
+        $this->reportes->estadoUltimos($reportes);
         $sinLeer = $this->reportes->visiblesPara($this->user($request))->where('estado', 'recibido')->count();
         $pendientes = $this->reportes->visiblesPara($this->user($request))->where('estado', '!=', 'resuelto')->count();
 

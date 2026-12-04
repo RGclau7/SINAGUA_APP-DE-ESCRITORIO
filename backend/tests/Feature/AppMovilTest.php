@@ -697,6 +697,19 @@ class AppMovilTest extends TestCase
         $this->withToken($jose)->getJson($chatJose)->assertOk();
         $this->assertSame('leido', $estado($ana, $chatAna, 1));
 
+        // En la lista también se ven las palomitas del último mensaje.
+        $this->withToken($ana)->getJson('/api/v1/app/reportes')
+            ->assertJsonPath('data.0.ultimo_mensaje.autor', 'familia')
+            ->assertJsonPath('data.0.ultimo_mensaje.estado', 'leido');
+        $this->travel(1)->seconds();
+        $this->withToken($jose)->postJson($chatJose, ['texto' => 'Ya llegamos'])->assertCreated();
+        $this->withToken($jose)->getJson('/api/v1/app/personal/reportes')
+            ->assertJsonPath('data.0.ultimo_mensaje.estado', 'enviado')
+            ->assertJsonPath('data.0.ultimo_mensaje.user_id', $this->cobrador->id);
+        $this->travel(1)->seconds();
+        $this->withToken($ana)->getJson('/api/v1/app/reportes')->assertOk();
+        $this->withToken($jose)->getJson('/api/v1/app/personal/reportes')->assertJsonPath('data.0.ultimo_mensaje.estado', 'recibido');
+
         // Solo quien puede ver el reporte puede marcarlo.
         $beto = $this->enter($this->beto['email'], $this->beto['pin']);
         $this->withToken($beto)->postJson("/api/v1/app/reportes/{$id}/recibido")->assertNotFound();

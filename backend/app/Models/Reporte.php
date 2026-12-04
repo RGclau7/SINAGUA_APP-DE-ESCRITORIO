@@ -66,6 +66,7 @@ class Reporte extends Model
             'ultimo_texto' => $ultimo('texto'),
             'ultimo_autor' => $ultimo('autor'),
             'ultimo_at' => $ultimo('created_at'),
+            'ultimo_user' => $ultimo('user_id'),
         ]);
     }
 

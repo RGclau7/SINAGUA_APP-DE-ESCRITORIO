@@ -2987,6 +2987,8 @@ components:
           nullable: true
           properties:
             autor: { type: string, enum: [familia, personal] }
+            user_id: { type: string, format: uuid, nullable: true }
+            estado: { type: string, enum: [enviado, recibido, leido], description: Palomitas del último mensaje para quien lo escribió. }
             texto: { type: string }
             created_at: { type: string, format: date-time }
     MensajeApp:

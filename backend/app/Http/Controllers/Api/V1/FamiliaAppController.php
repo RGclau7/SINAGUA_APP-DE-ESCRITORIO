@@ -108,6 +108,7 @@ class FamiliaAppController extends Controller
             ->orderByDesc('created_at')->limit(50)->get();
         $this->reportes->contarNoLeidos($reportes, ReportesService::lector($familia, null), false);
         $this->reportes->marcarEntregado($reportes, ReportesService::lector($familia, null));
+        $this->reportes->estadoUltimos($reportes);
 
         return ApiResponse::ok($reportes->map(fn (Reporte $r) => ReportesService::present($r))->all());
     }
