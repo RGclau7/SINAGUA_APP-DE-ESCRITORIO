@@ -616,4 +616,19 @@ class AppMovilTest extends TestCase
 
         $this->assertDatabaseMissing('push_tokens', ['token' => 'ExponentPushToken[viejo]']);
     }
+
+    public function test_staff_see_their_profile_photo_in_the_app(): void
+    {
+        Storage::fake(config('sinagua.fotos_disk'));
+        $jose = $this->enter('jose@sanisidro.mx', $this->staffPin('jose@sanisidro.mx'));
+        $this->withToken($jose)->get('/api/v1/app/personal/foto', ['Accept' => 'application/json'])->assertNotFound();
+
+        Storage::disk(config('sinagua.fotos_disk'))->put('fotos/jose.png', 'png');
+        $this->cobrador->forceFill(['photo_path' => 'fotos/jose.png'])->save();
+        $this->withToken($jose)->get('/api/v1/app/personal/foto')->assertOk()->assertHeader('Content-Type', 'image/png');
+
+        // Las familias no tienen esa foto.
+        $ana = $this->enter($this->ana['email'], $this->ana['pin']);
+        $this->withToken($ana)->getJson('/api/v1/app/personal/foto')->assertForbidden();
+    }
 }

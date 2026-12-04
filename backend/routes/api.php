@@ -65,6 +65,7 @@ Route::middleware(['app:familia', 'legal'])->group(function () {
     Route::post('/app/reportes/{id}/mensajes', [FamiliaAppController::class, 'enviarMensaje'])->whereUuid('id')->middleware('throttle:app-mensajes')->name('app.reportes.mensajes.store');
 });
 Route::middleware(['app:personal', 'legal'])->prefix('app/personal')->name('app.personal.')->group(function () {
+    Route::get('/foto', [PersonalAppController::class, 'miFoto'])->name('foto');
     Route::get('/reportes', [PersonalAppController::class, 'reportes'])->name('reportes');
     Route::get('/reportes/{id}/foto', [PersonalAppController::class, 'foto'])->whereUuid('id')->name('reportes.foto');
     Route::post('/reportes/{id}/responder', [PersonalAppController::class, 'responder'])->whereUuid('id')->name('reportes.responder');

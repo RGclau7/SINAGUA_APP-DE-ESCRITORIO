@@ -2486,6 +2486,20 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '422': { $ref: '#/components/responses/ValidationError' }
 
+  /app/personal/foto:
+    get:
+      tags: [App móvil]
+      summary: Foto de perfil del administrador o cobrador (la que puso al activar su cuenta)
+      operationId: appPersonalFoto
+      responses:
+        '200':
+          description: La imagen.
+          content:
+            image/jpeg: {}
+            image/png: {}
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
   /app/push-token:
     post:
       tags: [App móvil]

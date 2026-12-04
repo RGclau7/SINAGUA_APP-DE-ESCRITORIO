@@ -13,6 +13,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
+use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
@@ -86,6 +87,23 @@ class PersonalAppController extends Controller
         $this->reportes->marcarLeido($reporte, ReportesService::lector(null, $user));
 
         return ApiResponse::ok($mensaje, 201);
+    }
+
+    /** GET /api/v1/app/personal/foto — la foto que la persona puso al activar su cuenta (para Mi perfil). */
+    public function miFoto(Request $request): Response
+    {
+        $path = $this->user($request)->photo_path;
+        $disco = Storage::disk(config('sinagua.fotos_disk'));
+        if ($path === null || ! $disco->exists($path)) {
+            return ApiResponse::error('not_found', 'Esta cuenta no tiene foto.', 404);
+        }
+        $mimes = ['jpg' => 'image/jpeg', 'jpeg' => 'image/jpeg', 'png' => 'image/png', 'webp' => 'image/webp'];
+
+        return $disco->response($path, null, [
+            'Content-Type' => $mimes[strtolower(pathinfo($path, PATHINFO_EXTENSION))] ?? 'application/octet-stream',
+            'Cache-Control' => 'private, no-store',
+            'Content-Security-Policy' => "default-src 'none'",
+        ]);
     }
 
     private function user(Request $request): User
