@@ -10,6 +10,7 @@ use App\Models\Reporte;
 use App\Models\ReporteMensaje;
 use App\Models\Roles;
 use App\Models\User;
+use App\Avisos\AvisosApp;
 use App\TiempoReal\TiempoReal;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\UploadedFile;
@@ -37,7 +38,7 @@ class ReportesService
 
     public const MAX_MENSAJE = 2000;
 
-    public function __construct(private readonly TiempoReal $tiempoReal) {}
+    public function __construct(private readonly TiempoReal $tiempoReal, private readonly AvisosApp $avisos) {}
 
     private const FOTO_MIMES = [
         'image/jpeg' => 'jpg', 'image/jpg' => 'jpg', 'image/pjpeg' => 'jpg', 'image/png' => 'png',
@@ -181,6 +182,8 @@ class ReportesService
 
         $datos = self::presentMensaje($mensaje);
         $this->tiempoReal->publicar($reporte->canal(), 'mensaje', $datos);
+        // A quien no tiene abierto este chat: aviso en la app y notificación del teléfono.
+        $this->avisos->mensajeNuevo($reporte, $datos, $user);
 
         return $datos;
     }
@@ -303,13 +306,16 @@ class ReportesService
         $reporte->forceFill(['foto_path' => $path, 'foto_mime' => $mime])->save();
     }
 
-    /** Correo a los administradores y cobradores de la comunidad. */
+    /** Aviso en la app y correo a los administradores y cobradores de la comunidad. */
     private function avisar(string $reporteId): void
     {
         $reporte = Reporte::with(['familia', 'vivienda'])->find($reporteId);
         if ($reporte === null) {
             return;
         }
+
+        // En la app (personal con la app abierta o notificación del teléfono), antes que el correo.
+        $this->avisos->reporteNuevo($reporte);
 
         // A todo el personal de la comunidad: cualquier cobrador o administrador puede hacerse cargo.
         $destinatarios = User::where('community_id', $reporte->community_id)

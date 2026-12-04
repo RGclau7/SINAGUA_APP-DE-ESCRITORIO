@@ -545,4 +545,75 @@ class AppMovilTest extends TestCase
         $this->withToken($ana)->postJson("/api/v1/app/reportes/{$id}/mensajes", ['texto' => 'Gracias'])->assertCreated();
         $this->withToken($jose)->getJson('/api/v1/app/personal/reportes')->assertJsonPath('data.0.no_leidos', 1);
     }
+
+    public function test_messages_and_new_reports_reach_phones_outside_the_chat(): void
+    {
+        config(['sinagua.tiempo_real' => [
+            'enabled' => true, 'app_id' => 'sinagua', 'key' => 'llave', 'secret' => 'secreto',
+            'server_url' => 'http://tiempo-real:6001', 'public_path' => '/ws',
+        ], 'sinagua.push.enabled' => true]);
+        Http::fake([
+            'tiempo-real:6001/*' => Http::response(['ok' => true]),
+            'exp.host/*' => Http::response(['data' => [['status' => 'ok']]]),
+        ]);
+        $pushA = fn (string $token) => fn (HttpRequest $r) => str_starts_with($r->url(), 'https://exp.host/')
+            && in_array($token, array_column(json_decode($r->body(), true), 'to'), true);
+
+        $ana = $this->enter($this->ana['email'], $this->ana['pin']);
+        $jose = $this->enter('jose@sanisidro.mx', $this->staffPin('jose@sanisidro.mx'));
+        $this->withToken($ana)->postJson('/api/v1/app/push-token', ['token' => 'ExponentPushToken[ana123]'])->assertOk();
+        $this->withToken($jose)->postJson('/api/v1/app/push-token', ['token' => 'ExponentPushToken[jose456]'])->assertOk();
+        $this->withToken($jose)->postJson('/api/v1/app/push-token', ['token' => 'cualquier-cosa'])->assertStatus(422);
+
+        // Reporte nuevo: al personal le llega notificación y aviso en vivo en su canal.
+        $id = $this->report($ana);
+        Http::assertSent(fn (HttpRequest $r) => $pushA('ExponentPushToken[jose456]')($r)
+            && json_decode($r->body(), true)[0]['title'] === 'Reporte nuevo: Fuga de agua'
+            && json_decode($r->body(), true)[0]['data']['reporte_id'] === $id);
+        Http::assertSent(fn (HttpRequest $r) => str_contains($r->url(), 'tiempo-real')
+            && json_decode($r->body(), true)['channels'] === ['private-personal.'.$this->community->id]
+            && json_decode($r->body(), true)['name'] === 'aviso');
+
+        // El comité contesta: a la familia le llega, esté donde esté.
+        $this->withToken($jose)->postJson("/api/v1/app/personal/reportes/{$id}/mensajes", ['texto' => 'Voy en camino'])->assertCreated();
+        Http::assertSent(fn (HttpRequest $r) => $pushA('ExponentPushToken[ana123]')($r)
+            && json_decode($r->body(), true)[0]['body'] === 'Voy en camino'
+            && json_decode($r->body(), true)[0]['title'] === 'Fuga de agua · José Cobrador');
+        Http::assertSent(fn (HttpRequest $r) => str_contains($r->url(), 'tiempo-real')
+            && json_decode($r->body(), true)['channels'] === ['private-familia.'.$this->ana['familia']]);
+
+        // La familia contesta: le llega al personal.
+        $this->withToken($ana)->postJson("/api/v1/app/reportes/{$id}/mensajes", ['texto' => 'Gracias'])->assertCreated();
+        Http::assertSent(fn (HttpRequest $r) => $pushA('ExponentPushToken[jose456]')($r)
+            && json_decode($r->body(), true)[0]['title'] === 'Familia Ana · Fuga de agua');
+
+        // Tras salir, ese teléfono ya no recibe notificaciones.
+        $this->withToken($ana)->postJson('/api/v1/app/salir')->assertOk();
+        $antes = count(Http::recorded(fn (HttpRequest $r) => $pushA('ExponentPushToken[ana123]')($r)));
+        $this->withToken($jose)->postJson("/api/v1/app/personal/reportes/{$id}/mensajes", ['texto' => '¿Sigue la fuga?'])->assertCreated();
+        $this->assertCount($antes, Http::recorded(fn (HttpRequest $r) => $pushA('ExponentPushToken[ana123]')($r)));
+
+        // Canales de avisos: cada quien solo el suyo.
+        $canal = fn (string $c) => ['socket_id' => '1.2', 'channel_name' => $c];
+        $ana2 = $this->enter($this->ana['email'], $this->ana['pin']);
+        $beto = $this->enter($this->beto['email'], $this->beto['pin']);
+        $this->withToken($ana2)->postJson('/api/v1/app/tiempo-real/auth', $canal('private-familia.'.$this->ana['familia']))->assertOk();
+        $this->withToken($beto)->postJson('/api/v1/app/tiempo-real/auth', $canal('private-familia.'.$this->ana['familia']))->assertForbidden();
+        $this->withToken($ana2)->postJson('/api/v1/app/tiempo-real/auth', $canal('private-personal.'.$this->community->id))->assertForbidden();
+        $this->withToken($jose)->postJson('/api/v1/app/tiempo-real/auth', $canal('private-personal.'.$this->community->id))->assertOk();
+        $this->withToken($jose)->postJson('/api/v1/app/tiempo-real/auth', $canal('private-personal.'.Str::uuid()))->assertForbidden();
+    }
+
+    public function test_phones_that_no_longer_exist_are_forgotten(): void
+    {
+        config(['sinagua.push.enabled' => true]);
+        Http::fake(['exp.host/*' => Http::response(['data' => [['status' => 'error', 'details' => ['error' => 'DeviceNotRegistered']]]])]);
+
+        $ana = $this->enter($this->ana['email'], $this->ana['pin']);
+        $jose = $this->enter('jose@sanisidro.mx', $this->staffPin('jose@sanisidro.mx'));
+        $this->withToken($jose)->postJson('/api/v1/app/push-token', ['token' => 'ExponentPushToken[viejo]'])->assertOk();
+        $this->report($ana);
+
+        $this->assertDatabaseMissing('push_tokens', ['token' => 'ExponentPushToken[viejo]']);
+    }
 }

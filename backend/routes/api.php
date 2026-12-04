@@ -53,6 +53,7 @@ Route::middleware('app')->group(function () {
     Route::post('/app/legal/aceptar', [FamiliaAppController::class, 'aceptarAviso'])->name('app.legal.aceptar');
     Route::get('/app/finanzas', [FamiliaAppController::class, 'finanzas'])->middleware('legal')->name('app.finanzas');
     Route::post('/app/tiempo-real/auth', [FamiliaAppController::class, 'autorizarCanal'])->middleware('legal')->name('app.tiempo-real.auth');
+    Route::post('/app/push-token', [FamiliaAppController::class, 'registrarPush'])->middleware('throttle:app-mensajes')->name('app.push-token');
 });
 Route::middleware(['app:familia', 'legal'])->group(function () {
     Route::get('/app/cuenta', [FamiliaAppController::class, 'cuenta'])->name('app.cuenta');

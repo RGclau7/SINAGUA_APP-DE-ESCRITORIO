@@ -2459,8 +2459,9 @@ paths:
       tags: [App móvil]
       summary: Firma para entrar al canal en vivo de un reporte
       description: |
-        Protocolo de Pusher (servidor de WebSocket en `/ws/`). Solo firma el canal `private-reporte.{id}`
-        de un reporte de la familia o que esa persona del personal puede ver. Responde `{auth}` sin el sobre `data`.
+        Protocolo de Pusher (servidor de WebSocket en `/ws/`). Firma `private-reporte.{id}` (un reporte de la familia
+        o que esa persona del personal puede ver), `private-familia.{id}` (avisos de la propia familia) y
+        `private-personal.{comunidad}` (avisos del personal de su comunidad). Responde `{auth}` sin el sobre `data`.
       operationId: appTiempoRealAuth
       requestBody:
         required: true
@@ -2484,6 +2485,30 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '422': { $ref: '#/components/responses/ValidationError' }
+
+  /app/push-token:
+    post:
+      tags: [App móvil]
+      summary: Registrar el teléfono para notificaciones (Expo Push)
+      description: |
+        El token queda ligado a la sesión del teléfono: al salir, al vencer la sesión o con PIN nuevo deja de recibir
+        notificaciones. Se avisa de mensajes nuevos en reportes (a la familia o al personal) y de reportes nuevos (al personal).
+      operationId: appPushToken
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [token]
+              properties:
+                token: { type: string, example: 'ExponentPushToken[xxxxxxxxxxxxxxxxxxxxxx]' }
+      responses:
+        '200':
+          description: Registrado.
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
 
   /activation:
     post:

@@ -29,6 +29,11 @@ return [
     ],
 
     // Chat en vivo de la app móvil: servidor de WebSocket compatible con Pusher (servicio "tiempo-real" del docker compose).
+    // Notificaciones al teléfono (Expo Push). Se apagan con PUSH_ENABLED=false.
+    'push' => [
+        'enabled' => (bool) env('PUSH_ENABLED', true),
+    ],
+
     'tiempo_real' => [
         'enabled' => (bool) env('TIEMPO_REAL_ENABLED', false),
         'app_id' => env('TIEMPO_REAL_APP_ID', 'sinagua'),

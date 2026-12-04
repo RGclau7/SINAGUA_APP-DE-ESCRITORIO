@@ -10,6 +10,7 @@ use App\FamiliaApp\ReportesService;
 use App\Http\Controllers\Controller;
 use App\Models\Familia;
 use App\Models\FamiliaSession;
+use App\Models\PushToken;
 use App\Models\Reporte;
 use App\Models\ReporteMensaje;
 use App\Models\Roles;
@@ -164,24 +165,47 @@ class FamiliaAppController extends Controller
     }
 
     /**
-     * POST /api/v1/app/tiempo-real/auth {socket_id, channel_name} — firma para entrar al canal
-     * en vivo de un reporte; solo si es de la familia o lo puede ver esa persona del personal.
+     * POST /api/v1/app/tiempo-real/auth {socket_id, channel_name} — firma para entrar a un canal en vivo:
+     * - private-reporte.{id}: el chat de un reporte de la familia o que esa persona del personal puede ver.
+     * - private-familia.{id}: avisos de la propia familia (mensajes del comité en cualquier pantalla).
+     * - private-personal.{comunidad}: avisos para el personal de esa comunidad (reportes y mensajes nuevos).
      */
     public function autorizarCanal(Request $request): JsonResponse
     {
         $data = $request->validate([
             'socket_id' => ['required', 'string', 'regex:/^\d+\.\d+$/'],
-            'channel_name' => ['required', 'string', 'regex:/^private-reporte\.[0-9a-f-]{36}$/'],
+            'channel_name' => ['required', 'string', 'regex:/^private-(reporte|familia|personal)\.[0-9a-f-]{36}$/'],
         ]);
-        $id = substr($data['channel_name'], strlen('private-reporte.'));
+        [$clase, $id] = explode('.', substr($data['channel_name'], strlen('private-')), 2);
         $session = $this->session($request);
-        $puede = $session->familia !== null
-            ? Reporte::where('familia_id', $session->familia->id)->whereKey($id)->exists()
-            : $this->reportes->visiblesPara($session->user)->whereKey($id)->exists();
+        $familia = $session->familia;
+        $user = $session->user;
+
+        $puede = match ($clase) {
+            'reporte' => $familia !== null
+                ? Reporte::where('familia_id', $familia->id)->whereKey($id)->exists()
+                : $this->reportes->visiblesPara($user)->whereKey($id)->exists(),
+            'familia' => $familia !== null && $familia->id === $id,
+            'personal' => $familia === null && $user !== null && $user->community_id === $id,
+        };
         abort_unless($puede, 403);
 
         // El protocolo de Pusher espera {auth} tal cual, sin el sobre {data}.
         return response()->json(['auth' => $this->tiempoReal->firmar($data['socket_id'], $data['channel_name'])]);
+    }
+
+    /**
+     * POST /api/v1/app/push-token {token} — este teléfono quiere notificaciones (Expo Push).
+     * Queda ligado a la sesión: al salir o con PIN nuevo deja de recibirlas.
+     */
+    public function registrarPush(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'token' => ['required', 'string', 'max:255', 'regex:/^(ExponentPushToken|ExpoPushToken)\[[A-Za-z0-9_\-]+\]$/'],
+        ]);
+        PushToken::updateOrCreate(['token' => $data['token']], ['familia_session_id' => $this->session($request)->id]);
+
+        return ApiResponse::ok(['registrado' => true]);
     }
 
     private function reporteDeLaFamilia(Request $request, string $id): Reporte
