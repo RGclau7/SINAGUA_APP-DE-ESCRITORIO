@@ -38,6 +38,12 @@ class ReportesService
 
     public const MAX_MENSAJE = 2000;
 
+    /** Último mensaje que recibe la familia cuando el comité marca su reporte como resuelto. */
+    public const GRACIAS = '¡Gracias por tu reporte! Ya quedó resuelto y esta conversación se cerró. '
+        .'Si necesitas algo más, envía un reporte nuevo desde la pestaña Reportes.';
+
+    public const CERRADO = 'Este reporte ya se resolvió y la conversación está cerrada. Si necesitas algo más, envía un reporte nuevo.';
+
     public function __construct(private readonly TiempoReal $tiempoReal, private readonly AvisosApp $avisos) {}
 
     private const FOTO_MIMES = [
@@ -103,6 +109,7 @@ class ReportesService
     public function responder(User $user, Reporte $reporte, string $estado, ?string $respuesta): Reporte
     {
         $respuesta = $respuesta === null ? null : trim($respuesta);
+        $seResuelve = $estado === 'resuelto' && $reporte->estado !== 'resuelto';
         if ($respuesta !== null && $respuesta !== '') {
             $this->guardarMensaje($reporte, ReporteMensaje::PERSONAL, $user, $respuesta);
         }
@@ -121,6 +128,12 @@ class ReportesService
             'data' => ['estado' => $estado],
         ]);
 
+        // Al resolverse, la familia recibe un agradecimiento y el chat se cierra (si necesita algo
+        // más, manda otro reporte). Si el comité lo vuelve a abrir, se puede escribir otra vez.
+        if ($seResuelve) {
+            $this->guardarMensaje($reporte, ReporteMensaje::PERSONAL, $user, self::GRACIAS);
+        }
+
         $reporte = Reporte::with(['familia', 'vivienda', 'respondidoPor'])->conUltimoMensaje()->findOrFail($reporte->id);
         $this->avisarEstado($reporte);
 
@@ -133,10 +146,47 @@ class ReportesService
      */
     public function mensajes(Reporte $reporte): array
     {
+        $lecturas = $this->lecturas($reporte->id);
+
         return ReporteMensaje::with(['user', 'reporte.familia'])->where('reporte_id', $reporte->id)
             ->orderByDesc('created_at')->orderByDesc('id')->limit(self::MAX_HISTORIAL)->get()
             ->reverse()->values()
-            ->map(fn (ReporteMensaje $m) => self::presentMensaje($m))->all();
+            ->map(fn (ReporteMensaje $m) => self::presentMensaje($m, self::estadoMensaje($m, $lecturas)))->all();
+    }
+
+    /**
+     * Hasta dónde le llegaron y leyó cada lado la conversación: la familia (todos sus teléfonos) y
+     * el comité (basta con que una persona del comité lo tenga o lo lea).
+     *
+     * @return array{familia: array{entregado: ?string, leido: ?string}, personal: array{entregado: ?string, leido: ?string}}
+     */
+    public function lecturas(string $reporteId): array
+    {
+        $filas = DB::table('reporte_lecturas')->where('reporte_id', $reporteId)->get(['lector', 'leido_at', 'entregado_at']);
+        $lado = fn (string $prefijo) => [
+            'entregado' => $filas->filter(fn ($f) => str_starts_with($f->lector, $prefijo))
+                ->map(fn ($f) => max((string) $f->entregado_at, (string) $f->leido_at))->filter()->max(),
+            'leido' => $filas->filter(fn ($f) => str_starts_with($f->lector, $prefijo))->pluck('leido_at')->filter()->max(),
+        ];
+
+        $iso = fn (array $l) => array_map(fn ($f) => $f === null ? null : Carbon::parse($f)->toIso8601String(), $l);
+
+        return ['familia' => $iso($lado('familia:')), 'personal' => $iso($lado('user:'))];
+    }
+
+    /** Palomitas: enviado (una gris), recibido (dos grises) o leido (dos azules) por el otro lado. */
+    public static function estadoMensaje(ReporteMensaje $m, array $lecturas): string
+    {
+        $otro = $lecturas[$m->autor === ReporteMensaje::PERSONAL ? 'familia' : 'personal'];
+        $fecha = $m->created_at;
+        if ($fecha !== null && $otro['leido'] !== null && $fecha->lte(Carbon::parse($otro['leido']))) {
+            return 'leido';
+        }
+        if ($fecha !== null && $otro['entregado'] !== null && $fecha->lte(Carbon::parse($otro['entregado']))) {
+            return 'recibido';
+        }
+
+        return 'enviado';
     }
 
     /**
@@ -145,6 +195,9 @@ class ReportesService
      */
     public function enviarMensaje(Reporte $reporte, string $autor, ?User $user, string $texto): array
     {
+        if ($reporte->estado === 'resuelto') {
+            throw new ApiException('reporte_cerrado', self::CERRADO, 409);
+        }
         $mensaje = $this->guardarMensaje($reporte, $autor, $user, trim($texto));
 
         if ($autor === ReporteMensaje::PERSONAL && $reporte->estado === 'recibido') {
@@ -155,7 +208,7 @@ class ReportesService
         return $mensaje;
     }
 
-    public static function presentMensaje(ReporteMensaje $m): array
+    public static function presentMensaje(ReporteMensaje $m, string $estado = 'enviado'): array
     {
         return [
             'id' => $m->id,
@@ -164,6 +217,7 @@ class ReportesService
             'user_id' => $m->user_id,
             'nombre' => $m->autor === ReporteMensaje::PERSONAL ? $m->user?->name : $m->reporte?->familia?->name,
             'texto' => $m->texto,
+            'estado' => $estado,
             'created_at' => $m->created_at?->toIso8601String(),
         ];
     }
@@ -203,13 +257,61 @@ class ReportesService
         return $familia !== null ? 'familia:'.$familia->id : 'user:'.$user?->id;
     }
 
-    /** Marca la conversación como leída hasta ahora por ese lector. */
+    /** Marca la conversación como leída (y entregada) hasta ahora por ese lector. */
     public function marcarLeido(Reporte $reporte, string $lector): void
     {
+        $antes = DB::table('reporte_lecturas')->where('reporte_id', $reporte->id)->where('lector', $lector)->value('leido_at');
         DB::table('reporte_lecturas')->updateOrInsert(
             ['reporte_id' => $reporte->id, 'lector' => $lector],
-            ['community_id' => $reporte->community_id, 'leido_at' => now()],
+            ['community_id' => $reporte->community_id, 'leido_at' => now(), 'entregado_at' => now()],
         );
+        if ($this->hayNuevosDelOtroLado($reporte->id, $lector, $antes)) {
+            $this->avisarLectura($reporte);
+        }
+    }
+
+    /**
+     * Los mensajes ya llegaron al teléfono de ese lector (abrió la lista o le llegó el aviso), aunque
+     * no haya abierto el chat: el otro lado ve dos palomitas grises.
+     *
+     * @param  iterable<Reporte>  $reportes
+     */
+    public function marcarEntregado(iterable $reportes, string $lector): void
+    {
+        $reportes = collect($reportes);
+        if ($reportes->isEmpty()) {
+            return;
+        }
+        $previos = DB::table('reporte_lecturas')->whereIn('reporte_id', $reportes->pluck('id')->all())->where('lector', $lector)
+            ->get(['reporte_id', 'leido_at', 'entregado_at'])->keyBy('reporte_id');
+
+        foreach ($reportes as $r) {
+            $p = $previos[$r->id] ?? null;
+            $hasta = $p === null ? null : (max((string) $p->entregado_at, (string) $p->leido_at) ?: null);
+            if (! $this->hayNuevosDelOtroLado($r->id, $lector, $hasta)) {
+                continue;
+            }
+            DB::table('reporte_lecturas')->updateOrInsert(
+                ['reporte_id' => $r->id, 'lector' => $lector],
+                ['community_id' => $r->community_id, 'entregado_at' => now()],
+            );
+            $this->avisarLectura($r);
+        }
+    }
+
+    private function hayNuevosDelOtroLado(string $reporteId, string $lector, ?string $desde): bool
+    {
+        $autorOtro = str_starts_with($lector, 'familia:') ? ReporteMensaje::PERSONAL : ReporteMensaje::FAMILIA;
+
+        return ReporteMensaje::where('reporte_id', $reporteId)->where('autor', $autorOtro)
+            ->when($desde !== null, fn ($q) => $q->where('created_at', '>', $desde))
+            ->exists();
+    }
+
+    /** Las palomitas cambian en vivo en el chat abierto del otro lado. */
+    private function avisarLectura(Reporte $reporte): void
+    {
+        $this->tiempoReal->publicar($reporte->canal(), 'lectura', ['reporte_id' => $reporte->id] + $this->lecturas($reporte->id));
     }
 
     /**

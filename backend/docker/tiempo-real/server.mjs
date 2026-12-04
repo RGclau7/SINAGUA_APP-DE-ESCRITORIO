@@ -4,6 +4,7 @@
 // - Los teléfonos abren un WebSocket en /app/{key} y se suscriben a canales privados
 //   ("private-reporte.{id}") con una firma que les da la API solo si pueden ver ese reporte.
 // - La API publica cada mensaje con POST /apps/{app_id}/events firmado con el secreto.
+// - El único evento que manda un teléfono es "client-escribiendo" (los tres puntitos del chat).
 // No guarda nada: los mensajes viven en la base de datos de la API.
 import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
 import { createServer } from 'node:http';
@@ -128,6 +129,17 @@ wss.on('connection', (socket) => {
       canales.get(canal).add(socket);
       socket.canales.add(canal);
       enviar(socket, 'pusher_internal:subscription_succeeded', {}, canal);
+    } else if (msg.event === 'client-escribiendo') {
+      // "Escribiendo…" del chat (evento de cliente de Pusher): pasa directo a los demás teléfonos
+      // del mismo reporte, sin tocar la API. Solo en canales de reporte a los que ya entró, poco
+      // texto y como mucho uno cada 1.5 s por teléfono.
+      const canal = String(msg.channel ?? '');
+      const ahora = Date.now();
+      if (!canal.startsWith('private-reporte.') || !socket.canales.has(canal) || ahora - (socket.ultimoEscribiendo ?? 0) < 1500) return;
+      const datos = typeof msg.data === 'string' ? msg.data : JSON.stringify(msg.data ?? {});
+      if (datos.length > 300) return;
+      socket.ultimoEscribiendo = ahora;
+      for (const otro of canales.get(canal) ?? []) if (otro !== socket) enviar(otro, 'client-escribiendo', datos, canal);
     } else if (msg.event === 'pusher:unsubscribe') {
       const canal = String(msg.data?.channel ?? '');
       canales.get(canal)?.delete(socket);

@@ -62,6 +62,7 @@ Route::middleware(['app:familia', 'legal'])->group(function () {
     Route::post('/app/reportes', [FamiliaAppController::class, 'crearReporte'])->middleware('throttle:app-reportes')->name('app.reportes.store');
     Route::get('/app/reportes/{id}/foto', [FamiliaAppController::class, 'fotoReporte'])->whereUuid('id')->name('app.reportes.foto');
     Route::get('/app/reportes/{id}/mensajes', [FamiliaAppController::class, 'mensajes'])->whereUuid('id')->name('app.reportes.mensajes');
+    Route::post('/app/reportes/{id}/recibido', [FamiliaAppController::class, 'recibido'])->whereUuid('id')->name('app.reportes.recibido');
     Route::post('/app/reportes/{id}/mensajes', [FamiliaAppController::class, 'enviarMensaje'])->whereUuid('id')->middleware('throttle:app-mensajes')->name('app.reportes.mensajes.store');
 });
 Route::middleware(['app:personal', 'legal'])->prefix('app/personal')->name('app.personal.')->group(function () {
@@ -70,6 +71,7 @@ Route::middleware(['app:personal', 'legal'])->prefix('app/personal')->name('app.
     Route::get('/reportes/{id}/foto', [PersonalAppController::class, 'foto'])->whereUuid('id')->name('reportes.foto');
     Route::post('/reportes/{id}/responder', [PersonalAppController::class, 'responder'])->whereUuid('id')->name('reportes.responder');
     Route::get('/reportes/{id}/mensajes', [PersonalAppController::class, 'mensajes'])->whereUuid('id')->name('reportes.mensajes');
+    Route::post('/reportes/{id}/recibido', [PersonalAppController::class, 'recibido'])->whereUuid('id')->name('reportes.recibido');
     Route::post('/reportes/{id}/mensajes', [PersonalAppController::class, 'enviarMensaje'])->whereUuid('id')->middleware('throttle:app-mensajes')->name('reportes.mensajes.store');
 });
 Route::post('/activation', ActivationController::class)->middleware('throttle:pin')->name('activation');

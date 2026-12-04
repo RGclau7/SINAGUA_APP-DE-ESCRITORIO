@@ -107,6 +107,7 @@ class FamiliaAppController extends Controller
         $reportes = Reporte::with('respondidoPor')->conUltimoMensaje()->where('familia_id', $familia->id)
             ->orderByDesc('created_at')->limit(50)->get();
         $this->reportes->contarNoLeidos($reportes, ReportesService::lector($familia, null), false);
+        $this->reportes->marcarEntregado($reportes, ReportesService::lector($familia, null));
 
         return ApiResponse::ok($reportes->map(fn (Reporte $r) => ReportesService::present($r))->all());
     }
@@ -151,6 +152,15 @@ class FamiliaAppController extends Controller
         $this->reportes->marcarLeido($reporte, ReportesService::lector($this->familia($request), null));
 
         return ApiResponse::ok($this->reportes->mensajes($reporte));
+    }
+
+    /** POST /api/v1/app/reportes/{id}/recibido — al teléfono ya le llegó el aviso del mensaje. */
+    public function recibido(Request $request, string $id): JsonResponse
+    {
+        $reporte = $this->reporteDeLaFamilia($request, $id);
+        $this->reportes->marcarEntregado([$reporte], ReportesService::lector($this->familia($request), null));
+
+        return ApiResponse::ok(['ok' => true]);
     }
 
     /** POST /api/v1/app/reportes/{id}/mensajes {texto} */

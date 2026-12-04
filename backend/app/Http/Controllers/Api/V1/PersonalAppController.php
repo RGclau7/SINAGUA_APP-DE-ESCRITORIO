@@ -33,13 +33,26 @@ class PersonalAppController extends Controller
             ->when($filtro === 'resueltos', fn ($q) => $q->where('estado', 'resuelto'));
 
         $reportes = $query->orderByDesc('created_at')->limit(100)->get();
-        $this->reportes->contarNoLeidos($reportes, ReportesService::lector(null, $this->user($request)), true);
+        $lector = ReportesService::lector(null, $this->user($request));
+        $this->reportes->contarNoLeidos($reportes, $lector, true);
+        $this->reportes->marcarEntregado($reportes, $lector);
         $sinLeer = $this->reportes->visiblesPara($this->user($request))->where('estado', 'recibido')->count();
+        $pendientes = $this->reportes->visiblesPara($this->user($request))->where('estado', '!=', 'resuelto')->count();
 
         return response()->json([
             'data' => $reportes->map(fn (Reporte $r) => ReportesService::present($r, true))->all(),
-            'meta' => ['sin_atender' => $sinLeer],
+            'meta' => ['sin_atender' => $sinLeer, 'pendientes' => $pendientes],
         ]);
+    }
+
+    /** POST /api/v1/app/personal/reportes/{id}/recibido — al teléfono ya le llegó el aviso del mensaje. */
+    public function recibido(Request $request, string $id): JsonResponse
+    {
+        $user = $this->user($request);
+        $reporte = $this->reportes->visiblesPara($user)->findOrFail($id);
+        $this->reportes->marcarEntregado([$reporte], ReportesService::lector(null, $user));
+
+        return ApiResponse::ok(['ok' => true]);
     }
 
     /** GET /api/v1/app/personal/reportes/{id}/foto */

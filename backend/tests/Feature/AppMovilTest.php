@@ -631,4 +631,74 @@ class AppMovilTest extends TestCase
         $ana = $this->enter($this->ana['email'], $this->ana['pin']);
         $this->withToken($ana)->getJson('/api/v1/app/personal/foto')->assertForbidden();
     }
+
+    public function test_resolved_report_closes_the_chat_and_thanks_the_family(): void
+    {
+        $ana = $this->enter($this->ana['email'], $this->ana['pin']);
+        $id = $this->report($ana);
+        $jose = $this->enter('jose@sanisidro.mx', $this->staffPin('jose@sanisidro.mx'));
+        $this->withToken($jose)->getJson('/api/v1/app/personal/reportes')->assertJsonPath('meta.pendientes', 1);
+
+        $this->withToken($jose)->postJson("/api/v1/app/personal/reportes/{$id}/responder", ['estado' => 'resuelto'])
+            ->assertOk()->assertJsonPath('data.estado', 'resuelto');
+
+        // La familia recibe el agradecimiento como último mensaje.
+        $this->withToken($ana)->getJson("/api/v1/app/reportes/{$id}/mensajes")->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.texto', ReportesService::GRACIAS)
+            ->assertJsonPath('data.0.autor', 'personal');
+
+        // Nadie puede escribir más en ese chat.
+        $this->withToken($ana)->postJson("/api/v1/app/reportes/{$id}/mensajes", ['texto' => 'Otra cosa'])
+            ->assertStatus(409)->assertJsonPath('error.code', 'reporte_cerrado');
+        $this->withToken($jose)->postJson("/api/v1/app/personal/reportes/{$id}/mensajes", ['texto' => 'Algo más'])
+            ->assertStatus(409);
+        $this->withToken($jose)->getJson('/api/v1/app/personal/reportes')->assertJsonPath('meta.pendientes', 0);
+
+        // Marcarlo resuelto otra vez no repite el agradecimiento; si se reabre, se puede escribir.
+        $this->withToken($jose)->postJson("/api/v1/app/personal/reportes/{$id}/responder", ['estado' => 'resuelto'])->assertOk();
+        $this->withToken($jose)->postJson("/api/v1/app/personal/reportes/{$id}/responder", ['estado' => 'en_revision'])->assertOk();
+        $this->withToken($ana)->postJson("/api/v1/app/reportes/{$id}/mensajes", ['texto' => 'Volvió a fallar'])->assertCreated();
+        $this->withToken($ana)->getJson("/api/v1/app/reportes/{$id}/mensajes")->assertJsonCount(2, 'data');
+    }
+
+    public function test_message_ticks_sent_delivered_and_read(): void
+    {
+        $ana = $this->enter($this->ana['email'], $this->ana['pin']);
+        $id = $this->report($ana);
+        $jose = $this->enter('jose@sanisidro.mx', $this->staffPin('jose@sanisidro.mx'));
+        $estado = fn (string $token, string $ruta, int $i = 0) => $this->withToken($token)->getJson($ruta)->json("data.{$i}.estado");
+        $chatAna = "/api/v1/app/reportes/{$id}/mensajes";
+        $chatJose = "/api/v1/app/personal/reportes/{$id}/mensajes";
+
+        // Enviado: una palomita gris.
+        $this->travel(1)->seconds();
+        $this->withToken($jose)->postJson($chatJose, ['texto' => 'Vamos para allá'])->assertCreated()->assertJsonPath('data.estado', 'enviado');
+        $this->assertSame('enviado', $estado($jose, $chatJose));
+
+        // Le llegó el aviso al teléfono de la familia: dos grises.
+        $this->travel(1)->seconds();
+        $this->withToken($ana)->postJson("/api/v1/app/reportes/{$id}/recibido")->assertOk();
+        $this->assertSame('recibido', $estado($jose, $chatJose));
+
+        // La familia abre el chat: dos azules.
+        $this->travel(1)->seconds();
+        $this->withToken($ana)->getJson($chatAna)->assertOk();
+        $this->assertSame('leido', $estado($jose, $chatJose));
+
+        // Al revés: la familia escribe; con abrir la bandeja ya le llegó al comité.
+        $this->travel(1)->seconds();
+        $this->withToken($ana)->postJson($chatAna, ['texto' => 'Gracias'])->assertCreated();
+        $this->assertSame('enviado', $estado($ana, $chatAna, 1));
+        $this->travel(1)->seconds();
+        $this->withToken($jose)->getJson('/api/v1/app/personal/reportes')->assertOk();
+        $this->assertSame('recibido', $estado($ana, $chatAna, 1));
+        $this->travel(1)->seconds();
+        $this->withToken($jose)->getJson($chatJose)->assertOk();
+        $this->assertSame('leido', $estado($ana, $chatAna, 1));
+
+        // Solo quien puede ver el reporte puede marcarlo.
+        $beto = $this->enter($this->beto['email'], $this->beto['pin']);
+        $this->withToken($beto)->postJson("/api/v1/app/reportes/{$id}/recibido")->assertNotFound();
+    }
 }

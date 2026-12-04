@@ -2285,7 +2285,7 @@ paths:
       summary: Bandeja de reportes del administrador o cobrador
       description: |
         Solo personal. El administrador ve todos los de su comunidad; el cobrador, los de sus viviendas asignadas.
-        `estado=pendientes` (no resueltos) o `estado=resueltos`. `meta.sin_atender` cuenta los que siguen en `recibido`.
+        `estado=pendientes` (no resueltos) o `estado=resueltos`. `meta.sin_atender` cuenta los que siguen en `recibido`; `meta.pendientes`, todos los no resueltos.
       operationId: appPersonalReportes
       parameters:
         - name: estado
@@ -2306,6 +2306,7 @@ paths:
                     type: object
                     properties:
                       sin_atender: { type: integer }
+                      pendientes: { type: integer, description: Todos los que no están resueltos. }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
 
@@ -2376,7 +2377,7 @@ paths:
     post:
       tags: [App móvil]
       summary: Escribir en la conversación (familia)
-      description: Se publica en vivo en el canal `private-reporte.{id}` (evento `mensaje`). Cuando el comité contesta por primera vez, el reporte pasa a `en_revision` (evento `estado`). Límite 30 por minuto.
+      description: Se publica en vivo en el canal `private-reporte.{id}` (evento `mensaje`). Cuando el comité contesta por primera vez, el reporte pasa a `en_revision` (evento `estado`). Si el reporte ya está resuelto la conversación está cerrada (409 `reporte_cerrado`). Límite 30 por minuto.
       operationId: appMensajesStore
       parameters: [{ $ref: '#/components/parameters/Id' }]
       requestBody:
@@ -2400,8 +2401,22 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
         '422': { $ref: '#/components/responses/ValidationError' }
         '429': { $ref: '#/components/responses/TooManyRequests' }
+
+  /app/reportes/{id}/recibido:
+    post:
+      tags: [App móvil]
+      summary: Avisar que el mensaje ya llegó al teléfono (familia)
+      description: La app lo manda al recibir el aviso en vivo de un mensaje nuevo. El otro lado ve dos palomitas grises (evento `lectura` en `private-reporte.{id}`). Abrir la lista de reportes hace lo mismo para todos.
+      operationId: appReportesRecibido
+      parameters: [{ $ref: '#/components/parameters/Id' }]
+      responses:
+        '200': { description: Listo. }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
 
   /app/personal/reportes/{id}/mensajes:
     get:
@@ -2427,7 +2442,7 @@ paths:
     post:
       tags: [App móvil]
       summary: Escribir en la conversación (personal)
-      description: Se publica en vivo en el canal `private-reporte.{id}` (evento `mensaje`). Cuando el comité contesta por primera vez, el reporte pasa a `en_revision` (evento `estado`). Límite 30 por minuto.
+      description: Se publica en vivo en el canal `private-reporte.{id}` (evento `mensaje`). Cuando el comité contesta por primera vez, el reporte pasa a `en_revision` (evento `estado`). Si el reporte ya está resuelto la conversación está cerrada (409 `reporte_cerrado`). Límite 30 por minuto.
       operationId: appPersonalMensajesStore
       parameters: [{ $ref: '#/components/parameters/Id' }]
       requestBody:
@@ -2451,8 +2466,22 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
         '422': { $ref: '#/components/responses/ValidationError' }
         '429': { $ref: '#/components/responses/TooManyRequests' }
+
+  /app/personal/reportes/{id}/recibido:
+    post:
+      tags: [App móvil]
+      summary: Avisar que el mensaje ya llegó al teléfono (personal)
+      description: La app lo manda al recibir el aviso en vivo de un mensaje nuevo. El otro lado ve dos palomitas grises (evento `lectura` en `private-reporte.{id}`). Abrir la lista de reportes hace lo mismo para todos.
+      operationId: appPersonalReportesRecibido
+      parameters: [{ $ref: '#/components/parameters/Id' }]
+      responses:
+        '200': { description: Listo. }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
 
   /app/tiempo-real/auth:
     post:
@@ -2969,6 +2998,10 @@ components:
         user_id: { type: string, format: uuid, nullable: true }
         nombre: { type: string, nullable: true }
         texto: { type: string }
+        estado:
+          type: string
+          enum: [enviado, recibido, leido]
+          description: Palomitas para quien lo escribió. enviado = una gris, recibido = dos grises (llegó al teléfono del otro lado), leido = dos azules.
         created_at: { type: string, format: date-time }
     Error:
       type: object
