@@ -31,6 +31,7 @@ use Illuminate\Validation\ValidationException;
  * Nunca se borra: la baja es is_active = false.
  *
  * Lo descarga completo quien gestiona el padrón o cobra a todos (administrador y cobradores).
+ * Lo modifica el administrador; el cobrador (padron.registrar) registra y corrige, sin bajas.
  */
 class PadronSyncHandler implements RestrictsRecords, RestrictsVisibility, SyncHandler
 {
@@ -67,7 +68,7 @@ class PadronSyncHandler implements RestrictsRecords, RestrictsVisibility, SyncHa
     public function apply(Mutation $mutation): SyncApplied
     {
         $actor = User::find($mutation->userId);
-        if ($actor === null || ! $actor->can(Permissions::PADRON_GESTIONAR)) {
+        if ($actor === null || ! ($actor->can(Permissions::PADRON_GESTIONAR) || $actor->can(Permissions::PADRON_REGISTRAR))) {
             throw new SyncRejected('forbidden', 'No tiene permiso para modificar el padrón.');
         }
 
@@ -109,6 +110,11 @@ class PadronSyncHandler implements RestrictsRecords, RestrictsVisibility, SyncHa
 
         $notices = [];
         $wantsActive = array_key_exists('is_active', $m->payload) ? (bool) $m->payload['is_active'] : $record->is_active;
+
+        // El cobrador registra y corrige; dar de baja o reactivar es del administrador.
+        if ($wantsActive !== (bool) $record->is_active && ! $actor->can(Permissions::PADRON_GESTIONAR)) {
+            throw new SyncRejected('forbidden', 'Solo el administrador da de baja o reactiva registros del padrón.');
+        }
 
         // Se reactiva antes de editar y se da de baja después, así las reglas de "padre activo" se cumplen.
         if ($wantsActive && ! $record->is_active) {

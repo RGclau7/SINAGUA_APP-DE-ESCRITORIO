@@ -399,7 +399,8 @@ public partial class FamiliasViewModel : PadronListViewModel
         await LoadViviendasAsync(includeId: row.Familia.ViviendaId, label: row.ViviendaLabel);
         FormFamilyName = row.Familia.Name;
         FormCuotaEspecial = row.Familia.CuotaEspecialCents is { } c ? (c / 100m).ToString("0.##", System.Globalization.CultureInfo.InvariantCulture) : "";
-        ShowCuotaEspecial = row.Familia.CuotaEspecialCents is not null;
+        // La cuota especial (de antes de los paquetes) solo la corrige el administrador.
+        ShowCuotaEspecial = row.Familia.CuotaEspecialCents is not null && CanManage;
         FormVivienda = Viviendas.FirstOrDefault(v => v.Id == row.Familia.ViviendaId);
 
         Members.Clear();

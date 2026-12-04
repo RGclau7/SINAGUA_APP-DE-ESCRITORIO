@@ -146,7 +146,7 @@ public class PadronDirectory(IDbContextFactory<SinaguaDbContext> dbFactory, IDeb
     public async Task<PadronPage<FamiliaRow>> ListFamiliasAsync(UserSession session, string? search = null, PadronStatus status = PadronStatus.Active, int page = 1,
         CancellationToken ct = default, DateTime? today = null)
     {
-        EnsureAdmin(session);
+        EnsureCanRegister(session);
         await using var db = await dbFactory.CreateDbContextAsync(ct);
         var estados = await EstadosDePagoAsync(db, today ?? DateTime.Today, ct);
         var viviendas = await db.Set<LocalVivienda>().AsNoTracking().ToDictionaryAsync(v => v.Id, ct);
@@ -192,7 +192,7 @@ public class PadronDirectory(IDbContextFactory<SinaguaDbContext> dbFactory, IDeb
 
     public async Task<PadronPage<HabitanteRow>> ListHabitantesAsync(UserSession session, string? search = null, PadronStatus status = PadronStatus.Active, int page = 1, CancellationToken ct = default)
     {
-        EnsureAdmin(session);
+        EnsureCanRegister(session);
         await using var db = await dbFactory.CreateDbContextAsync(ct);
         var viviendas = await db.Set<LocalVivienda>().AsNoTracking().ToDictionaryAsync(v => v.Id, ct);
         var familias = await db.Set<LocalFamilia>().AsNoTracking().ToDictionaryAsync(f => f.Id, ct);
@@ -216,7 +216,7 @@ public class PadronDirectory(IDbContextFactory<SinaguaDbContext> dbFactory, IDeb
 
     public async Task<PadronPage<ViviendaRow>> ListViviendasAsync(UserSession session, string? search = null, PadronStatus status = PadronStatus.Active, int page = 1, CancellationToken ct = default)
     {
-        EnsureAdmin(session);
+        EnsureCanRegister(session);
         await using var db = await dbFactory.CreateDbContextAsync(ct);
         var familias = (await db.Set<LocalFamilia>().AsNoTracking().ToListAsync(ct)).ToLookup(f => f.ViviendaId);
         var viviendas = await db.Set<LocalVivienda>().AsNoTracking().ToListAsync(ct);
@@ -318,12 +318,13 @@ public class PadronDirectory(IDbContextFactory<SinaguaDbContext> dbFactory, IDeb
 
     public async Task<PadronResult> RegisterFamilyAsync(UserSession session, FamilyRegistration form, CancellationToken ct = default)
     {
-        EnsureAdmin(session);
+        EnsureCanRegister(session);
         var titular = NormalizeHabitante(form.Titular);
         var familyName = Clean(form.FamilyName) ?? Clean($"{titular.PaternalSurname} {titular.MaternalSurname}");
         var otros = (form.OtrosTitulares ?? []).Select(NormalizeHabitante).ToList();
 
-        var especialError = ValidateCuotaEspecial(form.CuotaEspecial, out var especial);
+        var especialError = ValidateCuotaEspecial(form.CuotaEspecial, out var especial)
+            ?? (especial is not null && !CanManage(session) ? CuotaEspecialSoloAdmin : null);
         var error = ValidateHabitante(titular) ?? ValidateFamilyName(familyName) ?? especialError ?? ValidateEmail(titular.Email);
         for (var i = 0; error is null && i < otros.Count; i++)
         {
@@ -414,7 +415,7 @@ public class PadronDirectory(IDbContextFactory<SinaguaDbContext> dbFactory, IDeb
 
     public async Task<PadronResult> CreateViviendaAsync(UserSession session, string address, string? neighborhood, string? reference, string? paqueteId = null, CancellationToken ct = default)
     {
-        EnsureAdmin(session);
+        EnsureCanRegister(session);
         address = Clean(address) ?? "";
         if (ValidateVivienda(address) is { } error)
         {
@@ -438,7 +439,7 @@ public class PadronDirectory(IDbContextFactory<SinaguaDbContext> dbFactory, IDeb
     /// <param name="paqueteId">null deja el que tenga.</param>
     public async Task<PadronResult> UpdateViviendaAsync(UserSession session, Guid id, string address, string? neighborhood, string? reference, string? paqueteId = null, CancellationToken ct = default)
     {
-        EnsureAdmin(session);
+        EnsureCanRegister(session);
         address = Clean(address) ?? "";
         if (ValidateVivienda(address) is { } error)
         {
@@ -483,7 +484,7 @@ public class PadronDirectory(IDbContextFactory<SinaguaDbContext> dbFactory, IDeb
     /// <param name="email">null deja el que tenga; si cambia, el servidor envía un PIN nuevo al correo nuevo.</param>
     public async Task<PadronResult> UpdateFamiliaAsync(UserSession session, Guid id, string name, Guid viviendaId, Guid? headId, string? cuotaEspecial = null, string? email = null, CancellationToken ct = default)
     {
-        EnsureAdmin(session);
+        EnsureCanRegister(session);
         var clean = Clean(name);
         var especialError = ValidateCuotaEspecial(cuotaEspecial, out var especial);
         var emailError = email is null ? null : NormalizeEmail(email) is null ? "Escriba el correo de la familia: ahí le llega su PIN para la app." : ValidateEmail(email);
@@ -521,8 +522,12 @@ public class PadronDirectory(IDbContextFactory<SinaguaDbContext> dbFactory, IDeb
         familia.Name = clean!;
         familia.ViviendaId = viviendaId;
         familia.HeadId = headId;
-        if (cuotaEspecial is not null)
+        if (cuotaEspecial is not null && especial != familia.CuotaEspecialCents)
         {
+            if (!CanManage(session))
+            {
+                return PadronResult.Fail(CuotaEspecialSoloAdmin);
+            }
             familia.CuotaEspecialCents = especial;
         }
         if (email is not null)
@@ -541,7 +546,7 @@ public class PadronDirectory(IDbContextFactory<SinaguaDbContext> dbFactory, IDeb
     /// </summary>
     public async Task<PadronResult> ResendPinAsync(UserSession session, Guid id, CancellationToken ct = default)
     {
-        EnsureAdmin(session);
+        EnsureCanRegister(session);
         await using var db = await dbFactory.CreateDbContextAsync(ct);
         var familia = await db.Set<LocalFamilia>().FindAsync([id], ct);
         if (familia is null)
@@ -569,7 +574,7 @@ public class PadronDirectory(IDbContextFactory<SinaguaDbContext> dbFactory, IDeb
 
     public async Task<PadronResult> CreateHabitanteAsync(UserSession session, Guid familiaId, HabitanteForm form, CancellationToken ct = default)
     {
-        EnsureAdmin(session);
+        EnsureCanRegister(session);
         form = NormalizeHabitante(form);
         if (ValidateHabitante(form) is { } error)
         {
@@ -596,7 +601,7 @@ public class PadronDirectory(IDbContextFactory<SinaguaDbContext> dbFactory, IDeb
 
     public async Task<PadronResult> UpdateHabitanteAsync(UserSession session, Guid id, Guid familiaId, HabitanteForm form, CancellationToken ct = default)
     {
-        EnsureAdmin(session);
+        EnsureCanRegister(session);
         form = NormalizeHabitante(form);
         if (ValidateHabitante(form) is { } error)
         {
@@ -734,7 +739,7 @@ public class PadronDirectory(IDbContextFactory<SinaguaDbContext> dbFactory, IDeb
     /// </summary>
     public async Task<PadronResult> DiscardRejectedAsync(UserSession session, string entity, Guid id, CancellationToken ct = default)
     {
-        EnsureAdmin(session);
+        EnsureCanRegister(session);
         await using var db = await dbFactory.CreateDbContextAsync(ct);
         if (!await IsRejectedCreateAsync(db, entity, id, ct))
         {
@@ -875,6 +880,8 @@ public class PadronDirectory(IDbContextFactory<SinaguaDbContext> dbFactory, IDeb
     };
 
     /// <summary>Cuota especial opcional en pesos; vacía = paga la normal.</summary>
+    private const string CuotaEspecialSoloAdmin = "Solo el administrador pone o cambia la cuota especial de una familia.";
+
     public static string? ValidateCuotaEspecial(string? text, out long? cents)
     {
         cents = null;
@@ -1123,11 +1130,25 @@ public class PadronDirectory(IDbContextFactory<SinaguaDbContext> dbFactory, IDeb
         return messages.Count > 0 && messages.All(m => m.Status == OutboxStatus.Rejected) && messages.Any(m => m.Op == SyncOp.Create);
     }
 
+    /// <summary>El administrador gestiona todo el padrón; el cobrador registra titulares y corrige sus datos.</summary>
+    public static bool CanRegister(UserSession session) => session.Panel is Panels.Admin or Panels.Cobrador;
+
+    /// <summary>Dar de baja, reactivar y la cuota especial: solo el administrador.</summary>
+    public static bool CanManage(UserSession session) => session.Panel == Panels.Admin;
+
+    private static void EnsureCanRegister(UserSession session)
+    {
+        if (!CanRegister(session))
+        {
+            throw new UnauthorizedAccessException("Solo el administrador o el cobrador registran titulares.");
+        }
+    }
+
     private static void EnsureAdmin(UserSession session)
     {
-        if (session.Panel != Panels.Admin)
+        if (!CanManage(session))
         {
-            throw new UnauthorizedAccessException("Solo el administrador gestiona el padrón.");
+            throw new UnauthorizedAccessException("Solo el administrador da de baja o reactiva registros del padrón.");
         }
     }
 }

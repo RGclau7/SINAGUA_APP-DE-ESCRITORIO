@@ -119,7 +119,9 @@ public class GuideTests
         await guide.StartAsync();
 
         Assert.Equal(GuidePhase.Tour, guide.Phase);
-        Assert.DoesNotContain(guide.Steps, s => s.Target == ModuleViewModel.PadronKey);
+        // El cobrador también registra titulares; "Cómo se cobra" sigue siendo del administrador.
+        Assert.Contains(guide.Steps, s => s.Target == ModuleViewModel.PadronKey);
+        Assert.DoesNotContain(guide.Steps, s => s.Target == ModuleViewModel.CuotasKey);
         Assert.Contains(guide.Steps, s => s.Target == ModuleViewModel.CobranzaKey);
     }
 

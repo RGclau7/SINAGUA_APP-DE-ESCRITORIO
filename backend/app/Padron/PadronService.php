@@ -8,6 +8,7 @@ use App\Models\AuditLog;
 use App\Models\Community;
 use App\Models\Familia;
 use App\Models\Habitante;
+use App\Models\Permissions;
 use App\Models\User;
 use App\Models\Vivienda;
 use App\Support\PersonData;
@@ -176,6 +177,7 @@ class PadronService
     public function createFamilia(User $actor, array $data, ?string $id = null): Familia
     {
         $data = $this->validateFamilia($data, true);
+        $this->ensureCanSetCuotaEspecial($actor, $data['cuota_especial_cents'] ?? null, null);
         $this->ensureNewId(Familia::class, $id);
         $vivienda = $this->activeParent(self::VIVIENDAS, $data['vivienda_id'], 'La vivienda está dada de baja; reactívela antes de registrar familias.');
 
@@ -204,6 +206,9 @@ class PadronService
     public function updateFamilia(User $actor, Familia $familia, array $data): Familia
     {
         $data = $this->validateFamilia($data, false);
+        if (array_key_exists('cuota_especial_cents', $data)) {
+            $this->ensureCanSetCuotaEspecial($actor, $data['cuota_especial_cents'], $familia->cuota_especial_cents);
+        }
         $changes = $this->fill($familia, $data, ['name', 'cuota_especial_cents', 'email']);
 
         if (array_key_exists('vivienda_id', $data) && $data['vivienda_id'] !== $familia->vivienda_id) {
@@ -240,7 +245,17 @@ class PadronService
         return $familia;
     }
 
-    /** El administrador vuelve a enviar el PIN (uno nuevo) al correo de la familia. */
+    /** La cuota especial es dinero: solo la pone o la cambia quien gestiona el padrón (administrador). */
+    private function ensureCanSetCuotaEspecial(User $actor, mixed $wanted, mixed $current): void
+    {
+        $wanted = $wanted === null ? null : (int) $wanted;
+        $current = $current === null ? null : (int) $current;
+        if ($wanted !== $current && ! $actor->can(Permissions::PADRON_GESTIONAR)) {
+            throw new ApiException('forbidden', 'Solo el administrador pone o cambia la cuota especial de una familia.', 403);
+        }
+    }
+
+    /** El administrador (o el cobrador) vuelve a enviar el PIN (uno nuevo) al correo de la familia. */
     public function resendPin(User $actor, Familia $familia): Familia
     {
         if (! $familia->is_active) {

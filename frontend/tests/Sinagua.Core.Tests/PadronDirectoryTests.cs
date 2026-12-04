@@ -254,10 +254,25 @@ public sealed class PadronDirectoryTests : IDisposable
     }
 
     [Fact]
-    public async Task Only_the_admin_manages_the_padron()
+    public async Task Cobrador_registers_and_edits_titulares_but_only_the_admin_deactivates()
     {
-        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => _padron.ListFamiliasAsync(_cobrador));
-        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => _padron.RegisterFamilyAsync(_cobrador, Family()));
+        var result = await _padron.RegisterFamilyAsync(_cobrador, Family());
+        Assert.True(result.Success, result.Error);
+        var id = result.Id!.Value;
+        Assert.Single((await _padron.ListFamiliasAsync(_cobrador)).Rows);
+
+        var familia = await FamiliaAsync(id);
+        var edited = await _padron.UpdateFamiliaAsync(_cobrador, id, "Familia López", familia.ViviendaId, familia.HeadId);
+        Assert.True(edited.Success, edited.Error);
+        Assert.Equal("Familia López", (await FamiliaAsync(id)).Name);
+
+        // La cuota especial y las bajas siguen siendo del administrador.
+        var especial = await _padron.UpdateFamiliaAsync(_cobrador, id, "Familia López", familia.ViviendaId, familia.HeadId, "50");
+        Assert.False(especial.Success);
+        Assert.Null((await FamiliaAsync(id)).CuotaEspecialCents);
+        Assert.False((await _padron.RegisterFamilyAsync(_cobrador, Family("Calle Morelos 4", null, "Pedro", "Soto") with { CuotaEspecial = "50" })).Success);
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => _padron.DeactivateAsync(_cobrador, LocalFamilia.Entity, id, null));
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => _padron.ActivateAsync(_cobrador, LocalFamilia.Entity, id));
     }
 
     [Fact]

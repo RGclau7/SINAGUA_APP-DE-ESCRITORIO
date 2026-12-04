@@ -125,13 +125,13 @@ class CobradoresTest extends TestCase
         $this->assertArrayNotHasKey('usuarios', $ids->all());
         $this->assertArrayNotHasKey('bitacora', $ids->all());
 
-        // Consulta, pero no modifica el padrón ni las asignaciones.
+        // Registra y corrige titulares, pero no da de baja ni toca las asignaciones.
         $this->actingAs($this->jose, 'api');
         $this->postJson('/api/v1/sync/push', ['device_id' => $this->deviceId, 'mutations' => [[
             'mutation_id' => (string) Str::uuid(), 'entity' => 'viviendas', 'entity_id' => $ana['vivienda'], 'op' => 'update',
-            'payload' => ['address' => 'Cambiada'],
+            'payload' => ['address' => 'Calle 1', 'is_active' => false],
         ]]])->assertJsonPath('data.results.0.code', 'forbidden');
-        $this->getJson('/api/v1/padron/familias')->assertForbidden();
+        $this->getJson('/api/v1/padron/familias')->assertOk();
         $this->getJson('/api/v1/asignaciones')->assertForbidden();
     }
 

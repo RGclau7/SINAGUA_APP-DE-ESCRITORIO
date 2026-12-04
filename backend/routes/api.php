@@ -102,8 +102,14 @@ Route::middleware(['auth:api', 'active'])->group(function () {
         Route::post('/movements/{entity}/{id}/void', [MovementController::class, 'void'])
             ->middleware('perm:'.Permissions::MOVIMIENTOS_ANULAR)->whereUuid('id')->name('movements.void');
 
-        // Padrón (M4): viviendas, familias y habitantes; solo quien tiene padron.gestionar.
+        // Padrón (M4): viviendas, familias y habitantes. Registrar y corregir: padron.gestionar
+        // o padron.registrar (cobrador); dar de baja y reactivar: solo padron.gestionar.
         Route::middleware('perm:'.Permissions::PADRON_GESTIONAR)->prefix('padron')->name('padron.')->group(function () {
+            $entity = 'viviendas|familias|habitantes';
+            Route::post('/{entity}/{id}/deactivate', [PadronController::class, 'deactivate'])->where('entity', $entity)->whereUuid('id')->name('deactivate');
+            Route::post('/{entity}/{id}/activate', [PadronController::class, 'activate'])->where('entity', $entity)->whereUuid('id')->name('activate');
+        });
+        Route::middleware('perm:'.Permissions::PADRON_GESTIONAR.','.Permissions::PADRON_REGISTRAR)->prefix('padron')->name('padron.')->group(function () {
             $entity = 'viviendas|familias|habitantes';
             Route::post('/registro', [PadronController::class, 'register'])->name('register');
             Route::post('/familias/{id}/pin', [PadronController::class, 'resendPin'])->whereUuid('id')->middleware('throttle:pin')->name('familias.pin');
@@ -111,8 +117,6 @@ Route::middleware(['auth:api', 'active'])->group(function () {
             Route::post('/{entity}', [PadronController::class, 'store'])->where('entity', $entity)->name('store');
             Route::get('/{entity}/{id}', [PadronController::class, 'show'])->where('entity', $entity)->whereUuid('id')->name('show');
             Route::patch('/{entity}/{id}', [PadronController::class, 'update'])->where('entity', $entity)->whereUuid('id')->name('update');
-            Route::post('/{entity}/{id}/deactivate', [PadronController::class, 'deactivate'])->where('entity', $entity)->whereUuid('id')->name('deactivate');
-            Route::post('/{entity}/{id}/activate', [PadronController::class, 'activate'])->where('entity', $entity)->whereUuid('id')->name('activate');
         });
 
         // Ajustes de cobro: los ve toda la comunidad; los cambia el administrador.

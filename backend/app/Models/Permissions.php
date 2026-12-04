@@ -15,6 +15,12 @@ final class Permissions
 
     public const PADRON_GESTIONAR = 'padron.gestionar';
 
+    /**
+     * Registrar titulares (familia, su casa y su PIN) y corregir sus datos. Dar de baja, reactivar
+     * y la cuota especial siguen siendo de padron.gestionar.
+     */
+    public const PADRON_REGISTRAR = 'padron.registrar';
+
     public const PADRON_CONSULTAR_ASIGNADAS = 'padron.consultar_asignadas';
 
     public const COBROS_REGISTRAR = 'cobros.registrar';
@@ -44,6 +50,7 @@ final class Permissions
         Roles::ADMIN => [
             self::USUARIOS_GESTIONAR,
             self::PADRON_GESTIONAR,
+            self::PADRON_REGISTRAR,
             self::COBROS_REGISTRAR,
             self::DINERO_CONFIRMAR,
             self::INGRESOS_GASTOS_REGISTRAR,
@@ -55,6 +62,8 @@ final class Permissions
         // La gente va con el cobrador a pagar: puede consultar y cobrar a cualquier titular.
         Roles::COBRADOR => [
             self::PADRON_CONSULTAR_ASIGNADAS,
+            // La gente nueva llega con el cobrador: registra al titular con su casa y su PIN.
+            self::PADRON_REGISTRAR,
             self::COBROS_REGISTRAR,
             self::CORTES_GENERAR_PROPIO,
             // Entradas y salidas; una salida que pasa el tope necesita código del administrador.

@@ -201,6 +201,13 @@ public abstract partial class PadronListViewModel : ViewModelBase
 
     public bool SelectedIsInactive => SelectedRecord?.IsActive == false;
 
+    /// <summary>Dar de baja y reactivar: solo el administrador (el cobrador registra y corrige).</summary>
+    public bool CanManage => PadronDirectory.CanManage(Session);
+
+    public bool ShowDeactivate => CanManage && SelectedIsActive;
+
+    public bool ShowActivate => CanManage && SelectedIsInactive;
+
     public bool ShowRecordActions => IsEditing && !IsDeactivating;
 
     public bool CanDiscard => SelectedState == RowState.Rejected && SelectedRecord?.ServerUpdatedAt is null;
@@ -243,6 +250,8 @@ public abstract partial class PadronListViewModel : ViewModelBase
         OnPropertyChanged(nameof(IsEditing));
         OnPropertyChanged(nameof(SelectedIsActive));
         OnPropertyChanged(nameof(SelectedIsInactive));
+        OnPropertyChanged(nameof(ShowDeactivate));
+        OnPropertyChanged(nameof(ShowActivate));
         OnPropertyChanged(nameof(ShowRecordActions));
         OnPropertyChanged(nameof(CanDiscard));
         OnPropertyChanged(nameof(InactiveLabel));

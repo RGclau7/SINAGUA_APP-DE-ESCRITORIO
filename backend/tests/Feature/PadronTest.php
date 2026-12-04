@@ -217,13 +217,34 @@ class PadronTest extends TestCase
         $this->assertSame(35000, AuditLog::where('action', 'familia.deactivated')->first()->data['debt_cents']);
     }
 
-    public function test_cobrador_cannot_use_padron_and_other_community_is_invisible(): void
+    public function test_cobrador_registers_and_edits_titulares_but_cannot_deactivate(): void
     {
-        $familiaId = $this->register()->json('data.familia.id');
-
         $cobrador = User::factory()->forCommunity($this->community)->create()->assignRole(Roles::COBRADOR);
         $this->actingAs($cobrador, 'api');
-        $this->getJson('/api/v1/padron/familias')->assertForbidden();
+
+        $response = $this->register()->assertCreated()->assertJsonPath('data.familia.name', 'López Ruiz');
+        $familiaId = $response->json('data.familia.id');
+        $titularId = $response->json('data.titular.id');
+        $this->assertSame($cobrador->id, AuditLog::where('action', 'familia.created')->first()->user_id);
+
+        $this->getJson('/api/v1/padron/familias')->assertOk()->assertJsonPath('meta.total', 1);
+        $this->patchJson("/api/v1/padron/familias/{$familiaId}", ['name' => 'Familia López'])->assertOk()
+            ->assertJsonPath('data.name', 'Familia López');
+        $this->patchJson("/api/v1/padron/habitantes/{$titularId}", ['phone' => '4159998877'])->assertOk();
+        $this->postJson('/api/v1/padron/habitantes', ['familia_id' => $familiaId, 'given_names' => 'Rosa', 'paternal_surname' => 'López'])
+            ->assertCreated();
+
+        // Dar de baja, reactivar y la cuota especial siguen siendo del administrador.
+        $this->postJson("/api/v1/padron/familias/{$familiaId}/deactivate", ['reason' => 'Se fue'])->assertForbidden();
+        $this->postJson("/api/v1/padron/familias/{$familiaId}/activate")->assertForbidden();
+        $this->patchJson("/api/v1/padron/familias/{$familiaId}", ['cuota_especial_cents' => 5000])->assertForbidden();
+        $this->assertNull(Familia::findOrFail($familiaId)->cuota_especial_cents);
+        $this->assertTrue(Familia::findOrFail($familiaId)->is_active);
+    }
+
+    public function test_other_community_is_invisible(): void
+    {
+        $familiaId = $this->register()->json('data.familia.id');
 
         $other = Community::factory()->create();
         $otherAdmin = User::factory()->forCommunity($other)->create()->assignRole(Roles::ADMIN);

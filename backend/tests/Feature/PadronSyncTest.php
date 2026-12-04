@@ -92,7 +92,7 @@ class PadronSyncTest extends TestCase
         $this->assertSame(1, AuditLog::where('action', 'familia.created')->where('entity_id', $ids['familia'])->count());
     }
 
-    public function test_padron_feed_reaches_admin_and_cobradores_but_only_admin_writes(): void
+    public function test_padron_feed_reaches_admin_and_cobradores_and_cobrador_registers_without_deactivating(): void
     {
         $ids = $this->registerOffline();
 
@@ -111,9 +111,24 @@ class PadronSyncTest extends TestCase
         // El cobrador no ve usuarios, bitácora ni cuotas; sí todo el padrón, cargos y pagos (cobra a todos).
         $this->assertStringStartsWith('hidden:bitacora,cuotas,periodos,usuarios|restricted:asignaciones,entregas:', $pull->json('data.scope'));
 
+        // El cobrador registra titulares sin conexión (padron.registrar)…
         $this->push([['entity' => 'viviendas', 'entity_id' => (string) Str::uuid(), 'op' => 'create', 'payload' => ['address' => 'Calle 1']]])
+            ->assertJsonPath('data.results.0.status', 'accepted');
+        $this->push([['entity' => 'familias', 'entity_id' => $ids['familia'], 'op' => 'update',
+            'payload' => ['vivienda_id' => $ids['vivienda'], 'name' => 'Familia López', 'head_id' => $ids['titular'], 'is_active' => true]]])
+            ->assertJsonPath('data.results.0.status', 'accepted');
+
+        // …pero no da de baja ni pone cuota especial.
+        $this->push([['entity' => 'familias', 'entity_id' => $ids['familia'], 'op' => 'update',
+            'payload' => ['vivienda_id' => $ids['vivienda'], 'name' => 'Familia López', 'head_id' => $ids['titular'], 'is_active' => false]]])
             ->assertJsonPath('data.results.0.status', 'rejected')
             ->assertJsonPath('data.results.0.code', 'forbidden');
+        $this->push([['entity' => 'familias', 'entity_id' => $ids['familia'], 'op' => 'update',
+            'payload' => ['vivienda_id' => $ids['vivienda'], 'name' => 'Familia López', 'head_id' => $ids['titular'], 'cuota_especial_cents' => 5000, 'is_active' => true]]])
+            ->assertJsonPath('data.results.0.status', 'rejected')
+            ->assertJsonPath('data.results.0.code', 'forbidden');
+        $this->assertTrue(Familia::findOrFail($ids['familia'])->is_active);
+        $this->assertNull(Familia::findOrFail($ids['familia'])->cuota_especial_cents);
     }
 
     public function test_offline_deactivation_cascades_and_feeds_children(): void
