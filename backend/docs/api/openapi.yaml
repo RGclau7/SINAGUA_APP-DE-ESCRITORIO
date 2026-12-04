@@ -2552,6 +2552,15 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '422': { $ref: '#/components/responses/ValidationError' }
         '429': { $ref: '#/components/responses/TooManyRequests' }
+    delete:
+      tags: [App móvil]
+      summary: Dejar de recibir notificaciones en este teléfono
+      description: Se usa cuando la persona apaga las notificaciones desde Ajustes de la app. Borra los tokens de esta sesión.
+      operationId: appPushTokenDestroy
+      responses:
+        '200':
+          description: Ya no le llegan notificaciones.
+        '401': { $ref: '#/components/responses/Unauthorized' }
 
   /activation:
     post:

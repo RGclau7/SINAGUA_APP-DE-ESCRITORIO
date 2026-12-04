@@ -219,6 +219,14 @@ class FamiliaAppController extends Controller
         return ApiResponse::ok(['registrado' => true]);
     }
 
+    /** DELETE /api/v1/app/push-token — la persona apagó las notificaciones en Ajustes de la app. */
+    public function quitarPush(Request $request): JsonResponse
+    {
+        PushToken::where('familia_session_id', $this->session($request)->id)->delete();
+
+        return ApiResponse::ok(['registrado' => false]);
+    }
+
     private function reporteDeLaFamilia(Request $request, string $id): Reporte
     {
         return Reporte::with('familia')->where('familia_id', $this->familia($request)->id)->findOrFail($id);

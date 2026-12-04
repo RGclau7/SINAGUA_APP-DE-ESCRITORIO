@@ -564,6 +564,10 @@ class AppMovilTest extends TestCase
         $this->withToken($ana)->postJson('/api/v1/app/push-token', ['token' => 'ExponentPushToken[ana123]'])->assertOk();
         $this->withToken($jose)->postJson('/api/v1/app/push-token', ['token' => 'ExponentPushToken[jose456]'])->assertOk();
         $this->withToken($jose)->postJson('/api/v1/app/push-token', ['token' => 'cualquier-cosa'])->assertStatus(422);
+        // Apagar y volver a prender las notificaciones desde Ajustes de la app.
+        $this->withToken($jose)->deleteJson('/api/v1/app/push-token')->assertOk()->assertJsonPath('data.registrado', false);
+        $this->assertDatabaseMissing('push_tokens', ['token' => 'ExponentPushToken[jose456]']);
+        $this->withToken($jose)->postJson('/api/v1/app/push-token', ['token' => 'ExponentPushToken[jose456]'])->assertOk();
 
         // Reporte nuevo: al personal le llega notificación y aviso en vivo en su canal.
         $id = $this->report($ana);
